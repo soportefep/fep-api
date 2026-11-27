@@ -16,7 +16,7 @@
           {
             "name": "categoria",
             "in": "query",
-            "description": "`monitor` (ParcialN1, Monitor, EntrenadorN2, EntrenadorN3, FC), `foco` o `juez`.\r\nSi se omite, devuelve las de los tres grupos.",
+            "description": "`monitor` (ParcialN1, Monitor, EntrenadorN2, EntrenadorN3, FC), `foco` o `juez`.\nSi se omite, devuelve las de los tres grupos.",
             "schema": {
               "type": "string"
             }
@@ -129,7 +129,7 @@
             "format": "date-time"
           }
         },
-        "description": "Acción formativa con inscripción abierta. Respuesta de `GET /api/v1/formacion/convocatorias`; misma forma que\r\nla API de web-fep-002 (la consumen la portada de la web y su mock `formacion-convocatorias.json`)."
+        "description": "Acción formativa con inscripción abierta. Respuesta de `GET /api/v1/formacion/convocatorias`; misma forma que\nla API de web-fep-002 (la consumen la portada de la web y su mock `formacion-convocatorias.json`)."
       },
       "ValidationProblemDetails": {
         "type": "object",
