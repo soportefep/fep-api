@@ -1,5 +1,6 @@
 # Dependabot revisa cada semana si hay versiones nuevas de los paquetes NuGet (Directory.Packages.props) y de las
-# acciones de GitHub, y abre un PR por cada actualización. Las de seguridad las abre en cuanto se publican.
+# acciones de GitHub, y abre PRs hacia angela-v. Las de seguridad las abre en cuanto se publican.
+# La CI se ejecuta en esos PRs: no fusionar ninguno con la CI en rojo.
 version: 2
 updates:
   - package-ecosystem: nuget
@@ -9,9 +10,16 @@ updates:
       day: monday
     target-branch: angela-v
     open-pull-requests-limit: 5
+    # Las librerías de la plataforma van con la versión mayor de .NET del proyecto (10). Un salto de versión mayor
+    # (p. ej. 10 → 11) significa cambiar de .NET y se hace a propósito, nunca desde un PR automático.
+    ignore:
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
     groups:
       dotnet:
-        patterns: ["Microsoft.*", "System.*"]
+        patterns: ["Microsoft.Extensions.*", "Microsoft.AspNetCore.*"]
       tests:
         patterns: ["xunit*", "coverlet*", "Microsoft.NET.Test.Sdk"]
 
