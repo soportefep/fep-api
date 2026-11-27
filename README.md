@@ -26,7 +26,30 @@ API única de la Federación Española de Pádel (FEP) para la **web**, la **app
 | D · Identidad y zona privada | 15 FEP.Identity · 16 `/me` de lectura · 17 Inscripciones y pagos |
 | E · Resto | 18 Gestión por módulos · 19 Integradores y fachada Legacy · 20 Cierre de la API antigua |
 
-Estado: **paso 4** (solución y proyectos).
+Estado: **paso 5** (esqueleto de la API).
+
+## Ejecutar la API
+
+```powershell
+dotnet run --project src/FEP.Api --launch-profile http
+```
+
+| URL | Qué devuelve |
+|---|---|
+| http://localhost:5125/health/live | `200 Healthy`: el proceso responde |
+| http://localhost:5125/health/ready | `200` si la BD es accesible; `503` si no lo es o no hay cadena configurada |
+| http://localhost:5125/openapi/v1.json | Documento OpenAPI (solo en desarrollo) |
+| Cualquier error | `application/problem+json` (ProblemDetails), sin detalles internos |
+
+### Cadena de conexión (solo contra una BD de pruebas)
+
+Nunca en `appsettings*.json`. En desarrollo:
+
+```powershell
+dotnet user-secrets --project src/FEP.Api set "ConnectionStrings:FEP" "Server=localhost;Database=FEP_Dev;Integrated Security=True;TrustServerCertificate=True"
+```
+
+En servidor, la variable de entorno `ConnectionStrings__FEP` (o Key Vault).
 
 ## Proyectos
 
