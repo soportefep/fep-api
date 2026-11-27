@@ -12,8 +12,22 @@
     <UserSecretsId>fep-api-8c2e5b71-4d0a-4f6e-9b3c-17a6d9e40f52</UserSecretsId>
   </PropertyGroup>
 
+  <!--
+    Contrato OpenAPI generado al compilar en docs/api/openapi-v1.json. Se sube al repositorio para que cada cambio de
+    contrato se vea en el PR, y la CI comprueba que está al día y que no rompe a la web ni a la app.
+  -->
+  <PropertyGroup>
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)\..\..\docs\api</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
 
   <ItemGroup>

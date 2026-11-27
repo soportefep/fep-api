@@ -1,6 +1,7 @@
 using FEP.Api.Infraestructura.Cabeceras;
 using FEP.Api.Infraestructura.Cache;
 using FEP.Api.Infraestructura.Cors;
+using FEP.Api.Infraestructura.Documentacion;
 using FEP.Api.Infraestructura.Errores;
 using FEP.Api.Infraestructura.Limites;
 using FEP.Api.Infraestructura.Salud;
@@ -36,7 +37,7 @@ if (!builder.Environment.IsDevelopment())
 // ── Servicios ──────────────────────────────────────────────────────────────
 builder.Services.AddControllers();
 builder.Services.AddFepErrores();
-builder.Services.AddOpenApi();
+builder.Services.AddFepDocumentacion();
 
 builder.Services.AddFepApplication();
 builder.Services.AddFepInfrastructure(builder.Configuration);
@@ -54,11 +55,7 @@ app.UseExceptionHandler();
 // Los códigos de error sin cuerpo (401, 404, 405…) también responden con ProblemDetails.
 app.UseStatusCodePages();
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
-else
+if (!app.Environment.IsDevelopment())
 {
     // HSTS: el navegador solo usará HTTPS con este dominio.
     app.UseHsts();
@@ -74,6 +71,7 @@ app.UseOutputCache();
 
 app.MapControllers();
 app.MapFepSalud();
+app.MapFepDocumentacion();
 
 app.Run();
 

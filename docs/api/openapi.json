@@ -1,0 +1,9 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "API de la Federación Española de Pádel",
+    "description": "API única de la FEP para la web, la app móvil y los integradores. Superficies: pública (/api/v1), personal (/api/v1/me), gestión (/api/v1/gestion), integradores (/api/partners/v1) y webhooks (/api/v1/webhooks). Los errores siguen ProblemDetails (RFC 9457) con una extensión `code` estable.",
+    "version": "v1"
+  },
+  "paths": { }
+}

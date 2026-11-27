@@ -15,7 +15,11 @@ internal static class CabecerasSeguridadExtensions
                 cabeceras.XContentTypeOptions = "nosniff";
                 cabeceras.XFrameOptions = "DENY";
                 cabeceras["Referrer-Policy"] = "no-referrer";
-                cabeceras.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+                // La página de documentación (/docs) necesita cargar sus scripts y estilos; el resto, nada.
+                if (!contexto.Request.Path.StartsWithSegments("/docs"))
+                {
+                    cabeceras.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+                }
                 return Task.CompletedTask;
             });
             await siguiente(contexto).ConfigureAwait(false);

@@ -1,0 +1,56 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using FEP.Api.Tests.Soporte;
+
+namespace FEP.Api.Tests.Infraestructura;
+
+/// <summary>
+/// La documentación (OpenAPI y /docs) solo se publica en desarrollo o si se activa <c>Documentacion:Publicar</c>.
+/// Los tests se ejecutan en el entorno «Testing», donde por defecto no se publica.
+/// </summary>
+public sealed class DocumentacionTests(FabricaApi fabrica) : IClassFixture<FabricaApi>
+{
+    private static readonly Uri OpenApi = new("/openapi/v1.json", UriKind.Relative);
+    private static readonly Uri Docs = new("/docs", UriKind.Relative);
+
+    [Fact]
+    public async Task Por_defecto_no_se_publica_la_documentacion()
+    {
+        var cliente = fabrica.CreateClient();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(OpenApi)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(Docs)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Activada_publica_el_documento_OpenAPI_con_la_informacion_de_la_FEP()
+    {
+        var cliente = fabrica.Con(("Documentacion:Publicar", "true")).CreateClient();
+
+        var documento = await cliente.GetFromJsonAsync<JsonElement>(OpenApi);
+
+        Assert.Equal("API de la Federación Española de Pádel", documento.GetProperty("info").GetProperty("title").GetString());
+        Assert.Equal("v1", documento.GetProperty("info").GetProperty("version").GetString());
+    }
+
+    [Fact]
+    public async Task Activada_publica_la_documentacion_navegable_sin_la_CSP_estricta()
+    {
+        var cliente = fabrica.Con(("Documentacion:Publicar", "true")).CreateClient();
+
+        var respuesta = await cliente.GetAsync(Docs);
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Equal("text/html", respuesta.Content.Headers.ContentType?.MediaType);
+        Assert.False(respuesta.Headers.Contains("Content-Security-Policy"));
+    }
+
+    [Fact]
+    public async Task El_resto_de_respuestas_mantienen_la_CSP_estricta()
+    {
+        var respuesta = await fabrica.CreateClient().GetAsync(new Uri("/health/live", UriKind.Relative));
+
+        Assert.Equal("default-src 'none'; frame-ancestors 'none'", respuesta.Headers.GetValues("Content-Security-Policy").Single());
+    }
+}

@@ -43,8 +43,38 @@ jobs:
       - name: Restaurar paquetes
         run: dotnet restore FEP.Api.sln
 
+      # Al compilar se regenera docs/api/openapi.json (el contrato de la API).
       - name: Compilar
         run: dotnet build FEP.Api.sln --no-restore -c Release
+
+      - name: Comprobar que el contrato OpenAPI está al día
+        run: |
+          if [ -n "$(git status --porcelain -- docs/api/openapi.json)" ]; then
+            git --no-pager diff -- docs/api/openapi.json
+            echo "::error file=docs/api/openapi.json::El contrato no está al día: compila en local y sube el docs/api/openapi.json generado."
+            exit 1
+          fi
+
+      # Compara el contrato del PR con el de la rama de destino: si se borra o renombra un endpoint o un campo, o se
+      # añade un parámetro obligatorio, la web y la app dejarían de funcionar, así que el PR falla.
+      - name: Detectar cambios incompatibles en el contrato
+        if: github.event_name == 'pull_request'
+        env:
+          RAMA_DESTINO: ${{ github.base_ref }}
+          OASDIFF_VERSION: 1.37.0
+        run: |
+          git fetch --depth=1 origin "$RAMA_DESTINO"
+          if ! git cat-file -e "FETCH_HEAD:docs/api/openapi.json" 2>/dev/null; then
+            echo "La rama $RAMA_DESTINO todavía no tiene contrato: no hay nada con lo que comparar."
+            exit 0
+          fi
+          git show "FETCH_HEAD:docs/api/openapi.json" > "$RUNNER_TEMP/openapi-destino.json"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/checksums.txt"
+          sha256sum --check --ignore-missing checksums.txt
+          tar -xzf "oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz" oasdiff
+          ./oasdiff breaking openapi-destino.json "$GITHUB_WORKSPACE/docs/api/openapi.json" --fail-on ERR
 
       - name: Ejecutar tests
         run: dotnet test FEP.Api.sln --no-build -c Release --logger "trx;LogFilePrefix=resultados" --results-directory resultados-tests
