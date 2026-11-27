@@ -26,7 +26,22 @@ API única de la Federación Española de Pádel (FEP) para la **web**, la **app
 | D · Identidad y zona privada | 15 FEP.Identity · 16 `/me` de lectura · 17 Inscripciones y pagos |
 | E · Resto | 18 Gestión por módulos · 19 Integradores y fachada Legacy · 20 Cierre de la API antigua |
 
-Estado: **paso 8** (integración continua). **Bloque A terminado.**
+Estado: **paso 10** (transversales). Bloque A terminado; el paso 9 (acceso a datos) espera al SQL Server local y
+al esquema de la BD.
+
+## Transversales (`src/FEP.Api/Infraestructura`)
+
+| Pieza | Configuración | Comportamiento |
+|---|---|---|
+| Errores | — | Siempre ProblemDetails con `code` estable (`no-encontrado`, `no-autenticado`, `demasiadas-peticiones`…) y `traceId` |
+| CORS | `Cors:OrigenesPermitidos` | Solo esas webs, solo GET/HEAD. Validado al arrancar: `https://dominio`, sin comodines ni barra final (http solo en localhost) |
+| Límite de peticiones | `Limites:PeticionesPorMinuto` (600), `Limites:BusquedasSensiblesPorMinuto` (30) | Por IP; `429` con `Retry-After`. `/health` no tiene límite |
+| Tamaño de petición | `Limites:TamanoMaximoPeticionBytes` (1 MB) | Kestrel rechaza cuerpos mayores |
+| Caché pública | — | Lo público se guarda 5 minutos en el servidor y se marca `Cache-Control: public, max-age=300` |
+| Cabeceras de seguridad | — | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, CSP estricta, sin cabecera `Server` |
+| Logs | — | En desarrollo, texto; en el resto de entornos, JSON con hora UTC |
+
+Si la configuración no es válida, **la API no arranca** (mejor fallar al desplegar que funcionar mal).
 
 ## Integración continua
 

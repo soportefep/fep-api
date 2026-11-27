@@ -18,6 +18,16 @@ public sealed class PruebaPublicoController : PublicoControllerBase
     public IActionResult Get() => Ok(new { superficie = "publico" });
 }
 
+/// <summary>Devuelve un contador que sube en cada ejecución: si dos peticiones dan el mismo valor, la segunda salió de la caché.</summary>
+[Route(RutasApi.Publico + "/prueba-cache")]
+public sealed class PruebaCacheController : PublicoControllerBase
+{
+    private static int _ejecuciones;
+
+    [HttpGet]
+    public IActionResult Get() => Ok(new { ejecucion = Interlocked.Increment(ref _ejecuciones) });
+}
+
 [Route(RutasApi.Me + "/prueba-superficie")]
 public sealed class PruebaMeController : MeControllerBase
 {
