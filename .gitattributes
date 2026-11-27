@@ -1,0 +1,18 @@
+# Finales de línea normalizados en el repositorio; cada sistema los convierte al sacar los ficheros.
+* text=auto
+
+*.cs      text diff=csharp
+*.csproj  text
+*.sln     text eol=crlf
+*.props   text
+*.json    text
+*.md      text
+*.yml     text
+*.ps1     text eol=crlf
+*.sql     text
+
+*.png  binary
+*.jpg  binary
+*.pdf  binary
+*.docx binary
+*.xlsx binary

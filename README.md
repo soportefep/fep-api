@@ -1,1 +1,127 @@
 # fep-api
+
+API única de la Federación Española de Pádel (FEP) para la **web**, la **app móvil** y los **integradores**.
+
+> Proyecto en construcción, paso a paso. Cada paso es un commit.
+
+## Requisitos
+
+- .NET SDK 10 (versión fijada en `global.json`; `dotnet --version` debe mostrar 10.0.x).
+- Git.
+- Para los pasos con base de datos (a partir del 9): un SQL Server **local de pruebas**. Nunca la base de datos real.
+
+## Reglas básicas
+
+- **Ningún secreto en el repositorio** (cadenas de conexión, claves de Redsys, tokens…): en desarrollo se usan
+  *user secrets*; en servidor, variables de entorno o Key Vault.
+- **Nunca se conecta a la base de datos real** desde desarrollo ni desde los tests.
+
+## Ruta de construcción
+
+| Bloque | Pasos |
+|---|---|
+| A · Cimientos | 1 Entorno · 2 Repositorio · 3 Reglas de compilación · 4 Solución y proyectos · 5 Esqueleto de la API · 6 Superficies y seguridad base · 7 Tests de arquitectura · 8 Integración continua |
+| B · Transversales | 9 Acceso a datos · 10 CORS, límites, caché, errores, logs · 11 Contrato OpenAPI |
+| C · API existente | 12 Migrar módulos de `web-fep-002` · 13 Conectar la web · 14 Despliegue en preproducción |
+| D · Identidad y zona privada | 15 FEP.Identity · 16 `/me` de lectura · 17 Inscripciones y pagos |
+| E · Resto | 18 Gestión por módulos · 19 Integradores y fachada Legacy · 20 Cierre de la API antigua |
+
+Estado: **paso 8** (integración continua). **Bloque A terminado.**
+
+## Integración continua
+
+- `.github/workflows/ci.yml`: en cada push a `main` o `angela-v` y en cada PR a `main`, GitHub Actions restaura,
+  compila (advertencias y paquetes vulnerables = error) y ejecuta todos los tests. Guarda los resultados 14 días.
+- `.github/dependabot.yml`: cada lunes propone PRs a `angela-v` con versiones nuevas de los paquetes NuGet y de
+  las acciones de GitHub.
+- Flujo de trabajo: se trabaja en `angela-v` y se fusiona en `main` mediante PR, con la CI en verde.
+
+## Tests
+
+```powershell
+dotnet test
+```
+
+| Grupo | Qué comprueba |
+|---|---|
+| `FEP.Application.Tests/Arquitectura` | Contracts no depende de nadie; Application solo de Contracts y nunca de SQL, Dapper, ASP.NET ni capas superiores |
+| `FEP.Api.Tests/Arquitectura` | Todo controlador hereda de una superficie, su ruta empieza por el prefijo correcto y un controlador público no usa prefijos reservados |
+| `FEP.Api.Tests/Seguridad` | Sin sesión, lo público responde y `/me`, gestión, integradores y Legacy responden **401** |
+| `FEP.Api.Tests/Infraestructura` | Salud (`live` 200, `ready` 503 sin BD), errores en ProblemDetails y reloj de Madrid (invierno, verano y cambio de día) |
+
+`FabricaApi` arranca la API en memoria en el entorno `Testing` (sin user-secrets) y con la cadena de conexión
+forzada a vacía: **los tests nunca pueden tocar una base de datos real**.
+
+## Superficies
+
+Cada controlador hereda de la base de su superficie, que fija la autorización, y compone su ruta con `RutasApi`.
+
+| Carpeta (`src/FEP.Api/Controllers`) | Prefijo | Quién | Autorización |
+|---|---|---|---|
+| `Publico/` | `/api/v1` | Web y app sin sesión | Anónima |
+| `Me/` | `/api/v1/me` | Jugador, técnico, árbitro o club | `usuario-fep`; la persona sale del token |
+| `Gestion/` | `/api/v1/gestion` | Personal FEP y federaciones | `gestion` (2FA) + permiso de cada acción |
+| `Partners/` | `/api/partners/v1` | Integradores | `partner` (client credentials + federación) |
+| `Webhooks/` | `/api/v1/webhooks` | Redsys y otros terceros | Verificación propia (firma) |
+| `Legacy/` | `/API/Produccion` | Integradores antiguos (temporal) | `legacy` (Org_id/Secret_Key) |
+
+Seguridad en `src/FEP.Api/Seguridad`: roles (`jugador`, `tecnico`, `arbitro`, `club`, `federacion-autonomica`,
+`personal-fep`, `admin-fep`), 17 permisos de gestión, políticas y el usuario actual centrado en la persona. Hasta
+que exista FEP.Identity, un esquema provisional hace que todo lo protegido responda **401**.
+
+## Ejecutar la API
+
+```powershell
+dotnet run --project src/FEP.Api --launch-profile http
+```
+
+| URL | Qué devuelve |
+|---|---|
+| http://localhost:5125/health/live | `200 Healthy`: el proceso responde |
+| http://localhost:5125/health/ready | `200` si la BD es accesible; `503` si no lo es o no hay cadena configurada |
+| http://localhost:5125/openapi/v1.json | Documento OpenAPI (solo en desarrollo) |
+| Cualquier error | `application/problem+json` (ProblemDetails), sin detalles internos |
+
+### Cadena de conexión (solo contra una BD de pruebas)
+
+Nunca en `appsettings*.json`. En desarrollo:
+
+```powershell
+dotnet user-secrets --project src/FEP.Api set "ConnectionStrings:FEP" "Server=localhost;Database=FEP_Dev;Integrated Security=True;TrustServerCertificate=True"
+```
+
+En servidor, la variable de entorno `ConnectionStrings__FEP` (o Key Vault).
+
+## Proyectos
+
+```
+FEP.Api ──┐
+          ├──► FEP.Application ──► FEP.Contracts
+FEP.Jobs ─┤          ▲
+          └──► FEP.Infrastructure
+
+FEP.Identity  (independiente: emite los tokens que valida FEP.Api)
+```
+
+| Proyecto | Qué contiene | Regla |
+|---|---|---|
+| `src/FEP.Contracts` | DTOs: el contrato público de la API | No depende de nadie |
+| `src/FEP.Application` | Casos de uso y reglas de negocio | Solo depende de Contracts; sin SQL ni HTTP |
+| `src/FEP.Infrastructure` | Repositorios Dapper y servicios externos | Implementa las interfaces de Application |
+| `src/FEP.Api` | Controladores, seguridad, OpenAPI | Sin SQL ni reglas de negocio |
+| `src/FEP.Jobs` | Tareas programadas | Llama a casos de uso |
+| `src/FEP.Identity` | Servidor de identidad (OpenID Connect) | Se despliega aparte |
+| `tests/FEP.Application.Tests` | Tests unitarios | Sin BD |
+| `tests/FEP.Api.Tests` | Tests de integración y de arquitectura | Nunca la BD real |
+
+```powershell
+dotnet build
+dotnet test
+```
+
+## Reglas de compilación
+
+- `Directory.Build.props`: se aplica a todos los proyectos. .NET 10, tipos que admiten null explícitos, **advertencias
+  como errores**, analizadores de código, estilo de `.editorconfig` comprobado al compilar y **auditoría de paquetes
+  vulnerables**.
+- `Directory.Packages.props`: versiones de NuGet centralizadas. Los `.csproj` declaran el paquete sin versión.

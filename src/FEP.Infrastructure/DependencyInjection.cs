@@ -1,0 +1,32 @@
+using FEP.Application.Comun;
+using FEP.Infrastructure.Comun;
+using FEP.Infrastructure.Datos;
+using FEP.Infrastructure.Salud;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FEP.Infrastructure;
+
+/// <summary>Registro de los servicios de la capa de infraestructura.</summary>
+public static class DependencyInjection
+{
+    /// <summary>Registra el reloj, el acceso a datos y (más adelante) los repositorios y servicios externos.</summary>
+    public static IServiceCollection AddFepInfrastructure(this IServiceCollection services, IConfiguration configuracion)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuracion);
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IReloj, RelojMadrid>();
+        services.AddSingleton<IDbConnectionFactory>(new SqlConnectionFactory(configuracion));
+
+        return services;
+    }
+
+    /// <summary>Añade la comprobación de la base de datos a los health checks, con un límite de 5 segundos.</summary>
+    public static IHealthChecksBuilder AddFepBaseDatos(this IHealthChecksBuilder builder, params string[] etiquetas)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder.AddCheck<BaseDatosHealthCheck>("base-datos", tags: etiquetas, timeout: TimeSpan.FromSeconds(5));
+    }
+}

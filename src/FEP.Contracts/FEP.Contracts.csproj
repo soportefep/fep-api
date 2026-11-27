@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    CONTRATO PÚBLICO de la API: DTOs de petición y respuesta (records) que reciben la web, la app y los
+    integradores. Cualquier cambio aquí es un cambio de API.
+    Regla: no depende de ningún otro proyecto ni contiene lógica.
+  -->
+  <PropertyGroup>
+    <RootNamespace>FEP.Contracts</RootNamespace>
+    <!-- Los comentarios XML de los DTOs alimentan la documentación OpenAPI. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>
