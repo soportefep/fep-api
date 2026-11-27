@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    TAREAS PROGRAMADAS fuera de las peticiones HTTP: cálculo de rankings, conciliación de pagos, caducidad de
+    inscripciones, envíos masivos, remesas SEPA y sincronización con terceros (PadelManager, FCP, Sunpad).
+    Regla: llama a los mismos casos de uso que FEP.Api; no contiene reglas ni SQL propios.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>FEP.Jobs</RootNamespace>
+    <UserSecretsId>fep-jobs-3f9a1d64-7b2c-4e85-a0d1-6c5e8b29f713</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FEP.Application\FEP.Application.csproj" />
+    <ProjectReference Include="..\FEP.Infrastructure\FEP.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

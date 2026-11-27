@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    LÓGICA DE NEGOCIO: casos de uso y reglas por módulo, motor de cuadros y cálculo de rankings.
+    Define las interfaces (repositorios, reloj, usuario actual, pagos, PDF…) que implementa FEP.Infrastructure.
+    Regla: solo depende de FEP.Contracts; no conoce SQL, HTTP ni ASP.NET.
+  -->
+  <PropertyGroup>
+    <RootNamespace>FEP.Application</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Solo las abstracciones de inyección de dependencias, no ASP.NET. -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FEP.Contracts\FEP.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FEP.Application.Tests" />
+  </ItemGroup>
+
+</Project>

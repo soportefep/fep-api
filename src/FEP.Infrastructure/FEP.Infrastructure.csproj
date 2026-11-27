@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    IMPLEMENTACIONES TÉCNICAS: repositorios con Dapper (SQL siempre parametrizado), contenidos JSON y servicios
+    externos (Redsys, PDF, correo, almacenamiento, push, Anthropic, PadelManager…).
+    Regla: implementa las interfaces de FEP.Application; no contiene reglas de negocio.
+  -->
+  <PropertyGroup>
+    <RootNamespace>FEP.Infrastructure</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Configuración, health checks y servicios de hosting de ASP.NET Core. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Dapper" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FEP.Application\FEP.Application.csproj" />
+  </ItemGroup>
+
+</Project>

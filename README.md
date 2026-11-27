@@ -26,7 +26,34 @@ API única de la Federación Española de Pádel (FEP) para la **web**, la **app
 | D · Identidad y zona privada | 15 FEP.Identity · 16 `/me` de lectura · 17 Inscripciones y pagos |
 | E · Resto | 18 Gestión por módulos · 19 Integradores y fachada Legacy · 20 Cierre de la API antigua |
 
-Estado: **paso 3** (reglas de compilación).
+Estado: **paso 4** (solución y proyectos).
+
+## Proyectos
+
+```
+FEP.Api ──┐
+          ├──► FEP.Application ──► FEP.Contracts
+FEP.Jobs ─┤          ▲
+          └──► FEP.Infrastructure
+
+FEP.Identity  (independiente: emite los tokens que valida FEP.Api)
+```
+
+| Proyecto | Qué contiene | Regla |
+|---|---|---|
+| `src/FEP.Contracts` | DTOs: el contrato público de la API | No depende de nadie |
+| `src/FEP.Application` | Casos de uso y reglas de negocio | Solo depende de Contracts; sin SQL ni HTTP |
+| `src/FEP.Infrastructure` | Repositorios Dapper y servicios externos | Implementa las interfaces de Application |
+| `src/FEP.Api` | Controladores, seguridad, OpenAPI | Sin SQL ni reglas de negocio |
+| `src/FEP.Jobs` | Tareas programadas | Llama a casos de uso |
+| `src/FEP.Identity` | Servidor de identidad (OpenID Connect) | Se despliega aparte |
+| `tests/FEP.Application.Tests` | Tests unitarios | Sin BD |
+| `tests/FEP.Api.Tests` | Tests de integración y de arquitectura | Nunca la BD real |
+
+```powershell
+dotnet build
+dotnet test
+```
 
 ## Reglas de compilación
 
