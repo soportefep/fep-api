@@ -29,6 +29,16 @@ API única de la Federación Española de Pádel (FEP) para la **web**, la **app
 Estado: **paso 11** (contrato OpenAPI). Bloque A terminado; del bloque B falta el paso 9 (acceso a datos), que
 espera al SQL Server local y al esquema de la BD.
 
+## Base de datos de pruebas
+
+- `db/esquema/*.sql`: esquema de **pruebas** por módulo, con solo las columnas que usa la API. Es una reconstrucción;
+  los tipos marcados «SUPUESTO» se confirmarán con el esquema real (sistemas) y entonces se sustituye.
+- `db/datos-prueba/*.sql`: datos **inventados** que cubren los casos raros (ceros a la izquierda, tildes y ñ, `%` en
+  nombres, fechas inválidas, registros borrados o de otro año).
+- `tests/FEP.Infrastructure.Tests`: levanta un **SQL Server temporal en Docker** (Testcontainers), crea la BD
+  `FEP_Pruebas` con intercalación `Modern_Spanish_CI_AS`, carga esquema y datos y ejecuta las consultas reales. Sin
+  Docker en el equipo, estos tests salen como **omitidos**; en la CI de GitHub se ejecutan siempre.
+
 ## Catálogo de la base de datos actual
 
 `docs/bd/catalogo-tablas.md` (resumen) y `docs/bd/catalogo-tablas.csv` (columnas y ficheros de ejemplo) recogen las

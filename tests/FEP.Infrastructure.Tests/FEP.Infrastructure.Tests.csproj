@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests de acceso a datos contra un SQL Server TEMPORAL en Docker (Testcontainers), creado en cada ejecución con el
+    esquema de pruebas (db/esquema) y datos inventados (db/datos-prueba). Nunca contra la BD real.
+    Sin Docker (p. ej. en un equipo sin Docker Desktop), estos tests se marcan como omitidos; en la CI sí se ejecutan.
+  -->
+  <PropertyGroup>
+    <RootNamespace>FEP.Infrastructure.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Testcontainers.MsSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FEP.Infrastructure\FEP.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <!-- Scripts SQL de la raíz del repositorio, copiados junto a los tests. -->
+  <ItemGroup>
+    <None Include="..\..\db\**\*.sql" LinkBase="db" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
