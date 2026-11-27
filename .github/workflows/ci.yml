@@ -1,10 +1,13 @@
-# Integración continua: en cada push y en cada pull request se restaura, se compila (las advertencias son errores,
-# también los paquetes con vulnerabilidades) y se ejecutan todos los tests. Si algo falla, el PR lo muestra en rojo.
+# Integración continua: se restaura, se compila (las advertencias son errores, también los paquetes con
+# vulnerabilidades) y se ejecutan todos los tests. Si algo falla, el PR lo muestra en rojo.
+# Se ejecuta en cada PR a main (cada push a angela-v con el PR abierto lo vuelve a lanzar) y al fusionar en main.
+# No se lanza también por el push a angela-v para no ejecutar dos veces lo mismo (el repositorio es privado y
+# consume minutos); para lanzarla a mano: pestaña Actions > CI > Run workflow.
 name: CI
 
 on:
   push:
-    branches: [main, angela-v]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
