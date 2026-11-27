@@ -29,6 +29,27 @@ API única de la Federación Española de Pádel (FEP) para la **web**, la **app
 Estado: **paso 11** (contrato OpenAPI). Bloque A terminado; del bloque B falta el paso 9 (acceso a datos), que
 espera al SQL Server local y al esquema de la BD.
 
+## Módulos
+
+Mismo nombre en `FEP.Application/<Modulo>`, `FEP.Contracts/<Modulo>`, `FEP.Infrastructure/Datos/Repositorios/<Modulo>`
+y en los tests; las carpetas se crean al migrar o desarrollar el primer endpoint de cada módulo.
+
+| Módulo | Qué cubre |
+|---|---|
+| `Formacion` | Convocatorias, cursos y jornadas, inscripciones, exámenes, vídeos, bolsa de empleo |
+| `Contenidos` | Noticias, documentos, multimedia, banners, avisos, patrocinadores, micrositios, portada |
+| `Federacion` | Federaciones autonómicas, órganos de gobierno, equipo, transparencia |
+| `Clubes` | Buscador, ficha, cercanos, datos del propio club |
+| `Competicion` | Calendario, campeonatos, cuadros, horarios, resultados y **categorías por edad** |
+| `Rankings` | Clasificaciones, normativa, historial, estadísticas |
+| `Licencias` | Fichas y licencias, buscador, foto, **tarifas de licencia** |
+| `Territorios` | Países, comunidades autónomas, provincias y localidades (antes llamado «Maestros») |
+| `Asistente` | Chat FEPi |
+| … | Inscripciones, Pagos, Arbitraje, Ligas, Certificados, Sanciones, Elecciones, Licitaciones, Comunicaciones, Eventos, Informes, Administracion, Personal, Integraciones, Cuenta |
+
+**Orden de migración desde `web-fep-002` (paso 12):** Formación → Contenidos → Federación → Clubes → Competición →
+Rankings → Licencias → Asistente. Las rutas publicadas **se mantienen** aunque el módulo interno se llame distinto.
+
 ## Base de datos de pruebas
 
 - `db/esquema/*.sql`: esquema de **pruebas** por módulo, con solo las columnas que usa la API. Es una reconstrucción;

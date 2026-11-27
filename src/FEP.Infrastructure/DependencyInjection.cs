@@ -1,4 +1,6 @@
 using FEP.Application.Comun;
+using FEP.Application.Formacion;
+using FEP.Infrastructure.Datos.Repositorios.Formacion;
 using FEP.Infrastructure.Comun;
 using FEP.Infrastructure.Datos;
 using FEP.Infrastructure.Salud;
@@ -19,6 +21,9 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IReloj, RelojMadrid>();
         services.AddSingleton<IDbConnectionFactory>(new SqlConnectionFactory(configuracion));
+
+        // Repositorios por módulo (Datos/Repositorios/<Modulo>)
+        services.AddScoped<IConvocatoriasRepository, ConvocatoriasRepository>();
 
         return services;
     }

@@ -5,5 +5,184 @@
     "description": "API única de la FEP para la web, la app móvil y los integradores. Superficies: pública (/api/v1), personal (/api/v1/me), gestión (/api/v1/gestion), integradores (/api/partners/v1) y webhooks (/api/v1/webhooks). Los errores siguen ProblemDetails (RFC 9457) con una extensión `code` estable.",
     "version": "v1"
   },
-  "paths": { }
+  "paths": {
+    "/api/v1/formacion/convocatorias": {
+      "get": {
+        "tags": [
+          "Convocatorias"
+        ],
+        "summary": "Convocatorias con la inscripción abierta, ordenadas por fecha tope de inscripción.",
+        "parameters": [
+          {
+            "name": "categoria",
+            "in": "query",
+            "description": "`monitor` (ParcialN1, Monitor, EntrenadorN2, EntrenadorN3, FC), `foco` o `juez`.\r\nSi se omite, devuelve las de los tres grupos.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConvocatoriaDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConvocatoriaDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConvocatoriaDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ConvocatoriaDto": {
+        "required": [
+          "categoria",
+          "tipoCurso",
+          "titulo",
+          "fechaInicio",
+          "fechaFin",
+          "lugar",
+          "localidad",
+          "fechaLimiteInscripcion"
+        ],
+        "type": "object",
+        "properties": {
+          "categoria": {
+            "type": "string",
+            "description": "Grupo: `monitor`, `foco` o `juez`."
+          },
+          "tipoCurso": {
+            "type": "string",
+            "description": "Tipo original del curso (p. ej. `EntrenadorN2`)."
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Nombre del curso."
+          },
+          "fechaInicio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Primer día.",
+            "format": "date"
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Último día.",
+            "format": "date"
+          },
+          "lugar": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Instalación o sede."
+          },
+          "localidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Localidad."
+          },
+          "fechaLimiteInscripcion": {
+            "type": "string",
+            "description": "Tope de inscripción, en fecha y hora de España (sin zona, como en la API actual).",
+            "format": "date-time"
+          }
+        },
+        "description": "Acción formativa con inscripción abierta. Respuesta de `GET /api/v1/formacion/convocatorias`; misma forma que\r\nla API de web-fep-002 (la consumen la portada de la web y su mock `formacion-convocatorias.json`)."
+      },
+      "ValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Convocatorias"
+    }
+  ]
 }

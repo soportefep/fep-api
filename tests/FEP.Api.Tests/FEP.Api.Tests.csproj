@@ -26,4 +26,9 @@
     <ProjectReference Include="..\..\src\FEP.Api\FEP.Api.csproj" />
   </ItemGroup>
 
+  <!-- Contratos esperados: JSON que consumen hoy la web y la app (mocks de web-fep-002), sin datos personales. -->
+  <ItemGroup>
+    <None Include="Contratos\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
