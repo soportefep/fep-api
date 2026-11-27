@@ -26,7 +26,23 @@ API única de la Federación Española de Pádel (FEP) para la **web**, la **app
 | D · Identidad y zona privada | 15 FEP.Identity · 16 `/me` de lectura · 17 Inscripciones y pagos |
 | E · Resto | 18 Gestión por módulos · 19 Integradores y fachada Legacy · 20 Cierre de la API antigua |
 
-Estado: **paso 6** (superficies y seguridad base).
+Estado: **paso 7** (tests de arquitectura, salud y seguridad).
+
+## Tests
+
+```powershell
+dotnet test
+```
+
+| Grupo | Qué comprueba |
+|---|---|
+| `FEP.Application.Tests/Arquitectura` | Contracts no depende de nadie; Application solo de Contracts y nunca de SQL, Dapper, ASP.NET ni capas superiores |
+| `FEP.Api.Tests/Arquitectura` | Todo controlador hereda de una superficie, su ruta empieza por el prefijo correcto y un controlador público no usa prefijos reservados |
+| `FEP.Api.Tests/Seguridad` | Sin sesión, lo público responde y `/me`, gestión, integradores y Legacy responden **401** |
+| `FEP.Api.Tests/Infraestructura` | Salud (`live` 200, `ready` 503 sin BD), errores en ProblemDetails y reloj de Madrid (invierno, verano y cambio de día) |
+
+`FabricaApi` arranca la API en memoria en el entorno `Testing` (sin user-secrets) y con la cadena de conexión
+forzada a vacía: **los tests nunca pueden tocar una base de datos real**.
 
 ## Superficies
 
