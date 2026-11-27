@@ -48,7 +48,7 @@ jobs:
 
       - name: Guardar resultados de los tests
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: resultados-tests
           path: resultados-tests
