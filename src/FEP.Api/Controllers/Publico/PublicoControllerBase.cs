@@ -16,7 +16,6 @@ namespace FEP.Api.Controllers.Publico;
 /// </remarks>
 [ApiController]
 [AllowAnonymous]
-[Produces("application/json")]
 [OutputCache(PolicyName = PoliticasCache.Publico)]
 [ResponseCache(Duration = PoliticasCache.SegundosPublico, Location = ResponseCacheLocation.Any)]
 public abstract class PublicoControllerBase : ControllerBase;

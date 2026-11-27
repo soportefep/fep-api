@@ -1,3 +1,4 @@
+using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
 namespace FEP.Api.Infraestructura.Documentacion;
@@ -23,9 +24,34 @@ internal static class DocumentacionExtensions
                 "integradores (/api/partners/v1) y webhooks (/api/v1/webhooks). " +
                 "Los errores siguen ProblemDetails (RFC 9457) con una extensión `code` estable.";
             return Task.CompletedTask;
+        })
+        // Los textos que vienen de los comentarios del código llevan el salto de línea del sistema (\r\n en Windows,
+        // \n en Linux). Se normalizan a \n para que el contrato salga idéntico en cualquier equipo y en la CI.
+        .AddOperationTransformer((operacion, _, _) =>
+        {
+            operacion.Summary = Lf(operacion.Summary);
+            operacion.Description = Lf(operacion.Description);
+            foreach (var parametro in operacion.Parameters?.OfType<OpenApiParameter>() ?? [])
+            {
+                parametro.Description = Lf(parametro.Description);
+            }
+
+            foreach (var respuesta in operacion.Responses?.Values.OfType<OpenApiResponse>() ?? [])
+            {
+                respuesta.Description = Lf(respuesta.Description);
+            }
+
+            return Task.CompletedTask;
+        })
+        .AddSchemaTransformer((esquema, _, _) =>
+        {
+            esquema.Description = Lf(esquema.Description);
+            return Task.CompletedTask;
         }));
         return services;
     }
+
+    private static string? Lf(string? texto) => texto?.Replace("\r\n", "\n", StringComparison.Ordinal);
 
     public static WebApplication MapFepDocumentacion(this WebApplication app)
     {

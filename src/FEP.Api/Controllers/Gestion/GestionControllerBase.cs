@@ -11,6 +11,5 @@ namespace FEP.Api.Controllers.Gestion;
 /// </summary>
 [ApiController]
 [Authorize(Policy = Politicas.Gestion)]
-[Produces("application/json")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public abstract class GestionControllerBase : ControllerBase;

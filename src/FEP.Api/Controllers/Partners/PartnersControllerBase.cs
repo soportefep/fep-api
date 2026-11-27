@@ -11,6 +11,5 @@ namespace FEP.Api.Controllers.Partners;
 /// </summary>
 [ApiController]
 [Authorize(Policy = Politicas.Partner)]
-[Produces("application/json")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public abstract class PartnersControllerBase : ControllerBase;

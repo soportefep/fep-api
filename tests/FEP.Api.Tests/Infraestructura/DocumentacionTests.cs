@@ -47,6 +47,18 @@ public sealed class DocumentacionTests(FabricaApi fabrica) : IClassFixture<Fabri
     }
 
     [Fact]
+    public async Task El_contrato_no_depende_del_sistema_operativo()
+    {
+        // Si un texto llevara \r\n (Windows), el contrato generado en la CI (Linux) no coincidiría con el subido.
+        var cliente = fabrica.Con(("Documentacion:Publicar", "true")).CreateClient();
+
+        var documento = await cliente.GetStringAsync(OpenApi);
+
+        Assert.DoesNotContain("\\r\\n", documento, StringComparison.Ordinal);
+        Assert.DoesNotContain("\r", documento, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task El_resto_de_respuestas_mantienen_la_CSP_estricta()
     {
         var respuesta = await fabrica.CreateClient().GetAsync(new Uri("/health/live", UriKind.Relative));

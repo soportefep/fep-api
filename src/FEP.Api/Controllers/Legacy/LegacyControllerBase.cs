@@ -16,6 +16,5 @@ namespace FEP.Api.Controllers.Legacy;
 /// </remarks>
 [ApiController]
 [Authorize(Policy = Politicas.Legacy)]
-[Produces("application/json")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public abstract class LegacyControllerBase : ControllerBase;
