@@ -26,4 +26,11 @@ API única de la Federación Española de Pádel (FEP) para la **web**, la **app
 | D · Identidad y zona privada | 15 FEP.Identity · 16 `/me` de lectura · 17 Inscripciones y pagos |
 | E · Resto | 18 Gestión por módulos · 19 Integradores y fachada Legacy · 20 Cierre de la API antigua |
 
-Estado: **paso 2** (repositorio).
+Estado: **paso 3** (reglas de compilación).
+
+## Reglas de compilación
+
+- `Directory.Build.props`: se aplica a todos los proyectos. .NET 10, tipos que admiten null explícitos, **advertencias
+  como errores**, analizadores de código, estilo de `.editorconfig` comprobado al compilar y **auditoría de paquetes
+  vulnerables**.
+- `Directory.Packages.props`: versiones de NuGet centralizadas. Los `.csproj` declaran el paquete sin versión.
