@@ -1,0 +1,55 @@
+# Integración continua: en cada push y en cada pull request se restaura, se compila (las advertencias son errores,
+# también los paquetes con vulnerabilidades) y se ejecutan todos los tests. Si algo falla, el PR lo muestra en rojo.
+name: CI
+
+on:
+  push:
+    branches: [main, angela-v]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Solo lectura del código: el workflow no puede modificar el repositorio.
+permissions:
+  contents: read
+
+# Si llega un push nuevo a la misma rama, se cancela la ejecución anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compilar-y-probar:
+    name: Compilar y probar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET (versión de global.json)
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restaurar paquetes
+        run: dotnet restore FEP.Api.sln
+
+      - name: Compilar
+        run: dotnet build FEP.Api.sln --no-restore -c Release
+
+      - name: Ejecutar tests
+        run: dotnet test FEP.Api.sln --no-build -c Release --logger "trx;LogFilePrefix=resultados" --results-directory resultados-tests
+
+      - name: Guardar resultados de los tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-tests
+          path: resultados-tests
+          retention-days: 14

@@ -26,7 +26,15 @@ API única de la Federación Española de Pádel (FEP) para la **web**, la **app
 | D · Identidad y zona privada | 15 FEP.Identity · 16 `/me` de lectura · 17 Inscripciones y pagos |
 | E · Resto | 18 Gestión por módulos · 19 Integradores y fachada Legacy · 20 Cierre de la API antigua |
 
-Estado: **paso 7** (tests de arquitectura, salud y seguridad).
+Estado: **paso 8** (integración continua). **Bloque A terminado.**
+
+## Integración continua
+
+- `.github/workflows/ci.yml`: en cada push a `main` o `angela-v` y en cada PR a `main`, GitHub Actions restaura,
+  compila (advertencias y paquetes vulnerables = error) y ejecuta todos los tests. Guarda los resultados 14 días.
+- `.github/dependabot.yml`: cada lunes propone PRs a `angela-v` con versiones nuevas de los paquetes NuGet y de
+  las acciones de GitHub.
+- Flujo de trabajo: se trabaja en `angela-v` y se fusiona en `main` mediante PR, con la CI en verde.
 
 ## Tests
 
