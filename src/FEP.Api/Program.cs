@@ -1,4 +1,5 @@
 using FEP.Api.Infraestructura.Salud;
+using FEP.Api.Seguridad;
 using FEP.Application;
 using FEP.Infrastructure;
 
@@ -15,6 +16,7 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddFepApplication();
 builder.Services.AddFepInfrastructure(builder.Configuration);
+builder.Services.AddFepSeguridad();
 builder.Services.AddFepSalud();
 
 var app = builder.Build();
@@ -36,6 +38,7 @@ else
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

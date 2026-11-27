@@ -26,7 +26,24 @@ API única de la Federación Española de Pádel (FEP) para la **web**, la **app
 | D · Identidad y zona privada | 15 FEP.Identity · 16 `/me` de lectura · 17 Inscripciones y pagos |
 | E · Resto | 18 Gestión por módulos · 19 Integradores y fachada Legacy · 20 Cierre de la API antigua |
 
-Estado: **paso 5** (esqueleto de la API).
+Estado: **paso 6** (superficies y seguridad base).
+
+## Superficies
+
+Cada controlador hereda de la base de su superficie, que fija la autorización, y compone su ruta con `RutasApi`.
+
+| Carpeta (`src/FEP.Api/Controllers`) | Prefijo | Quién | Autorización |
+|---|---|---|---|
+| `Publico/` | `/api/v1` | Web y app sin sesión | Anónima |
+| `Me/` | `/api/v1/me` | Jugador, técnico, árbitro o club | `usuario-fep`; la persona sale del token |
+| `Gestion/` | `/api/v1/gestion` | Personal FEP y federaciones | `gestion` (2FA) + permiso de cada acción |
+| `Partners/` | `/api/partners/v1` | Integradores | `partner` (client credentials + federación) |
+| `Webhooks/` | `/api/v1/webhooks` | Redsys y otros terceros | Verificación propia (firma) |
+| `Legacy/` | `/API/Produccion` | Integradores antiguos (temporal) | `legacy` (Org_id/Secret_Key) |
+
+Seguridad en `src/FEP.Api/Seguridad`: roles (`jugador`, `tecnico`, `arbitro`, `club`, `federacion-autonomica`,
+`personal-fep`, `admin-fep`), 17 permisos de gestión, políticas y el usuario actual centrado en la persona. Hasta
+que exista FEP.Identity, un esquema provisional hace que todo lo protegido responda **401**.
 
 ## Ejecutar la API
 
