@@ -22,7 +22,7 @@
     <!-- Genera docs/api/openapi.json al compilar (el contrato que compara la CI). -->
     <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.15" />
     <!-- Documentación navegable de la API (/docs). -->
-    <PackageVersion Include="Scalar.AspNetCore" Version="3.2.1" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.3.0" />
     <!--
       Las librerías de la plataforma (Microsoft.Extensions.*, Microsoft.AspNetCore.*) van SIEMPRE con la versión mayor de
       .NET que usa el proyecto (10). Un test lo comprueba y Dependabot no propone saltos de versión mayor de ellas.
