@@ -44,6 +44,9 @@ public static class DependencyInjection
         services.AddScoped<ICompeticionRepository, CompeticionRepository>();
         services.AddScoped<ICuadrosJugadorRepository, CuadrosJugadorRepository>();
         services.AddScoped<IDatosTorneoRepository, DatosTorneoRepository>();
+        services.AddScoped<IInscritosRepository, InscritosRepository>();
+        services.AddScoped<ICuadrosRepository, CuadrosRepository>();
+        services.AddScoped<IPartidosJugadorRepository, PartidosJugadorRepository>();
 
         return services;
     }

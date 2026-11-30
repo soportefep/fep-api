@@ -47,3 +47,11 @@ TorneosFinalizadosJugador?licjugador=100000&limit=10&page=1
 Cat_Visibles?id=1000
 CampeonatosJugador?licjugador=100000
 Datos_Torneo?IdTorneo=1000
+Inscritos?id=1000&Categoria=ABSOLUTO&Genero=M
+Listado_Insc?id=1000
+Listado_Eliminados?idtorneo=1000
+Coach_Autorizados?idtorneo=1000
+Cuadro?id=1000&Nivel=1&Genero=M&Categoria=ABSOLUTO&Fase=FINAL
+Cuadro?id=1000&Nivel=1&Genero=M&Categoria=ABSOLUTO&Fase=CONSOLA
+Enfrentamientos?id=1000&Nivel=1&Genero=M&Categoria=ABSOLUTO&Fase=FINAL
+ProximosPartidos?licjugador=100000
