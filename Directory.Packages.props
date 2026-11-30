@@ -17,7 +17,7 @@
     <!-- Acceso a datos: SQL explícito y siempre parametrizado. -->
     <PackageVersion Include="Dapper" Version="2.1.100" />
     <!-- Saneado del HTML que escribe la FEP desde la gestión (lista blanca), antes de publicarlo en la API. -->
-    <PackageVersion Include="Anthropic" Version="13.9.0" />
+    <PackageVersion Include="Anthropic" Version="13.14.0" />
     <PackageVersion Include="HtmlSanitizer" Version="11.0.74" />
     <!-- 6.1.8 o superior: la 6.1.1 arrastra System.Security.Cryptography.Pkcs 9.0.4, con vulnerabilidades conocidas. -->
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
