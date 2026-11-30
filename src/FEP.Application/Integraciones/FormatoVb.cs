@@ -25,6 +25,9 @@ public static class FormatoVb
     /// <summary><c>FormatDateTime(fecha, 2)</c>: solo la fecha corta. <c>NULL</c> → «».</summary>
     public static string FechaCorta(DateTime? valor) => valor?.ToString("dd/MM/yyyy", Es) ?? string.Empty;
 
+    /// <summary><c>FormatDateTime(f, 2) &amp; " " &amp; FormatDateTime(f, 4)</c>: fecha corta y hora corta (<c>HH:mm</c>). <c>NULL</c> → «».</summary>
+    public static string FechaHoraCorta(DateTime? valor) => valor?.ToString("dd/MM/yyyy HH:mm", Es) ?? string.Empty;
+
     /// <summary><c>CStr(número)</c>: sin separador de miles y con coma decimal. <c>NULL</c> → «».</summary>
     public static string Numero(decimal? valor) =>
         valor is { } v ? v.ToString("0.############", Es) : string.Empty;

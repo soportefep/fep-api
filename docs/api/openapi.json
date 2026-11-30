@@ -645,6 +645,127 @@
         }
       }
     },
+    "/api/v1/competicion/torneos": {
+      "get": {
+        "tags": [
+          "Torneos"
+        ],
+        "summary": "Torneos visibles de una federación y una temporada (paginado), el de inscripción más lejana primero.",
+        "parameters": [
+          {
+            "name": "federacion",
+            "in": "query",
+            "description": "Federación organizadora (0 = FEP, 1–22 autonómicas).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "temporada",
+            "in": "query",
+            "description": "Año de la temporada.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "modalidad",
+            "in": "query",
+            "description": "Modalidad exacta (sin distinguir mayúsculas).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "description": "Tipo de torneo exacto (PAREJAS, EQUIPOS…).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "liga",
+            "in": "query",
+            "description": "Solo ligas por equipos (si no, se excluyen).",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Página (desde 1).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "description": "Torneos por página (1–100).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfTorneoResumenDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfTorneoResumenDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfTorneoResumenDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clubes": {
       "get": {
         "tags": [
@@ -1255,6 +1376,238 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DatosClubLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Calendario": {
+      "get": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Calendario de una federación y un año (opcionalmente de una categoría).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Calendario de una federación y un año (opcionalmente de una categoría).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Listado_Torneos": {
+      "get": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Torneos visibles de una federación (por defecto, la de las credenciales) y una temporada.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoTorneosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoTorneosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoTorneosLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Torneos visibles de una federación (por defecto, la de las credenciales) y una temporada.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoTorneosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoTorneosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoTorneosLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Categorias_Torneo": {
+      "get": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Categorías de un torneo en las que encajan por año de nacimiento una o dos licencias.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriasTorneoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriasTorneoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriasTorneoLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Categorías de un torneo en las que encajan por año de nacimiento una o dos licencias.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriasTorneoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriasTorneoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriasTorneoLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/TorneosFinalizadosJugador": {
+      "get": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Torneos de parejas terminados de la federación del jugador y de la FEP, paginados (no filtra por jugador).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TorneosFinalizadosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TorneosFinalizadosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TorneosFinalizadosLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Torneos de parejas terminados de la federación del jugador y de la FEP, paginados (no filtra por jugador).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TorneosFinalizadosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TorneosFinalizadosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TorneosFinalizadosLegacy"
                 }
               }
             }
@@ -1979,6 +2332,25 @@
   },
   "components": {
     "schemas": {
+      "CalendarioLegacy": {
+        "required": [
+          "resultado",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PruebaCalendarioLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Calendario`."
+      },
       "CategoriaRankingLegacy": {
         "required": [
           "NumRanking",
@@ -2035,6 +2407,41 @@
           }
         },
         "description": "`/API/Produccion/CategoriasRanking`."
+      },
+      "CategoriasTorneoLegacy": {
+        "required": [
+          "resultado",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoriaTorneoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Categorias_Torneo`."
+      },
+      "CategoriaTorneoLegacy": {
+        "required": [
+          "categoria",
+          "Descripcion"
+        ],
+        "type": "object",
+        "properties": {
+          "categoria": {
+            "type": "string"
+          },
+          "Descripcion": {
+            "type": "string"
+          }
+        },
+        "description": "Categoría en `Categorias_Torneo`."
       },
       "ClubCercanoDto": {
         "required": [
@@ -2844,6 +3251,25 @@
         },
         "description": "Tipo de pista y número de pistas de ese tipo."
       },
+      "ListadoTorneosLegacy": {
+        "required": [
+          "resultado",
+          "Torneos"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Torneos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TorneoListadoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Listado_Torneos` (el 002 significa «sin resultados»)."
+      },
       "LocalidadesLegacy": {
         "required": [
           "result",
@@ -2961,6 +3387,52 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PuestoRankingDto"
+            },
+            "description": "Elementos de la página."
+          }
+        },
+        "description": "Respuesta paginada común a los listados nuevos."
+      },
+      "PaginaDtoOfTorneoResumenDto": {
+        "required": [
+          "total",
+          "pagina",
+          "limite",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número total de elementos que cumplen los filtros.",
+            "format": "int32"
+          },
+          "pagina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Página devuelta (desde 1).",
+            "format": "int32"
+          },
+          "limite": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Elementos por página.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TorneoResumenDto"
             },
             "description": "Elementos de la página."
           }
@@ -3157,6 +3629,34 @@
           }
         },
         "description": "`/API/Produccion/provincias`."
+      },
+      "PruebaCalendarioLegacy": {
+        "required": [
+          "fechaini",
+          "fechafin",
+          "campeonato",
+          "sede",
+          "categoría"
+        ],
+        "type": "object",
+        "properties": {
+          "fechaini": {
+            "type": "string"
+          },
+          "fechafin": {
+            "type": "string"
+          },
+          "campeonato": {
+            "type": "string"
+          },
+          "sede": {
+            "type": "string"
+          },
+          "categoría": {
+            "type": "string"
+          }
+        },
+        "description": "Prueba del calendario (todo texto; la clave `categoría` lleva tilde, como hoy)."
       },
       "PuestoFinalLegacy": {
         "required": [
@@ -3851,6 +4351,199 @@
         },
         "description": "Servicios que ofrece el club."
       },
+      "TorneoFinalizadoLegacy": {
+        "required": [
+          "id",
+          "Nombre",
+          "Club",
+          "FechaIni",
+          "FechaFin"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Nombre": {
+            "type": "string"
+          },
+          "Club": {
+            "type": "string"
+          },
+          "FechaIni": {
+            "type": "string"
+          },
+          "FechaFin": {
+            "type": "string"
+          }
+        },
+        "description": "Torneo en `TorneosFinalizadosJugador`."
+      },
+      "TorneoListadoLegacy": {
+        "required": [
+          "idprueba",
+          "torneo",
+          "fechainicio",
+          "fechafin",
+          "fechainscripcion",
+          "club",
+          "ciudad",
+          "modalidad",
+          "tipotorneo"
+        ],
+        "type": "object",
+        "properties": {
+          "idprueba": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string"
+          },
+          "fechainicio": {
+            "type": "string"
+          },
+          "fechafin": {
+            "type": "string"
+          },
+          "fechainscripcion": {
+            "type": "string"
+          },
+          "club": {
+            "type": "string"
+          },
+          "ciudad": {
+            "type": "string"
+          },
+          "modalidad": {
+            "type": "string"
+          },
+          "tipotorneo": {
+            "type": "string"
+          }
+        },
+        "description": "Torneo en `Listado_Torneos`."
+      },
+      "TorneoResumenDto": {
+        "required": [
+          "id",
+          "federacion",
+          "nombre",
+          "fechaInicio",
+          "fechaFin",
+          "finInscripcion",
+          "club",
+          "ciudad",
+          "modalidad",
+          "tipo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador público del torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "federacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Federación organizadora (0 = FEP).",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "fechaInicio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de inicio.",
+            "format": "date"
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de fin.",
+            "format": "date"
+          },
+          "finInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fin del plazo de inscripción (hora de Madrid).",
+            "format": "date-time"
+          },
+          "club": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Club sede."
+          },
+          "ciudad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Ciudad."
+          },
+          "modalidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Modalidad."
+          },
+          "tipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tipo de torneo (PAREJAS, EQUIPOS…)."
+          }
+        },
+        "description": "Torneo en un listado."
+      },
+      "TorneosFinalizadosLegacy": {
+        "required": [
+          "result",
+          "Torneos"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Torneos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TorneoFinalizadoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/TorneosFinalizadosJugador`."
+      },
       "TorneoUnicoLegacy": {
         "required": [
           "Torneo",
@@ -3944,10 +4637,16 @@
       "name": "Federaciones"
     },
     {
+      "name": "Torneos"
+    },
+    {
       "name": "Clubes"
     },
     {
       "name": "ClubesLegacy"
+    },
+    {
+      "name": "CompeticionLegacy"
     },
     {
       "name": "RankingsLegacy"

@@ -63,4 +63,7 @@ La **web ASP** sigue el mismo modelo con sus páginas (redirecciones 301 a la we
 2. Alojamiento de FEP.Api (IIS u Azure) y `api.padelfederacion.es` / `api-pre` con certificado.
 3. Usuarios de BD con permisos mínimos para FEP.Api.
 4. Copia anonimizada de la BD para preproducción.
-5. Ventana para los arreglos de seguridad urgentes de la API antigua.
+5. Ventana para los arreglos de seguridad urgentes de la API antigua. Además de los ya conocidos (pago sin verificar,
+   cookie de gestión): `Resultados.asp`, `HorariosAct.asp` y `WPT.asp` se pueden llamar directamente aunque no tengan
+   regla y escriben en la BD con inyección SQL (bloquearlos en IIS); `Listado_Insc` publica DNI, teléfono, email y
+   fecha de nacimiento de los inscritos, y `RankingFinal` el DNI de todo el ranking (ver `docs/api-antigua/`).
