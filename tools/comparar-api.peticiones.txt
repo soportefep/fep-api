@@ -34,3 +34,16 @@ RankingHistorial?licjugador=100000&NumRanking=1
 Ranking_FEP?ranking=10000
 FCP_Rnk_FEP?genero=M&cat=ABSOLUTO
 FCP_Rnk_FEP?genero=F&cat=JUNIOR
+
+# Competición: calendario y torneos (sustituye licencias y torneos por unos reales de preproducción)
+Calendario?anyo=2026&Fed=13
+Calendario?anyo=2026&Fed=13&cat=ABSOLUTO
+Listado_Torneos?temporada=2026
+Listado_Torneos?temporada=2026&Fed=0&tipo=PAREJAS
+Listado_Torneos?temporada=2026&tipo=LIGAS
+Categorias_Torneo?id=1000&Jug1_lic=100000
+Categorias_Torneo?id=1000&Jug1_lic=100000&Jug2_lic=100001
+TorneosFinalizadosJugador?licjugador=100000&limit=10&page=1
+Cat_Visibles?id=1000
+CampeonatosJugador?licjugador=100000
+Datos_Torneo?IdTorneo=1000

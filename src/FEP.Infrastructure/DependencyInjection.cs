@@ -1,6 +1,8 @@
 using FEP.Application.Clubes;
 using FEP.Application.Comun;
+using FEP.Application.Competicion;
 using FEP.Infrastructure.Datos.Repositorios.Clubes;
+using FEP.Infrastructure.Datos.Repositorios.Competicion;
 using FEP.Application.Federacion;
 using FEP.Application.Formacion;
 using FEP.Application.Integraciones;
@@ -39,6 +41,9 @@ public static class DependencyInjection
         services.AddScoped<ICredencialesLegacy, CredencialesLegacyRepository>();
         services.AddScoped<IClubesRepository, ClubesRepository>();
         services.AddScoped<IRankingsRepository, RankingsRepository>();
+        services.AddScoped<ICompeticionRepository, CompeticionRepository>();
+        services.AddScoped<ICuadrosJugadorRepository, CuadrosJugadorRepository>();
+        services.AddScoped<IDatosTorneoRepository, DatosTorneoRepository>();
 
         return services;
     }

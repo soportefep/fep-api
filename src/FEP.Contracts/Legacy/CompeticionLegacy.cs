@@ -1,0 +1,186 @@
+using System.Text.Json.Serialization;
+
+namespace FEP.Contracts.Legacy;
+
+// Respuestas de la fachada Legacy de competición: MISMA forma que la API antigua (ver docs/api-antigua/competicion.md).
+
+/// <summary><c>/API/Produccion/Calendario</c>.</summary>
+public sealed record CalendarioLegacy(
+    [property: JsonPropertyName("resultado")] string Resultado,
+    [property: JsonPropertyName("data")] IReadOnlyList<PruebaCalendarioLegacy> Data);
+
+/// <summary>Prueba del calendario (todo texto; la clave <c>categoría</c> lleva tilde, como hoy).</summary>
+public sealed record PruebaCalendarioLegacy(
+    [property: JsonPropertyName("fechaini")] string FechaIni,
+    [property: JsonPropertyName("fechafin")] string FechaFin,
+    [property: JsonPropertyName("campeonato")] string Campeonato,
+    [property: JsonPropertyName("sede")] string Sede,
+    [property: JsonPropertyName("categoría")] string Categoria);
+
+/// <summary><c>/API/Produccion/Listado_Torneos</c> (el 002 significa «sin resultados»).</summary>
+public sealed record ListadoTorneosLegacy(
+    [property: JsonPropertyName("resultado")] string Resultado,
+    [property: JsonPropertyName("Torneos")] IReadOnlyList<TorneoListadoLegacy> Torneos);
+
+/// <summary>Torneo en <c>Listado_Torneos</c>.</summary>
+public sealed record TorneoListadoLegacy(
+    [property: JsonPropertyName("idprueba")] int IdPrueba,
+    [property: JsonPropertyName("torneo")] string Torneo,
+    [property: JsonPropertyName("fechainicio")] string FechaInicio,
+    [property: JsonPropertyName("fechafin")] string FechaFin,
+    [property: JsonPropertyName("fechainscripcion")] string FechaInscripcion,
+    [property: JsonPropertyName("club")] string Club,
+    [property: JsonPropertyName("ciudad")] string Ciudad,
+    [property: JsonPropertyName("modalidad")] string Modalidad,
+    [property: JsonPropertyName("tipotorneo")] string TipoTorneo);
+
+/// <summary><c>/API/Produccion/Categorias_Torneo</c>.</summary>
+public sealed record CategoriasTorneoLegacy(
+    [property: JsonPropertyName("resultado")] string Resultado,
+    [property: JsonPropertyName("data")] IReadOnlyList<CategoriaTorneoLegacy> Data);
+
+/// <summary>Categoría en <c>Categorias_Torneo</c>.</summary>
+public sealed record CategoriaTorneoLegacy(
+    [property: JsonPropertyName("categoria")] string Categoria,
+    [property: JsonPropertyName("Descripcion")] string Descripcion);
+
+/// <summary><c>/API/Produccion/TorneosFinalizadosJugador</c>.</summary>
+public sealed record TorneosFinalizadosLegacy(
+    [property: JsonPropertyName("result")] string Result,
+    [property: JsonPropertyName("Torneos")] IReadOnlyList<TorneoFinalizadoLegacy> Torneos);
+
+/// <summary>Torneo en <c>TorneosFinalizadosJugador</c>.</summary>
+public sealed record TorneoFinalizadoLegacy(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("Nombre")] string Nombre,
+    [property: JsonPropertyName("Club")] string Club,
+    [property: JsonPropertyName("FechaIni")] string FechaIni,
+    [property: JsonPropertyName("FechaFin")] string FechaFin);
+
+/// <summary><c>/API/Produccion/Cat_Visibles</c> con el estado 100 (sin <c>data</c>: un array por género).</summary>
+public sealed record CatVisiblesLegacy(
+    [property: JsonPropertyName("resultado")] string Resultado,
+    [property: JsonPropertyName("Cuadros_Masculinos")] IReadOnlyList<CuadroVisibleLegacy> Masculinos,
+    [property: JsonPropertyName("Cuadros_Femeninos")] IReadOnlyList<CuadroVisibleLegacy> Femeninos,
+    [property: JsonPropertyName("Cuadros_Mixtos")] IReadOnlyList<CuadroVisibleLegacy> Mixtos);
+
+/// <summary><c>/API/Produccion/Cat_Visibles</c> con un error: <c>{"resultado":"…", "data": []}</c>.</summary>
+public sealed record CatVisiblesErrorLegacy(
+    [property: JsonPropertyName("resultado")] string Resultado,
+    [property: JsonPropertyName("data")] IReadOnlyList<object> Data);
+
+/// <summary>Cuadro visible en <c>Cat_Visibles</c>.</summary>
+public sealed record CuadroVisibleLegacy(
+    [property: JsonPropertyName("Nivel")] int? Nivel,
+    [property: JsonPropertyName("Genero")] string Genero,
+    [property: JsonPropertyName("Categoria")] string Categoria,
+    [property: JsonPropertyName("Fase")] string Fase,
+    [property: JsonPropertyName("Descripcion")] string Descripcion);
+
+/// <summary><c>/API/Produccion/CampeonatosJugador</c> (TorneosJugador.asp).</summary>
+public sealed record CampeonatosJugadorLegacy(
+    [property: JsonPropertyName("result")] string Result,
+    [property: JsonPropertyName("Torneos")] IReadOnlyList<CampeonatoJugadorLegacy> Torneos);
+
+/// <summary>
+/// Torneo en <c>CampeonatosJugador</c>. <c>codigoInscripcion</c> es texto en «inscrito» y «compitiendo» y <c>null</c> en
+/// «abierto» y «en_juego», como hoy.
+/// </summary>
+public sealed record CampeonatoJugadorLegacy(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("Nombre")] string Nombre,
+    [property: JsonPropertyName("Club")] string Club,
+    [property: JsonPropertyName("FechaIni")] string FechaIni,
+    [property: JsonPropertyName("FechaFin")] string FechaFin,
+    [property: JsonPropertyName("FechaFinInscripcion")] string FechaFinInscripcion,
+    [property: JsonPropertyName("codigoInscripcion")] string? CodigoInscripcion,
+    [property: JsonPropertyName("Estado")] string Estado);
+
+/// <summary><c>/API/Produccion/Datos_Torneo</c>: <c>Torneo</c> es un array con la ficha (estado 100) o vacío (error).</summary>
+public sealed record RespuestaDatosTorneoLegacy(
+    [property: JsonPropertyName("result")] string Result,
+    [property: JsonPropertyName("Torneo")] IReadOnlyList<FichaTorneoLegacy> Torneo);
+
+/// <summary>
+/// Ficha de un torneo en <c>Datos_Torneo</c>, con los campos en el MISMO orden que la API antigua. <c>FechaFinJugadores</c>
+/// solo sale en torneos por equipos e <c>InfoAdicional</c> solo si hay texto y las credenciales no son de la federación 14.
+/// <c>CategoriasCuadro</c> es <c>null</c> si el torneo no tiene cuadros.
+/// </summary>
+public sealed record FichaTorneoLegacy(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("federacion")] int Federacion,
+    [property: JsonPropertyName("Nombre")] string Nombre,
+    [property: JsonPropertyName("Club")] string Club,
+    [property: JsonPropertyName("IdClub")] string IdClub,
+    [property: JsonPropertyName("direccionClub")] string DireccionClub,
+    [property: JsonPropertyName("Provincia")] string Provincia,
+    [property: JsonPropertyName("webClub")] string WebClub,
+    [property: JsonPropertyName("FechaIni")] string FechaIni,
+    [property: JsonPropertyName("FechaFin")] string FechaFin,
+    [property: JsonPropertyName("FechaFinInscripcion")] string FechaFinInscripcion,
+    [property: JsonPropertyName("FechaFinJugadores"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FechaFinJugadores,
+    [property: JsonPropertyName("Lugar")] string Lugar,
+    [property: JsonPropertyName("Latitud")] string Latitud,
+    [property: JsonPropertyName("Longitud")] string Longitud,
+    [property: JsonPropertyName("TipoTorneo")] string TipoTorneo,
+    [property: JsonPropertyName("Modalidad")] string Modalidad,
+    [property: JsonPropertyName("Cartel")] string Cartel,
+    [property: JsonPropertyName("PagoTPV")] string PagoTpv,
+    [property: JsonPropertyName("SolicitaWC")] string SolicitaWc,
+    [property: JsonPropertyName("SolicitaCoach")] int SolicitaCoach,
+    [property: JsonPropertyName("InfoAdicional"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? InfoAdicional,
+    [property: JsonPropertyName("TextoInfoFormulario")] string TextoInfoFormulario,
+    [property: JsonPropertyName("TextoInfoObservaciones")] string TextoInfoObservaciones,
+    [property: JsonPropertyName("TextoInfoImagen")] string TextoInfoImagen,
+    [property: JsonPropertyName("TextoInfoSeguridad")] string TextoInfoSeguridad,
+    [property: JsonPropertyName("CategoriasCuadro")] IReadOnlyList<CuadroDatosTorneoLegacy>? CategoriasCuadro,
+    [property: JsonPropertyName("CategoriasInscripcion")] IReadOnlyList<CategoriaInscripcionLegacy> CategoriasInscripcion,
+    [property: JsonPropertyName("Juez")] IReadOnlyList<JuezLegacy> Juez,
+    [property: JsonPropertyName("DocumentosInteres")] IReadOnlyList<DocumentoLegacy> DocumentosInteres);
+
+/// <summary>Cuadro visible en <c>Datos_Torneo</c>.</summary>
+public sealed record CuadroDatosTorneoLegacy(
+    [property: JsonPropertyName("catinscripcion")] string CatInscripcion,
+    [property: JsonPropertyName("genero")] string Genero,
+    [property: JsonPropertyName("cat")] string Cat,
+    [property: JsonPropertyName("nivel")] int? Nivel,
+    [property: JsonPropertyName("cuadro")] string Cuadro,
+    [property: JsonPropertyName("descripcioncuadro")] string DescripcionCuadro,
+    [property: JsonPropertyName("numparejas")] int NumParejas,
+    [property: JsonPropertyName("tamano_cuadro")] int? TamanoCuadro);
+
+/// <summary>
+/// Categoría de inscripción en <c>Datos_Torneo</c>. <c>EdadMaxima</c>/<c>EdadMinima</c> son los años de nacimiento
+/// mínimo y máximo (nombres cruzados, como hoy); <c>SinLicencia</c> es lo contrario de <c>Renovado</c>.
+/// </summary>
+public sealed record CategoriaInscripcionLegacy(
+    [property: JsonPropertyName("idcategoria")] string IdCategoria,
+    [property: JsonPropertyName("genero")] string Genero,
+    [property: JsonPropertyName("descripcioninscripcion")] string DescripcionInscripcion,
+    [property: JsonPropertyName("cuota")] double? Cuota,
+    [property: JsonPropertyName("SinLicencia")] bool SinLicencia,
+    [property: JsonPropertyName("EdadMaxima")] int? EdadMaxima,
+    [property: JsonPropertyName("EdadMinima")] int? EdadMinima,
+    [property: JsonPropertyName("RankingMinimo")] int? RankingMinimo,
+    [property: JsonPropertyName("RankingMaximo")] int? RankingMaximo,
+    [property: JsonPropertyName("SunpadMinimo")] decimal? SunpadMinimo,
+    [property: JsonPropertyName("SunpadMaximo")] decimal? SunpadMaximo,
+    [property: JsonPropertyName("ResidenciaAutonomia")] string ResidenciaAutonomia,
+    [property: JsonPropertyName("ClubAutonomia")] string ClubAutonomia,
+    [property: JsonPropertyName("ResidenciaProvincia")] string ResidenciaProvincia,
+    [property: JsonPropertyName("ClubProvincia")] string ClubProvincia,
+    [property: JsonPropertyName("Comunitarios")] bool Comunitarios,
+    [property: JsonPropertyName("Extranjeros")] bool Extranjeros,
+    [property: JsonPropertyName("Residentes")] bool Residentes,
+    [property: JsonPropertyName("puedeInscribirse")] bool PuedeInscribirse);
+
+/// <summary>Juez en <c>Datos_Torneo</c> (incluye el móvil, como hoy: decisión pendiente).</summary>
+public sealed record JuezLegacy(
+    [property: JsonPropertyName("nombre")] string Nombre,
+    [property: JsonPropertyName("telefono")] string Telefono,
+    [property: JsonPropertyName("tipo")] string Tipo);
+
+/// <summary>Documento en <c>Datos_Torneo</c>.</summary>
+public sealed record DocumentoLegacy(
+    [property: JsonPropertyName("nombre")] string Nombre,
+    [property: JsonPropertyName("enlace")] string Enlace);

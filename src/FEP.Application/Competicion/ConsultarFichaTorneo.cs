@@ -1,0 +1,63 @@
+using System.Globalization;
+using FEP.Contracts.Competicion;
+
+namespace FEP.Application.Competicion;
+
+/// <summary>
+/// Ficha de un torneo para la cara nueva. Origen: Datos_Torneo de la API antigua, pero solo de torneos visibles, con los
+/// textos sin alterar, coordenadas y cuotas numéricas, fechas ISO y los jueces SIN datos de contacto.
+/// </summary>
+public sealed class ConsultarFichaTorneo(IDatosTorneoRepository repositorio)
+{
+    private const string UrlArchivos = "https://www.padelfederacion.es/Paginas/Torneos/";
+
+    private static string? TextoONulo(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
+
+    private static DateOnly? Dia(DateTime? fecha) => fecha is { } f ? DateOnly.FromDateTime(f) : null;
+
+    private static decimal? Coordenada(string? texto) =>
+        decimal.TryParse(TextoONulo(texto), NumberStyles.Float, CultureInfo.InvariantCulture, out var valor) && valor != 0 ? valor : null;
+
+    /// <summary>La ficha, o <c>null</c> si el torneo no existe, está borrado o no es visible.</summary>
+    public async Task<TorneoDetalleDto?> FichaAsync(int idTorneo, CancellationToken ct)
+    {
+        if (idTorneo < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { Visible: "S" } t)
+        {
+            return null;
+        }
+
+        // Misma fuente de categorías que el ASP (desglose, categorías de liga con inscripciones o categorías de liga).
+        var liga = t.Liga != "N" || await repositorio.HayInscripcionesDeLigaAsync(idTorneo, ct).ConfigureAwait(false);
+        var categorias = t.Liga != "N" ? await repositorio.CategoriasLigaAsync(idTorneo, ct).ConfigureAwait(false)
+            : liga ? await repositorio.CategoriasLigaInscritasAsync(idTorneo, ct).ConfigureAwait(false)
+            : await repositorio.CategoriasDesgloseAsync(idTorneo, ct).ConfigureAwait(false);
+        var jueces = await repositorio.JuecesAsync(idTorneo, ct).ConfigureAwait(false);
+        var documentos = await repositorio.DocumentosAsync(idTorneo, ct).ConfigureAwait(false);
+
+        var equipos = t.TipoTorneo?.Trim() == "EQUIPOS";
+        var anio = t.Anio?.ToString(CultureInfo.InvariantCulture);
+        return new TorneoDetalleDto(
+            t.IdPrueba, t.IdFederacion, t.Torneo?.Trim() ?? string.Empty, Dia(t.FechaInicio), Dia(t.FechaFin),
+            equipos ? t.FechaPreInscripcion : t.FechaInscripcion, equipos ? t.FechaInscripcion : null,
+            TextoONulo(t.TipoTorneo), TextoONulo(t.ModalidadTorneo), TextoONulo(t.Ciudad),
+            int.TryParse(t.Provincia, NumberStyles.Integer, CultureInfo.InvariantCulture, out var provincia) ? provincia : null,
+            string.IsNullOrWhiteSpace(t.Club) ? null : new ClubTorneoDto(
+                t.IdClub?.Trim() ?? string.Empty, t.Club.Trim(), TextoONulo(t.Direccion), TextoONulo(t.Web), Coordenada(t.Latitud), Coordenada(t.Longitud)),
+            anio is null || string.IsNullOrWhiteSpace(t.FotoCartel) ? null : UrlArchivos + anio + "/" + Uri.EscapeDataString(t.FotoCartel.Trim()),
+            t.PagoTpv == "S", t.Wildcard == "S", t.NumCoach ?? 0,
+            TextoONulo(t.InfoAdicional), TextoONulo(t.InfoInscripcion), TextoONulo(t.TextoInfoObservaciones),
+            TextoONulo(t.TextoInfoImagen), TextoONulo(t.TextoInfoSeguridad),
+            [.. categorias.Select(c => new CategoriaInscripcionDto(
+                liga ? c.IdCat?.ToString(CultureInfo.InvariantCulture) ?? string.Empty : c.Categoria?.Trim() ?? string.Empty,
+                c.Categoria?.Trim() ?? string.Empty, TextoONulo(c.Genero), c.Cuota, c.AnoMin, c.AnoMax, c.RankingIni, c.RankingFin,
+                c.SunpadMin, c.SunpadMax,
+                c.ResidenciaAutonomia is 0 ? null : TextoONulo(c.ResidenciaAutonomiaNombre),
+                c.ClubAutonomia is 0 ? null : TextoONulo(c.ClubAutonomiaNombre),
+                c.ResidenciaProvincia is 0 ? null : TextoONulo(c.ResidenciaProvinciaNombre),
+                c.ClubProvincia is 0 ? null : TextoONulo(c.ClubProvinciaNombre),
+                c.Comunitarios != "N", c.Extranjeros != "N", c.Residentes != "N", c.Renovado == "S"))],
+            [.. jueces.Select(j => new JuezTorneoDto(j.NombreCompleto?.Trim() ?? string.Empty, TextoONulo(j.Tipo)))],
+            [.. documentos.Where(d => !string.IsNullOrWhiteSpace(d.Archivo) && anio is not null).Select(d => new DocumentoTorneoDto(
+                TextoONulo(d.Link) ?? d.Archivo!.Trim(), UrlArchivos + anio + "/" + Uri.EscapeDataString(d.Archivo!.Trim())))]);
+    }
+}

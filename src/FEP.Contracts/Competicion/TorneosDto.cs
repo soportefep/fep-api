@@ -1,0 +1,92 @@
+namespace FEP.Contracts.Competicion;
+
+/// <summary>Torneo en un listado.</summary>
+/// <param name="Id">Identificador público del torneo (<c>IdPrueba</c>).</param>
+/// <param name="Federacion">Federación organizadora (0 = FEP).</param>
+/// <param name="Nombre">Nombre del torneo.</param>
+/// <param name="FechaInicio">Fecha de inicio.</param>
+/// <param name="FechaFin">Fecha de fin.</param>
+/// <param name="FinInscripcion">Fin del plazo de inscripción (hora de Madrid).</param>
+/// <param name="Club">Club sede.</param>
+/// <param name="Ciudad">Ciudad.</param>
+/// <param name="Modalidad">Modalidad.</param>
+/// <param name="Tipo">Tipo de torneo (PAREJAS, EQUIPOS…).</param>
+public sealed record TorneoResumenDto(
+    int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
+    string? Club, string? Ciudad, string? Modalidad, string? Tipo);
+
+/// <summary>Ficha de un torneo (sin cuadros: están en los endpoints de cuadros).</summary>
+/// <param name="Id">Identificador público del torneo (<c>IdPrueba</c>).</param>
+/// <param name="Federacion">Federación organizadora (0 = FEP).</param>
+/// <param name="Nombre">Nombre del torneo.</param>
+/// <param name="FechaInicio">Fecha de inicio.</param>
+/// <param name="FechaFin">Fecha de fin.</param>
+/// <param name="FinInscripcion">Fin del plazo de inscripción (en torneos por equipos, el de la preinscripción de equipos).</param>
+/// <param name="FinInscripcionJugadores">Solo torneos por equipos: fin del plazo para inscribir jugadores.</param>
+/// <param name="Tipo">Tipo de torneo (PAREJAS, EQUIPOS…).</param>
+/// <param name="Modalidad">Modalidad.</param>
+/// <param name="Ciudad">Ciudad.</param>
+/// <param name="Provincia">Provincia (código).</param>
+/// <param name="Club">Club sede, si lo hay.</param>
+/// <param name="CartelUrl">Cartel del torneo.</param>
+/// <param name="PagoTpv">Se paga la inscripción con tarjeta.</param>
+/// <param name="Wildcard">Se pueden solicitar invitaciones (wildcard).</param>
+/// <param name="Entrenadores">Número de entrenadores que se pueden acreditar.</param>
+/// <param name="InfoAdicional">Información adicional (texto tal cual).</param>
+/// <param name="InfoInscripcion">Información del formulario de inscripción.</param>
+/// <param name="Observaciones">Observaciones.</param>
+/// <param name="InfoImagen">Información sobre derechos de imagen.</param>
+/// <param name="InfoSeguridad">Información de seguridad.</param>
+/// <param name="Categorias">Categorías en las que se puede inscribir.</param>
+/// <param name="Jueces">Jueces del torneo (sin datos de contacto).</param>
+/// <param name="Documentos">Documentos de interés.</param>
+public sealed record TorneoDetalleDto(
+    int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
+    DateTime? FinInscripcionJugadores, string? Tipo, string? Modalidad, string? Ciudad, int? Provincia, ClubTorneoDto? Club,
+    string? CartelUrl, bool PagoTpv, bool Wildcard, int Entrenadores, string? InfoAdicional, string? InfoInscripcion,
+    string? Observaciones, string? InfoImagen, string? InfoSeguridad, IReadOnlyList<CategoriaInscripcionDto> Categorias,
+    IReadOnlyList<JuezTorneoDto> Jueces, IReadOnlyList<DocumentoTorneoDto> Documentos);
+
+/// <summary>Club sede de un torneo.</summary>
+/// <param name="Id">Código del club.</param>
+/// <param name="Nombre">Nombre.</param>
+/// <param name="Direccion">Dirección.</param>
+/// <param name="Web">Web.</param>
+/// <param name="Latitud">Latitud (grados decimales).</param>
+/// <param name="Longitud">Longitud (grados decimales).</param>
+public sealed record ClubTorneoDto(string Id, string Nombre, string? Direccion, string? Web, decimal? Latitud, decimal? Longitud);
+
+/// <summary>Categoría de inscripción de un torneo con sus requisitos.</summary>
+/// <param name="Id">Identificador (el tipo de categoría, o el id de la categoría de liga).</param>
+/// <param name="Nombre">Nombre.</param>
+/// <param name="Genero">Género (M, F o X).</param>
+/// <param name="Cuota">Cuota de inscripción.</param>
+/// <param name="AnioNacimientoDesde">Año de nacimiento más antiguo admitido.</param>
+/// <param name="AnioNacimientoHasta">Año de nacimiento más reciente admitido.</param>
+/// <param name="RankingDesde">Posición de ranking mínima exigida (0 = sin límite).</param>
+/// <param name="RankingHasta">Posición de ranking máxima exigida (0 = sin límite).</param>
+/// <param name="SunpadDesde">Nivel Sunpad mínimo.</param>
+/// <param name="SunpadHasta">Nivel Sunpad máximo.</param>
+/// <param name="ComunidadResidencia">Comunidad de residencia exigida.</param>
+/// <param name="ComunidadClub">Comunidad del club exigida.</param>
+/// <param name="ProvinciaResidencia">Provincia de residencia exigida.</param>
+/// <param name="ProvinciaClub">Provincia del club exigida.</param>
+/// <param name="Comunitarios">Admite comunitarios.</param>
+/// <param name="Extranjeros">Admite extranjeros.</param>
+/// <param name="Residentes">Admite residentes.</param>
+/// <param name="ExigeLicenciaRenovada">Exige tener la licencia renovada.</param>
+public sealed record CategoriaInscripcionDto(
+    string Id, string Nombre, string? Genero, decimal? Cuota, int? AnioNacimientoDesde, int? AnioNacimientoHasta,
+    int? RankingDesde, int? RankingHasta, decimal? SunpadDesde, decimal? SunpadHasta, string? ComunidadResidencia,
+    string? ComunidadClub, string? ProvinciaResidencia, string? ProvinciaClub, bool Comunitarios, bool Extranjeros,
+    bool Residentes, bool ExigeLicenciaRenovada);
+
+/// <summary>Juez de un torneo.</summary>
+/// <param name="Nombre">Nombre completo.</param>
+/// <param name="Tipo">Función (juez árbitro, adjunto…).</param>
+public sealed record JuezTorneoDto(string Nombre, string? Tipo);
+
+/// <summary>Documento de un torneo.</summary>
+/// <param name="Nombre">Nombre del documento.</param>
+/// <param name="Url">Dirección del fichero.</param>
+public sealed record DocumentoTorneoDto(string Nombre, string Url);
