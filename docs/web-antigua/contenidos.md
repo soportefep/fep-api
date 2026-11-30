@@ -1,6 +1,6 @@
 # Web antigua · Contenidos (noticias, documentos, multimedia, portada, micrositios)
 
-> **Estado (30/11/2026)**: lotes 1, 2 y 3 hechos.
+> **Estado (30/11/2026)**: los 4 lotes hechos.
 >
 > | Pieza | Estado |
 > |---|---|
@@ -8,7 +8,8 @@
 > | Portada y marco común: `portada`, `noticias/destacadas`, `banners`, `avisos`, `patrocinadores`, `multimedia/fotos/ultimas`, `menu`, `redes-sociales` | ✅ `GET /api/v1/contenidos/…` |
 > | Documentos por categoría y circulares: `documentos?categoria=`, `circulares`, `circulares/anios` | ✅ `GET /api/v1/contenidos/…` (lote 2) |
 > | Noticias: `noticias`, `noticias/anios`, `noticias/etiquetas`, `noticias/{id}` | ✅ `GET /api/v1/contenidos/…` (lote 3) |
-> | Multimedia (galerías) y micrositios | Lote 4 |
+> | Multimedia y micrositios: `multimedia/galerias`, `multimedia/galerias/anios`, `multimedia/galerias/{id}`, `micrositios/{id}`, `micrositios/{id}/opciones/{idOpcion}` | ✅ `GET /api/v1/contenidos/…` (lote 4) |
+> | Retransmisiones, mapa web y textos legales (contenido fijo en el HTML) | Se quedan en el front (duda 15) |
 >
 > **Decisiones (30/11/2026)**:
 > - **Rutas**: `/api/v1/contenidos/…`. `web-fep-002`, que hoy llama sin el prefijo (`/api/v1/banners`…), tendrá que cambiar.
@@ -33,6 +34,14 @@
 >   inyección SQL. Detalle: 404 si no existe, está oculta o borrada o es de otra web (hoy, 500, redirección o la noticia de
 >   Canarias/Galicia); cuerpo HTML saneado; `fecha` y aparte `fechaModificacion` (la que enseñaba la web); relacionadas del
 >   mismo hashtag (o del «1»), **máximo 6** (hoy sin límite); no cuenta visitas (la web tampoco).
+> - **Lote 4 (multimedia y micrositios)**, con el criterio de «lo que pinta hoy la web» para las dudas 3, 4, 12 y 14:
+>   fotos en la carpeta del **año del evento** (`refs/Multimedia/<año>/`), como la web; **vídeos** guardados como URL o como
+>   código de YouTube (la gestión pide el código): se devuelven `youtubeId` y la URL para incrustar, y un valor que no es
+>   ni URL http(s) ni código, `null`; **no se suman visitas** (el «previo» escribía en cada consulta, con inyección); solo
+>   galerías de la FEP (`Fed=0`; los años de la web eran de todas). Micrositios: solo visibles y no borrados (hoy no se
+>   filtraban), sin el **25 y el 26** (Asamblea, módulo Federación); opciones que no son `NORMAL` (formularios de
+>   inscripción) sin contenido; la primera publicación visible; archivos filtrados por micrositio y con su URL externa
+>   respetada (hoy se rompía). 404 en vez de 500.
 >
 > ⚠️ **Para sistemas**: la web pública tiene **inyección SQL sin autenticar** en `News.asp` (`tematica` sin limpiar,
 > l. 41/43), `Documentos_Multimedia.asp` (`ano` sin comillas y `modalidad`/`tipo` sin limpiar, l. 11–34) y

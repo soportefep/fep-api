@@ -132,3 +132,61 @@ public sealed record NoticiaDto(
     int Id, string Titulo, string? Resumen, string? CuerpoHtml, DateTime? Fecha, DateTime? FechaModificacion, string? ImagenUrl,
     string? ImagenCuerpoUrl, int Visitas, IReadOnlyList<string> Etiquetas, IReadOnlyList<AdjuntoNoticiaDto> Adjuntos,
     IReadOnlyList<NoticiaResumenDto> Relacionadas);
+
+/// <summary>Galería de fotos o vídeos.</summary>
+/// <param name="Id">Id de la galería.</param>
+/// <param name="Titulo">Evento (texto plano).</param>
+/// <param name="Fecha">Fecha del evento.</param>
+/// <param name="Tipo"><c>fotos</c> o <c>videos</c>.</param>
+/// <param name="Categoria"><c>absoluto</c>, <c>menores</c> o <c>veteranos</c>, si la tiene.</param>
+/// <param name="PortadaUrl">Imagen de portada.</param>
+/// <param name="NumElementos">Número de fotos o vídeos.</param>
+/// <param name="Visitas">Visitas (la API no las cuenta).</param>
+/// <param name="UrlExterna">Si la galería está en otra web, su dirección.</param>
+public sealed record GaleriaDto(
+    int Id, string Titulo, DateTime? Fecha, string Tipo, string? Categoria, string? PortadaUrl, int NumElementos, int Visitas, string? UrlExterna);
+
+/// <summary>Foto o vídeo de una galería.</summary>
+/// <param name="Url">La foto o la dirección del vídeo para incrustar.</param>
+/// <param name="Subtitulo">Pie (texto plano).</param>
+/// <param name="Orden">Orden.</param>
+/// <param name="YoutubeId">Código del vídeo de YouTube, si lo es.</param>
+public sealed record ElementoGaleriaDto(string? Url, string? Subtitulo, int? Orden, string? YoutubeId);
+
+/// <summary>Galería con sus elementos.</summary>
+/// <param name="Galeria">Datos de la galería.</param>
+/// <param name="Elementos">Fotos o vídeos, por orden.</param>
+public sealed record GaleriaDetalleDto(GaleriaDto Galeria, IReadOnlyList<ElementoGaleriaDto> Elementos);
+
+/// <summary>Opción del menú de un micrositio.</summary>
+/// <param name="Id">Id de la opción.</param>
+/// <param name="Titulo">Texto.</param>
+/// <param name="Tipo"><c>normal</c> (publicación), <c>rnk</c> u otro (en la web antigua, un formulario de inscripción).</param>
+/// <param name="Orden">Orden.</param>
+public sealed record OpcionMicrositioDto(int Id, string Titulo, string Tipo, int? Orden);
+
+/// <summary>Micrositio (una mini web dentro de la de la FEP).</summary>
+/// <param name="Id">Id del micrositio.</param>
+/// <param name="Titulo">Título.</param>
+/// <param name="Actualizado">Última actualización.</param>
+/// <param name="OpcionInicial">Opción que se enseña al entrar (la primera).</param>
+/// <param name="Opciones">Menú.</param>
+public sealed record MicrositioDto(int Id, string Titulo, DateTime? Actualizado, int? OpcionInicial, IReadOnlyList<OpcionMicrositioDto> Opciones);
+
+/// <summary>Archivo de una publicación de micrositio.</summary>
+/// <param name="Titulo">Texto del enlace.</param>
+/// <param name="Url">Fichero o web.</param>
+/// <param name="Tipo">Tipo indicado en la gestión, si lo tiene.</param>
+public sealed record ArchivoMicrositioDto(string Titulo, string? Url, string? Tipo);
+
+/// <summary>Contenido de una opción de micrositio.</summary>
+/// <param name="Id">Id de la opción.</param>
+/// <param name="MicrositioId">Id del micrositio.</param>
+/// <param name="Micrositio">Título del micrositio.</param>
+/// <param name="Titulo">Texto de la opción.</param>
+/// <param name="Tipo">Tipo de la opción.</param>
+/// <param name="Subtitulo">Subtítulo de la publicación (texto plano).</param>
+/// <param name="Html">Publicación (HTML saneado); solo en las opciones <c>normal</c>.</param>
+/// <param name="Archivos">Archivos de la publicación; solo en las opciones <c>normal</c>.</param>
+public sealed record OpcionMicrositioDetalleDto(
+    int Id, int MicrositioId, string Micrositio, string Titulo, string Tipo, string? Subtitulo, string? Html, IReadOnlyList<ArchivoMicrositioDto> Archivos);

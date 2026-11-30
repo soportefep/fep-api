@@ -7,13 +7,64 @@ using Microsoft.AspNetCore.Mvc;
 namespace FEP.Api.Controllers.Publico.Contenidos;
 
 /// <summary>
-/// Contenidos de la web (lote 1: portada y marco común). Sustituyen a index.asp y a sus includes (cabecera, barra
-/// lateral y pie). HTML saneado en el servidor; URLs absolutas. Ver docs/web-antigua/contenidos.md.
+/// Contenidos de la web: portada y marco común, documentos y circulares, noticias, galerías multimedia y micrositios.
+/// Sustituyen a index.asp y sus includes, Documentos_*.asp, News.asp, Noticia.asp, Documentos_Multimedia*.asp y
+/// Microsite.asp. HTML saneado en el servidor; URLs absolutas. Ver docs/web-antigua/contenidos.md.
 /// </summary>
 [Route(RutasApi.Publico + "/contenidos")]
-public sealed class ContenidosController(ConsultarContenidos casoDeUso, ConsultarDocumentosWeb documentos, ConsultarNoticias noticias)
+public sealed class ContenidosController(
+    ConsultarContenidos casoDeUso, ConsultarDocumentosWeb documentos, ConsultarNoticias noticias, ConsultarMultimedia multimedia)
     : PublicoControllerBase
 {
+    /// <summary>Galerías de fotos y vídeos de la FEP, de la más reciente a la más antigua.</summary>
+    /// <param name="anio">Año del evento.</param>
+    /// <param name="tipo"><c>fotos</c> o <c>videos</c>.</param>
+    /// <param name="categoria"><c>absoluto</c>, <c>menores</c> o <c>veteranos</c>.</param>
+    /// <param name="pagina">Página (desde 1).</param>
+    /// <param name="limite">Galerías por página (1–100).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("multimedia/galerias")]
+    [ProducesResponseType(typeof(PaginaDto<GaleriaDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<ActionResult<PaginaDto<GaleriaDto>>> Galerias(
+        [FromQuery] int? anio, [FromQuery] string? tipo, [FromQuery] string? categoria, [FromQuery] int pagina = 1, [FromQuery] int limite = 20,
+        CancellationToken ct = default) =>
+        Responder(await multimedia.GaleriasAsync(anio, tipo, categoria, pagina, limite, ct));
+
+    /// <summary>Años con galerías, del más reciente al más antiguo.</summary>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("multimedia/galerias/anios")]
+    [ProducesResponseType(typeof(IReadOnlyList<int>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<int>>> AniosGalerias(CancellationToken ct) => Ok(await multimedia.AniosGaleriasAsync(ct));
+
+    /// <summary>Una galería con sus fotos o vídeos (la API no suma visitas).</summary>
+    /// <param name="id">Id de la galería.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("multimedia/galerias/{id:int}")]
+    [ProducesResponseType(typeof(GaleriaDetalleDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<GaleriaDetalleDto>> Galeria(int id, CancellationToken ct) =>
+        await multimedia.GaleriaAsync(id, ct) is { } galeria ? Ok(galeria) : NotFound();
+
+    /// <summary>Un micrositio publicado y su menú.</summary>
+    /// <param name="id">Id del micrositio.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("micrositios/{id:int}")]
+    [ProducesResponseType(typeof(MicrositioDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<MicrositioDto>> Micrositio(int id, CancellationToken ct) =>
+        await multimedia.MicrositioAsync(id, ct) is { } micrositio ? Ok(micrositio) : NotFound();
+
+    /// <summary>El contenido de una opción de un micrositio (HTML saneado y archivos).</summary>
+    /// <param name="id">Id del micrositio.</param>
+    /// <param name="idOpcion">Id de la opción.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("micrositios/{id:int}/opciones/{idOpcion:int}")]
+    [ProducesResponseType(typeof(OpcionMicrositioDetalleDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<OpcionMicrositioDetalleDto>> OpcionMicrositio(int id, int idOpcion, CancellationToken ct) =>
+        await multimedia.OpcionAsync(id, idOpcion, ct) is { } opcion ? Ok(opcion) : NotFound();
+
     /// <summary>Noticias publicadas de la FEP, de la más reciente a la más antigua.</summary>
     /// <param name="seccion"><c>general</c> (por defecto, sin las de pádel adaptado), <c>adaptado</c> o <c>mujer-y-padel</c>.</param>
     /// <param name="anio">Año de la noticia.</param>

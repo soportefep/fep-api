@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<FEP.Application.Contenidos.ConsultarContenidos>();
         services.AddScoped<FEP.Application.Contenidos.ConsultarDocumentosWeb>();
         services.AddScoped<FEP.Application.Contenidos.ConsultarNoticias>();
+        services.AddScoped<FEP.Application.Contenidos.ConsultarMultimedia>();
         services.AddSingleton<FEP.Application.Licencias.INivelJuego, FEP.Application.Licencias.SinNivelJuego>();
 
         return services;

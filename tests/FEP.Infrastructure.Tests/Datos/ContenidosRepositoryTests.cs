@@ -178,3 +178,58 @@ public sealed class NoticiasRepositoryTests(BaseDatosPruebas bd)
         }
     }
 }
+
+/// <summary>SQL de galerías y micrositios (lote 4) contra el SQL Server temporal (085 y 088).</summary>
+[Collection(ColeccionBaseDatos.Nombre)]
+public sealed class MultimediaRepositoryTests(BaseDatosPruebas bd)
+{
+    private async Task<T> Repo<T>(Func<IMultimediaRepository, Task<T>> accion)
+    {
+        var configuracion = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:FEP"] = bd.CadenaConexion })
+            .Build();
+        await using var servicios = new ServiceCollection().AddFepInfrastructure(configuracion).BuildServiceProvider();
+        await using var ambito = servicios.CreateAsyncScope();
+        return await accion(ambito.ServiceProvider.GetRequiredService<IMultimediaRepository>());
+    }
+
+    [FactConDocker]
+    public async Task Las_galerias_visibles_de_la_FEP_filtradas_y_por_fecha()
+    {
+        var (total, galerias) = await Repo(r => r.GaleriasAsync(new FiltroGalerias(null, null, null, 1, 20), default));
+
+        Assert.Equal(3, total);
+        Assert.Equal([3, 1, 5], galerias.Select(g => g.IdGaleria));   // sin la oculta ni la de otra federación
+        Assert.Equal([1, 5], (await Repo(r => r.GaleriasAsync(new FiltroGalerias(null, "FOT", null, 1, 20), default))).Pagina.Select(g => g.IdGaleria));
+        Assert.Equal([3], (await Repo(r => r.GaleriasAsync(new FiltroGalerias(null, null, "VETERANOS", 1, 20), default))).Pagina.Select(g => g.IdGaleria));
+        Assert.Equal([1], (await Repo(r => r.GaleriasAsync(new FiltroGalerias(2029, null, null, 1, 20), default))).Pagina.Select(g => g.IdGaleria));
+        Assert.Equal([2030, 2029, 2028], await Repo(r => r.AniosGaleriasAsync(default)));
+    }
+
+    [FactConDocker]
+    public async Task Una_galeria_con_sus_elementos_visibles_por_orden()
+    {
+        var (galeria, fotos) = await Repo(r => r.GaleriaAsync(1, default));
+        var (_, videos) = await Repo(r => r.GaleriaAsync(3, default));
+
+        Assert.Equal("2030/portada.jpg", galeria?.Imagen);
+        Assert.Equal(["final 1.jpg", "podio.jpg"], fotos.Select(f => f.Archivo));
+        Assert.Equal(["https://www.youtube.com/embed/abc", "dQw4w9WgXcQ"], videos.Select(v => v.Archivo));
+        Assert.Null((await Repo(r => r.GaleriaAsync(2, default))).Galeria);   // oculta
+        Assert.Null((await Repo(r => r.GaleriaAsync(4, default))).Galeria);   // de otra federación
+    }
+
+    [FactConDocker]
+    public async Task El_micrositio_con_su_menu_visible_y_la_primera_publicacion()
+    {
+        var (micrositio, opciones) = await Repo(r => r.MicrositioAsync(7, default));
+        var (post, archivos) = await Repo(r => r.PublicacionAsync(7, 71, default));
+
+        Assert.Equal("Circuito de prueba", micrositio?.Titulo);
+        Assert.Equal([71, 72], opciones.Select(o => o.IdMenu));
+        Assert.Equal("Bienvenida", post?.Subtitulo);
+        Assert.Equal(["Bases", "Web"], archivos.Select(a => a.Texto));   // no los de la publicación borrada
+        Assert.Null((await Repo(r => r.MicrositioAsync(8, default))).Micrositio);
+        Assert.Null((await Repo(r => r.PublicacionAsync(7, 72, default))).Post);
+    }
+}
