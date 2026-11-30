@@ -23,4 +23,7 @@ public sealed record OpcionesContenidos
     public string CarpetaPatrocinadores { get; init; } = "refs/images/banners/";
 
     public string CarpetaMultimedia { get; init; } = "refs/Multimedia/";
+
+    /// <summary>Banderas de las federaciones (<c>&lt;id&gt;.jpg</c>, Datos_Federacion.asp).</summary>
+    public string CarpetaBanderas { get; init; } = "refs/images/";
 }
