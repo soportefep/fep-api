@@ -17,6 +17,14 @@ public sealed record EquipoLigaFila(string? NombreEquipo, string? Grupo, string?
 /// <summary>Jugador de un equipo de liga (sin datos personales: los de Equipos_Listado van en <see cref="JugadorEquipoContactoFila"/>).</summary>
 public sealed record JugadorEquipoFila(int? NumLicencia, string? Nombre, string? Apellido1, string? Apellido2, string? Categoria, decimal? Puntos);
 
+/// <summary>
+/// Ficha completa de un equipo (Ligas_DatosEquipo) CON el teléfono y el email del capitán y la CLAVE del equipo (la
+/// contraseña con la que se gestiona), como hoy: decisión tomada (30/11/2026) de mantenerla en la fachada Legacy. La
+/// cara nueva nunca la devuelve.
+/// </summary>
+public sealed record EquipoPrivadoFila(
+    string? NombreEquipo, string? Grupo, string? Capitan, string? Telefono, string? Email, string? Clave, string? Observaciones);
+
 /// <summary>Documento adjunto de una liga.</summary>
 public sealed record DocumentoLigaFila(string? Icono, string? Archivo, string? Link);
 
@@ -57,6 +65,12 @@ public interface ILigasRepository
 
     /// <summary>Un equipo (de cualquier liga, como el ASP) con su grupo y sus jugadores (también los borrados, como hoy).</summary>
     Task<(EquipoLigaFila? Equipo, IReadOnlyList<JugadorEquipoFila> Jugadores)> EquipoAsync(int idEquipo, CancellationToken ct);
+
+    /// <summary>
+    /// Ficha completa de un equipo (de cualquier liga, como el ASP), los límites de jugadores de su grupo y sus jugadores
+    /// (también los borrados, como hoy).
+    /// </summary>
+    Task<(EquipoPrivadoFila? Equipo, int? NumJugMin, int? NumJugMax, IReadOnlyList<JugadorEquipoFila> Jugadores)> DatosEquipoAsync(int idEquipo, CancellationToken ct);
 
     /// <summary>Documentos adjuntos de la liga.</summary>
     Task<IReadOnlyList<DocumentoLigaFila>> DocumentosAsync(int idPrueba, CancellationToken ct);

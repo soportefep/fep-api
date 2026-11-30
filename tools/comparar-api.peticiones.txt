@@ -65,3 +65,4 @@ Ligas_Clasificacion?Liga=1000
 Ligas_DetalleEquipo?liga=1000&IdEquipo=10000
 Ligas_Documentos?Liga=1000
 Equipos_Listado?IdTorneo=1000
+Ligas_DatosEquipo?liga=1000&IdEquipo=10000

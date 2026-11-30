@@ -9,8 +9,8 @@ namespace FEP.Api.Controllers.Legacy;
 /// Ligas por equipos en la API antigua (lectura): Ligas_Listado, Ligas_Info, Ligas_Categorias, Ligas_Clasificacion,
 /// Ligas_DetalleEquipo, Ligas_Documentos y Equipos_Listado, con el MISMO orden de comprobación y los mismos estados.
 /// Donde el ASP pretendía responder «Seleccionado la liga» con credenciales malas y acababa en error 500, aquí se responde.
-/// No se reproducen Ligas_ControlAcceso (comprobación de la clave del equipo con inyección SQL) ni, de momento,
-/// Ligas_DatosEquipo (devuelve la clave de cualquier equipo). Ver docs/api-antigua/ligas.md.
+/// Ligas_DatosEquipo devuelve la clave de cualquier equipo, como hoy (decisión del 30/11/2026). No se reproduce
+/// Ligas_ControlAcceso (comprobación de la clave del equipo con inyección SQL). Ver docs/api-antigua/ligas.md.
 /// </summary>
 [Route(RutasApi.Legacy)]
 public sealed class LigasLegacyController(
@@ -84,6 +84,31 @@ public sealed class LigasLegacyController(
         return !await Autorizado("Ligas_DetalleEquipo", ct)
             ? Ok(LigasLegacy.EquipoError(Fallo))
             : Responder(await casoDeUso.DetalleEquipoAsync(liga, equipo, ct)).Result!;
+    }
+
+    /// <summary>
+    /// Ficha completa de un equipo CON el contacto del capitán y la clave del equipo, como hoy (decisión del 30/11/2026).
+    /// Como el ASP: liga, equipo y después credenciales.
+    /// </summary>
+    [AcceptVerbs("GET", "POST", Route = "Ligas_DatosEquipo")]
+    [ProducesResponseType(typeof(DatosEquipoLegacy), StatusCodes.Status200OK)]
+    public async Task<ActionResult> LigasDatosEquipo(CancellationToken ct)
+    {
+        var liga = await Limpio("liga", ct);
+        var equipo = await Limpio("IdEquipo", ct);
+        if (liga.Length == 0)
+        {
+            return Ok(LigasLegacy.EquipoError("Selecciona la liga"));
+        }
+
+        if (equipo.Length == 0)
+        {
+            return Ok(LigasLegacy.EquipoError("Selecciona un equipo"));
+        }
+
+        return !await Autorizado("Ligas_DatosEquipo", ct)
+            ? Ok(LigasLegacy.EquipoError(Fallo))
+            : Responder(await casoDeUso.DatosEquipoAsync(liga, equipo, ct)).Result!;
     }
 
     /// <summary>Documentos de una liga.</summary>

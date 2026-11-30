@@ -2538,6 +2538,64 @@
         }
       }
     },
+    "/API/Produccion/Ligas_DatosEquipo": {
+      "get": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Ficha completa de un equipo CON el contacto del capitán y la clave del equipo, como hoy (decisión del 30/11/2026).\nComo el ASP: liga, equipo y después credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosEquipoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosEquipoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosEquipoLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Ficha completa de un equipo CON el contacto del capitán y la clave del equipo, como hoy (decisión del 30/11/2026).\nComo el ASP: liga, equipo y después credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosEquipoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosEquipoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosEquipoLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/API/Produccion/Ligas_Documentos": {
       "get": {
         "tags": [
@@ -4976,6 +5034,94 @@
         },
         "description": "`/API/Produccion/Datos_Club`. `Club` es un objeto (ClubDatosLegacy) con el estado 100 y un\n        array vacío en los demás, como en la API antigua."
       },
+      "DatosEquipoLegacy": {
+        "required": [
+          "resultado",
+          "Datos",
+          "Equipo"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Datos": {
+            "$ref": "#/components/schemas/DatosEquipoPrivadoLegacy"
+          },
+          "Equipo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JugadorEquipoCategoriaLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Ligas_DatosEquipo` correcto."
+      },
+      "DatosEquipoPrivadoLegacy": {
+        "required": [
+          "NombreEquipo",
+          "Grupo",
+          "Capitan",
+          "Telefono",
+          "Email",
+          "Clave",
+          "Obs",
+          "NumJugMin",
+          "NumJugMax",
+          "NumJugInscritos"
+        ],
+        "type": "object",
+        "properties": {
+          "NombreEquipo": {
+            "type": "string"
+          },
+          "Grupo": {
+            "type": "string"
+          },
+          "Capitan": {
+            "type": "string"
+          },
+          "Telefono": {
+            "type": "string"
+          },
+          "Email": {
+            "type": "string"
+          },
+          "Clave": {
+            "type": "string"
+          },
+          "Obs": {
+            "type": "string"
+          },
+          "NumJugMin": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "NumJugMax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "NumJugInscritos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Ficha completa de un equipo CON el teléfono y el email del capitán y la CLAVE del equipo, como hoy (decisión del\n30/11/2026: se mantiene en la fachada; la cara nueva no la devuelve nunca)."
+      },
       "DatosEquipoPublicoLegacy": {
         "required": [
           "NombreEquipo",
@@ -6103,6 +6249,53 @@
           }
         },
         "description": "Jugador en `Equipos_Listado` CON DNI, teléfono y email, como hoy (decisión pendiente)."
+      },
+      "JugadorEquipoCategoriaLegacy": {
+        "required": [
+          "Num",
+          "Licencia",
+          "Nombre",
+          "Apellido1",
+          "Apellido2",
+          "Categoria",
+          "Puntos"
+        ],
+        "type": "object",
+        "properties": {
+          "Num": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Nombre": {
+            "type": "string"
+          },
+          "Apellido1": {
+            "type": "string"
+          },
+          "Apellido2": {
+            "type": "string"
+          },
+          "Categoria": {
+            "type": "string"
+          },
+          "Puntos": {
+            "type": "string"
+          }
+        },
+        "description": "Jugador en `Ligas_DatosEquipo` (con su categoría; `Puntos` es texto)."
       },
       "JugadorEquipoLegacy": {
         "required": [

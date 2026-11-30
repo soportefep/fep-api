@@ -173,6 +173,31 @@ public sealed class LigasLegacy(ILigasRepository repositorio)
                 i + 1, j.NumLicencia, LimpiarAsp.Rtrim(j.Nombre), LimpiarAsp.Rtrim(j.Apellido1), LimpiarAsp.Rtrim(j.Apellido2), FormatoVb.Numero(j.Puntos)))]));
     }
 
+    // ── Ligas_DatosEquipo ─────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Ficha completa de un equipo (de cualquier liga, como hoy) CON el contacto del capitán y la CLAVE del equipo, como
+    /// hoy (decisión del 30/11/2026). Los límites de jugadores salen de su grupo; los inscritos cuentan también los
+    /// borrados. Equipo o grupo inexistente (hoy, 500): datos vacíos y límites <c>null</c>.
+    /// </summary>
+    public async Task<Resultado<object>> DatosEquipoAsync(string liga, string idEquipo, CancellationToken ct)
+    {
+        if (!CompeticionLegacy.Numero(liga, out _) || !CompeticionLegacy.Numero(idEquipo, out var equipo))
+        {
+            return Resultado<object>.Invalido("IdEquipo", "liga e IdEquipo deben ser números.");
+        }
+
+        var (d, minimo, maximo, jugadores) = await repositorio.DatosEquipoAsync(equipo, ct).ConfigureAwait(false);
+        return Resultado<object>.Ok(new DatosEquipoLegacy(
+            Correcto,
+            new DatosEquipoPrivadoLegacy(
+                LimpiarAsp.Rtrim(d?.NombreEquipo), LimpiarAsp.Rtrim(d?.Grupo), LimpiarAsp.Rtrim(d?.Capitan), LimpiarAsp.Rtrim(d?.Telefono),
+                LimpiarAsp.Rtrim(d?.Email), LimpiarAsp.Rtrim(d?.Clave), LimpiarAsp.Rtrim(d?.Observaciones), minimo, maximo, jugadores.Count),
+            [.. jugadores.Select((j, i) => new JugadorEquipoCategoriaLegacy(
+                i + 1, j.NumLicencia, LimpiarAsp.Rtrim(j.Nombre), LimpiarAsp.Rtrim(j.Apellido1), LimpiarAsp.Rtrim(j.Apellido2),
+                LimpiarAsp.Rtrim(j.Categoria), FormatoVb.Numero(j.Puntos)))]));
+    }
+
     // ── Ligas_Documentos ──────────────────────────────────────────────────────────────────────────────
 
     public static DocumentosLigaLegacy DocumentosError(string estado) => new(estado, []);

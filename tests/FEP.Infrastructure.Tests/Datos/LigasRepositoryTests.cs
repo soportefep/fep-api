@@ -56,6 +56,18 @@ public sealed class LigasRepositoryTests(BaseDatosPruebas bd)
     }
 
     [FactConDocker]
+    public async Task Los_datos_completos_del_equipo_traen_contacto_clave_limites_y_jugadores()
+    {
+        var (equipo, minimo, maximo, jugadores) = await Repo(r => r.DatosEquipoAsync(45000, default));
+
+        Assert.NotNull(equipo);
+        Assert.Equal(("600000011", "uno@ejemplo.test", "CLAVE-PRUEBA-1"), (equipo.Telefono, equipo.Email, equipo.Clave));
+        Assert.Equal((4, 8), (minimo, maximo));
+        Assert.Equal(3, jugadores.Count);
+        Assert.Null((await Repo(r => r.DatosEquipoAsync(1, default))).Equipo);
+    }
+
+    [FactConDocker]
     public async Task Los_equipos_del_torneo_son_los_de_clubes_existentes_con_sus_jugadores_no_borrados()
     {
         var (equipos, jugadores) = await Repo(r => r.EquiposTorneoAsync(7001, default));

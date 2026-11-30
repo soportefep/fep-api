@@ -4,9 +4,8 @@
 >
 > | Operación | Estado |
 > |---|---|
-> | `Ligas_Listado`, `Ligas_Info`, `Ligas_Categorias`, `Ligas_Clasificacion`, `Ligas_DetalleEquipo`, `Ligas_Documentos`, `Equipos_Listado` | ✅ Fachada Legacy |
+> | `Ligas_Listado`, `Ligas_Info`, `Ligas_Categorias`, `Ligas_Clasificacion`, `Ligas_DatosEquipo`, `Ligas_DetalleEquipo`, `Ligas_Documentos`, `Equipos_Listado` | ✅ Fachada Legacy |
 > | `Ligas_Calendario`, `Ligas_DetalleEliminatoria`, `Ligas_EquiposEliminatoria`, `Ligas_ActaEliminatoria`, `Ligas_AccesoActa` | Siguiente |
-> | `Ligas_DatosEquipo` | **Pendiente de decisión**: devuelve la clave (contraseña) de cualquier equipo |
 > | `Ligas_ControlAcceso` | **No se reproduce**: comprobación de la clave con inyección SQL (`' OR '1'='1` entra en cualquier equipo); hoy todos sus errores dan 500 |
 > | `Ligas_DatosNuevoJugador` (`DatosNuevoJugador.asp`), `Ligas_ActualizarActa`, `Ligas_ModificarEquipo` | Con las escrituras y el login (datos personales de cualquier licencia / escrituras) |
 >
@@ -21,6 +20,7 @@
 | Fachada | Las 7 rutas con la misma forma (clave `resultado`; `"Calendario"` en los errores de `Ligas_Categorias`; `"Equipo"` en los de `Equipos_Listado` y `Ligas_DetalleEquipo`), los mismos datos (variante A de `limpiar`; `escape` + la `limpia2` de `Ligas_Info`, que borra todo «09» y deja las comillas como «22») y el mismo orden de comprobación. Se reproducen: el género que arrastra el grupo anterior en `Ligas_Categorias`, `JornadasJugadas` sin empates, jugadores borrados en `Ligas_DetalleEquipo`, el equipo de cualquier liga, y `Fechainscripcion` = `IdEquipo` leído como fecha en `Equipos_Listado` |
 | Integrador especial de `Ligas_Categorias` | El ASP compara el `Org_id` con un número escrito en el código y le añade `Fase` y `TipoLiga`. Aquí ese `Org_id` es configuración (`Legacy:OrgIdGruposConFase`, fuera del repositorio). `Fase` sale con el NÚMERO de fase (ADO devuelve la primera columna `Fase`): SUPUESTO a confirmar en sombra |
 | Diferencias deliberadas | Con credenciales malas, `Ligas_Listado`, `Ligas_Info`, `Ligas_Clasificacion` y `Ligas_Documentos` responden el «Seleccionado la liga» que pretendían (hoy, 500). Liga o equipo inexistente, liga sin grupos o texto NULL (hoy, 500): respuesta vacía. Un número en texto: 400. Orden estable donde el ASP no ordenaba. Los jugadores de cada equipo de `Equipos_Listado`, en la misma consulta (hoy, una por equipo). Textos siempre con JSON válido |
+| Clave de los equipos | **Decisión (30/11/2026): `Ligas_DatosEquipo` sigue devolviendo la clave de cualquier equipo, como hoy**, junto con el teléfono y el email del capitán. Riesgo conocido y comunicado (cualquier integrador puede obtener la clave de todos los equipos, con ids consecutivos). La cara nueva no la devolverá nunca |
 | Datos personales | `Equipos_Listado` sigue enviando el teléfono y el email del capitán y el DNI, teléfono y email de cada jugador (menores incluidos), como hoy: **decisión pendiente**, junto con las de Rankings y Competición |
 | Cara nueva | Pendiente: con las páginas de ligas de la web (`/api/v1/competicion/ligas/…`, sin datos personales ni claves) |
 

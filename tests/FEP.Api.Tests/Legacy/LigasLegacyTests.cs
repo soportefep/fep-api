@@ -51,6 +51,12 @@ public sealed class LigasLegacyTests(FabricaApi fabrica) : IClassFixture<Fabrica
                 new("Equipo Uno ", "1ª Femenina", "Capitana Uno"),
                 [new(900001, "Ana", "Ejemplo", "Prueba", "ALEVIN", 10.5m), new(null, "Marta", "Ñúñez", null, null, null)]));
 
+        public Task<(EquipoPrivadoFila? Equipo, int? NumJugMin, int? NumJugMax, IReadOnlyList<JugadorEquipoFila> Jugadores)> DatosEquipoAsync(int idEquipo, CancellationToken ct) =>
+            Task.FromResult<(EquipoPrivadoFila?, int?, int?, IReadOnlyList<JugadorEquipoFila>)>(idEquipo != 45000 ? (null, null, null, []) : (
+                new("Equipo Uno ", "1ª Femenina", "Capitana Uno", "600000011 ", "uno@ejemplo.test", "CLAVE-PRUEBA-1 ", null),
+                4, 8,
+                [new(900001, "Ana", "Ejemplo", "Prueba", "ALEVIN", 10.5m), new(900004, "Baja", "Borrada", null, "ABSOLUTO ", 0m)]));
+
         public Task<IReadOnlyList<DocumentoLigaFila>> DocumentosAsync(int idPrueba, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<DocumentoLigaFila>>([new("pdf.png", "Normativa liga.pdf", "Normativa")]);
 
@@ -155,11 +161,23 @@ public sealed class LigasLegacyTests(FabricaApi fabrica) : IClassFixture<Fabrica
     }
 
     [Fact]
-    public async Task Ligas_DatosEquipo_y_Ligas_ControlAcceso_no_existen_en_la_fachada()
+    public async Task Ligas_DatosEquipo_responde_lo_mismo_que_el_ASP_con_la_clave_del_equipo()
+    {
+        IgualQue("""
+            {"resultado":"OK","Datos":{"NombreEquipo":"Equipo Uno","Grupo":"1ª Femenina","Capitan":"Capitana Uno","Telefono":"600000011",
+             "Email":"uno@ejemplo.test","Clave":"CLAVE-PRUEBA-1","Obs":"","NumJugMin":4,"NumJugMax":8,"NumJugInscritos":2},
+             "Equipo":[{"Num":1,"Licencia":900001,"Nombre":"Ana","Apellido1":"Ejemplo","Apellido2":"Prueba","Categoria":"ALEVIN","Puntos":"10,5"},
+                       {"Num":2,"Licencia":900004,"Nombre":"Baja","Apellido1":"Borrada","Apellido2":"","Categoria":"ABSOLUTO","Puntos":"0"}]}
+            """, await Get("Ligas_DatosEquipo?liga=7001&IdEquipo=45000&" + C));
+        IgualQue("""{"resultado":"Selecciona un equipo","Equipo":[]}""", await Get("Ligas_DatosEquipo?liga=7001&" + C));
+        IgualQue("""{"resultado":"001","Equipo":[]}""", await Get("Ligas_DatosEquipo?liga=7001&IdEquipo=45000"));
+    }
+
+    [Fact]
+    public async Task Ligas_ControlAcceso_no_existe_en_la_fachada()
     {
         var cliente = Api().CreateClient();
 
-        Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri("/API/Produccion/Ligas_DatosEquipo?liga=7001&IdEquipo=45000&" + C, UriKind.Relative))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri("/API/Produccion/Ligas_ControlAcceso", UriKind.Relative))).StatusCode);
     }
 

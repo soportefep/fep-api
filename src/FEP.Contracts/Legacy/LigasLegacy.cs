@@ -133,3 +133,35 @@ public sealed record JugadorContactoLegacy(
     [property: JsonPropertyName("Telefono_Jug")] string TelefonoJug,
     [property: JsonPropertyName("Email_Jug")] string EmailJug,
     [property: JsonPropertyName("Puntos_Jug")] double? PuntosJug);
+
+/// <summary><c>/API/Produccion/Ligas_DatosEquipo</c> correcto.</summary>
+public sealed record DatosEquipoLegacy(
+    [property: JsonPropertyName("resultado")] string Resultado,
+    [property: JsonPropertyName("Datos")] DatosEquipoPrivadoLegacy Datos,
+    [property: JsonPropertyName("Equipo")] IReadOnlyList<JugadorEquipoCategoriaLegacy> Equipo);
+
+/// <summary>
+/// Ficha completa de un equipo CON el teléfono y el email del capitán y la CLAVE del equipo, como hoy (decisión del
+/// 30/11/2026: se mantiene en la fachada; la cara nueva no la devuelve nunca).
+/// </summary>
+public sealed record DatosEquipoPrivadoLegacy(
+    [property: JsonPropertyName("NombreEquipo")] string NombreEquipo,
+    [property: JsonPropertyName("Grupo")] string Grupo,
+    [property: JsonPropertyName("Capitan")] string Capitan,
+    [property: JsonPropertyName("Telefono")] string Telefono,
+    [property: JsonPropertyName("Email")] string Email,
+    [property: JsonPropertyName("Clave")] string Clave,
+    [property: JsonPropertyName("Obs")] string Obs,
+    [property: JsonPropertyName("NumJugMin")] int? NumJugMin,
+    [property: JsonPropertyName("NumJugMax")] int? NumJugMax,
+    [property: JsonPropertyName("NumJugInscritos")] int NumJugInscritos);
+
+/// <summary>Jugador en <c>Ligas_DatosEquipo</c> (con su categoría; <c>Puntos</c> es texto).</summary>
+public sealed record JugadorEquipoCategoriaLegacy(
+    [property: JsonPropertyName("Num")] int Num,
+    [property: JsonPropertyName("Licencia")] int? Licencia,
+    [property: JsonPropertyName("Nombre")] string Nombre,
+    [property: JsonPropertyName("Apellido1")] string Apellido1,
+    [property: JsonPropertyName("Apellido2")] string Apellido2,
+    [property: JsonPropertyName("Categoria")] string Categoria,
+    [property: JsonPropertyName("Puntos")] string Puntos);

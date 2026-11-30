@@ -101,6 +101,57 @@ internal sealed class LigasRepository(IDbConnectionFactory conexiones) : ILigasR
         return (equipo is null ? null : new EquipoLigaFila(equipo.NombreEquipo, equipo.Grupo, equipo.Capitan), jugadores);
     }
 
+    public async Task<(EquipoPrivadoFila? Equipo, int? NumJugMin, int? NumJugMax, IReadOnlyList<JugadorEquipoFila> Jugadores)> DatosEquipoAsync(
+        int idEquipo, CancellationToken ct)
+    {
+        // Como Ligas_DatosEquipo.asp: los límites del grupo del equipo (sin filtro de visible ni borrado) y la ficha
+        // unida a su grupo y su torneo. Aleatorio es la clave del equipo (decisión: se mantiene en la fachada).
+        const string sql = """
+            SELECT TOP (1) CAST(l.NumJugMin AS int) AS NumJugMin, CAST(l.NumJugMax AS int) AS NumJugMax
+            FROM SFEP_Inscripciones_Equipos AS e
+            INNER JOIN SFEP_Torneos_Ligas AS l ON l.IdCat = e.Grupo
+            WHERE e.IdEquipo = @Id;
+
+            SELECT TOP (1) e.NombreEquipo, l.Categoria AS Grupo, e.Capitan, CAST(e.Telefono AS nvarchar(30)) AS Telefono, e.Email,
+                   e.Aleatorio AS Clave, CAST(e.Observaciones AS nvarchar(max)) AS Observaciones
+            FROM SFEP_Torneos_Ligas AS l
+            INNER JOIN SFEP_Inscripciones_Equipos AS e ON l.IdCat = e.Grupo
+            INNER JOIN SFEP_Torneos AS t ON e.IdPrueba = t.IdPrueba
+            WHERE e.IdEquipo = @Id;
+
+            SELECT CAST(j.NumLicencia AS int) AS NumLicencia, j.Nombre, j.Apellido1, j.Apellido2, j.Categoria,
+                   CAST(j.Puntos AS decimal(18, 4)) AS Puntos
+            FROM SFEP_Inscripciones_Equipos_Jugadores AS j
+            WHERE j.IdEquipo = @Id
+            ORDER BY j.Id;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idEquipo }, cancellationToken: ct)).ConfigureAwait(false);
+        var limites = await lector.ReadSingleOrDefaultAsync<FilaLimites>().ConfigureAwait(false);
+        var e = await lector.ReadSingleOrDefaultAsync<FilaEquipoPrivado>().ConfigureAwait(false);
+        var jugadores = (await lector.ReadAsync<FilaJugador>().ConfigureAwait(false))
+            .Select(j => new JugadorEquipoFila(j.NumLicencia, j.Nombre, j.Apellido1, j.Apellido2, j.Categoria, j.Puntos)).ToList();
+        return (e is null ? null : new EquipoPrivadoFila(e.NombreEquipo, e.Grupo, e.Capitan, e.Telefono, e.Email, e.Clave, e.Observaciones),
+            limites?.NumJugMin, limites?.NumJugMax, jugadores);
+    }
+
+    private sealed class FilaLimites
+    {
+        public int? NumJugMin { get; set; }
+        public int? NumJugMax { get; set; }
+    }
+
+    private sealed class FilaEquipoPrivado
+    {
+        public string? NombreEquipo { get; set; }
+        public string? Grupo { get; set; }
+        public string? Capitan { get; set; }
+        public string? Telefono { get; set; }
+        public string? Email { get; set; }
+        public string? Clave { get; set; }
+        public string? Observaciones { get; set; }
+    }
+
     public async Task<IReadOnlyList<DocumentoLigaFila>> DocumentosAsync(int idPrueba, CancellationToken ct)
     {
         const string sql = "SELECT a.Icono, a.Archivo, a.Link FROM SFEP_Torneos_Adjuntos AS a WHERE a.IdTorneo = @Id ORDER BY a.Id;";
