@@ -2248,6 +2248,430 @@
         }
       }
     },
+    "/API/Produccion/Datos_Ficha": {
+      "get": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Ficha completa de una licencia CON sus datos personales y bancarios, como hoy. Como el ASP: la licencia se comprueba\nantes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Ficha completa de una licencia CON sus datos personales y bancarios, como hoy. Como el ASP: la licencia se comprueba\nantes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Info_Jugador": {
+      "get": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Datos básicos de una licencia (con DNI, fecha de nacimiento y email, como hoy).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoJugadorLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoJugadorLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoJugadorLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Datos básicos de una licencia (con DNI, fecha de nacimiento y email, como hoy).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoJugadorLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoJugadorLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoJugadorLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Jugadores": {
+      "get": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Listado paginado de personas con licencia (con DNI, fecha de nacimiento, domicilio y email, como hoy). Credenciales\nen la query; filtros en el cuerpo JSON. Como el ASP, el cuerpo se lee antes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/JugadoresLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JugadoresLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JugadoresLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Listado paginado de personas con licencia (con DNI, fecha de nacimiento, domicilio y email, como hoy). Credenciales\nen la query; filtros en el cuerpo JSON. Como el ASP, el cuerpo se lee antes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/JugadoresLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JugadoresLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JugadoresLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Precios_Licencias": {
+      "get": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Tarifas de licencia de una federación y año (jugador, técnico y árbitro).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreciosLicenciasLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreciosLicenciasLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreciosLicenciasLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Tarifas de licencia de una federación y año (jugador, técnico y árbitro).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreciosLicenciasLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreciosLicenciasLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreciosLicenciasLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Tarifas": {
+      "get": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Tarifas de licencia de una federación y año, en orden de alta. Como el ASP: credenciales, año y federación.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarifasLicenciaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarifasLicenciaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarifasLicenciaLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Tarifas de licencia de una federación y año, en orden de alta. Como el ASP: credenciales, año y federación.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarifasLicenciaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarifasLicenciaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarifasLicenciaLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/API_NumFEP_Cat": {
+      "get": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Número territorial y licencia FEP de todas las fichas que lo tienen (un array sin estado, como hoy).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NumeroFepLegacy"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NumeroFepLegacy"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NumeroFepLegacy"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Número territorial y licencia FEP de todas las fichas que lo tienen (un array sin estado, como hoy).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NumeroFepLegacy"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NumeroFepLegacy"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NumeroFepLegacy"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/usuarioRegistrado": {
+      "get": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Si existe una ficha con un DNI y una fecha de nacimiento (`exists` en texto, como hoy).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioRegistradoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioRegistradoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioRegistradoLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LicenciasLegacy"
+        ],
+        "summary": "Si existe una ficha con un DNI y una fecha de nacimiento (`exists` en texto, como hoy).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioRegistradoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioRegistradoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioRegistradoLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/API/Produccion/Ligas_Calendario": {
       "get": {
         "tags": [
@@ -5615,6 +6039,34 @@
         },
         "description": "Datos públicos de un equipo."
       },
+      "DatosPagoLegacy": {
+        "required": [
+          "Iban",
+          "Banco",
+          "Oficina",
+          "DC",
+          "NumeroCuenta"
+        ],
+        "type": "object",
+        "properties": {
+          "Iban": {
+            "type": "string"
+          },
+          "Banco": {
+            "type": "string"
+          },
+          "Oficina": {
+            "type": "string"
+          },
+          "DC": {
+            "type": "string"
+          },
+          "NumeroCuenta": {
+            "type": "string"
+          }
+        },
+        "description": "Cuenta bancaria de la ficha, como hoy (dato sensible: decisión del 30/11/2026)."
+      },
       "DeportistaFepLegacy": {
         "required": [
           "num_licencia",
@@ -6174,6 +6626,200 @@
         },
         "description": "Federación en la API antigua."
       },
+      "FichaDatosLegacy": {
+        "required": [
+          "licjugador",
+          "nombre",
+          "apellido1",
+          "apellido2",
+          "tipolicencia",
+          "renovadojug",
+          "renovadorecreativa",
+          "idclublicencia",
+          "clublicencia",
+          "idclubnacional",
+          "clubnacional",
+          "modificaclub",
+          "federacion",
+          "dni",
+          "fechanac",
+          "genero",
+          "domicilio",
+          "localidad",
+          "CP",
+          "Provincia",
+          "Importe",
+          "NumSIP",
+          "Ranking",
+          "NivelJuego",
+          "Nacionalidad",
+          "DobleNacionalidad",
+          "LicenciaSilla",
+          "DatosPago",
+          "Movil",
+          "Imagen",
+          "Email"
+        ],
+        "type": "object",
+        "properties": {
+          "licjugador": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "apellido1": {
+            "type": "string"
+          },
+          "apellido2": {
+            "type": "string"
+          },
+          "tipolicencia": {
+            "type": "string"
+          },
+          "renovadojug": {
+            "type": "string"
+          },
+          "renovadorecreativa": {
+            "type": "string"
+          },
+          "idclublicencia": {
+            "type": "string"
+          },
+          "clublicencia": {
+            "type": "string"
+          },
+          "idclubnacional": {
+            "type": "string"
+          },
+          "clubnacional": {
+            "type": "string"
+          },
+          "modificaclub": {
+            "type": "string"
+          },
+          "federacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dni": {
+            "type": "string"
+          },
+          "fechanac": {
+            "type": "string"
+          },
+          "genero": {
+            "type": "string"
+          },
+          "domicilio": {
+            "type": "string"
+          },
+          "localidad": {
+            "type": "string"
+          },
+          "CP": {
+            "type": "string"
+          },
+          "Provincia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "NumSIP": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "Ranking": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RankingFichaLegacy"
+            }
+          },
+          "NivelJuego": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Nacionalidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "DobleNacionalidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "LicenciaSilla": {
+            "type": "boolean"
+          },
+          "DatosPago": {
+            "$ref": "#/components/schemas/DatosPagoLegacy"
+          },
+          "Movil": {
+            "type": "string"
+          },
+          "Imagen": {
+            "type": "string"
+          },
+          "Email": {
+            "type": "string"
+          }
+        },
+        "description": "Ficha completa de una licencia, como hoy (decisión del 30/11/2026): CON DNI, fecha de nacimiento, domicilio, móvil,\nemail, nacionalidad, licencia de silla, tarjeta sanitaria (federación 14) y cuenta bancaria."
+      },
+      "FichaLegacy": {
+        "required": [
+          "result",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FichaDatosLegacy"
+          }
+        },
+        "description": "`/API/Produccion/Datos_Ficha` correcto («100»)."
+      },
       "FichaTorneoLegacy": {
         "required": [
           "id",
@@ -6500,6 +7146,22 @@
           }
         },
         "description": "Horario de un partido en `Enfrentamientos` (con `IdPartido`)."
+      },
+      "InfoJugadorLegacy": {
+        "required": [
+          "result",
+          "jugador"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "jugador": {
+            "$ref": "#/components/schemas/JugadorInfoLegacy"
+          }
+        },
+        "description": "`/API/Produccion/Info_Jugador` correcto («OK»)."
       },
       "InfoLigaLegacy": {
         "required": [
@@ -6959,6 +7621,162 @@
         },
         "description": "Jugador de un equipo (`Puntos` es texto, como hoy)."
       },
+      "JugadoresLegacy": {
+        "required": [
+          "result",
+          "recordsTotal",
+          "Jugadores"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "recordsTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Jugadores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JugadorListadoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Jugadores` correcto («100»)."
+      },
+      "JugadorInfoLegacy": {
+        "required": [
+          "numlicencia",
+          "nombre",
+          "apellido1",
+          "apellido2",
+          "DNI",
+          "Fechanac",
+          "Email",
+          "Genero",
+          "Federacion"
+        ],
+        "type": "object",
+        "properties": {
+          "numlicencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "apellido1": {
+            "type": "string"
+          },
+          "apellido2": {
+            "type": "string"
+          },
+          "DNI": {
+            "type": "string"
+          },
+          "Fechanac": {
+            "type": "string"
+          },
+          "Email": {
+            "type": "string"
+          },
+          "Genero": {
+            "type": "string"
+          },
+          "Federacion": {
+            "type": "string"
+          }
+        },
+        "description": "Datos básicos de una licencia: CON DNI, fecha de nacimiento y email, como hoy."
+      },
+      "JugadorListadoLegacy": {
+        "required": [
+          "licjugador",
+          "nombre",
+          "apellido1",
+          "apellido2",
+          "email",
+          "renovadojug",
+          "clubid",
+          "federacion",
+          "dni",
+          "fechanac",
+          "genero",
+          "domicilio",
+          "localidad",
+          "cp",
+          "provincia"
+        ],
+        "type": "object",
+        "properties": {
+          "licjugador": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "apellido1": {
+            "type": "string"
+          },
+          "apellido2": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "renovadojug": {
+            "type": "boolean"
+          },
+          "clubid": {
+            "type": "string"
+          },
+          "federacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dni": {
+            "type": "string"
+          },
+          "fechanac": {
+            "type": "string"
+          },
+          "genero": {
+            "type": "string"
+          },
+          "domicilio": {
+            "type": "string"
+          },
+          "localidad": {
+            "type": "string"
+          },
+          "cp": {
+            "type": "string"
+          },
+          "provincia": {
+            "type": "string"
+          }
+        },
+        "description": "Persona del listado, como hoy: CON DNI, fecha de nacimiento, domicilio y email (pasados por `limpiar`)."
+      },
       "LineaCuadroLegacy": {
         "required": [
           "Fase",
@@ -7152,6 +7970,45 @@
           }
         },
         "description": "Localidad en `Clubes_Localidades`."
+      },
+      "NumeroFepLegacy": {
+        "required": [
+          "numCat",
+          "numFEP",
+          "nombre",
+          "apellido1",
+          "apellido2"
+        ],
+        "type": "object",
+        "properties": {
+          "numCat": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "numFEP": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "apellido1": {
+            "type": "string"
+          },
+          "apellido2": {
+            "type": "string"
+          }
+        },
+        "description": "Elemento del array (sin estado) de `API_NumFEP_Cat`."
       },
       "PaginaDtoOfClubResumenDto": {
         "required": [
@@ -7571,6 +8428,25 @@
           }
         },
         "description": "Partido de un jugador en `ProximosPartidos`."
+      },
+      "PreciosLicenciasLegacy": {
+        "required": [
+          "result",
+          "Tarifas"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Tarifas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TarifaPrecioLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Precios_Licencias` (clave del importe: «Precio»)."
       },
       "ProblemDetails": {
         "type": "object",
@@ -8323,6 +9199,38 @@
         },
         "description": "`/API/Produccion/Ranking_FEP` con el estado 100 (todo texto, como hoy)."
       },
+      "RankingFichaLegacy": {
+        "required": [
+          "nombre",
+          "posicion",
+          "puntos"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "posicion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "Ranking en la ficha."
+      },
       "RankingFinalLegacy": {
         "required": [
           "result",
@@ -8741,6 +9649,117 @@
           }
         },
         "description": "Servicios que ofrece el club."
+      },
+      "TarifaImporteLegacy": {
+        "required": [
+          "Descripcion",
+          "Tipo",
+          "AnoIni",
+          "AnoFin",
+          "Importe"
+        ],
+        "type": "object",
+        "properties": {
+          "Descripcion": {
+            "type": "string"
+          },
+          "Tipo": {
+            "type": "string"
+          },
+          "AnoIni": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "AnoFin": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "Tarifa en `Tarifas`."
+      },
+      "TarifaPrecioLegacy": {
+        "required": [
+          "Descripcion",
+          "Tipo",
+          "AnoIni",
+          "AnoFin",
+          "Precio"
+        ],
+        "type": "object",
+        "properties": {
+          "Descripcion": {
+            "type": "string"
+          },
+          "Tipo": {
+            "type": "string"
+          },
+          "AnoIni": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "AnoFin": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Precio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "Tarifa en `Precios_Licencias`."
+      },
+      "TarifasLicenciaLegacy": {
+        "required": [
+          "result",
+          "Tarifas"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Tarifas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TarifaImporteLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Tarifas` (clave del importe: «Importe»)."
       },
       "TorneoDetalleDto": {
         "required": [
@@ -9173,6 +10192,22 @@
         },
         "description": "Torneo que suma en `FCP_Rnk_FEP`."
       },
+      "UsuarioRegistradoLegacy": {
+        "required": [
+          "result",
+          "exists"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "exists": {
+            "type": "string"
+          }
+        },
+        "description": "`/API/Produccion/usuarioRegistrado`: `exists` es TEXTO («true»/«false»), como hoy."
+      },
       "ValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -9252,6 +10287,9 @@
     },
     {
       "name": "InscritosLegacy"
+    },
+    {
+      "name": "LicenciasLegacy"
     },
     {
       "name": "LigasEliminatoriasLegacy"

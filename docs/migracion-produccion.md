@@ -71,3 +71,7 @@ La **web ASP** sigue el mismo modelo con sus páginas (redirecciones 301 a la we
    en cualquier equipo con inyección SQL; `gestion/Liga_Acta_Pdf.asp` parece accesible sin sesión, con inyección SQL y
    escritura de PDF en disco; `Ligas_Calendario` concatena la jornada sin limpiar en el SQL (inyección para cualquier
    integrador; la fachada no la reproduce) (ver `docs/api-antigua/ligas.md`).
+   En licencias: `Ficha.asp` lleva escritas las credenciales de Sunpad (rotarlas) y escribe en `SFEP_Licencia` al
+   consultar; `Datos_Ficha` publica la cuenta bancaria, el DNI y datos de salud de cualquier licencia; `Jugadores` tiene
+   inyección SQL libre en el cuerpo JSON y vuelca datos personales en masa; `usuarioRegistrado` es un oráculo DNI + fecha
+   de nacimiento (ver `docs/api-antigua/licencias.md`).
