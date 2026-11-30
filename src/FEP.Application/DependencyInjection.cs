@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<InscritosLegacy>();
         services.AddScoped<CuadroLegacy>();
         services.AddScoped<ProximosPartidosLegacy>();
+        services.AddScoped<LigasLegacy>();
 
         return services;
     }

@@ -62,7 +62,7 @@ como referencia. Las rutas publicadas **se mantienen** aunque el módulo interno
 | Contenidos | Web (noticias, documentos, multimedia, banners, portada…) | Pendiente |
 | Federación | Web (órganos de gobierno, equipo, transparencia) · las federaciones ya están en Territorios | Pendiente |
 | Asistente | Chat FEPi (`web-fep-002`; no existe en el ASP) | Pendiente |
-| Ligas | API antigua | Pendiente (lectura) · actas y equipos con las escrituras |
+| Ligas | API antigua | **En curso** (lectura: 7 de 12) · actas y equipos con las escrituras |
 
 ## Migración desde la API antigua (en producción)
 
@@ -79,7 +79,7 @@ actual). Por cada grupo: análisis del comportamiento real en `docs/api-antigua/
 | Competición (inscritos) | `Inscritos`, `Listado_Insc`, `Listado_Eliminados`, `Coach_Autorizados` | — (con la web y en `/gestion`) | Las 4 | ✅ (datos personales de `Listado_Insc`: decisión pendiente) |
 | Competición (cuadros) | `Cuadro`, `Enfrentamientos`, `ProximosPartidos` | — (con la web y en `/me`) | Las 3 | ✅ |
 | Licencias (lectura) | `Ficha`, `Info_Jugador`, `Jugadores`, `Precios_Licencias`, `tarifas`, `API_NumFEP_Cat`… | — | — | Pendiente |
-| Ligas (lectura) | `Ligas_*` de consulta | — | — | Pendiente |
+| Ligas (lectura) | `Ligas_Listado`, `Ligas_Info`, `Ligas_Categorias`, `Ligas_Clasificacion`, `Ligas_DetalleEquipo`, `Ligas_Documentos`, `Equipos_Listado` · siguientes calendario, eliminatorias y actas | — (con la web) | 7 de 12 | En curso ([ligas.md](docs/api-antigua/ligas.md); `Ligas_DatosEquipo`: decisión pendiente; `Ligas_ControlAcceso`: no se reproduce) |
 | Escrituras | Licencias, inscripciones, actas, arbitraje, login y registro | — | — | Tras el login (paso 15) |
 
 **Cómo se pasa a producción** (sin corte y operación a operación): ver [`docs/migracion-produccion.md`](docs/migracion-produccion.md).

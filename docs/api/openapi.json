@@ -2248,6 +2248,412 @@
         }
       }
     },
+    "/API/Produccion/Ligas_Listado": {
+      "get": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Equipos de un grupo de una liga (por defecto, el primer grupo).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposGrupoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposGrupoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposGrupoLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Equipos de un grupo de una liga (por defecto, el primer grupo).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposGrupoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposGrupoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposGrupoLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Ligas_Info": {
+      "get": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Información de inscripción de una liga.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoLigaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoLigaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoLigaLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Información de inscripción de una liga.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoLigaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoLigaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoLigaLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Ligas_Categorias": {
+      "get": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Grupos visibles de una liga. Como el ASP, la liga se comprueba antes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GruposLigaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GruposLigaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GruposLigaLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Grupos visibles de una liga. Como el ASP, la liga se comprueba antes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GruposLigaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GruposLigaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GruposLigaLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Ligas_Clasificacion": {
+      "get": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Clasificación de un grupo de una liga (por defecto, el primer grupo).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClasificacionLigaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClasificacionLigaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClasificacionLigaLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Clasificación de un grupo de una liga (por defecto, el primer grupo).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClasificacionLigaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClasificacionLigaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClasificacionLigaLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Ligas_DetalleEquipo": {
+      "get": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Ficha pública de un equipo y sus jugadores. Como el ASP: liga, equipo y después credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleEquipoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleEquipoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleEquipoLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Ficha pública de un equipo y sus jugadores. Como el ASP: liga, equipo y después credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleEquipoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleEquipoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleEquipoLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Ligas_Documentos": {
+      "get": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Documentos de una liga.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosLigaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosLigaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosLigaLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Documentos de una liga.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosLigaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosLigaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosLigaLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Equipos_Listado": {
+      "get": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Equipos de un torneo CON el contacto del capitán y el DNI, teléfono y email de los jugadores, como hoy (decisión\npendiente). Como el ASP, el torneo se comprueba antes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposTorneoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposTorneoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposTorneoLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasLegacy"
+        ],
+        "summary": "Equipos de un torneo CON el contacto del capitán y el DNI, teléfono y email de los jugadores, como hoy (decisión\npendiente). Como el ASP, el torneo se comprueba antes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposTorneoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposTorneoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposTorneoLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/API/Produccion/RankingFed": {
       "get": {
         "tags": [
@@ -3593,6 +3999,29 @@
         },
         "description": "Fila de la clasificación de una liguilla."
       },
+      "ClasificacionLigaLegacy": {
+        "required": [
+          "resultado",
+          "Liga",
+          "Clasificacion"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Liga": {
+            "type": "string"
+          },
+          "Clasificacion": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PuestoLigaLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Ligas_Clasificacion`."
+      },
       "ClubCercanoDto": {
         "required": [
           "club",
@@ -4547,6 +4976,26 @@
         },
         "description": "`/API/Produccion/Datos_Club`. `Club` es un objeto (ClubDatosLegacy) con el estado 100 y un\n        array vacío en los demás, como en la API antigua."
       },
+      "DatosEquipoPublicoLegacy": {
+        "required": [
+          "NombreEquipo",
+          "Grupo",
+          "Capitan"
+        ],
+        "type": "object",
+        "properties": {
+          "NombreEquipo": {
+            "type": "string"
+          },
+          "Grupo": {
+            "type": "string"
+          },
+          "Capitan": {
+            "type": "string"
+          }
+        },
+        "description": "Datos públicos de un equipo."
+      },
       "DeportistaFepLegacy": {
         "required": [
           "num_licencia",
@@ -4591,6 +5040,29 @@
         },
         "description": "Deportista en `Ranking_FEP`."
       },
+      "DetalleEquipoLegacy": {
+        "required": [
+          "resultado",
+          "Datos",
+          "Equipo"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Datos": {
+            "$ref": "#/components/schemas/DatosEquipoPublicoLegacy"
+          },
+          "Equipo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JugadorEquipoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Ligas_DetalleEquipo` correcto."
+      },
       "DocumentoLegacy": {
         "required": [
           "nombre",
@@ -4606,6 +5078,45 @@
           }
         },
         "description": "Documento en `Datos_Torneo`."
+      },
+      "DocumentoLigaLegacy": {
+        "required": [
+          "icono",
+          "LinkArchivo",
+          "Descripcion"
+        ],
+        "type": "object",
+        "properties": {
+          "icono": {
+            "type": "string"
+          },
+          "LinkArchivo": {
+            "type": "string"
+          },
+          "Descripcion": {
+            "type": "string"
+          }
+        },
+        "description": "Documento de una liga."
+      },
+      "DocumentosLigaLegacy": {
+        "required": [
+          "resultado",
+          "Documentos"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Documentos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoLigaLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Ligas_Documentos`."
       },
       "DocumentoTorneoDto": {
         "required": [
@@ -4688,6 +5199,131 @@
           }
         },
         "description": "`/API/Produccion/Listado_Eliminados` (estados en texto)."
+      },
+      "EquipoGrupoLegacy": {
+        "required": [
+          "idequipo",
+          "idclub",
+          "nombreequipo",
+          "aceptado"
+        ],
+        "type": "object",
+        "properties": {
+          "idequipo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "idclub": {
+            "type": "string"
+          },
+          "nombreequipo": {
+            "type": "string"
+          },
+          "aceptado": {
+            "type": "string"
+          }
+        },
+        "description": "Equipo en `Ligas_Listado`."
+      },
+      "EquiposGrupoLegacy": {
+        "required": [
+          "resultado",
+          "Equipos"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Equipos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EquipoGrupoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Ligas_Listado`: equipos de un grupo."
+      },
+      "EquiposTorneoLegacy": {
+        "required": [
+          "resultado",
+          "Equipos"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Equipos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EquipoTorneoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Equipos_Listado` correcto."
+      },
+      "EquipoTorneoLegacy": {
+        "required": [
+          "Genero",
+          "Fechainscripcion",
+          "idequipo",
+          "NombreEquipo",
+          "Capitan",
+          "Telefono",
+          "Email",
+          "Puntos",
+          "Jugadores"
+        ],
+        "type": "object",
+        "properties": {
+          "Genero": {
+            "type": "string"
+          },
+          "Fechainscripcion": {
+            "type": "string"
+          },
+          "idequipo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "NombreEquipo": {
+            "type": "string"
+          },
+          "Capitan": {
+            "type": "string"
+          },
+          "Telefono": {
+            "type": "string"
+          },
+          "Email": {
+            "type": "string"
+          },
+          "Puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Jugadores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JugadorContactoLegacy"
+            }
+          }
+        },
+        "description": "Equipo en `Equipos_Listado` CON el teléfono y el email del capitán, como hoy (decisión pendiente).\n`Fechainscripcion` es el `IdEquipo` leído como fecha (error del ASP que se reproduce)."
       },
       "FederacionDto": {
         "required": [
@@ -4955,6 +5591,64 @@
         },
         "description": "Ficha de un torneo en `Datos_Torneo`, con los campos en el MISMO orden que la API antigua. `FechaFinJugadores`\nsolo sale en torneos por equipos e `InfoAdicional` solo si hay texto y las credenciales no son de la federación 14.\n`CategoriasCuadro` es `null` si el torneo no tiene cuadros."
       },
+      "GrupoLigaLegacy": {
+        "required": [
+          "Fase",
+          "TipoLiga",
+          "Genero",
+          "Idgrupo",
+          "Grupo"
+        ],
+        "type": "object",
+        "properties": {
+          "Fase": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "TipoLiga": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "Genero": {
+            "type": "string"
+          },
+          "Idgrupo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Grupo": {
+            "type": "string"
+          }
+        },
+        "description": "Grupo en `Ligas_Categorias`. `Fase` y `TipoLiga` solo salen para el integrador configurado en\n`Legacy:OrgIdGruposConFase` (en el ASP, un `Org_id` escrito en el código)."
+      },
+      "GruposLigaLegacy": {
+        "required": [
+          "resultado",
+          "Grupos"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Grupos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrupoLigaLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Ligas_Categorias` correcto."
+      },
       "HorarioCuadroLegacy": {
         "required": [
           "fase",
@@ -5059,6 +5753,22 @@
           }
         },
         "description": "Horario de un partido en `Enfrentamientos` (con `IdPartido`)."
+      },
+      "InfoLigaLegacy": {
+        "required": [
+          "resultado",
+          "info"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "info": {
+            "type": "string"
+          }
+        },
+        "description": "`/API/Produccion/Ligas_Info`."
       },
       "InscritoLegacy": {
         "required": [
@@ -5332,6 +6042,110 @@
           }
         },
         "description": "Juez de un torneo."
+      },
+      "JugadorContactoLegacy": {
+        "required": [
+          "Num",
+          "Licencia",
+          "Nombre",
+          "Apellido1",
+          "Apellido2",
+          "DNI",
+          "Telefono_Jug",
+          "Email_Jug",
+          "Puntos_Jug"
+        ],
+        "type": "object",
+        "properties": {
+          "Num": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Nombre": {
+            "type": "string"
+          },
+          "Apellido1": {
+            "type": "string"
+          },
+          "Apellido2": {
+            "type": "string"
+          },
+          "DNI": {
+            "type": "string"
+          },
+          "Telefono_Jug": {
+            "type": "string"
+          },
+          "Email_Jug": {
+            "type": "string"
+          },
+          "Puntos_Jug": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "Jugador en `Equipos_Listado` CON DNI, teléfono y email, como hoy (decisión pendiente)."
+      },
+      "JugadorEquipoLegacy": {
+        "required": [
+          "Num",
+          "Licencia",
+          "Nombre",
+          "Apellido1",
+          "Apellido2",
+          "Puntos"
+        ],
+        "type": "object",
+        "properties": {
+          "Num": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Nombre": {
+            "type": "string"
+          },
+          "Apellido1": {
+            "type": "string"
+          },
+          "Apellido2": {
+            "type": "string"
+          },
+          "Puntos": {
+            "type": "string"
+          }
+        },
+        "description": "Jugador de un equipo (`Puntos` es texto, como hoy)."
       },
       "LineaCuadroLegacy": {
         "required": [
@@ -5994,6 +6808,138 @@
           }
         },
         "description": "Puesto en `RankingFinal` (incluye el DNI, como hoy: ver la decisión pendiente en el análisis)."
+      },
+      "PuestoLigaLegacy": {
+        "required": [
+          "Posicion",
+          "idEquipo",
+          "Equipo",
+          "JornadasJugadas",
+          "Puntos",
+          "JornadasGanadas",
+          "JornadasPerdidas",
+          "PartidosGanados",
+          "PartidosPerdidos",
+          "SetsGanados",
+          "SetsPerdidos",
+          "JuegosGanados",
+          "JuegosPerdidos"
+        ],
+        "type": "object",
+        "properties": {
+          "Posicion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "idEquipo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Equipo": {
+            "type": "string"
+          },
+          "JornadasJugadas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "JornadasGanadas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "JornadasPerdidas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "PartidosGanados": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "PartidosPerdidos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "SetsGanados": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "SetsPerdidos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "JuegosGanados": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "JuegosPerdidos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "Puesto en `Ligas_Clasificacion`. `JornadasJugadas` = ganadas + perdidas (sin empates, como hoy)."
       },
       "PuestoRankingDto": {
         "required": [
@@ -7304,6 +8250,9 @@
     },
     {
       "name": "InscritosLegacy"
+    },
+    {
+      "name": "LigasLegacy"
     },
     {
       "name": "RankingsLegacy"
