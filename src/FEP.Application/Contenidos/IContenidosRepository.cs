@@ -141,3 +141,44 @@ public interface INoticiasRepository
     Task<(NoticiaDetalleFila? Noticia, IReadOnlyList<AdjuntoNoticiaFila> Adjuntos, IReadOnlyList<NoticiaFila> Relacionadas)> NoticiaAsync(
         int id, int relacionadas, CancellationToken ct);
 }
+
+/// <summary>Galería multimedia de la FEP (<c>SFEP_Galeria_Multimedia</c>).</summary>
+public sealed record GaleriaFila(
+    int IdGaleria, string? Evento, DateTime? FechaEvento, string? Tipo, string? Categoria, string? Imagen, int? NumArchivos, int? Visitas, string? Dir);
+
+/// <summary>Foto o vídeo de una galería.</summary>
+public sealed record ElementoGaleriaFila(string? Archivo, string? Subtitulo, int? Orden);
+
+/// <summary>Filtros de las galerías (ya comprobados).</summary>
+public sealed record FiltroGalerias(int? Anio, string? Tipo, string? Categoria, int Pagina, int Limite);
+
+/// <summary>Micrositio y su opción de menú.</summary>
+public sealed record MicrositioFila(int IdMicrosite, string? Titulo, DateTime? Actualizado);
+
+/// <summary>Opción del menú de un micrositio.</summary>
+public sealed record OpcionMicrositioFila(int IdMenu, string? Titulo, string? Tipo, int? Orden);
+
+/// <summary>Publicación de una opción de micrositio.</summary>
+public sealed record PostMicrositioFila(string? Subtitulo, string? Html);
+
+/// <summary>Archivo de una publicación de micrositio: <c>Texto</c> visible y <c>Link</c> = fichero o URL (al revés que en noticias).</summary>
+public sealed record ArchivoMicrositioFila(string? Texto, string? Link, string? Icono);
+
+/// <summary>Lote 4: galerías multimedia (Documentos_Multimedia*.asp) y micrositios (Microsite.asp).</summary>
+public interface IMultimediaRepository
+{
+    /// <summary>Una página de galerías visibles de la FEP, de la más reciente a la más antigua, y el total.</summary>
+    Task<(int Total, IReadOnlyList<GaleriaFila> Pagina)> GaleriasAsync(FiltroGalerias filtro, CancellationToken ct);
+
+    /// <summary>Años con galerías visibles de la FEP, del más reciente al más antiguo.</summary>
+    Task<IReadOnlyList<int>> AniosGaleriasAsync(CancellationToken ct);
+
+    /// <summary>Una galería visible de la FEP y sus elementos visibles, por orden; <c>null</c> si no existe o no se publica.</summary>
+    Task<(GaleriaFila? Galeria, IReadOnlyList<ElementoGaleriaFila> Elementos)> GaleriaAsync(int id, CancellationToken ct);
+
+    /// <summary>Un micrositio visible y no borrado con sus opciones visibles, por orden; <c>null</c> si no se publica.</summary>
+    Task<(MicrositioFila? Micrositio, IReadOnlyList<OpcionMicrositioFila> Opciones)> MicrositioAsync(int id, CancellationToken ct);
+
+    /// <summary>La primera publicación visible de una opción y los archivos de las publicaciones de esa opción del micrositio.</summary>
+    Task<(PostMicrositioFila? Post, IReadOnlyList<ArchivoMicrositioFila> Archivos)> PublicacionAsync(int idMicrositio, int idOpcion, CancellationToken ct);
+}

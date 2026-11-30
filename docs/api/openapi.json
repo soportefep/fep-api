@@ -645,6 +645,329 @@
         }
       }
     },
+    "/api/v1/contenidos/multimedia/galerias": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Galerías de fotos y vídeos de la FEP, de la más reciente a la más antigua.",
+        "parameters": [
+          {
+            "name": "anio",
+            "in": "query",
+            "description": "Año del evento.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "description": "`fotos` o `videos`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "description": "`absoluto`, `menores` o `veteranos`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Página (desde 1).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "description": "Galerías por página (1–100).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfGaleriaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfGaleriaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfGaleriaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/multimedia/galerias/anios": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Años con galerías, del más reciente al más antiguo.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/multimedia/galerias/{id}": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Una galería con sus fotos o vídeos (la API no suma visitas).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id de la galería.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GaleriaDetalleDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GaleriaDetalleDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GaleriaDetalleDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/micrositios/{id}": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Un micrositio publicado y su menú.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id del micrositio.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicrositioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicrositioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicrositioDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/micrositios/{id}/opciones/{idOpcion}": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "El contenido de una opción de un micrositio (HTML saneado y archivos).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id del micrositio.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "idOpcion",
+            "in": "path",
+            "description": "Id de la opción.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpcionMicrositioDetalleDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpcionMicrositioDetalleDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpcionMicrositioDetalleDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/contenidos/noticias": {
       "get": {
         "tags": [
@@ -5175,6 +5498,35 @@
         },
         "description": "Adjunto de una noticia."
       },
+      "ArchivoMicrositioDto": {
+        "required": [
+          "titulo",
+          "url",
+          "tipo"
+        ],
+        "type": "object",
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "description": "Texto del enlace."
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fichero o web."
+          },
+          "tipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tipo indicado en la gestión, si lo tiene."
+          }
+        },
+        "description": "Archivo de una publicación de micrositio."
+      },
       "AvisoDto": {
         "required": [
           "fecha",
@@ -7404,6 +7756,49 @@
         },
         "description": "Documento de una categoría de la web (estatutos, normativas, reglamentos…)."
       },
+      "ElementoGaleriaDto": {
+        "required": [
+          "url",
+          "subtitulo",
+          "orden",
+          "youtubeId"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "La foto o la dirección del vídeo para incrustar."
+          },
+          "subtitulo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Pie (texto plano)."
+          },
+          "orden": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Orden.",
+            "format": "int32"
+          },
+          "youtubeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código del vídeo de YouTube, si lo es."
+          }
+        },
+        "description": "Foto o vídeo de una galería."
+      },
       "EliminadoLegacy": {
         "required": [
           "Numero",
@@ -8208,6 +8603,108 @@
           }
         },
         "description": "Foto de una galería."
+      },
+      "GaleriaDetalleDto": {
+        "required": [
+          "galeria",
+          "elementos"
+        ],
+        "type": "object",
+        "properties": {
+          "galeria": {
+            "description": "Datos de la galería.",
+            "$ref": "#/components/schemas/GaleriaDto"
+          },
+          "elementos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElementoGaleriaDto"
+            },
+            "description": "Fotos o vídeos, por orden."
+          }
+        },
+        "description": "Galería con sus elementos."
+      },
+      "GaleriaDto": {
+        "required": [
+          "id",
+          "titulo",
+          "fecha",
+          "tipo",
+          "categoria",
+          "portadaUrl",
+          "numElementos",
+          "visitas",
+          "urlExterna"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Id de la galería.",
+            "format": "int32"
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Evento (texto plano)."
+          },
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha del evento.",
+            "format": "date-time"
+          },
+          "tipo": {
+            "type": "string",
+            "description": "`fotos` o `videos`."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`absoluto`, `menores` o `veteranos`, si la tiene."
+          },
+          "portadaUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Imagen de portada."
+          },
+          "numElementos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de fotos o vídeos.",
+            "format": "int32"
+          },
+          "visitas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Visitas (la API no las cuenta).",
+            "format": "int32"
+          },
+          "urlExterna": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Si la galería está en otra web, su dirección."
+          }
+        },
+        "description": "Galería de fotos o vídeos."
       },
       "GrupoLigaLegacy": {
         "required": [
@@ -9196,6 +9693,57 @@
         },
         "description": "Localidad en `Clubes_Localidades`."
       },
+      "MicrositioDto": {
+        "required": [
+          "id",
+          "titulo",
+          "actualizado",
+          "opcionInicial",
+          "opciones"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Id del micrositio.",
+            "format": "int32"
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Título."
+          },
+          "actualizado": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Última actualización.",
+            "format": "date-time"
+          },
+          "opcionInicial": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Opción que se enseña al entrar (la primera).",
+            "format": "int32"
+          },
+          "opciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpcionMicrositioDto"
+            },
+            "description": "Menú."
+          }
+        },
+        "description": "Micrositio (una mini web dentro de la de la FEP)."
+      },
       "NoticiaDestacadaDto": {
         "required": [
           "id",
@@ -9562,6 +10110,112 @@
         },
         "description": "Opción del menú de la web (enlaces de la web antigua mientras no se migren sus páginas)."
       },
+      "OpcionMicrositioDetalleDto": {
+        "required": [
+          "id",
+          "micrositioId",
+          "micrositio",
+          "titulo",
+          "tipo",
+          "subtitulo",
+          "html",
+          "archivos"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Id de la opción.",
+            "format": "int32"
+          },
+          "micrositioId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Id del micrositio.",
+            "format": "int32"
+          },
+          "micrositio": {
+            "type": "string",
+            "description": "Título del micrositio."
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Texto de la opción."
+          },
+          "tipo": {
+            "type": "string",
+            "description": "Tipo de la opción."
+          },
+          "subtitulo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Subtítulo de la publicación (texto plano)."
+          },
+          "html": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Publicación (HTML saneado); solo en las opciones `normal`."
+          },
+          "archivos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArchivoMicrositioDto"
+            },
+            "description": "Archivos de la publicación; solo en las opciones `normal`."
+          }
+        },
+        "description": "Contenido de una opción de micrositio."
+      },
+      "OpcionMicrositioDto": {
+        "required": [
+          "id",
+          "titulo",
+          "tipo",
+          "orden"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Id de la opción.",
+            "format": "int32"
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Texto."
+          },
+          "tipo": {
+            "type": "string",
+            "description": "`normal` (publicación), `rnk` u otro (en la web antigua, un formulario de inscripción)."
+          },
+          "orden": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Orden.",
+            "format": "int32"
+          }
+        },
+        "description": "Opción del menú de un micrositio."
+      },
       "PaginaDtoOfCircularDto": {
         "required": [
           "total",
@@ -9648,6 +10302,52 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ClubResumenDto"
+            },
+            "description": "Elementos de la página."
+          }
+        },
+        "description": "Respuesta paginada común a los listados nuevos."
+      },
+      "PaginaDtoOfGaleriaDto": {
+        "required": [
+          "total",
+          "pagina",
+          "limite",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número total de elementos que cumplen los filtros.",
+            "format": "int32"
+          },
+          "pagina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Página devuelta (desde 1).",
+            "format": "int32"
+          },
+          "limite": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Elementos por página.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GaleriaDto"
             },
             "description": "Elementos de la página."
           }
