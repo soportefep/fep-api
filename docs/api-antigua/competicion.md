@@ -6,7 +6,7 @@
 > |---|---|
 > | `Calendario`, `Listado_Torneos`, `Categorias_Torneo`, `TorneosFinalizadosJugador` | ✅ Fachada Legacy + cara nueva `GET /api/v1/competicion/torneos` |
 > | `Cat_Visibles`, `CampeonatosJugador` | ✅ Fachada Legacy (cara nueva: cuadros con la web, torneos del jugador en `/me`) |
-> | `Datos_Torneo` | Pendiente (la más compleja: ~300 consultas por petición) |
+> | `Datos_Torneo` | ✅ Fachada Legacy + cara nueva `GET /api/v1/competicion/torneos/{id}` |
 >
 > Cuadros, partidos e inscritos (`Cuadro`, `Enfrentamientos`, `ProximosPartidos`, `Inscritos`, `Listado_Insc`,
 > `Listado_Eliminados`, `Coach_Autorizados`) están en [competicion-cuadros.md](competicion-cuadros.md).
@@ -20,6 +20,8 @@
 | Cara nueva | `GET /api/v1/competicion/torneos?federacion=&temporada=&modalidad=&tipo=&liga=&pagina=&limite=`. El **calendario** de cada federación ya tiene su cara nueva en la web (`/api/v1/competicion/calendario` y `/calendario/federaciones/{id}` de `web-fep-002`), que se migrará con las páginas de Competición; las **categorías por licencia** solo tendrán cara nueva en `/me` (bloque D), para no publicar el tramo de edad de cualquier licencia |
 | `Cat_Visibles` | Misma descripción de cada cuadro (texto fijo por letra y nivel, nombre personalizado o el **heredado** del cuadro anterior, también entre géneros, como hoy) y mismas consolaciones espejo ocultas. Diferencias: sin `id` responde `002` (hoy, 500); una primera línea oculta ya no deja `[,{…}]` (JSON roto); los nombres de cuadro se leen en la misma consulta (hoy, una por cuadro). Variante G de `limpiar` (la D sin `&`) |
 | `CampeonatosJugador` | Los 6 bloques en el mismo orden y con los mismos solapes (un torneo puede salir como inscrito y abierto) y `en_juego` sin filtrar por el jugador, como hoy. **Sigue devolviendo el `codigoInscripcion`** (decisión pendiente). Diferencias: sin licencia de jugador con club, `007` (hoy, 500); sin fecha de nacimiento no sale ningún «abierto» (hoy, 500); `Aleatorio` NULL o inscripción ausente → `""` (hoy, 500); todo en una ida a la BD (hoy, una consulta por torneo) |
+| `Datos_Torneo` | Misma ficha campo a campo y en el mismo orden: textos con `limpiar` C, `escape` + `limpia2` (que se come los dígitos «09» y «22», como hoy), cuadros con la descripción heredada del anterior y la visibilidad de los flags `Ver…` del desglose, categorías de inscripción con los nombres cruzados (`EdadMaxima` = año mínimo…), `InfoAdicional` oculta a la federación 14 y torneos no visibles incluidos. **Sigue enviando el móvil de los jueces** (decisión pendiente). Diferencias: sin `IdTorneo`, `002` (hoy, 500); sin fila del desglose o sin la columna `Ver…` de un cuadro, el cuadro no se muestra (hoy, 500 de toda la respuesta); fechas, `Sunpad`, textos largos o ids de territorio NULL dan `""`/`null` (hoy, 500); `Sunpad` sin separador de miles (SUPUESTO); unas 6 consultas en total (hoy, ~10 por cuadro) |
+| Cara nueva de la ficha | `GET /api/v1/competicion/torneos/{id}`: solo torneos visibles; textos tal cual, fechas ISO, coordenadas, cuotas y Sunpad numéricos, booleanos; categorías con sus requisitos y territorios por nombre; **jueces solo con nombre y función**; documentos con URL. Sin cuadros (irán con los de la web) |
 | SUPUESTO | `SFEP_Calendario.Año` y `SFEP_Torneos.Año` numéricos; `FechaNac` como fecha o texto `dd/mm/aaaa` (se lee con `TRY_CONVERT` estilo 103) |
 
 ---

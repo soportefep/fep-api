@@ -7,12 +7,12 @@ namespace FEP.Api.Controllers.Legacy;
 
 /// <summary>
 /// Operaciones de competición de la API antigua: Calendario, Listado_Torneos, Categorias_Torneo,
-/// TorneosFinalizadosJugador, Cat_Visibles y CampeonatosJugador. Cada una comprueba credenciales y parámetros en el MISMO orden que su .asp y con su
+/// TorneosFinalizadosJugador, Cat_Visibles, CampeonatosJugador y Datos_Torneo. Cada una comprueba credenciales y parámetros en el MISMO orden que su .asp y con su
 /// variante de <c>limpiar()</c>. Ver docs/api-antigua/competicion.md.
 /// </summary>
 [Route(RutasApi.Legacy)]
 public sealed class CompeticionLegacyController(
-    CompeticionLegacy casoDeUso, CuadrosJugadorLegacy cuadrosJugador, ICredencialesLegacy credenciales,
+    CompeticionLegacy casoDeUso, CuadrosJugadorLegacy cuadrosJugador, DatosTorneoLegacy datosTorneo, ICredencialesLegacy credenciales,
     ILogger<CompeticionLegacyController> registro)
     : LegacyControllerBase
 {
@@ -139,6 +139,24 @@ public sealed class CompeticionLegacyController(
         }
 
         return Responder(await cuadrosJugador.CampeonatosAsync(licencia, ct));
+    }
+
+    /// <summary>
+    /// Ficha completa de un torneo (también no visible, como hoy). Sin IdTorneo el ASP preparaba 002 pero acababa en
+    /// error 500: aquí, 002. Incluye el móvil de los jueces, como hoy (decisión pendiente).
+    /// </summary>
+    [AcceptVerbs("GET", "POST", Route = "Datos_Torneo")]
+    public async Task<ActionResult<RespuestaDatosTorneoLegacy>> DatosTorneo(CancellationToken ct)
+    {
+        if (await FederacionAsync(credenciales, registro, "Datos_Torneo", ct) is not { } federacion)
+        {
+            return Ok(DatosTorneoLegacy.Error(Fallo));
+        }
+
+        var id = await Limpio("IdTorneo", VarianteLimpiar.C, ct);
+        return id.Length == 0
+            ? Ok(DatosTorneoLegacy.Error("002"))
+            : Responder(await datosTorneo.FichaAsync(id, federacion, ct));
     }
 
     private ActionResult<T> Responder<T>(Resultado<T> resultado)

@@ -32,6 +32,7 @@ public static class DependencyInjection
 
         // Competición
         services.AddScoped<ConsultarTorneos>();
+        services.AddScoped<ConsultarFichaTorneo>();
 
         // Fachada Legacy (API antigua)
         services.AddScoped<TerritoriosLegacy>();
@@ -39,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<RankingsLegacy>();
         services.AddScoped<CompeticionLegacy>();
         services.AddScoped<CuadrosJugadorLegacy>();
+        services.AddScoped<DatosTorneoLegacy>();
 
         return services;
     }

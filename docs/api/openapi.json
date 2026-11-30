@@ -766,6 +766,59 @@
         }
       }
     },
+    "/api/v1/competicion/torneos/{id}": {
+      "get": {
+        "tags": [
+          "Torneos"
+        ],
+        "summary": "Ficha de un torneo visible: datos, club, categorías de inscripción, jueces (sin contacto) y documentos.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TorneoDetalleDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TorneoDetalleDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TorneoDetalleDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clubes": {
       "get": {
         "tags": [
@@ -1731,6 +1784,64 @@
         }
       }
     },
+    "/API/Produccion/Datos_Torneo": {
+      "get": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Ficha completa de un torneo (también no visible, como hoy). Sin IdTorneo el ASP preparaba 002 pero acababa en\nerror 500: aquí, 002. Incluye el móvil de los jueces, como hoy (decisión pendiente).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaDatosTorneoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaDatosTorneoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaDatosTorneoLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Ficha completa de un torneo (también no visible, como hoy). Sin IdTorneo el ASP preparaba 002 pero acababa en\nerror 500: aquí, 002. Incluye el móvil de los jueces, como hoy (decisión pendiente).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaDatosTorneoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaDatosTorneoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaDatosTorneoLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/API/Produccion/RankingFed": {
       "get": {
         "tags": [
@@ -2534,6 +2645,287 @@
         },
         "description": "`/API/Produccion/CampeonatosJugador` (TorneosJugador.asp)."
       },
+      "CategoriaInscripcionDto": {
+        "required": [
+          "id",
+          "nombre",
+          "genero",
+          "cuota",
+          "anioNacimientoDesde",
+          "anioNacimientoHasta",
+          "rankingDesde",
+          "rankingHasta",
+          "sunpadDesde",
+          "sunpadHasta",
+          "comunidadResidencia",
+          "comunidadClub",
+          "provinciaResidencia",
+          "provinciaClub",
+          "comunitarios",
+          "extranjeros",
+          "residentes",
+          "exigeLicenciaRenovada"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador (el tipo de categoría, o el id de la categoría de liga)."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre."
+          },
+          "genero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Género (M, F o X)."
+          },
+          "cuota": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Cuota de inscripción.",
+            "format": "double"
+          },
+          "anioNacimientoDesde": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Año de nacimiento más antiguo admitido.",
+            "format": "int32"
+          },
+          "anioNacimientoHasta": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Año de nacimiento más reciente admitido.",
+            "format": "int32"
+          },
+          "rankingDesde": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Posición de ranking mínima exigida (0 = sin límite).",
+            "format": "int32"
+          },
+          "rankingHasta": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Posición de ranking máxima exigida (0 = sin límite).",
+            "format": "int32"
+          },
+          "sunpadDesde": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Nivel Sunpad mínimo.",
+            "format": "double"
+          },
+          "sunpadHasta": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Nivel Sunpad máximo.",
+            "format": "double"
+          },
+          "comunidadResidencia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Comunidad de residencia exigida."
+          },
+          "comunidadClub": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Comunidad del club exigida."
+          },
+          "provinciaResidencia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Provincia de residencia exigida."
+          },
+          "provinciaClub": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Provincia del club exigida."
+          },
+          "comunitarios": {
+            "type": "boolean",
+            "description": "Admite comunitarios."
+          },
+          "extranjeros": {
+            "type": "boolean",
+            "description": "Admite extranjeros."
+          },
+          "residentes": {
+            "type": "boolean",
+            "description": "Admite residentes."
+          },
+          "exigeLicenciaRenovada": {
+            "type": "boolean",
+            "description": "Exige tener la licencia renovada."
+          }
+        },
+        "description": "Categoría de inscripción de un torneo con sus requisitos."
+      },
+      "CategoriaInscripcionLegacy": {
+        "required": [
+          "idcategoria",
+          "genero",
+          "descripcioninscripcion",
+          "cuota",
+          "SinLicencia",
+          "EdadMaxima",
+          "EdadMinima",
+          "RankingMinimo",
+          "RankingMaximo",
+          "SunpadMinimo",
+          "SunpadMaximo",
+          "ResidenciaAutonomia",
+          "ClubAutonomia",
+          "ResidenciaProvincia",
+          "ClubProvincia",
+          "Comunitarios",
+          "Extranjeros",
+          "Residentes",
+          "puedeInscribirse"
+        ],
+        "type": "object",
+        "properties": {
+          "idcategoria": {
+            "type": "string"
+          },
+          "genero": {
+            "type": "string"
+          },
+          "descripcioninscripcion": {
+            "type": "string"
+          },
+          "cuota": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "SinLicencia": {
+            "type": "boolean"
+          },
+          "EdadMaxima": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "EdadMinima": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "RankingMinimo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "RankingMaximo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "SunpadMinimo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "SunpadMaximo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ResidenciaAutonomia": {
+            "type": "string"
+          },
+          "ClubAutonomia": {
+            "type": "string"
+          },
+          "ResidenciaProvincia": {
+            "type": "string"
+          },
+          "ClubProvincia": {
+            "type": "string"
+          },
+          "Comunitarios": {
+            "type": "boolean"
+          },
+          "Extranjeros": {
+            "type": "boolean"
+          },
+          "Residentes": {
+            "type": "boolean"
+          },
+          "puedeInscribirse": {
+            "type": "boolean"
+          }
+        },
+        "description": "Categoría de inscripción en `Datos_Torneo`. `EdadMaxima`/`EdadMinima` son los años de nacimiento\nmínimo y máximo (nombres cruzados, como hoy); `SinLicencia` es lo contrario de `Renovado`."
+      },
       "CategoriaRankingLegacy": {
         "required": [
           "NumRanking",
@@ -3155,6 +3547,62 @@
         },
         "description": "Club en los listados (`GET /api/v1/clubes`)."
       },
+      "ClubTorneoDto": {
+        "required": [
+          "id",
+          "nombre",
+          "direccion",
+          "web",
+          "latitud",
+          "longitud"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Código del club."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre."
+          },
+          "direccion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Dirección."
+          },
+          "web": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Web."
+          },
+          "latitud": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Latitud (grados decimales).",
+            "format": "double"
+          },
+          "longitud": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Longitud (grados decimales).",
+            "format": "double"
+          }
+        },
+        "description": "Club sede de un torneo."
+      },
       "ComunidadDto": {
         "required": [
           "id",
@@ -3284,6 +3732,63 @@
         },
         "description": "Acción formativa con inscripción abierta. Respuesta de `GET /api/v1/formacion/convocatorias`; misma forma que\nla API de web-fep-002 (la consumen la portada de la web y su mock `formacion-convocatorias.json`)."
       },
+      "CuadroDatosTorneoLegacy": {
+        "required": [
+          "catinscripcion",
+          "genero",
+          "cat",
+          "nivel",
+          "cuadro",
+          "descripcioncuadro",
+          "numparejas",
+          "tamano_cuadro"
+        ],
+        "type": "object",
+        "properties": {
+          "catinscripcion": {
+            "type": "string"
+          },
+          "genero": {
+            "type": "string"
+          },
+          "cat": {
+            "type": "string"
+          },
+          "nivel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cuadro": {
+            "type": "string"
+          },
+          "descripcioncuadro": {
+            "type": "string"
+          },
+          "numparejas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "tamano_cuadro": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Cuadro visible en `Datos_Torneo`."
+      },
       "CuadroVisibleLegacy": {
         "required": [
           "Nivel",
@@ -3375,6 +3880,40 @@
           }
         },
         "description": "Deportista en `Ranking_FEP`."
+      },
+      "DocumentoLegacy": {
+        "required": [
+          "nombre",
+          "enlace"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "enlace": {
+            "type": "string"
+          }
+        },
+        "description": "Documento en `Datos_Torneo`."
+      },
+      "DocumentoTorneoDto": {
+        "required": [
+          "nombre",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del documento."
+          },
+          "url": {
+            "type": "string",
+            "description": "Dirección del fichero."
+          }
+        },
+        "description": "Documento de un torneo."
       },
       "FederacionDto": {
         "required": [
@@ -3478,6 +4017,170 @@
         },
         "description": "Federación en la API antigua."
       },
+      "FichaTorneoLegacy": {
+        "required": [
+          "id",
+          "federacion",
+          "Nombre",
+          "Club",
+          "IdClub",
+          "direccionClub",
+          "Provincia",
+          "webClub",
+          "FechaIni",
+          "FechaFin",
+          "FechaFinInscripcion",
+          "FechaFinJugadores",
+          "Lugar",
+          "Latitud",
+          "Longitud",
+          "TipoTorneo",
+          "Modalidad",
+          "Cartel",
+          "PagoTPV",
+          "SolicitaWC",
+          "SolicitaCoach",
+          "InfoAdicional",
+          "TextoInfoFormulario",
+          "TextoInfoObservaciones",
+          "TextoInfoImagen",
+          "TextoInfoSeguridad",
+          "CategoriasCuadro",
+          "CategoriasInscripcion",
+          "Juez",
+          "DocumentosInteres"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "federacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Nombre": {
+            "type": "string"
+          },
+          "Club": {
+            "type": "string"
+          },
+          "IdClub": {
+            "type": "string"
+          },
+          "direccionClub": {
+            "type": "string"
+          },
+          "Provincia": {
+            "type": "string"
+          },
+          "webClub": {
+            "type": "string"
+          },
+          "FechaIni": {
+            "type": "string"
+          },
+          "FechaFin": {
+            "type": "string"
+          },
+          "FechaFinInscripcion": {
+            "type": "string"
+          },
+          "FechaFinJugadores": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "Lugar": {
+            "type": "string"
+          },
+          "Latitud": {
+            "type": "string"
+          },
+          "Longitud": {
+            "type": "string"
+          },
+          "TipoTorneo": {
+            "type": "string"
+          },
+          "Modalidad": {
+            "type": "string"
+          },
+          "Cartel": {
+            "type": "string"
+          },
+          "PagoTPV": {
+            "type": "string"
+          },
+          "SolicitaWC": {
+            "type": "string"
+          },
+          "SolicitaCoach": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "InfoAdicional": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "TextoInfoFormulario": {
+            "type": "string"
+          },
+          "TextoInfoObservaciones": {
+            "type": "string"
+          },
+          "TextoInfoImagen": {
+            "type": "string"
+          },
+          "TextoInfoSeguridad": {
+            "type": "string"
+          },
+          "CategoriasCuadro": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CuadroDatosTorneoLegacy"
+            }
+          },
+          "CategoriasInscripcion": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoriaInscripcionLegacy"
+            }
+          },
+          "Juez": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JuezLegacy"
+            }
+          },
+          "DocumentosInteres": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoLegacy"
+            }
+          }
+        },
+        "description": "Ficha de un torneo en `Datos_Torneo`, con los campos en el MISMO orden que la API antigua. `FechaFinJugadores`\nsolo sale en torneos por equipos e `InfoAdicional` solo si hay texto y las credenciales no son de la federación 14.\n`CategoriasCuadro` es `null` si el torneo no tiene cuadros."
+      },
       "InstalacionDto": {
         "required": [
           "tipo",
@@ -3500,6 +4203,47 @@
           }
         },
         "description": "Tipo de pista y número de pistas de ese tipo."
+      },
+      "JuezLegacy": {
+        "required": [
+          "nombre",
+          "telefono",
+          "tipo"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "telefono": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          }
+        },
+        "description": "Juez en `Datos_Torneo` (incluye el móvil, como hoy: decisión pendiente)."
+      },
+      "JuezTorneoDto": {
+        "required": [
+          "nombre",
+          "tipo"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "description": "Nombre completo."
+          },
+          "tipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Función (juez árbitro, adjunto…)."
+          }
+        },
+        "description": "Juez de un torneo."
       },
       "ListadoTorneosLegacy": {
         "required": [
@@ -4431,6 +5175,25 @@
         },
         "description": "`/API/Produccion/RankingTorneo`."
       },
+      "RespuestaDatosTorneoLegacy": {
+        "required": [
+          "result",
+          "Torneo"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Torneo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FichaTorneoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Datos_Torneo`: `Torneo` es un array con la ficha (estado 100) o vacío (error)."
+      },
       "ResultadoHistorialLegacy": {
         "required": [
           "Año",
@@ -4600,6 +5363,214 @@
           }
         },
         "description": "Servicios que ofrece el club."
+      },
+      "TorneoDetalleDto": {
+        "required": [
+          "id",
+          "federacion",
+          "nombre",
+          "fechaInicio",
+          "fechaFin",
+          "finInscripcion",
+          "finInscripcionJugadores",
+          "tipo",
+          "modalidad",
+          "ciudad",
+          "provincia",
+          "club",
+          "cartelUrl",
+          "pagoTpv",
+          "wildcard",
+          "entrenadores",
+          "infoAdicional",
+          "infoInscripcion",
+          "observaciones",
+          "infoImagen",
+          "infoSeguridad",
+          "categorias",
+          "jueces",
+          "documentos"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador público del torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "federacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Federación organizadora (0 = FEP).",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "fechaInicio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de inicio.",
+            "format": "date"
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de fin.",
+            "format": "date"
+          },
+          "finInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fin del plazo de inscripción (en torneos por equipos, el de la preinscripción de equipos).",
+            "format": "date-time"
+          },
+          "finInscripcionJugadores": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Solo torneos por equipos: fin del plazo para inscribir jugadores.",
+            "format": "date-time"
+          },
+          "tipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tipo de torneo (PAREJAS, EQUIPOS…)."
+          },
+          "modalidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Modalidad."
+          },
+          "ciudad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Ciudad."
+          },
+          "provincia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Provincia (código).",
+            "format": "int32"
+          },
+          "club": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Club sede, si lo hay.",
+                "$ref": "#/components/schemas/ClubTorneoDto"
+              }
+            ]
+          },
+          "cartelUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cartel del torneo."
+          },
+          "pagoTpv": {
+            "type": "boolean",
+            "description": "Se paga la inscripción con tarjeta."
+          },
+          "wildcard": {
+            "type": "boolean",
+            "description": "Se pueden solicitar invitaciones (wildcard)."
+          },
+          "entrenadores": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de entrenadores que se pueden acreditar.",
+            "format": "int32"
+          },
+          "infoAdicional": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Información adicional (texto tal cual)."
+          },
+          "infoInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Información del formulario de inscripción."
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Observaciones."
+          },
+          "infoImagen": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Información sobre derechos de imagen."
+          },
+          "infoSeguridad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Información de seguridad."
+          },
+          "categorias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoriaInscripcionDto"
+            },
+            "description": "Categorías en las que se puede inscribir."
+          },
+          "jueces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JuezTorneoDto"
+            },
+            "description": "Jueces del torneo (sin datos de contacto)."
+          },
+          "documentos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoTorneoDto"
+            },
+            "description": "Documentos de interés."
+          }
+        },
+        "description": "Ficha de un torneo (sin cuadros: están en los endpoints de cuadros)."
       },
       "TorneoFinalizadoLegacy": {
         "required": [

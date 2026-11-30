@@ -8,7 +8,7 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 
 /// <summary>Torneos de cada federación.</summary>
 [Route(RutasApi.Publico + "/competicion/torneos")]
-public sealed class TorneosController(ConsultarTorneos casoDeUso) : PublicoControllerBase
+public sealed class TorneosController(ConsultarTorneos casoDeUso, ConsultarFichaTorneo ficha) : PublicoControllerBase
 {
     /// <summary>Torneos visibles de una federación y una temporada (paginado), el de inscripción más lejana primero.</summary>
     /// <param name="federacion">Federación organizadora (0 = FEP, 1–22 autonómicas).</param>
@@ -35,4 +35,13 @@ public sealed class TorneosController(ConsultarTorneos casoDeUso) : PublicoContr
 
         return Ok(resultado.Valor);
     }
+
+    /// <summary>Ficha de un torneo visible: datos, club, categorías de inscripción, jueces (sin contacto) y documentos.</summary>
+    /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(TorneoDetalleDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<TorneoDetalleDto>> Detalle(int id, CancellationToken ct) =>
+        await ficha.FichaAsync(id, ct) is { } torneo ? Ok(torneo) : NotFound();
 }

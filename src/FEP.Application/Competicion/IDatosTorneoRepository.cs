@@ -1,0 +1,74 @@
+namespace FEP.Application.Competicion;
+
+/// <summary>Datos de un torneo no borrado con su club (Datos_Torneo).</summary>
+public sealed record TorneoDatosFila(
+    int IdPrueba, int IdFederacion, int? Anio, string? Torneo, DateTime? FechaInicio, DateTime? FechaFin, string? Provincia,
+    string? Ciudad, string? Visible, string? TipoTorneo, string? ModalidadTorneo, string? InfoAdicional, DateTime? FechaInscripcion,
+    DateTime? FechaPreInscripcion, string? Club, string? Direccion, string? IdClub, string? Latitud, string? Longitud, string? Web,
+    string? Liga, string? FotoCartel, string? PagoTpv, string? Wildcard, string? InfoInscripcion, string? TextoInfoObservaciones,
+    string? TextoInfoImagen, string? TextoInfoSeguridad, int? NumCoach);
+
+/// <summary>
+/// Categoría de inscripción (del desglose o de las categorías de liga) con los nombres de sus comunidades y provincias
+/// (NULL si el id es NULL, 0 o no existe).
+/// </summary>
+public sealed record CategoriaInscripcionFila(
+    int? IdCat, string? Categoria, string? Genero, string? Renovado, decimal? Cuota, int? AnoMin, int? AnoMax,
+    int? RankingIni, int? RankingFin, decimal? SunpadMin, decimal? SunpadMax,
+    int? ResidenciaAutonomia, string? ResidenciaAutonomiaNombre, int? ClubAutonomia, string? ClubAutonomiaNombre,
+    int? ResidenciaProvincia, string? ResidenciaProvinciaNombre, int? ClubProvincia, string? ClubProvinciaNombre,
+    string? Comunitarios, string? Extranjeros, string? Residentes);
+
+/// <summary>Juez de un torneo. El móvil solo lo usa la fachada Legacy (decisión pendiente); la cara nueva nunca.</summary>
+public sealed record JuezFila(string? NombreCompleto, string? Movil, string? Tipo);
+
+/// <summary>Documento adjunto de un torneo.</summary>
+public sealed record DocumentoTorneoFila(string? Archivo, string? Link);
+
+/// <summary>Grupo (género, categoría) con cuadros, en el orden de <c>SFEP_Categorias</c>.</summary>
+public sealed record GrupoCuadrosFila(string? Genero, string? Cat);
+
+/// <summary>
+/// Cuadro de un torneo con lo que necesita Datos_Torneo: nombre personalizado, si el «Final» de su nivel tiene nombre,
+/// parejas, tamaño y la categoría de inscripción asociada.
+/// </summary>
+/// <param name="CatLigaInscripcion">CatLiga de la primera inscripción de su categoría y género (la de CatLiga mayor).</param>
+/// <param name="CategoriaInscripcion">Categoría de esa misma inscripción.</param>
+/// <param name="CategoriaLiga">Categoría de liga con el nivel asociado al del cuadro, si hay inscripciones en ella.</param>
+public sealed record CuadroTorneoFila(
+    string? Genero, string? Cat, int? Nivel, string? Cuadro, bool TieneNombre, string? Nombre, bool FinalTieneNombre,
+    int NumParejas, int? Tamano, bool HayInscripciones, int? CatLigaInscripcion, string? CategoriaInscripcion, string? CategoriaLiga);
+
+/// <summary>Lectura de la ficha completa de un torneo (Datos_Torneo).</summary>
+public interface IDatosTorneoRepository
+{
+    /// <summary>El torneo si no está borrado (visible o no, como el ASP).</summary>
+    Task<TorneoDatosFila?> TorneoAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>Si hay inscripciones no borradas del torneo en alguna categoría de liga.</summary>
+    Task<bool> HayInscripcionesDeLigaAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>Categorías visibles del desglose, en el orden de <c>SFEP_Categorias</c>.</summary>
+    Task<IReadOnlyList<CategoriaInscripcionFila>> CategoriasDesgloseAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>Categorías de liga con alguna inscripción no borrada del torneo (sin filtro de visible), por nombre.</summary>
+    Task<IReadOnlyList<CategoriaInscripcionFila>> CategoriasLigaInscritasAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>Categorías de liga visibles y no borradas del torneo, por nombre.</summary>
+    Task<IReadOnlyList<CategoriaInscripcionFila>> CategoriasLigaAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>Jueces no borrados del torneo.</summary>
+    Task<IReadOnlyList<JuezFila>> JuecesAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>Documentos adjuntos del torneo.</summary>
+    Task<IReadOnlyList<DocumentoTorneoFila>> DocumentosAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>Grupos (género, categoría) con cuadros, y los cuadros de todos ellos en el orden de presentación.</summary>
+    Task<(IReadOnlyList<GrupoCuadrosFila> Grupos, IReadOnlyList<CuadroTorneoFila> Cuadros)> CuadrosAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>
+    /// Primera fila del desglose de cada (género, tipo) del torneo con TODAS sus columnas (los flags <c>Ver…</c> que
+    /// deciden qué cuadros se muestran), con los nombres de columna sin distinguir mayúsculas.
+    /// </summary>
+    Task<IReadOnlyDictionary<(string Genero, string Tipo), IReadOnlyDictionary<string, object?>>> DesglosesAsync(int idPrueba, CancellationToken ct);
+}
