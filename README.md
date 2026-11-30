@@ -60,7 +60,7 @@ como referencia. Las rutas publicadas **se mantienen** aunque el módulo interno
 | Competición | API antigua + web | ✅ API antigua (las 14 operaciones de lectura) · pendientes las páginas de la web (calendarios, campeonatos, organización de torneos…) y las escrituras |
 | Licencias | API antigua + web | **Lectura hecha** (7 operaciones) · altas y renovaciones con las escrituras |
 | Contenidos | Web (noticias, documentos, multimedia, banners, portada…) + `Documentos` de la API antigua | ✅ **Hecho** (4 lotes): portada, documentos por categoría, circulares, noticias, galerías, micrositios y fachada `Documentos` ([contenidos.md](docs/web-antigua/contenidos.md)) |
-| Federación | Web (órganos de gobierno, equipo, transparencia) · las federaciones ya están en Territorios | Pendiente |
+| Federación | Web (ficha y estadísticas de cada federación, órganos de gobierno, equipo, transparencia, Asamblea) · el listado ya está en Territorios | **Ficha y estadísticas hechas** (`/api/v1/federacion/federaciones/{id}` y `…/estadisticas`) · las páginas de HTML fijo se quedan en el front · Asamblea, censo electoral y contacto con el login y las escrituras ([federacion.md](docs/web-antigua/federacion.md)) |
 | Asistente | Chat FEPi (`web-fep-002`; no existe en el ASP) | Pendiente |
 | Ligas | API antigua | **Lectura hecha** (13 operaciones; `Ligas_ControlAcceso` no se reproduce) · `DatosNuevoJugador`, actas y equipos con las escrituras |
 

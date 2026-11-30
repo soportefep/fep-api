@@ -78,3 +78,6 @@ La **web ASP** sigue el mismo modelo con sus páginas (redirecciones 301 a la we
    En la web pública: inyección SQL sin autenticar en `News.asp`, `Documentos_Multimedia.asp` y `Microsite.asp`;
    `Documentos_Multimedia_Previo.asp` escribe en cada visita; XSS reflejado en `Microsite.asp` (ver
    `docs/web-antigua/contenidos.md`).
+   En Federación: inyección SQL sin autenticar en `Datos_Federacion.asp`; el acceso de la Asamblea solo mira que la
+   cookie `ControlAsambleaSFEP` no esté vacía (sin firmar) y las claves de las federaciones están escritas en el código;
+   `Contacto.asp` sin antispam y con copia oculta a una cuenta personal externa (ver `docs/web-antigua/federacion.md`).

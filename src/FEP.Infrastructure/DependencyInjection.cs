@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IConvocatoriasRepository, ConvocatoriasRepository>();
         services.AddScoped<ITerritoriosRepository, TerritoriosRepository>();
         services.AddScoped<IFederacionesRepository, FederacionesRepository>();
+        services.AddScoped<IDatosFederacionRepository, DatosFederacionRepository>();
         services.AddScoped<ICredencialesLegacy, CredencialesLegacyRepository>();
         services.AddScoped<IClubesRepository, ClubesRepository>();
         services.AddScoped<IRankingsRepository, RankingsRepository>();

@@ -23,6 +23,7 @@ public static class DependencyInjection
         // Territorios y federaciones
         services.AddScoped<ConsultarTerritorios>();
         services.AddScoped<ConsultarFederaciones>();
+        services.AddScoped<ConsultarDatosFederacion>();
 
         // Clubes
         services.AddScoped<ConsultarClubes>();

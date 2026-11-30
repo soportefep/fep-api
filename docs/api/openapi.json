@@ -645,6 +645,132 @@
         }
       }
     },
+    "/api/v1/federacion/federaciones/{id}": {
+      "get": {
+        "tags": [
+          "Federaciones"
+        ],
+        "summary": "Ficha de una federación: presidencia, dirección, contacto, web y bandera.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "0 = FEP, 1–99 = autonómicas.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FederacionDetalleDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FederacionDetalleDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FederacionDetalleDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/federacion/federaciones/{id}/estadisticas": {
+      "get": {
+        "tags": [
+          "Federaciones"
+        ],
+        "summary": "Estadísticas del año de una federación (0 = toda España): licencias de jugador (y puesto), técnico y juez-árbitro,\nclubes federados, género, edades y evolución por año.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "0 = FEP, 1–99 = autonómicas.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadisticasFederacionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadisticasFederacionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadisticasFederacionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/contenidos/multimedia/galerias": {
       "get": {
         "tags": [
@@ -8092,6 +8218,199 @@
         },
         "description": "Equipo visitante de una eliminatoria."
       },
+      "EstadisticasFederacionDto": {
+        "required": [
+          "anio",
+          "licenciasJugador",
+          "puesto",
+          "licenciasTecnico",
+          "licenciasArbitro",
+          "clubes",
+          "genero",
+          "edades",
+          "evolucion"
+        ],
+        "type": "object",
+        "properties": {
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Año de las licencias (el actual).",
+            "format": "int32"
+          },
+          "licenciasJugador": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Licencias de jugador tramitadas.",
+            "format": "int32"
+          },
+          "puesto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Puesto entre las federaciones por licencias de jugador; `null` para la FEP (0) o sin licencias.",
+            "format": "int32"
+          },
+          "licenciasTecnico": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Licencias de técnico tramitadas.",
+            "format": "int32"
+          },
+          "licenciasArbitro": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Licencias de juez-árbitro tramitadas y habilitadas por la FEP.",
+            "format": "int32"
+          },
+          "clubes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Clubes federados (afiliación renovada en el año).",
+            "format": "int32"
+          },
+          "genero": {
+            "description": "Licencias de jugador por género.",
+            "$ref": "#/components/schemas/LicenciasPorGeneroDto"
+          },
+          "edades": {
+            "description": "Licencias de jugador por tramo de edad (años cumplidos en el año).",
+            "$ref": "#/components/schemas/LicenciasPorEdadDto"
+          },
+          "evolucion": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LicenciasAnioDto"
+            },
+            "description": "Licencias de jugador por año: el histórico y el año actual."
+          }
+        },
+        "description": "Estadísticas del año de una federación (`GET /api/v1/federacion/federaciones/{id}/estadisticas`)."
+      },
+      "FederacionDetalleDto": {
+        "required": [
+          "id",
+          "nombre",
+          "abreviatura",
+          "idComunidad",
+          "presidente",
+          "direccion",
+          "codigoPostal",
+          "localidad",
+          "telefonos",
+          "email",
+          "web",
+          "banderaUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador: 0 = FEP, 1–99 = autonómicas.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre oficial."
+          },
+          "abreviatura": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Abreviatura (p. ej. `MAD`)."
+          },
+          "idComunidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Comunidad autónoma de la federación.",
+            "format": "int32"
+          },
+          "presidente": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Presidente o presidenta."
+          },
+          "direccion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Dirección postal (calle y número)."
+          },
+          "codigoPostal": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código postal."
+          },
+          "localidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Localidad."
+          },
+          "telefonos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Teléfonos de contacto (sin vacíos)."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email de contacto."
+          },
+          "web": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Web, con esquema."
+          },
+          "banderaUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Bandera o escudo."
+          }
+        },
+        "description": "Ficha de una federación (`GET /api/v1/federacion/federaciones/{id}`)."
+      },
       "FederacionDto": {
         "required": [
           "id",
@@ -9498,6 +9817,110 @@
           }
         },
         "description": "Persona del listado, como hoy: CON DNI, fecha de nacimiento, domicilio y email (pasados por `limpiar`)."
+      },
+      "LicenciasAnioDto": {
+        "required": [
+          "anio",
+          "licencias"
+        ],
+        "type": "object",
+        "properties": {
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Año.",
+            "format": "int32"
+          },
+          "licencias": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencias.",
+            "format": "int32"
+          }
+        },
+        "description": "Licencias de jugador de un año."
+      },
+      "LicenciasPorEdadDto": {
+        "required": [
+          "menores",
+          "sub23",
+          "senior",
+          "veteranos"
+        ],
+        "type": "object",
+        "properties": {
+          "menores": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Hasta 18.",
+            "format": "int32"
+          },
+          "sub23": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "De 19 a 23.",
+            "format": "int32"
+          },
+          "senior": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "De 24 a 39.",
+            "format": "int32"
+          },
+          "veteranos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Más de 39.",
+            "format": "int32"
+          }
+        },
+        "description": "Licencias de jugador por tramo de edad (año de la licencia menos año de nacimiento)."
+      },
+      "LicenciasPorGeneroDto": {
+        "required": [
+          "masculino",
+          "femenino"
+        ],
+        "type": "object",
+        "properties": {
+          "masculino": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Género `M`.",
+            "format": "int32"
+          },
+          "femenino": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Género `F`.",
+            "format": "int32"
+          }
+        },
+        "description": "Licencias de jugador por género."
       },
       "LineaCuadroLegacy": {
         "required": [
