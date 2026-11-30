@@ -59,7 +59,7 @@ como referencia. Las rutas publicadas **se mantienen** aunque el módulo interno
 | Rankings | API antigua | ✅ Lectura · normativa y estadísticas de la web, pendientes |
 | Competición | API antigua + web | ✅ API antigua (las 14 operaciones de lectura) · pendientes las páginas de la web (calendarios, campeonatos, organización de torneos…) y las escrituras |
 | Licencias | API antigua + web | **Lectura hecha** (7 operaciones) · altas y renovaciones con las escrituras |
-| Contenidos | Web (noticias, documentos, multimedia, banners, portada…) | Pendiente |
+| Contenidos | Web (noticias, documentos, multimedia, banners, portada…) + `Documentos` de la API antigua | **Lote 1 hecho**: portada y fachada `Documentos` ([contenidos.md](docs/web-antigua/contenidos.md)) · pendientes documentos por categoría, circulares, noticias, multimedia y micrositios |
 | Federación | Web (órganos de gobierno, equipo, transparencia) · las federaciones ya están en Territorios | Pendiente |
 | Asistente | Chat FEPi (`web-fep-002`; no existe en el ASP) | Pendiente |
 | Ligas | API antigua | **Lectura hecha** (13 operaciones; `Ligas_ControlAcceso` no se reproduce) · `DatosNuevoJugador`, actas y equipos con las escrituras |
@@ -79,6 +79,7 @@ actual). Por cada grupo: análisis del comportamiento real en `docs/api-antigua/
 | Competición (inscritos) | `Inscritos`, `Listado_Insc`, `Listado_Eliminados`, `Coach_Autorizados` | — (con la web y en `/gestion`) | Las 4 | ✅ (datos personales de `Listado_Insc`: decisión pendiente) |
 | Competición (cuadros) | `Cuadro`, `Enfrentamientos`, `ProximosPartidos` | — (con la web y en `/me`) | Las 3 | ✅ |
 | Licencias (lectura) | `Datos_Ficha`, `Info_Jugador`, `Jugadores`, `Precios_Licencias`, `Tarifas`, `API_NumFEP_Cat`, `usuarioRegistrado` | — | 7 de 7 | Hecho ([licencias.md](docs/api-antigua/licencias.md); `Datos_Ficha` sin escribir ni llamar a Sunpad, `Jugadores` sin inyección, por decisión) |
+| Contenidos (API antigua) | `Documentos` | `/api/v1/contenidos/…` (portada, noticias destacadas, banners, avisos, patrocinadores, fotos, menú, redes) | 1 de 1 | Hecho ([contenidos.md](docs/web-antigua/contenidos.md)) |
 | Ligas (lectura) | `Ligas_Listado`, `Ligas_Info`, `Ligas_Categorias`, `Ligas_Clasificacion`, `Ligas_DatosEquipo`, `Ligas_DetalleEquipo`, `Ligas_Documentos`, `Equipos_Listado`, `Ligas_Calendario`, `Ligas_DetalleEliminatoria`, `Ligas_EquiposEliminatoria`, `Ligas_ActaEliminatoria`, `Ligas_AccesoActa` | — (con la web) | 13 de 13 | Hecho ([ligas.md](docs/api-antigua/ligas.md); `Ligas_DatosEquipo` mantiene la clave del equipo por decisión; `Ligas_ControlAcceso`: no se reproduce) |
 | Escrituras | Licencias, inscripciones, actas, arbitraje, login y registro | — | — | Tras el login (paso 15) |
 

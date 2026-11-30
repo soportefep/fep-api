@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <PackageReference Include="Dapper" />
+    <PackageReference Include="HtmlSanitizer" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
   </ItemGroup>
 

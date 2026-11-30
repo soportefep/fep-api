@@ -1,0 +1,77 @@
+namespace FEP.Contracts.Contenidos;
+
+// Contenidos de la web (lote 1: portada). URLs absolutas y codificadas; fechas ISO 8601 en hora de Madrid; los campos
+// «…Html» van saneados en el servidor (lista blanca) y el resto es texto plano.
+
+/// <summary>Noticia destacada de la portada.</summary>
+/// <param name="Id">Id de la noticia.</param>
+/// <param name="Titulo">Titular (texto plano).</param>
+/// <param name="Resumen">Entradilla (texto plano), si la tiene.</param>
+/// <param name="Fecha">Fecha de la noticia.</param>
+/// <param name="ImagenUrl">Miniatura.</param>
+/// <param name="Enlace">Adónde lleva: la noticia, una web externa, un torneo…; <c>null</c> si es solo un titular.</param>
+/// <param name="Ventana">Destino del enlace (<c>_blank</c>, <c>_parent</c>…).</param>
+/// <param name="Orden">Posición en la portada.</param>
+public sealed record NoticiaDestacadaDto(int Id, string Titulo, string? Resumen, DateTime? Fecha, string? ImagenUrl, string? Enlace, string? Ventana, int? Orden);
+
+/// <summary>Banner de la web.</summary>
+/// <param name="Tipo"><c>interes</c>, <c>destacado</c> o <c>evento</c>.</param>
+/// <param name="Titulo">Título (texto plano).</param>
+/// <param name="TextoHtml">Texto (HTML saneado), si lo tiene: en los eventos suele llevar fechas y sede.</param>
+/// <param name="ImagenUrl">Imagen.</param>
+/// <param name="Enlace">Enlace, si lo tiene.</param>
+/// <param name="Ventana">Destino del enlace.</param>
+/// <param name="Orden">Orden.</param>
+public sealed record BannerDto(string Tipo, string Titulo, string? TextoHtml, string? ImagenUrl, string? Enlace, string? Ventana, int? Orden);
+
+/// <summary>Aviso de la web.</summary>
+/// <param name="Fecha">Fecha y hora del aviso.</param>
+/// <param name="TextoHtml">Texto (HTML saneado).</param>
+/// <param name="Enlace">Enlace, si lo tiene.</param>
+/// <param name="Ventana">Destino del enlace.</param>
+public sealed record AvisoDto(DateTime? Fecha, string? TextoHtml, string? Enlace, string? Ventana);
+
+/// <summary>Patrocinador o colaborador de la FEP.</summary>
+/// <param name="Nombre">Nombre (para el texto alternativo del logo).</param>
+/// <param name="Tipo"><c>patrocinador</c> o <c>colaborador</c>.</param>
+/// <param name="LogoUrl">Logo.</param>
+/// <param name="Enlace">Su web.</param>
+/// <param name="Orden">Orden.</param>
+public sealed record PatrocinadorDto(string Nombre, string Tipo, string? LogoUrl, string? Enlace, int? Orden);
+
+/// <summary>Foto de una galería.</summary>
+/// <param name="IdGaleria">Galería a la que pertenece.</param>
+/// <param name="Url">Imagen.</param>
+/// <param name="Subtitulo">Pie de foto.</param>
+/// <param name="FechaEvento">Fecha del evento de la galería.</param>
+/// <param name="FechaModificacion">Fecha en que se subió o modificó la foto.</param>
+public sealed record FotoDto(int IdGaleria, string? Url, string? Subtitulo, DateTime? FechaEvento, DateTime? FechaModificacion);
+
+/// <summary>Opción del menú de la web (enlaces de la web antigua mientras no se migren sus páginas).</summary>
+/// <param name="Id">Id de la opción.</param>
+/// <param name="Texto">Texto.</param>
+/// <param name="Enlace">Enlace absoluto, si lo tiene.</param>
+/// <param name="Ventana">Destino del enlace.</param>
+/// <param name="Icono">Icono, si lo tiene.</param>
+/// <param name="Orden">Orden dentro de su nivel.</param>
+/// <param name="Hijos">Opciones del segundo nivel.</param>
+public sealed record OpcionMenuDto(int Id, string Texto, string? Enlace, string? Ventana, string? Icono, int? Orden, IReadOnlyList<OpcionMenuDto> Hijos);
+
+/// <summary>Red social de la FEP.</summary>
+/// <param name="Nombre">Nombre de la red.</param>
+/// <param name="Url">Perfil de la FEP.</param>
+/// <param name="Icono">Icono.</param>
+/// <param name="Orden">Orden.</param>
+public sealed record RedSocialDto(string Nombre, string? Url, string? Icono, int? Orden);
+
+/// <summary>Todo lo que pinta la portada y el marco común de la web (cabecera, barra lateral y pie), en una llamada.</summary>
+public sealed record PortadaDto(
+    IReadOnlyList<NoticiaDestacadaDto> NoticiasDestacadas,
+    IReadOnlyList<BannerDto> Eventos,
+    IReadOnlyList<BannerDto> Destacados,
+    IReadOnlyList<BannerDto> Interes,
+    IReadOnlyList<AvisoDto> Avisos,
+    IReadOnlyList<PatrocinadorDto> Patrocinadores,
+    IReadOnlyList<FotoDto> FotosUltimas,
+    IReadOnlyList<OpcionMenuDto> Menu,
+    IReadOnlyList<RedSocialDto> RedesSociales);

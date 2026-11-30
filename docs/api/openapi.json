@@ -645,6 +645,379 @@
         }
       }
     },
+    "/api/v1/contenidos/portada": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Todo lo que pinta la portada y el marco común de la web, en una llamada.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortadaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortadaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortadaDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/noticias/destacadas": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Noticias destacadas de la portada, por su orden.",
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "description": "Cuántas (1–50; por defecto 6, como la portada).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NoticiaDestacadaDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NoticiaDestacadaDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NoticiaDestacadaDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/banners": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Banners de un tipo, por su orden.",
+        "parameters": [
+          {
+            "name": "tipo",
+            "in": "query",
+            "description": "`interes` (pie), `destacado` (barra lateral) o `evento` (portada).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BannerDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BannerDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BannerDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/avisos": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Avisos de la web, del más reciente al más antiguo.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvisoDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvisoDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvisoDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/patrocinadores": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Patrocinadores y colaboradores de la FEP, por su orden.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PatrocinadorDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PatrocinadorDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PatrocinadorDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/multimedia/fotos/ultimas": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Últimas fotos publicadas en las galerías de la FEP.",
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "description": "Cuántas (1–50; por defecto 3, como el pie de la web).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FotoDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FotoDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FotoDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/menu": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Menú de la web en dos niveles (enlaces a la web antigua mientras no se migren sus páginas).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpcionMenuDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpcionMenuDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpcionMenuDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/redes-sociales": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Redes sociales de la FEP.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RedSocialDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RedSocialDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RedSocialDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/torneos": {
       "get": {
         "tags": [
@@ -1835,6 +2208,64 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RespuestaDatosTorneoLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Documentos": {
+      "get": {
+        "tags": [
+          "ContenidosLegacy"
+        ],
+        "summary": "Documentos que ha subido una federación (de cualquier federación, como hoy).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosFederacionLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosFederacionLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosFederacionLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ContenidosLegacy"
+        ],
+        "summary": "Documentos que ha subido una federación (de cualquier federación, como hoy).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosFederacionLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosFederacionLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosFederacionLegacy"
                 }
               }
             }
@@ -4249,6 +4680,108 @@
         },
         "description": "`/API/Produccion/Ligas_ActaEliminatoria` correcto."
       },
+      "AvisoDto": {
+        "required": [
+          "fecha",
+          "textoHtml",
+          "enlace",
+          "ventana"
+        ],
+        "type": "object",
+        "properties": {
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha y hora del aviso.",
+            "format": "date-time"
+          },
+          "textoHtml": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Texto (HTML saneado)."
+          },
+          "enlace": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Enlace, si lo tiene."
+          },
+          "ventana": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Destino del enlace."
+          }
+        },
+        "description": "Aviso de la web."
+      },
+      "BannerDto": {
+        "required": [
+          "tipo",
+          "titulo",
+          "textoHtml",
+          "imagenUrl",
+          "enlace",
+          "ventana",
+          "orden"
+        ],
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "description": "`interes`, `destacado` o `evento`."
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Título (texto plano)."
+          },
+          "textoHtml": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Texto (HTML saneado), si lo tiene: en los eventos suele llevar fechas y sede."
+          },
+          "imagenUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Imagen."
+          },
+          "enlace": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Enlace, si lo tiene."
+          },
+          "ventana": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Destino del enlace."
+          },
+          "orden": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Orden.",
+            "format": "int32"
+          }
+        },
+        "description": "Banner de la web."
+      },
       "CabezaSerieLegacy": {
         "required": [
           "Num_CS",
@@ -6158,6 +6691,26 @@
         },
         "description": "`/API/Produccion/Ligas_DetalleEquipo` correcto."
       },
+      "DocumentoFederacionLegacy": {
+        "required": [
+          "Nombre",
+          "Calendario",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "Nombre": {
+            "type": "string"
+          },
+          "Calendario": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "description": "Documento de una federación: `url` sin «www» y sin codificar, como hoy."
+      },
       "DocumentoLegacy": {
         "required": [
           "nombre",
@@ -6193,6 +6746,25 @@
           }
         },
         "description": "Documento de una liga."
+      },
+      "DocumentosFederacionLegacy": {
+        "required": [
+          "result",
+          "Documentos"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Documentos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoFederacionLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Documentos`: documentos de una federación, con la MISMA forma que la API antigua (ver\n        docs/web-antigua/contenidos.md, sección 4). También los errores («001», «002») con la lista vacía."
       },
       "DocumentosLigaLegacy": {
         "required": [
@@ -6983,6 +7555,58 @@
           }
         },
         "description": "Ficha de un torneo en `Datos_Torneo`, con los campos en el MISMO orden que la API antigua. `FechaFinJugadores`\nsolo sale en torneos por equipos e `InfoAdicional` solo si hay texto y las credenciales no son de la federación 14.\n`CategoriasCuadro` es `null` si el torneo no tiene cuadros."
+      },
+      "FotoDto": {
+        "required": [
+          "idGaleria",
+          "url",
+          "subtitulo",
+          "fechaEvento",
+          "fechaModificacion"
+        ],
+        "type": "object",
+        "properties": {
+          "idGaleria": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Galería a la que pertenece.",
+            "format": "int32"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Imagen."
+          },
+          "subtitulo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Pie de foto."
+          },
+          "fechaEvento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha del evento de la galería.",
+            "format": "date-time"
+          },
+          "fechaModificacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha en que se subió o modificó la foto.",
+            "format": "date-time"
+          }
+        },
+        "description": "Foto de una galería."
       },
       "GrupoLigaLegacy": {
         "required": [
@@ -7971,6 +8595,81 @@
         },
         "description": "Localidad en `Clubes_Localidades`."
       },
+      "NoticiaDestacadaDto": {
+        "required": [
+          "id",
+          "titulo",
+          "resumen",
+          "fecha",
+          "imagenUrl",
+          "enlace",
+          "ventana",
+          "orden"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Id de la noticia.",
+            "format": "int32"
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Titular (texto plano)."
+          },
+          "resumen": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Entradilla (texto plano), si la tiene."
+          },
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de la noticia.",
+            "format": "date-time"
+          },
+          "imagenUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Miniatura."
+          },
+          "enlace": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Adónde lleva: la noticia, una web externa, un torneo…; `null` si es solo un titular."
+          },
+          "ventana": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Destino del enlace (`_blank`, `_parent`…)."
+          },
+          "orden": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Posición en la portada.",
+            "format": "int32"
+          }
+        },
+        "description": "Noticia destacada de la portada."
+      },
       "NumeroFepLegacy": {
         "required": [
           "numCat",
@@ -8009,6 +8708,72 @@
           }
         },
         "description": "Elemento del array (sin estado) de `API_NumFEP_Cat`."
+      },
+      "OpcionMenuDto": {
+        "required": [
+          "id",
+          "texto",
+          "enlace",
+          "ventana",
+          "icono",
+          "orden",
+          "hijos"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Id de la opción.",
+            "format": "int32"
+          },
+          "texto": {
+            "type": "string",
+            "description": "Texto."
+          },
+          "enlace": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Enlace absoluto, si lo tiene."
+          },
+          "ventana": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Destino del enlace."
+          },
+          "icono": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Icono, si lo tiene."
+          },
+          "orden": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Orden dentro de su nivel.",
+            "format": "int32"
+          },
+          "hijos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpcionMenuDto"
+            },
+            "description": "Opciones del segundo nivel."
+          }
+        },
+        "description": "Opción del menú de la web (enlaces de la web antigua mientras no se migren sus páginas)."
       },
       "PaginaDtoOfClubResumenDto": {
         "required": [
@@ -8428,6 +9193,122 @@
           }
         },
         "description": "Partido de un jugador en `ProximosPartidos`."
+      },
+      "PatrocinadorDto": {
+        "required": [
+          "nombre",
+          "tipo",
+          "logoUrl",
+          "enlace",
+          "orden"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "description": "Nombre (para el texto alternativo del logo)."
+          },
+          "tipo": {
+            "type": "string",
+            "description": "`patrocinador` o `colaborador`."
+          },
+          "logoUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Logo."
+          },
+          "enlace": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Su web."
+          },
+          "orden": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Orden.",
+            "format": "int32"
+          }
+        },
+        "description": "Patrocinador o colaborador de la FEP."
+      },
+      "PortadaDto": {
+        "required": [
+          "noticiasDestacadas",
+          "eventos",
+          "destacados",
+          "interes",
+          "avisos",
+          "patrocinadores",
+          "fotosUltimas",
+          "menu",
+          "redesSociales"
+        ],
+        "type": "object",
+        "properties": {
+          "noticiasDestacadas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticiaDestacadaDto"
+            }
+          },
+          "eventos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BannerDto"
+            }
+          },
+          "destacados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BannerDto"
+            }
+          },
+          "interes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BannerDto"
+            }
+          },
+          "avisos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvisoDto"
+            }
+          },
+          "patrocinadores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PatrocinadorDto"
+            }
+          },
+          "fotosUltimas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FotoDto"
+            }
+          },
+          "menu": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpcionMenuDto"
+            }
+          },
+          "redesSociales": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedSocialDto"
+            }
+          }
+        },
+        "description": "Todo lo que pinta la portada y el marco común de la web (cabecera, barra lateral y pie), en una llamada."
       },
       "PreciosLicenciasLegacy": {
         "required": [
@@ -9287,6 +10168,46 @@
           }
         },
         "description": "`/API/Produccion/RankingTorneo`."
+      },
+      "RedSocialDto": {
+        "required": [
+          "nombre",
+          "url",
+          "icono",
+          "orden"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "description": "Nombre de la red."
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Perfil de la FEP."
+          },
+          "icono": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Icono."
+          },
+          "orden": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Orden.",
+            "format": "int32"
+          }
+        },
+        "description": "Red social de la FEP."
       },
       "RespuestaDatosTorneoLegacy": {
         "required": [
@@ -10271,6 +11192,9 @@
       "name": "Federaciones"
     },
     {
+      "name": "Contenidos"
+    },
+    {
       "name": "Torneos"
     },
     {
@@ -10281,6 +11205,9 @@
     },
     {
       "name": "CompeticionLegacy"
+    },
+    {
+      "name": "ContenidosLegacy"
     },
     {
       "name": "CuadrosLegacy"

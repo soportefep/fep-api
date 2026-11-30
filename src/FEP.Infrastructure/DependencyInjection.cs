@@ -50,6 +50,11 @@ public static class DependencyInjection
         services.AddScoped<ILigasRepository, LigasRepository>();
         services.AddScoped<IEliminatoriasLigaRepository, EliminatoriasLigaRepository>();
         services.AddScoped<FEP.Application.Licencias.ILicenciasRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.LicenciasRepository>();
+        services.AddScoped<FEP.Application.Contenidos.IContenidosRepository, FEP.Infrastructure.Datos.Repositorios.Contenidos.ContenidosRepository>();
+
+        // Contenidos: carpetas de la web antigua (configurables) y saneado del HTML de la gestión.
+        services.AddSingleton(configuracion.GetSection("Contenidos").Get<FEP.Application.Contenidos.OpcionesContenidos>() ?? new FEP.Application.Contenidos.OpcionesContenidos());
+        services.AddSingleton<FEP.Application.Contenidos.IHtmlSeguro, FEP.Infrastructure.Contenidos.HtmlSeguro>();
 
         return services;
     }
