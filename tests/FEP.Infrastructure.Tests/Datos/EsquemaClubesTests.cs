@@ -15,7 +15,8 @@ public sealed class EsquemaClubesTests(BaseDatosPruebas bd)
     public async Task Los_datos_de_prueba_se_cargan()
     {
         Assert.Equal(10, await bd.EscalarAsync("SELECT COUNT(*) FROM dbo.SFEP_Clubes"));
-        Assert.Equal(7, await bd.EscalarAsync("SELECT COUNT(*) FROM dbo.SFEP_Clubes_Licencia"));
+        // Las de 2031 son de las estadísticas de Federación (090-federacion.sql).
+        Assert.Equal(7, await bd.EscalarAsync("SELECT COUNT(*) FROM dbo.SFEP_Clubes_Licencia WHERE [Año] <> 2031"));
     }
 
     [FactConDocker]
