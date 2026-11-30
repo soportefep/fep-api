@@ -1,6 +1,5 @@
 using FEP.Api.Controllers;
 using FEP.Api.Controllers.Gestion;
-using FEP.Api.Controllers.Legacy;
 using FEP.Api.Controllers.Me;
 using FEP.Api.Controllers.Partners;
 using FEP.Api.Controllers.Publico;
@@ -44,13 +43,6 @@ public sealed class PruebaGestionController : GestionControllerBase
 
 [Route(RutasApi.Partners + "/prueba-superficie")]
 public sealed class PruebaPartnersController : PartnersControllerBase
-{
-    [HttpGet]
-    public IActionResult Get() => Ok();
-}
-
-[Route(RutasApi.Legacy + "/PruebaSuperficie")]
-public sealed class PruebaLegacyController : LegacyControllerBase
 {
     [HttpGet]
     public IActionResult Get() => Ok();

@@ -57,12 +57,15 @@ public sealed class EsquemaClubesTests(BaseDatosPruebas bd)
     }
 
     [FactConDocker]
-    public async Task El_esquema_de_pruebas_no_tiene_columnas_de_secretos()
+    public async Task El_esquema_de_pruebas_no_tiene_columnas_de_secretos_salvo_las_de_la_fachada_Legacy()
     {
+        // Única excepción permitida: SFEP_Federaciones.Secret_Key, que solo lee la comprobación de credenciales de la
+        // fachada Legacy (y nunca sale en una respuesta).
         var secretas = await bd.EscalarAsync("""
             SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE COLUMN_NAME LIKE '%Clave%' OR COLUMN_NAME LIKE '%Secret%' OR COLUMN_NAME LIKE '%Token%'
-               OR COLUMN_NAME LIKE '%Password%' OR COLUMN_NAME LIKE '%apikey%'
+            WHERE (COLUMN_NAME LIKE '%Clave%' OR COLUMN_NAME LIKE '%Secret%' OR COLUMN_NAME LIKE '%Token%'
+                   OR COLUMN_NAME LIKE '%Password%' OR COLUMN_NAME LIKE '%apikey%')
+              AND NOT (TABLE_NAME = 'SFEP_Federaciones' AND COLUMN_NAME = 'Secret_Key')
             """);
 
         Assert.Equal(0, secretas);

@@ -6,6 +6,148 @@
     "version": "v1"
   },
   "paths": {
+    "/api/v1/territorios/paises": {
+      "get": {
+        "tags": [
+          "Territorios"
+        ],
+        "summary": "Países, por identificador.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaisDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaisDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaisDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/territorios/comunidades": {
+      "get": {
+        "tags": [
+          "Territorios"
+        ],
+        "summary": "Comunidades autónomas, por identificador.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComunidadDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComunidadDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComunidadDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/territorios/provincias": {
+      "get": {
+        "tags": [
+          "Territorios"
+        ],
+        "summary": "Provincias, de una comunidad o de todas.",
+        "parameters": [
+          {
+            "name": "comunidad",
+            "in": "query",
+            "description": "Comunidad autónoma (1–99). Si se omite, todas las provincias.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProvinciaDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProvinciaDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProvinciaDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/formacion/convocatorias": {
       "get": {
         "tags": [
@@ -64,10 +206,405 @@
           }
         }
       }
+    },
+    "/api/v1/federacion/federaciones": {
+      "get": {
+        "tags": [
+          "Federaciones"
+        ],
+        "summary": "Federaciones, por identificador.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FederacionDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FederacionDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FederacionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/provincias": {
+      "get": {
+        "tags": [
+          "TerritoriosLegacy"
+        ],
+        "summary": "Provincias (todas o de la comunidad indicada en `comunidad`).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvinciasLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvinciasLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvinciasLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "TerritoriosLegacy"
+        ],
+        "summary": "Provincias (todas o de la comunidad indicada en `comunidad`).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvinciasLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvinciasLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvinciasLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/comunidades": {
+      "get": {
+        "tags": [
+          "TerritoriosLegacy"
+        ],
+        "summary": "Comunidades autónomas.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComunidadesLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComunidadesLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComunidadesLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "TerritoriosLegacy"
+        ],
+        "summary": "Comunidades autónomas.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComunidadesLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComunidadesLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComunidadesLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/paises": {
+      "get": {
+        "tags": [
+          "TerritoriosLegacy"
+        ],
+        "summary": "Países.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaisesLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaisesLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaisesLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "TerritoriosLegacy"
+        ],
+        "summary": "Países.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaisesLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaisesLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaisesLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Historico": {
+      "get": {
+        "tags": [
+          "TerritoriosLegacy"
+        ],
+        "summary": "Copia de `paises` que existe en la API antigua (se mantiene por compatibilidad).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaisesLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaisesLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaisesLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "TerritoriosLegacy"
+        ],
+        "summary": "Copia de `paises` que existe en la API antigua (se mantiene por compatibilidad).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaisesLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaisesLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaisesLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/federaciones": {
+      "get": {
+        "tags": [
+          "TerritoriosLegacy"
+        ],
+        "summary": "Federaciones (la lista se llama «comunidades», como en la API antigua).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FederacionesLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FederacionesLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FederacionesLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "TerritoriosLegacy"
+        ],
+        "summary": "Federaciones (la lista se llama «comunidades», como en la API antigua).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FederacionesLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FederacionesLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FederacionesLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ComunidadDto": {
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador de la comunidad.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre de la comunidad."
+          }
+        },
+        "description": "Comunidad autónoma (`GET /api/v1/territorios/comunidades`)."
+      },
+      "ComunidadesLegacy": {
+        "required": [
+          "result",
+          "comunidades"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "comunidades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComunidadLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/comunidades`."
+      },
+      "ComunidadLegacy": {
+        "required": [
+          "id",
+          "comunidad"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "comunidad": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Comunidad autónoma en la API antigua."
+      },
       "ConvocatoriaDto": {
         "required": [
           "categoria",
@@ -131,6 +668,261 @@
         },
         "description": "Acción formativa con inscripción abierta. Respuesta de `GET /api/v1/formacion/convocatorias`; misma forma que\nla API de web-fep-002 (la consumen la portada de la web y su mock `formacion-convocatorias.json`)."
       },
+      "FederacionDto": {
+        "required": [
+          "id",
+          "nombre",
+          "abreviatura",
+          "idComunidad"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador de la federación.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre oficial."
+          },
+          "abreviatura": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Abreviatura (p. ej. `MAD`)."
+          },
+          "idComunidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Comunidad autónoma de la federación.",
+            "format": "int32"
+          }
+        },
+        "description": "Federación (`GET /api/v1/federacion/federaciones`): 0 = FEP, 1–22 = autonómicas."
+      },
+      "FederacionesLegacy": {
+        "required": [
+          "result",
+          "comunidades"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "comunidades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FederacionLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/federaciones` (la lista se llama «comunidades» en la API antigua)."
+      },
+      "FederacionLegacy": {
+        "required": [
+          "id",
+          "federacion",
+          "abreviatura",
+          "comunidad"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "federacion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "abreviatura": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "comunidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Federación en la API antigua."
+      },
+      "PaisDto": {
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador del país.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del país."
+          }
+        },
+        "description": "País (`GET /api/v1/territorios/paises`)."
+      },
+      "PaisesLegacy": {
+        "required": [
+          "resultado",
+          "paises"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "paises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaisLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/paises` y `/API/Produccion/Historico` (copia de paises)."
+      },
+      "PaisLegacy": {
+        "required": [
+          "id",
+          "Paises"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Paises": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "País en la API antigua (la clave del nombre es «Paises», con mayúscula)."
+      },
+      "ProvinciaDto": {
+        "required": [
+          "id",
+          "nombre",
+          "idComunidad"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador de la provincia (código INE).",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre de la provincia."
+          },
+          "idComunidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Comunidad autónoma a la que pertenece.",
+            "format": "int32"
+          }
+        },
+        "description": "Provincia (`GET /api/v1/territorios/provincias`)."
+      },
+      "ProvinciaLegacy": {
+        "required": [
+          "id",
+          "provincia",
+          "comunidad"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "comunidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Provincia en la API antigua."
+      },
+      "ProvinciasLegacy": {
+        "required": [
+          "result",
+          "provincias"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "provincias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProvinciaLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/provincias`."
+      },
       "ValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -182,7 +974,16 @@
   },
   "tags": [
     {
+      "name": "Territorios"
+    },
+    {
       "name": "Convocatorias"
+    },
+    {
+      "name": "Federaciones"
+    },
+    {
+      "name": "TerritoriosLegacy"
     }
   ]
 }

@@ -50,6 +50,21 @@ y en los tests; las carpetas se crean al migrar o desarrollar el primer endpoint
 **Orden de migración desde `web-fep-002` (paso 12):** Formación → Contenidos → Federación → Clubes → Competición →
 Rankings → Licencias → Asistente. Las rutas publicadas **se mantienen** aunque el módulo interno se llame distinto.
 
+## Migración desde la API antigua (en producción)
+
+La fuente de verdad es la API antigua en ASP (`/API/Produccion/<Operacion>`, 78 rutas en el `web.config` de la web
+actual). Por cada grupo: análisis del comportamiento real en `docs/api-antigua/`, endpoint nuevo y ruta en la
+**fachada Legacy** que responde igual que hoy. `web-fep-002` solo es referencia secundaria.
+
+| Grupo | Operaciones antiguas | Endpoints nuevos | Fachada Legacy | Estado |
+|---|---|---|---|---|
+| Territorios | `provincias`, `comunidades`, `paises`, `federaciones`, `Historico` | `/api/v1/territorios/{paises,comunidades,provincias}`, `/api/v1/federacion/federaciones` | Las 5 | ✅ |
+| Clubes | `Clubes_Fed`, `Clubes_Cercanos`, `Clubes_Localidades`, `Clubes_Listado`, `Datos_Club` | — | — | Pendiente |
+| Rankings | `CategoriasRanking`, `RankingFed`, `RankingFinal`, `RankingTorneo`, `RankingHistorial`, `Ranking_FEP`, `FCP_Rnk_FEP` | — | — | Pendiente |
+| Competición | `Calendario`, `Listado_Torneos`, `Datos_Torneo`, `Cat_Visibles`, `Cuadro`, `Inscritos`… | — | — | Pendiente |
+| Ligas (lectura) | `Ligas_*` de consulta | — | — | Pendiente |
+| Escrituras | Licencias, inscripciones, actas, arbitraje, login y registro | — | — | Tras el login (paso 15) |
+
 ## Base de datos de pruebas
 
 - `db/esquema/*.sql`: esquema de **pruebas** por módulo, con solo las columnas que usa la API. Es una reconstrucción;

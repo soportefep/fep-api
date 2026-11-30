@@ -1,4 +1,7 @@
+using FEP.Application.Federacion;
 using FEP.Application.Formacion;
+using FEP.Application.Integraciones;
+using FEP.Application.Territorios;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FEP.Application;
@@ -13,6 +16,13 @@ public static class DependencyInjection
 
         // Formación
         services.AddScoped<ObtenerConvocatoriasAbiertas>();
+
+        // Territorios y federaciones
+        services.AddScoped<ConsultarTerritorios>();
+        services.AddScoped<ConsultarFederaciones>();
+
+        // Fachada Legacy (API antigua)
+        services.AddScoped<TerritoriosLegacy>();
 
         return services;
     }

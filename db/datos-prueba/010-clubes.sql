@@ -3,22 +3,7 @@
 -- Cada fila existe para probar un caso concreto (comentado al lado).
 -- =====================================================================================================================
 
--- Provincias (la 0 es la fila «sin provincia» que el ASP excluía).
-INSERT INTO dbo.SFEP_Provincias (IdProvincia, Provincia, IdComunidad) VALUES
-    (0,  '-',         NULL),
-    (28, 'Madrid',    13),
-    (41, 'Sevilla',   1),
-    (29, 'Málaga',    1),     -- tilde en el nombre de la provincia
-    (50, 'Zaragoza',  2);
-GO
-
--- Federaciones: 0 FEP, dos autonómicas y una fuera del rango 1–22 (no debe salir en los filtros).
-INSERT INTO dbo.SFEP_Federaciones (IdFederacion, Abreviatura, Comunidad, Web) VALUES
-    (0,   'FEP', 0,    'https://www.padelfederacion.es'),
-    (1,   'AND', 1,    'https://federacion-andaluza.example'),
-    (13,  'MAD', 13,   'https://federacion-madrid.example'),
-    (150, 'XXX', 99,   NULL);
-GO
+-- Provincias y federaciones: en 005-territorios.sql.
 
 -- Clubes.
 INSERT INTO dbo.SFEP_Clubes (IdClub, Club, Presidente, Direccion, CP, Localidad, Provincia, Comunidad, Telefono, Telefono2, Email, Web) VALUES

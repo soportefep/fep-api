@@ -1,6 +1,12 @@
 using FEP.Application.Comun;
+using FEP.Application.Federacion;
 using FEP.Application.Formacion;
+using FEP.Application.Integraciones;
+using FEP.Application.Territorios;
+using FEP.Infrastructure.Datos.Repositorios.Federacion;
 using FEP.Infrastructure.Datos.Repositorios.Formacion;
+using FEP.Infrastructure.Datos.Repositorios.Integraciones;
+using FEP.Infrastructure.Datos.Repositorios.Territorios;
 using FEP.Infrastructure.Comun;
 using FEP.Infrastructure.Datos;
 using FEP.Infrastructure.Salud;
@@ -24,6 +30,9 @@ public static class DependencyInjection
 
         // Repositorios por módulo (Datos/Repositorios/<Modulo>)
         services.AddScoped<IConvocatoriasRepository, ConvocatoriasRepository>();
+        services.AddScoped<ITerritoriosRepository, TerritoriosRepository>();
+        services.AddScoped<IFederacionesRepository, FederacionesRepository>();
+        services.AddScoped<ICredencialesLegacy, CredencialesLegacyRepository>();
 
         return services;
     }

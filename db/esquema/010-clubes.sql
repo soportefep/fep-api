@@ -8,26 +8,12 @@
 -- Cada tipo marcado «SUPUESTO» hay que confirmarlo con el esquema real (sistemas). Cuando llegue, se sustituye por el
 -- script real de estas tablas y los tests dirán si alguna consulta no encaja.
 --
--- Deliberadamente NO incluye columnas con secretos (Secret_Key, AccessToken, ClaveMod…): la API nunca las lee.
+-- Deliberadamente NO incluye columnas con secretos (AccessToken, ClaveMod…): la API nunca las lee. (La única excepción,
+-- Org_id/Secret_Key para la fachada Legacy, está en 005-territorios.sql.)
 -- La base de datos se crea con COLLATE Modern_Spanish_CI_AS (SUPUESTO: sin distinguir mayúsculas, sí acentos).
 -- =====================================================================================================================
 
--- Provincias. SUPUESTO: IdProvincia e IdComunidad enteros (el ASP los comparaba sin comillas).
-CREATE TABLE dbo.SFEP_Provincias (
-    IdProvincia  int          NOT NULL CONSTRAINT PK_SFEP_Provincias PRIMARY KEY,
-    Provincia    varchar(100) NOT NULL,
-    IdComunidad  int          NULL
-);
-GO
-
--- Federaciones (0 = FEP; 1–22 autonómicas). Solo columnas no sensibles.
-CREATE TABLE dbo.SFEP_Federaciones (
-    IdFederacion int          NOT NULL CONSTRAINT PK_SFEP_Federaciones PRIMARY KEY,
-    Abreviatura  varchar(20)  NULL,
-    Comunidad    int          NULL,
-    Web          varchar(300) NULL
-);
-GO
+-- SFEP_Provincias y SFEP_Federaciones están en 005-territorios.sql.
 
 -- Clubes. SUPUESTO: IdClub char(7) con ceros a la izquierda (la API antigua lo documenta como char 7; el ASP lo
 -- comparaba entre comillas). Provincia y Comunidad enteros. CP y teléfonos como texto (el repositorio los convierte).
