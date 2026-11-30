@@ -78,7 +78,7 @@ public sealed class EliminatoriasLigaRepositoryTests(BaseDatosPruebas bd)
         Assert.Equal(("Ana Ejemplo", "Marta Ñúñez", "Luis Ejemplo", "Pablo Prueba"),
             (partido.Jugador1Local, partido.Jugador2Local, partido.Jugador1Visitante, partido.Jugador2Visitante));
         Assert.Equal(new DateTime(2027, 3, 7, 18, 30, 0), f.Dia);
-        Assert.False((await Repo(r => r.DetalleEliminatoriaAsync(7001, 1, 1, 1, default))).GrupoExiste);
+        Assert.False((await Repo(r => r.DetalleEliminatoriaAsync(7001, 1, 1, 99999, default))).GrupoExiste);   // 1 y 2 existen (045/050)
     }
 
     [FactConDocker]
