@@ -20,3 +20,17 @@ Clubes_Cercanos?Latitud=40.4168&Longitud=-3.7038&Radio=10
 Clubes_Localidades?provincia=28
 Datos_Club?idclub=0280001
 Datos_Club?idclub=9999999
+
+# Rankings (sustituye licencias y torneos por unos reales de preproducción)
+RankingFed?federacion=13
+RankingFed?federacion=0
+CategoriasRanking?licjugador=100000
+RankingFinal?NumRanking=1&Federacion=13
+RankingFinal?NumRanking=1&Federacion=13&provincia=28
+RankingFinal?NumRanking=125&Federacion=13
+RankingTorneo?NumRanking=1&Federacion=13&idtorneo=1000
+# OJO: en la API antigua RankingHistorial escribe en la tabla auxiliar SFEP_Aux_RankingsListados. Solo contra preproducción.
+RankingHistorial?licjugador=100000&NumRanking=1
+Ranking_FEP?ranking=10000
+FCP_Rnk_FEP?genero=M&cat=ABSOLUTO
+FCP_Rnk_FEP?genero=F&cat=JUNIOR

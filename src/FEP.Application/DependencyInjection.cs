@@ -2,6 +2,7 @@ using FEP.Application.Clubes;
 using FEP.Application.Federacion;
 using FEP.Application.Formacion;
 using FEP.Application.Integraciones;
+using FEP.Application.Rankings;
 using FEP.Application.Territorios;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,9 +26,13 @@ public static class DependencyInjection
         // Clubes
         services.AddScoped<ConsultarClubes>();
 
+        // Rankings
+        services.AddScoped<ConsultarRankings>();
+
         // Fachada Legacy (API antigua)
         services.AddScoped<TerritoriosLegacy>();
         services.AddScoped<ClubesLegacy>();
+        services.AddScoped<RankingsLegacy>();
 
         return services;
     }

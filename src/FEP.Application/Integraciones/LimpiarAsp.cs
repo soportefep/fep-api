@@ -14,6 +14,9 @@ public enum VarianteLimpiar
 
     /// <summary>club (Datos_Club): NO recorta; termina con <c>&amp;</c> → « AND ».</summary>
     D,
+
+    /// <summary>RankingFinal: como la A pero SIN quitar «CHR».</summary>
+    E,
 }
 
 /// <summary>
@@ -49,17 +52,22 @@ public static class LimpiarAsp
         }
 
         var texto = valor.ToUpperInvariant();
-        if (variante is VarianteLimpiar.A or VarianteLimpiar.C)
+        if (variante is VarianteLimpiar.A or VarianteLimpiar.C or VarianteLimpiar.E)
         {
             texto = texto.Trim(' ');
         }
 
         foreach (var (buscar, poner) in Comunes)
         {
+            if (variante == VarianteLimpiar.E && buscar == "CHR")
+            {
+                continue;
+            }
+
             texto = texto.Replace(buscar, poner, StringComparison.Ordinal);
         }
 
-        texto = variante is VarianteLimpiar.A or VarianteLimpiar.D
+        texto = variante is VarianteLimpiar.A or VarianteLimpiar.D or VarianteLimpiar.E
             ? texto.Replace("&", " AND ", StringComparison.Ordinal)
             : texto.Replace("/", ":", StringComparison.Ordinal).Replace("\\", ":", StringComparison.Ordinal);
 
