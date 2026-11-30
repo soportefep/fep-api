@@ -86,6 +86,27 @@ public sealed class ConsultarRankings(IRankingsRepository repositorio)
         return Resultado<PaginaDto<PuestoRankingDto>>.Ok(new PaginaDto<PuestoRankingDto>(puestos.Count, pagina, limite, items));
     }
 
+    /// <summary>Puesto de un jugador en una clasificación completa; <c>null</c> si no aparece (lo usa el asistente).</summary>
+    public async Task<Resultado<PuestoRankingDto?>> PuestoAsync(int federacion, int tipo, int licencia, CancellationToken ct)
+    {
+        if (Validar(federacion, tipo) is { } error)
+        {
+            return Error<PuestoRankingDto?>(error);
+        }
+
+        if (licencia < 1)
+        {
+            return Resultado<PuestoRankingDto?>.Invalido(nameof(licencia), "La licencia debe ser mayor que 0.");
+        }
+
+        var (club, ficha) = ReglasRankings.FiltroProvincia(federacion, null);
+        var puestos = await repositorio.ClasificacionAsync(federacion, ReglasRankings.Tipos(federacion, tipo), club, ficha, ct)
+            .ConfigureAwait(false);
+        return Resultado<PuestoRankingDto?>.Ok(puestos.FirstOrDefault(p => p.NumLicencia == licencia) is { } p
+            ? new PuestoRankingDto(p.Posicion, p.NumLicencia, Texto(p.NombreCompleto), p.TorneosJugador, p.PuntosTotal, p.Torneos, p.Puntos)
+            : null);
+    }
+
     /// <summary>Puntos que dio un torneo en un ranking, de más a menos.</summary>
     public async Task<Resultado<IReadOnlyList<PuntosTorneoDto>>> PuntosTorneoAsync(int federacion, int tipo, int idTorneo, CancellationToken ct)
     {

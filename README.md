@@ -61,7 +61,7 @@ como referencia. Las rutas publicadas **se mantienen** aunque el módulo interno
 | Licencias | API antigua + web | **Lectura hecha** (7 operaciones) · altas y renovaciones con las escrituras |
 | Contenidos | Web (noticias, documentos, multimedia, banners, portada…) + `Documentos` de la API antigua | ✅ **Hecho** (4 lotes): portada, documentos por categoría, circulares, noticias, galerías, micrositios y fachada `Documentos` ([contenidos.md](docs/web-antigua/contenidos.md)) |
 | Federación | Web (ficha y estadísticas de cada federación, órganos de gobierno, equipo, transparencia, Asamblea) · el listado ya está en Territorios | **Ficha y estadísticas hechas** (`/api/v1/federacion/federaciones/{id}` y `…/estadisticas`) · las páginas de HTML fijo se quedan en el front · Asamblea, censo electoral y contacto con el login y las escrituras ([federacion.md](docs/web-antigua/federacion.md)) |
-| Asistente | Chat FEPi (`web-fep-002`; no existe en el ASP) | Pendiente |
+| Asistente | Chat FEPi (`web-fep-002`; no existe en el ASP) | **Hecho** con documentos y rankings (`POST /api/v1/asistente/chat`, mismo contrato que web-fep-002) · búsqueda por nombre y estadísticas de jugador en otro lote ([asistente.md](docs/web-antigua/asistente.md)) |
 | Ligas | API antigua | **Lectura hecha** (13 operaciones; `Ligas_ControlAcceso` no se reproduce) · `DatosNuevoJugador`, actas y equipos con las escrituras |
 
 ## Migración desde la API antigua (en producción)
@@ -198,7 +198,9 @@ Nunca en `appsettings*.json`. En desarrollo:
 dotnet user-secrets --project src/FEP.Api set "ConnectionStrings:FEP" "Server=localhost;Database=FEP_Dev;Integrated Security=True;TrustServerCertificate=True"
 ```
 
-En servidor, la variable de entorno `ConnectionStrings__FEP` (o Key Vault).
+En servidor, la variable de entorno `ConnectionStrings__FEP` (o Key Vault). La clave de Anthropic del asistente, igual:
+`Asistente:ApiKey` en user-secrets y `Asistente__ApiKey` en servidor (ver [asistente.md](docs/web-antigua/asistente.md)).
+
 
 ## Proyectos
 

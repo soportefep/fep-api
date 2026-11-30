@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using FEP.Application.Asistente;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
@@ -10,6 +11,9 @@ public static class PoliticasLimite
 {
     /// <summary>Búsquedas que devuelven datos personales (buscador de licencias, verificación de licencia…).</summary>
     public const string BusquedaSensible = "busqueda-sensible";
+
+    /// <summary>Chat del asistente: preguntas por minuto y por hora y por IP (<c>Asistente:PreguntasPor*</c>).</summary>
+    public const string Asistente = "asistente";
 }
 
 /// <summary>
@@ -37,6 +41,14 @@ internal static class LimitesExtensions
                     : PorMinuto(Ip(http), l.PeticionesPorMinuto));
 
             o.AddPolicy(PoliticasLimite.BusquedaSensible, http => PorMinuto(Ip(http), l.BusquedasSensiblesPorMinuto));
+            o.AddPolicy(PoliticasLimite.Asistente, http =>
+            {
+                var a = http.RequestServices.GetRequiredService<OpcionesAsistente>();
+                // Dos ventanas: ráfagas (por minuto) y uso sostenido (por hora).
+                return RateLimitPartition.Get(Ip(http), _ => RateLimiter.CreateChained(
+                    new FixedWindowRateLimiter(new FixedWindowRateLimiterOptions { PermitLimit = a.PreguntasPorMinuto, Window = TimeSpan.FromMinutes(1) }),
+                    new FixedWindowRateLimiter(new FixedWindowRateLimiterOptions { PermitLimit = a.PreguntasPorHora, Window = TimeSpan.FromHours(1) })));
+            });
 
             o.OnRejected = async (contexto, ct) =>
             {
@@ -47,11 +59,19 @@ internal static class LimitesExtensions
                 }
 
                 http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-                await http.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new ProblemDetailsContext
+                var problema = new ProblemDetailsContext
                 {
                     HttpContext = http,
                     ProblemDetails = { Status = StatusCodes.Status429TooManyRequests, Title = "Demasiadas peticiones. Espera un momento y vuelve a intentarlo." },
-                }).ConfigureAwait(false);
+                };
+
+                // El chat ofrece el formulario de contacto (mismo contrato que web-fep-002).
+                if (http.Request.Path.StartsWithSegments("/api/v1/asistente", StringComparison.OrdinalIgnoreCase))
+                {
+                    problema.ProblemDetails.Extensions["urlContacto"] = http.RequestServices.GetRequiredService<OpcionesAsistente>().UrlContacto;
+                }
+
+                await http.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(problema).ConfigureAwait(false);
             };
         });
 

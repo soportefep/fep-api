@@ -60,7 +60,27 @@ public static class DependencyInjection
         services.AddSingleton(configuracion.GetSection("Contenidos").Get<FEP.Application.Contenidos.OpcionesContenidos>() ?? new FEP.Application.Contenidos.OpcionesContenidos());
         services.AddSingleton<FEP.Application.Contenidos.IHtmlSeguro, FEP.Infrastructure.Contenidos.HtmlSeguro>();
 
+        // Asistente FEPi: corpus de documentos (en memoria) y cliente de Claude. La clave nunca va en appsettings. Las
+        // opciones se leen al resolverlas (no al registrar), así los tests y la configuración final las ven.
+        services.AddSingleton(sp => OpcionesAsistente(sp.GetRequiredService<IConfiguration>()));
+        services.AddSingleton<FEP.Application.Asistente.ICorpusNormativa>(sp =>
+        {
+            var carpeta = sp.GetRequiredService<FEP.Application.Asistente.OpcionesAsistente>().CarpetaCorpus;
+            return new FEP.Infrastructure.Asistente.CorpusNormativa(Path.IsPathRooted(carpeta) ? carpeta : Path.Combine(AppContext.BaseDirectory, carpeta));
+        });
+        services.AddSingleton<FEP.Infrastructure.Asistente.ClienteClaude>();
+        services.AddScoped<FEP.Application.Asistente.IAsistente, FEP.Infrastructure.Asistente.AsistenteClaude>();
+
         return services;
+    }
+
+    private static FEP.Application.Asistente.OpcionesAsistente OpcionesAsistente(IConfiguration configuracion)
+    {
+        var o = configuracion.GetSection("Asistente").Get<FEP.Application.Asistente.OpcionesAsistente>() ?? new FEP.Application.Asistente.OpcionesAsistente();
+        return o.PreguntasPorMinuto < 1 || o.PreguntasPorHora < 1 || o.IteracionesMaximas < 1 || o.MaxTokens < 1
+            || !Uri.TryCreate(o.UrlContacto, UriKind.Absolute, out _)
+            ? throw new InvalidOperationException("Asistente: los límites deben ser positivos y UrlContacto una URL absoluta.")
+            : o;
     }
 
     /// <summary>Añade la comprobación de la base de datos a los health checks, con un límite de 5 segundos.</summary>
