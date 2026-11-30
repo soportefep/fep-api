@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<LicenciasLegacy>();
         services.AddScoped<ContenidosLegacy>();
         services.AddScoped<FEP.Application.Contenidos.ConsultarContenidos>();
+        services.AddScoped<FEP.Application.Contenidos.ConsultarDocumentosWeb>();
         services.AddSingleton<FEP.Application.Licencias.INivelJuego, FEP.Application.Licencias.SinNivelJuego>();
 
         return services;

@@ -1,12 +1,12 @@
 # Web antigua · Contenidos (noticias, documentos, multimedia, portada, micrositios)
 
-> **Estado (30/11/2026)**: lote 1 hecho.
+> **Estado (30/11/2026)**: lotes 1 y 2 hechos.
 >
 > | Pieza | Estado |
 > |---|---|
 > | `/API/Produccion/Documentos` (`API\Produccion\Documentos.asp`) | ✅ Fachada Legacy idéntica (sección 4) |
 > | Portada y marco común: `portada`, `noticias/destacadas`, `banners`, `avisos`, `patrocinadores`, `multimedia/fotos/ultimas`, `menu`, `redes-sociales` | ✅ `GET /api/v1/contenidos/…` |
-> | Documentos por categoría y circulares | Lote 2 |
+> | Documentos por categoría y circulares: `documentos?categoria=`, `circulares`, `circulares/anios` | ✅ `GET /api/v1/contenidos/…` (lote 2) |
 > | Noticias (listado, detalle) | Lote 3 |
 > | Multimedia (galerías) y micrositios | Lote 4 |
 >
@@ -21,6 +21,11 @@
 >   visibles; patrocinadores con nombre, tipo y sin el `https://https://`; desempate estable por id.
 > - **Fachada `Documentos`**: igual que hoy (credenciales antes que la federación, URL sin «www» ni codificar,
 >   `Calendario` sin recortar, cualquier federación); federación que no es un número → 400 (hoy, 500 o inyección).
+> - **Lote 2**: siempre documentos de la FEP (`mantenimiento` mezclaba los de otras federaciones). **Estatutos y Memorias
+>   se publican aquí** (Federación puede enlazarlos); **Dopaje no** (hoy su página no pinta la lista: duda 7, pendiente).
+>   Cada circular con **su** fichero `refs/docs/<Linka>` (hoy todas descargan la misma). Filtros de año, mes y texto
+>   (en referencia y asunto, comodines escapados) y paginación en el servidor (hoy en el navegador). Títulos y asuntos
+>   sin HTML.
 >
 > ⚠️ **Para sistemas**: la web pública tiene **inyección SQL sin autenticar** en `News.asp` (`tematica` sin limpiar,
 > l. 41/43), `Documentos_Multimedia.asp` (`ano` sin comillas y `modalidad`/`tipo` sin limpiar, l. 11–34) y

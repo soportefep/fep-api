@@ -645,6 +645,214 @@
         }
       }
     },
+    "/api/v1/contenidos/documentos": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Documentos de la FEP de una categoría, en el orden de la web.",
+        "parameters": [
+          {
+            "name": "categoria",
+            "in": "query",
+            "description": "`estatutos`, `memorias`, `normativas`, `reglamentos`, `tarifas-arbitraje`, `ayudas` o\n`mantenimiento`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosCategoriaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosCategoriaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentosCategoriaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/circulares": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Circulares de la FEP, de la más reciente a la más antigua.",
+        "parameters": [
+          {
+            "name": "anio",
+            "in": "query",
+            "description": "Año de la circular.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "mes",
+            "in": "query",
+            "description": "Mes de la circular (1–12).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "description": "Texto que buscar en la referencia o el asunto.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Página (desde 1).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "description": "Circulares por página (1–100).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfCircularDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfCircularDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfCircularDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/circulares/anios": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Años con circulares, del más reciente al más antiguo (para el filtro).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/contenidos/portada": {
       "get": {
         "tags": [
@@ -5359,6 +5567,54 @@
         },
         "description": "`/API/Produccion/Cat_Visibles` con el estado 100 (sin `data`: un array por género)."
       },
+      "CircularDto": {
+        "required": [
+          "id",
+          "referencia",
+          "asunto",
+          "fecha",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Id de la circular.",
+            "format": "int32"
+          },
+          "referencia": {
+            "type": "string",
+            "description": "Referencia (p. ej. «CIRCULAR 18-2026-SG»)."
+          },
+          "asunto": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Asunto (texto plano)."
+          },
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de la circular.",
+            "format": "date-time"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Su fichero (la web antigua enlazaba todas al mismo)."
+          }
+        },
+        "description": "Circular de la FEP."
+      },
       "ClasificacionLegacy": {
         "required": [
           "Posicion",
@@ -6747,6 +7003,27 @@
         },
         "description": "Documento de una liga."
       },
+      "DocumentosCategoriaDto": {
+        "required": [
+          "categoria",
+          "elementos"
+        ],
+        "type": "object",
+        "properties": {
+          "categoria": {
+            "type": "string",
+            "description": "Categoría pedida."
+          },
+          "elementos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoWebDto"
+            },
+            "description": "Documentos, en el orden de la web."
+          }
+        },
+        "description": "Documentos de una categoría."
+      },
       "DocumentosFederacionLegacy": {
         "required": [
           "result",
@@ -6802,6 +7079,43 @@
           }
         },
         "description": "Documento de un torneo."
+      },
+      "DocumentoWebDto": {
+        "required": [
+          "titulo",
+          "revision",
+          "url",
+          "tipo"
+        ],
+        "type": "object",
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "description": "Título (texto plano)."
+          },
+          "revision": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Revisión o fecha tal como la escribe la FEP (texto)."
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fichero."
+          },
+          "tipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tipo de fichero indicado en la gestión (`pdf`…), si lo tiene."
+          }
+        },
+        "description": "Documento de una categoría de la web (estatutos, normativas, reglamentos…)."
       },
       "EliminadoLegacy": {
         "required": [
@@ -8774,6 +9088,52 @@
           }
         },
         "description": "Opción del menú de la web (enlaces de la web antigua mientras no se migren sus páginas)."
+      },
+      "PaginaDtoOfCircularDto": {
+        "required": [
+          "total",
+          "pagina",
+          "limite",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número total de elementos que cumplen los filtros.",
+            "format": "int32"
+          },
+          "pagina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Página devuelta (desde 1).",
+            "format": "int32"
+          },
+          "limite": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Elementos por página.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CircularDto"
+            },
+            "description": "Elementos de la página."
+          }
+        },
+        "description": "Respuesta paginada común a los listados nuevos."
       },
       "PaginaDtoOfClubResumenDto": {
         "required": [
