@@ -66,7 +66,7 @@ public sealed class InscritosRepositoryTests(BaseDatosPruebas bd)
 
         Assert.Equal((9005, "TPV-PRUEBA-1", "0000"), (eliminada.IdInsc, eliminada.IdTpv, eliminada.PagoTpv));
         Assert.Equal(new CoachFila(900002, "Luis Ejemplo Ensayo"), coach);
-        Assert.Empty(await Repo(r => r.CoachesAsync(5001, 2026, default)));   // sin licencia de técnico de ese año
+        Assert.Empty(await Repo(r => r.CoachesAsync(5001, 2025, default)));   // sin licencia de técnico de ese año (la de 2026 también vale)
     }
 
     [FactConDocker]
