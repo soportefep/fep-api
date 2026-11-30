@@ -11,8 +11,46 @@ namespace FEP.Api.Controllers.Publico.Contenidos;
 /// lateral y pie). HTML saneado en el servidor; URLs absolutas. Ver docs/web-antigua/contenidos.md.
 /// </summary>
 [Route(RutasApi.Publico + "/contenidos")]
-public sealed class ContenidosController(ConsultarContenidos casoDeUso, ConsultarDocumentosWeb documentos) : PublicoControllerBase
+public sealed class ContenidosController(ConsultarContenidos casoDeUso, ConsultarDocumentosWeb documentos, ConsultarNoticias noticias)
+    : PublicoControllerBase
 {
+    /// <summary>Noticias publicadas de la FEP, de la más reciente a la más antigua.</summary>
+    /// <param name="seccion"><c>general</c> (por defecto, sin las de pádel adaptado), <c>adaptado</c> o <c>mujer-y-padel</c>.</param>
+    /// <param name="anio">Año de la noticia.</param>
+    /// <param name="mes">Mes (1–12; con un año).</param>
+    /// <param name="etiqueta">Temática (ver <c>noticias/etiquetas</c>).</param>
+    /// <param name="pagina">Página (desde 1).</param>
+    /// <param name="limite">Noticias por página (1–100).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("noticias")]
+    [ProducesResponseType(typeof(PaginaDto<NoticiaResumenDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<ActionResult<PaginaDto<NoticiaResumenDto>>> Noticias(
+        [FromQuery] string? seccion, [FromQuery] int? anio, [FromQuery] int? mes, [FromQuery] string? etiqueta,
+        [FromQuery] int pagina = 1, [FromQuery] int limite = 20, CancellationToken ct = default) =>
+        Responder(await noticias.NoticiasAsync(seccion, anio, mes, etiqueta, pagina, limite, ct));
+
+    /// <summary>Años con noticias del listado general, del más reciente al más antiguo.</summary>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("noticias/anios")]
+    [ProducesResponseType(typeof(IReadOnlyList<int>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<int>>> AniosNoticias(CancellationToken ct) => Ok(await noticias.AniosAsync(ct));
+
+    /// <summary>Temáticas de las noticias, por orden alfabético.</summary>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("noticias/etiquetas")]
+    [ProducesResponseType(typeof(IReadOnlyList<string>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<string>>> EtiquetasNoticias(CancellationToken ct) => Ok(await noticias.EtiquetasAsync(ct));
+
+    /// <summary>Una noticia publicada de la FEP, con su cuerpo (HTML saneado), adjuntos y noticias relacionadas.</summary>
+    /// <param name="id">Id de la noticia.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("noticias/{id:int}")]
+    [ProducesResponseType(typeof(NoticiaDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<NoticiaDto>> Noticia(int id, CancellationToken ct) =>
+        await noticias.NoticiaAsync(id, ct) is { } noticia ? Ok(noticia) : NotFound();
+
     /// <summary>Documentos de la FEP de una categoría, en el orden de la web.</summary>
     /// <param name="categoria">
     /// <c>estatutos</c>, <c>memorias</c>, <c>normativas</c>, <c>reglamentos</c>, <c>tarifas-arbitraje</c>, <c>ayudas</c> o

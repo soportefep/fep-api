@@ -1,0 +1,159 @@
+using Dapper;
+using FEP.Application.Contenidos;
+
+namespace FEP.Infrastructure.Datos.Repositorios.Contenidos;
+
+/// <summary>
+/// Origen: News.asp, Noticia.asp y MyP_Noticias.asp (ver docs/web-antigua/contenidos.md, 3.1). Solo la web de la FEP
+/// (<c>Site = 'FEP'</c>), visibles y no borradas; parámetros en vez de SQL concatenado (News.asp tenía inyección SQL sin
+/// autenticar); paginado y con desempate por id.
+/// </summary>
+internal sealed class NoticiasRepository(IDbConnectionFactory conexiones) : INoticiasRepository
+{
+    private const string Publicada = "n.Visible = 'S' AND n.Borrado = 'N' AND n.Site = 'FEP'";
+
+    private const string ColumnasResumen = """
+        CAST(n.IdNoticia AS int) AS IdNoticia, CAST(n.Fecha AS datetime) AS Fecha, n.Titulo, n.DescriCorta AS Resumen, n.Foto, n.Link,
+        CAST(n.TipoNoticia AS int) AS TipoNoticia, CAST(n.Visitas AS int) AS Visitas, n.Etiquetas
+        """;
+
+    public async Task<(int Total, IReadOnlyList<NoticiaFila> Pagina)> NoticiasAsync(FiltroNoticias filtro, CancellationToken ct)
+    {
+        var seccion = filtro.Seccion switch
+        {
+            SeccionNoticias.Adaptado => "n.Adaptado = 'S'",
+            SeccionNoticias.MujerYPadel => "n.MujerYPadel = 'S'",
+            _ => "ISNULL(n.Adaptado, 'N') = 'N'",
+        };
+
+        // Etiqueta entera dentro de la lista separada por comas (normalizada sin espacios junto a las comas).
+        var donde = $"""
+            WHERE {Publicada} AND {seccion}
+              AND (@Anio IS NULL OR YEAR(n.Fecha) = @Anio)
+              AND (@Mes IS NULL OR MONTH(n.Fecha) = @Mes)
+              AND (@Etiqueta IS NULL OR ',' + REPLACE(REPLACE(LTRIM(RTRIM(n.Etiquetas)), ' ,', ','), ', ', ',') + ',' LIKE '%,' + @Etiqueta + ',%' ESCAPE '\')
+            """;
+        var sql = $"""
+            SELECT COUNT(*) FROM SFEP_Noticias AS n
+            {donde};
+
+            SELECT {ColumnasResumen}
+            FROM SFEP_Noticias AS n
+            {donde}
+            ORDER BY n.Fecha DESC, n.IdNoticia DESC
+            OFFSET @Saltar ROWS FETCH NEXT @Tomar ROWS ONLY;
+            """;
+        var etiqueta = filtro.Etiqueta?.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal).Replace("[", "\\[", StringComparison.Ordinal);
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        await using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new
+        {
+            filtro.Anio,
+            filtro.Mes,
+            Etiqueta = etiqueta,
+            Saltar = (filtro.Pagina - 1) * filtro.Limite,
+            Tomar = filtro.Limite,
+        }, cancellationToken: ct)).ConfigureAwait(false);
+        var total = await lector.ReadSingleAsync<int>().ConfigureAwait(false);
+        var filas = await lector.ReadAsync<FilaNoticia>().ConfigureAwait(false);
+        return (total, [.. filas.Select(f => f.AFila())]);
+    }
+
+    public async Task<IReadOnlyList<int>> AniosAsync(CancellationToken ct)
+    {
+        const string sql = $"""
+            SELECT DISTINCT YEAR(n.Fecha) AS Anio FROM SFEP_Noticias AS n
+            WHERE {Publicada} AND ISNULL(n.Adaptado, 'N') = 'N' AND n.Fecha IS NOT NULL
+            ORDER BY Anio DESC;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        return [.. await conexion.QueryAsync<int>(new CommandDefinition(sql, cancellationToken: ct)).ConfigureAwait(false)];
+    }
+
+    public async Task<IReadOnlyList<string>> EtiquetasAsync(CancellationToken ct)
+    {
+        const string sql = """
+            SELECT DISTINCT LTRIM(RTRIM(e.Etiqueta)) AS Etiqueta FROM SFEP_Noticias_Etiquetas AS e
+            WHERE e.Etiqueta IS NOT NULL AND LTRIM(RTRIM(e.Etiqueta)) <> ''
+            ORDER BY Etiqueta;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        return [.. await conexion.QueryAsync<string>(new CommandDefinition(sql, cancellationToken: ct)).ConfigureAwait(false)];
+    }
+
+    public async Task<(NoticiaDetalleFila? Noticia, IReadOnlyList<AdjuntoNoticiaFila> Adjuntos, IReadOnlyList<NoticiaFila> Relacionadas)> NoticiaAsync(
+        int id, int relacionadas, CancellationToken ct)
+    {
+        // Relacionadas, como Noticia.asp: las del primer hashtag de la noticia o, si no tiene, las del hashtag «1».
+        const string sql = $"""
+            SELECT CAST(n.IdNoticia AS int) AS IdNoticia, CAST(n.Fecha AS datetime) AS Fecha, CAST(n.FechaMod AS datetime) AS FechaMod,
+                   n.Titulo, n.DescriCorta AS Resumen, n.Noticia AS Cuerpo, n.Foto, n.Foto1, CAST(n.Plantilla AS int) AS Plantilla,
+                   CAST(n.Visitas AS int) AS Visitas, n.Etiquetas
+            FROM SFEP_Noticias AS n
+            WHERE n.IdNoticia = @Id AND {Publicada};
+
+            SELECT a.Archivo, a.Link AS Texto, a.Icono
+            FROM SFEP_Noticias_Archivos AS a
+            WHERE a.IdNoticia = @Id AND EXISTS (SELECT 1 FROM SFEP_Noticias AS n WHERE n.IdNoticia = @Id AND {Publicada})
+            ORDER BY a.IdArchivo DESC;
+
+            DECLARE @Hastag varchar(200) = ISNULL(
+                (SELECT TOP (1) h.Hastag FROM SFEP_Noticias_Hastag AS h WHERE h.IdNoticia = @Id ORDER BY h.id), '1');
+
+            SELECT TOP (@Relacionadas) {ColumnasResumen}
+            FROM SFEP_Noticias AS n
+            WHERE {Publicada} AND n.IdNoticia <> @Id
+              AND EXISTS (SELECT 1 FROM SFEP_Noticias_Hastag AS h WHERE h.IdNoticia = n.IdNoticia AND h.Hastag = @Hastag)
+              AND EXISTS (SELECT 1 FROM SFEP_Noticias AS p WHERE p.IdNoticia = @Id AND p.Visible = 'S' AND p.Borrado = 'N' AND p.Site = 'FEP')
+            ORDER BY n.Fecha DESC, n.IdNoticia DESC;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        await using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(
+            sql, new { Id = id, Relacionadas = relacionadas }, cancellationToken: ct)).ConfigureAwait(false);
+        var noticia = await lector.ReadSingleOrDefaultAsync<FilaDetalle>().ConfigureAwait(false);
+        var adjuntos = await lector.ReadAsync<FilaAdjunto>().ConfigureAwait(false);
+        var rel = await lector.ReadAsync<FilaNoticia>().ConfigureAwait(false);
+        return (
+            noticia is null ? null : new NoticiaDetalleFila(noticia.IdNoticia, noticia.Fecha, noticia.FechaMod, noticia.Titulo, noticia.Resumen,
+                noticia.Cuerpo, noticia.Foto, noticia.Foto1, noticia.Plantilla, noticia.Visitas, noticia.Etiquetas),
+            [.. adjuntos.Select(a => new AdjuntoNoticiaFila(a.Archivo, a.Texto, a.Icono))],
+            [.. rel.Select(f => f.AFila())]);
+    }
+
+    private sealed class FilaNoticia
+    {
+        public int IdNoticia { get; set; }
+        public DateTime? Fecha { get; set; }
+        public string? Titulo { get; set; }
+        public string? Resumen { get; set; }
+        public string? Foto { get; set; }
+        public string? Link { get; set; }
+        public int? TipoNoticia { get; set; }
+        public int? Visitas { get; set; }
+        public string? Etiquetas { get; set; }
+
+        public NoticiaFila AFila() => new(IdNoticia, Fecha, Titulo, Resumen, Foto, Link, TipoNoticia, Visitas, Etiquetas);
+    }
+
+    private sealed class FilaDetalle
+    {
+        public int IdNoticia { get; set; }
+        public DateTime? Fecha { get; set; }
+        public DateTime? FechaMod { get; set; }
+        public string? Titulo { get; set; }
+        public string? Resumen { get; set; }
+        public string? Cuerpo { get; set; }
+        public string? Foto { get; set; }
+        public string? Foto1 { get; set; }
+        public int? Plantilla { get; set; }
+        public int? Visitas { get; set; }
+        public string? Etiquetas { get; set; }
+    }
+
+    private sealed class FilaAdjunto
+    {
+        public string? Archivo { get; set; }
+        public string? Texto { get; set; }
+        public string? Icono { get; set; }
+    }
+}

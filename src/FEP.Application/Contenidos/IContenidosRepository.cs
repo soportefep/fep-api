@@ -93,3 +93,51 @@ public interface IDocumentosWebRepository
     /// <summary>Años con circulares visibles, del más reciente al más antiguo.</summary>
     Task<IReadOnlyList<int>> AniosCircularesAsync(CancellationToken ct);
 }
+
+/// <summary>Noticia del listado (<c>SFEP_Noticias</c>).</summary>
+public sealed record NoticiaFila(
+    int IdNoticia, DateTime? Fecha, string? Titulo, string? Resumen, string? Foto, string? Link, int? TipoNoticia, int? Visitas, string? Etiquetas);
+
+/// <summary>Noticia completa (detalle).</summary>
+public sealed record NoticiaDetalleFila(
+    int IdNoticia, DateTime? Fecha, DateTime? FechaMod, string? Titulo, string? Resumen, string? Cuerpo, string? Foto, string? Foto1,
+    int? Plantilla, int? Visitas, string? Etiquetas);
+
+/// <summary>Adjunto de una noticia: <c>Archivo</c> es el fichero (o una URL) y <c>Link</c> el texto visible.</summary>
+public sealed record AdjuntoNoticiaFila(string? Archivo, string? Texto, string? Icono);
+
+/// <summary>Sección de noticias de la web.</summary>
+public enum SeccionNoticias
+{
+    /// <summary>Listado general (News.asp): sin las de pádel adaptado.</summary>
+    General,
+
+    /// <summary>Pádel adaptado.</summary>
+    Adaptado,
+
+    /// <summary>Mujer y Pádel (MyP_Noticias.asp).</summary>
+    MujerYPadel,
+}
+
+/// <summary>Filtros del listado de noticias (ya comprobados).</summary>
+public sealed record FiltroNoticias(SeccionNoticias Seccion, int? Anio, int? Mes, string? Etiqueta, int Pagina, int Limite);
+
+/// <summary>Lote 3: noticias de la web de la FEP (News.asp, Noticia.asp, MyP_Noticias.asp).</summary>
+public interface INoticiasRepository
+{
+    /// <summary>Una página de noticias visibles de la FEP de una sección, de la más reciente a la más antigua, y el total.</summary>
+    Task<(int Total, IReadOnlyList<NoticiaFila> Pagina)> NoticiasAsync(FiltroNoticias filtro, CancellationToken ct);
+
+    /// <summary>Años con noticias visibles de la FEP del listado general, del más reciente al más antiguo.</summary>
+    Task<IReadOnlyList<int>> AniosAsync(CancellationToken ct);
+
+    /// <summary>Temáticas (etiquetas) que ofrece la gestión, por orden alfabético.</summary>
+    Task<IReadOnlyList<string>> EtiquetasAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Una noticia visible de la FEP con sus adjuntos y hasta <paramref name="relacionadas"/> noticias del mismo hashtag
+    /// (o del hashtag «1» si no tiene), sin ella; <c>null</c> si no existe o no se publica.
+    /// </summary>
+    Task<(NoticiaDetalleFila? Noticia, IReadOnlyList<AdjuntoNoticiaFila> Adjuntos, IReadOnlyList<NoticiaFila> Relacionadas)> NoticiaAsync(
+        int id, int relacionadas, CancellationToken ct);
+}

@@ -1,13 +1,13 @@
 # Web antigua · Contenidos (noticias, documentos, multimedia, portada, micrositios)
 
-> **Estado (30/11/2026)**: lotes 1 y 2 hechos.
+> **Estado (30/11/2026)**: lotes 1, 2 y 3 hechos.
 >
 > | Pieza | Estado |
 > |---|---|
 > | `/API/Produccion/Documentos` (`API\Produccion\Documentos.asp`) | ✅ Fachada Legacy idéntica (sección 4) |
 > | Portada y marco común: `portada`, `noticias/destacadas`, `banners`, `avisos`, `patrocinadores`, `multimedia/fotos/ultimas`, `menu`, `redes-sociales` | ✅ `GET /api/v1/contenidos/…` |
 > | Documentos por categoría y circulares: `documentos?categoria=`, `circulares`, `circulares/anios` | ✅ `GET /api/v1/contenidos/…` (lote 2) |
-> | Noticias (listado, detalle) | Lote 3 |
+> | Noticias: `noticias`, `noticias/anios`, `noticias/etiquetas`, `noticias/{id}` | ✅ `GET /api/v1/contenidos/…` (lote 3) |
 > | Multimedia (galerías) y micrositios | Lote 4 |
 >
 > **Decisiones (30/11/2026)**:
@@ -26,6 +26,13 @@
 >   Cada circular con **su** fichero `refs/docs/<Linka>` (hoy todas descargan la misma). Filtros de año, mes y texto
 >   (en referencia y asunto, comodines escapados) y paginación en el servidor (hoy en el navegador). Títulos y asuntos
 >   sin HTML.
+> - **Lote 3 (noticias)**: solo la web de la FEP (`Site='FEP'`), publicadas (visibles y no borradas); secciones `general`
+>   (sin pádel adaptado, como `News.asp`), `adaptado` y `mujer-y-padel` (esta, solo de la FEP: hoy mezcla otras webs).
+>   **Paginado y sin año por defecto** (todas, de la más reciente a la más antigua; `anio`/`mes` opcionales); la etiqueta
+>   se busca **entera** en la lista separada por comas (hoy, trozo de texto: «Menores» casaba con «Menores Absoluto»), sin
+>   inyección SQL. Detalle: 404 si no existe, está oculta o borrada o es de otra web (hoy, 500, redirección o la noticia de
+>   Canarias/Galicia); cuerpo HTML saneado; `fecha` y aparte `fechaModificacion` (la que enseñaba la web); relacionadas del
+>   mismo hashtag (o del «1»), **máximo 6** (hoy sin límite); no cuenta visitas (la web tampoco).
 >
 > ⚠️ **Para sistemas**: la web pública tiene **inyección SQL sin autenticar** en `News.asp` (`tematica` sin limpiar,
 > l. 41/43), `Documentos_Multimedia.asp` (`ano` sin comillas y `modalidad`/`tipo` sin limpiar, l. 11–34) y

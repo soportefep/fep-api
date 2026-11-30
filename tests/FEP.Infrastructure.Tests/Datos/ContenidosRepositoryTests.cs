@@ -113,3 +113,68 @@ public sealed class DocumentosWebRepositoryTests(BaseDatosPruebas bd)
         Assert.Equal([2030, 2029], await Repo(r => r.AniosCircularesAsync(default)));
     }
 }
+
+/// <summary>SQL de noticias (lote 3) contra el SQL Server temporal (085 y 087).</summary>
+[Collection(ColeccionBaseDatos.Nombre)]
+public sealed class NoticiasRepositoryTests(BaseDatosPruebas bd)
+{
+    private static FiltroNoticias Filtro(SeccionNoticias seccion = SeccionNoticias.General, int? anio = null, int? mes = null, string? etiqueta = null) =>
+        new(seccion, anio, mes, etiqueta, 1, 50);
+
+    private async Task<T> Repo<T>(Func<INoticiasRepository, Task<T>> accion)
+    {
+        var configuracion = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:FEP"] = bd.CadenaConexion })
+            .Build();
+        await using var servicios = new ServiceCollection().AddFepInfrastructure(configuracion).BuildServiceProvider();
+        await using var ambito = servicios.CreateAsyncScope();
+        return await accion(ambito.ServiceProvider.GetRequiredService<INoticiasRepository>());
+    }
+
+    [FactConDocker]
+    public async Task El_listado_general_solo_publicadas_de_la_FEP_sin_adaptado()
+    {
+        var (total, noticias) = await Repo(r => r.NoticiasAsync(Filtro(), default));
+
+        Assert.Equal(5, total);
+        Assert.Equal([5006, 5003, 5002, 5001, 5101], noticias.Select(n => n.IdNoticia));
+        Assert.Equal(1, (await Repo(r => r.NoticiasAsync(Filtro(anio: 2029), default))).Total);
+        Assert.Equal(4, (await Repo(r => r.NoticiasAsync(Filtro(anio: 2030, mes: 3), default))).Total);
+    }
+
+    [FactConDocker]
+    public async Task La_etiqueta_se_busca_entera_y_las_secciones_filtran()
+    {
+        Assert.Equal([5001, 5101], (await Repo(r => r.NoticiasAsync(Filtro(etiqueta: "Menores"), default))).Pagina.Select(n => n.IdNoticia));
+        Assert.Equal(0, (await Repo(r => r.NoticiasAsync(Filtro(etiqueta: "Menor"), default))).Total);
+        Assert.Equal(0, (await Repo(r => r.NoticiasAsync(Filtro(etiqueta: "%"), default))).Total);
+        Assert.Equal([5102], (await Repo(r => r.NoticiasAsync(Filtro(SeccionNoticias.Adaptado), default))).Pagina.Select(n => n.IdNoticia));
+        Assert.Equal([5002], (await Repo(r => r.NoticiasAsync(Filtro(SeccionNoticias.MujerYPadel), default))).Pagina.Select(n => n.IdNoticia));
+        Assert.Equal([2030, 2029], await Repo(r => r.AniosAsync(default)));
+        Assert.Equal(["Absoluto", "Menores", "Veteranos"], await Repo(r => r.EtiquetasAsync(default)));
+    }
+
+    [FactConDocker]
+    public async Task El_detalle_con_adjuntos_y_relacionadas_del_mismo_hashtag()
+    {
+        var (noticia, adjuntos, relacionadas) = await Repo(r => r.NoticiaAsync(5001, 6, default));
+
+        Assert.NotNull(noticia);
+        Assert.Equal((1, "grande.jpg"), (noticia.Plantilla, noticia.Foto1));
+        Assert.Equal(["Web del torneo", "Bases del torneo"], adjuntos.Select(a => a.Texto));
+        Assert.Equal([5101], relacionadas.Select(n => n.IdNoticia));   // sin la borrada ni la de Galicia
+        Assert.Equal([5003], (await Repo(r => r.NoticiaAsync(5006, 6, default))).Relacionadas.Select(n => n.IdNoticia));   // sin hashtag: las del «1»
+    }
+
+    [FactConDocker]
+    public async Task Una_noticia_borrada_oculta_o_de_otra_web_no_existe()
+    {
+        foreach (var id in new[] { 5103, 5004, 5104, 1 })
+        {
+            var (noticia, adjuntos, relacionadas) = await Repo(r => r.NoticiaAsync(id, 6, default));
+            Assert.Null(noticia);
+            Assert.Empty(adjuntos);
+            Assert.Empty(relacionadas);
+        }
+    }
+}
