@@ -20,6 +20,9 @@ public enum VarianteLimpiar
 
     /// <summary>Listado_Torneos (Torneos.asp): como la D (no recorta; termina con &amp; → « AND ») y además quita «ª» y «º».</summary>
     F,
+
+    /// <summary>Cat_Visibles, Cuadro, Partidos: como la D (no recorta) pero SIN cambiar «&amp;» por « AND » (lo deja tal cual).</summary>
+    G,
 }
 
 /// <summary>
@@ -75,7 +78,8 @@ public static class LimpiarAsp
             texto = texto.Replace("ª", "", StringComparison.Ordinal).Replace("º", "", StringComparison.Ordinal);
         }
 
-        texto = variante is VarianteLimpiar.A or VarianteLimpiar.D or VarianteLimpiar.E or VarianteLimpiar.F
+        texto = variante is VarianteLimpiar.G ? texto
+            : variante is VarianteLimpiar.A or VarianteLimpiar.D or VarianteLimpiar.E or VarianteLimpiar.F
             ? texto.Replace("&", " AND ", StringComparison.Ordinal)
             : texto.Replace("/", ":", StringComparison.Ordinal).Replace("\\", ":", StringComparison.Ordinal);
 

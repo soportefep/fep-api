@@ -5,7 +5,7 @@
 > | Operación | Estado |
 > |---|---|
 > | `Calendario`, `Listado_Torneos`, `Categorias_Torneo`, `TorneosFinalizadosJugador` | ✅ Fachada Legacy + cara nueva `GET /api/v1/competicion/torneos` |
-> | `Cat_Visibles`, `CampeonatosJugador` | Siguiente |
+> | `Cat_Visibles`, `CampeonatosJugador` | ✅ Fachada Legacy (cara nueva: cuadros con la web, torneos del jugador en `/me`) |
 > | `Datos_Torneo` | Pendiente (la más compleja: ~300 consultas por petición) |
 >
 > Cuadros, partidos e inscritos (`Cuadro`, `Enfrentamientos`, `ProximosPartidos`, `Inscritos`, `Listado_Insc`,
@@ -18,6 +18,8 @@
 | Fachada | Las 4 rutas con la misma forma, los mismos datos (variante A de `limpiar`; la F —D sin `ª`/`º`— en `Listado_Torneos`), los mismos estados y el mismo orden de comprobación. `Listado_Torneos` usa la federación de las credenciales si no llega `Fed`; `TorneosFinalizadosJugador` sigue **sin filtrar por el jugador**, como hoy |
 | Diferencias deliberadas | Un número que llega como texto (o `limit`/`page` ≤ 0) es un 400, no un 500. Las fechas NULL salen como `""` (hoy, 500). En `Categorias_Torneo`, una fecha de nacimiento NULL cuenta como año 0 también con un solo jugador (hoy, 500; con dos ya era 0) → `005`. Una página de `TorneosFinalizadosJugador` fuera de rango devuelve `100` sin torneos (hoy, error de ADO). Textos siempre con JSON válido |
 | Cara nueva | `GET /api/v1/competicion/torneos?federacion=&temporada=&modalidad=&tipo=&liga=&pagina=&limite=`. El **calendario** de cada federación ya tiene su cara nueva en la web (`/api/v1/competicion/calendario` y `/calendario/federaciones/{id}` de `web-fep-002`), que se migrará con las páginas de Competición; las **categorías por licencia** solo tendrán cara nueva en `/me` (bloque D), para no publicar el tramo de edad de cualquier licencia |
+| `Cat_Visibles` | Misma descripción de cada cuadro (texto fijo por letra y nivel, nombre personalizado o el **heredado** del cuadro anterior, también entre géneros, como hoy) y mismas consolaciones espejo ocultas. Diferencias: sin `id` responde `002` (hoy, 500); una primera línea oculta ya no deja `[,{…}]` (JSON roto); los nombres de cuadro se leen en la misma consulta (hoy, una por cuadro). Variante G de `limpiar` (la D sin `&`) |
+| `CampeonatosJugador` | Los 6 bloques en el mismo orden y con los mismos solapes (un torneo puede salir como inscrito y abierto) y `en_juego` sin filtrar por el jugador, como hoy. **Sigue devolviendo el `codigoInscripcion`** (decisión pendiente). Diferencias: sin licencia de jugador con club, `007` (hoy, 500); sin fecha de nacimiento no sale ningún «abierto» (hoy, 500); `Aleatorio` NULL o inscripción ausente → `""` (hoy, 500); todo en una ida a la BD (hoy, una consulta por torneo) |
 | SUPUESTO | `SFEP_Calendario.Año` y `SFEP_Torneos.Año` numéricos; `FechaNac` como fecha o texto `dd/mm/aaaa` (se lee con `TRY_CONVERT` estilo 103) |
 
 ---

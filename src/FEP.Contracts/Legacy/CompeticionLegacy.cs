@@ -56,3 +56,42 @@ public sealed record TorneoFinalizadoLegacy(
     [property: JsonPropertyName("Club")] string Club,
     [property: JsonPropertyName("FechaIni")] string FechaIni,
     [property: JsonPropertyName("FechaFin")] string FechaFin);
+
+/// <summary><c>/API/Produccion/Cat_Visibles</c> con el estado 100 (sin <c>data</c>: un array por género).</summary>
+public sealed record CatVisiblesLegacy(
+    [property: JsonPropertyName("resultado")] string Resultado,
+    [property: JsonPropertyName("Cuadros_Masculinos")] IReadOnlyList<CuadroVisibleLegacy> Masculinos,
+    [property: JsonPropertyName("Cuadros_Femeninos")] IReadOnlyList<CuadroVisibleLegacy> Femeninos,
+    [property: JsonPropertyName("Cuadros_Mixtos")] IReadOnlyList<CuadroVisibleLegacy> Mixtos);
+
+/// <summary><c>/API/Produccion/Cat_Visibles</c> con un error: <c>{"resultado":"…", "data": []}</c>.</summary>
+public sealed record CatVisiblesErrorLegacy(
+    [property: JsonPropertyName("resultado")] string Resultado,
+    [property: JsonPropertyName("data")] IReadOnlyList<object> Data);
+
+/// <summary>Cuadro visible en <c>Cat_Visibles</c>.</summary>
+public sealed record CuadroVisibleLegacy(
+    [property: JsonPropertyName("Nivel")] int? Nivel,
+    [property: JsonPropertyName("Genero")] string Genero,
+    [property: JsonPropertyName("Categoria")] string Categoria,
+    [property: JsonPropertyName("Fase")] string Fase,
+    [property: JsonPropertyName("Descripcion")] string Descripcion);
+
+/// <summary><c>/API/Produccion/CampeonatosJugador</c> (TorneosJugador.asp).</summary>
+public sealed record CampeonatosJugadorLegacy(
+    [property: JsonPropertyName("result")] string Result,
+    [property: JsonPropertyName("Torneos")] IReadOnlyList<CampeonatoJugadorLegacy> Torneos);
+
+/// <summary>
+/// Torneo en <c>CampeonatosJugador</c>. <c>codigoInscripcion</c> es texto en «inscrito» y «compitiendo» y <c>null</c> en
+/// «abierto» y «en_juego», como hoy.
+/// </summary>
+public sealed record CampeonatoJugadorLegacy(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("Nombre")] string Nombre,
+    [property: JsonPropertyName("Club")] string Club,
+    [property: JsonPropertyName("FechaIni")] string FechaIni,
+    [property: JsonPropertyName("FechaFin")] string FechaFin,
+    [property: JsonPropertyName("FechaFinInscripcion")] string FechaFinInscripcion,
+    [property: JsonPropertyName("codigoInscripcion")] string? CodigoInscripcion,
+    [property: JsonPropertyName("Estado")] string Estado);

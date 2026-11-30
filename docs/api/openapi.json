@@ -1615,6 +1615,122 @@
         }
       }
     },
+    "/API/Produccion/Cat_Visibles": {
+      "get": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Cuadros visibles (solo categoría ABSOLUTO) de un torneo por género. Correcto: un array por género; error:\n`{\"resultado\":\"…\",\"data\":[]}`. Sin id el ASP preparaba 002 pero acababa en error 500: aquí, 002.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatVisiblesLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatVisiblesLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatVisiblesLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Cuadros visibles (solo categoría ABSOLUTO) de un torneo por género. Correcto: un array por género; error:\n`{\"resultado\":\"…\",\"data\":[]}`. Sin id el ASP preparaba 002 pero acababa en error 500: aquí, 002.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatVisiblesLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatVisiblesLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatVisiblesLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/CampeonatosJugador": {
+      "get": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Torneos de un jugador (inscrito, compitiendo, abiertos y en juego). Como el ASP, la licencia vacía (002) se\ncomprueba ANTES que las credenciales. Devuelve el código de inscripción, como hoy (decisión pendiente).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampeonatosJugadorLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampeonatosJugadorLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampeonatosJugadorLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CompeticionLegacy"
+        ],
+        "summary": "Torneos de un jugador (inscrito, compitiendo, abiertos y en juego). Como el ASP, la licencia vacía (002) se\ncomprueba ANTES que las credenciales. Devuelve el código de inscripción, como hoy (decisión pendiente).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampeonatosJugadorLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampeonatosJugadorLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampeonatosJugadorLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/API/Produccion/RankingFed": {
       "get": {
         "tags": [
@@ -2351,6 +2467,73 @@
         },
         "description": "`/API/Produccion/Calendario`."
       },
+      "CampeonatoJugadorLegacy": {
+        "required": [
+          "id",
+          "Nombre",
+          "Club",
+          "FechaIni",
+          "FechaFin",
+          "FechaFinInscripcion",
+          "codigoInscripcion",
+          "Estado"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Nombre": {
+            "type": "string"
+          },
+          "Club": {
+            "type": "string"
+          },
+          "FechaIni": {
+            "type": "string"
+          },
+          "FechaFin": {
+            "type": "string"
+          },
+          "FechaFinInscripcion": {
+            "type": "string"
+          },
+          "codigoInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "Estado": {
+            "type": "string"
+          }
+        },
+        "description": "Torneo en `CampeonatosJugador`. `codigoInscripcion` es texto en «inscrito» y «compitiendo» y `null` en\n«abierto» y «en_juego», como hoy."
+      },
+      "CampeonatosJugadorLegacy": {
+        "required": [
+          "result",
+          "Torneos"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Torneos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampeonatoJugadorLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/CampeonatosJugador` (TorneosJugador.asp)."
+      },
       "CategoriaRankingLegacy": {
         "required": [
           "NumRanking",
@@ -2442,6 +2625,39 @@
           }
         },
         "description": "Categoría en `Categorias_Torneo`."
+      },
+      "CatVisiblesLegacy": {
+        "required": [
+          "resultado",
+          "Cuadros_Masculinos",
+          "Cuadros_Femeninos",
+          "Cuadros_Mixtos"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Cuadros_Masculinos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CuadroVisibleLegacy"
+            }
+          },
+          "Cuadros_Femeninos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CuadroVisibleLegacy"
+            }
+          },
+          "Cuadros_Mixtos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CuadroVisibleLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Cat_Visibles` con el estado 100 (sin `data`: un array por género)."
       },
       "ClubCercanoDto": {
         "required": [
@@ -3067,6 +3283,40 @@
           }
         },
         "description": "Acción formativa con inscripción abierta. Respuesta de `GET /api/v1/formacion/convocatorias`; misma forma que\nla API de web-fep-002 (la consumen la portada de la web y su mock `formacion-convocatorias.json`)."
+      },
+      "CuadroVisibleLegacy": {
+        "required": [
+          "Nivel",
+          "Genero",
+          "Categoria",
+          "Fase",
+          "Descripcion"
+        ],
+        "type": "object",
+        "properties": {
+          "Nivel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Genero": {
+            "type": "string"
+          },
+          "Categoria": {
+            "type": "string"
+          },
+          "Fase": {
+            "type": "string"
+          },
+          "Descripcion": {
+            "type": "string"
+          }
+        },
+        "description": "Cuadro visible en `Cat_Visibles`."
       },
       "DatosClubLegacy": {
         "required": [

@@ -6,13 +6,14 @@ using Microsoft.AspNetCore.Mvc;
 namespace FEP.Api.Controllers.Legacy;
 
 /// <summary>
-/// Operaciones de competición de la API antigua: Calendario, Listado_Torneos, Categorias_Torneo y
-/// TorneosFinalizadosJugador. Cada una comprueba credenciales y parámetros en el MISMO orden que su .asp y con su
+/// Operaciones de competición de la API antigua: Calendario, Listado_Torneos, Categorias_Torneo,
+/// TorneosFinalizadosJugador, Cat_Visibles y CampeonatosJugador. Cada una comprueba credenciales y parámetros en el MISMO orden que su .asp y con su
 /// variante de <c>limpiar()</c>. Ver docs/api-antigua/competicion.md.
 /// </summary>
 [Route(RutasApi.Legacy)]
 public sealed class CompeticionLegacyController(
-    CompeticionLegacy casoDeUso, ICredencialesLegacy credenciales, ILogger<CompeticionLegacyController> registro)
+    CompeticionLegacy casoDeUso, CuadrosJugadorLegacy cuadrosJugador, ICredencialesLegacy credenciales,
+    ILogger<CompeticionLegacyController> registro)
     : LegacyControllerBase
 {
     private const string Fallo = CompeticionLegacy.CredencialesIncorrectas;
@@ -98,6 +99,46 @@ public sealed class CompeticionLegacyController(
             : limit.Length == 0 ? Ok(CompeticionLegacy.FinalizadosError("0022"))
             : page.Length == 0 ? Ok(CompeticionLegacy.FinalizadosError("0023"))
             : Responder(await casoDeUso.FinalizadosAsync(licencia, limit, page, ct));
+    }
+
+    /// <summary>
+    /// Cuadros visibles (solo categoría ABSOLUTO) de un torneo por género. Correcto: un array por género; error:
+    /// <c>{"resultado":"…","data":[]}</c>. Sin id el ASP preparaba 002 pero acababa en error 500: aquí, 002.
+    /// </summary>
+    [AcceptVerbs("GET", "POST", Route = "Cat_Visibles")]
+    [ProducesResponseType(typeof(CatVisiblesLegacy), StatusCodes.Status200OK)]
+    public async Task<ActionResult> CatVisibles(CancellationToken ct)
+    {
+        if (await FederacionAsync(credenciales, registro, "Cat_Visibles", ct) is null)
+        {
+            return Ok(CuadrosJugadorLegacy.CatVisiblesError(Fallo));
+        }
+
+        var id = await Limpio("id", VarianteLimpiar.G, ct);
+        return id.Length == 0
+            ? Ok(CuadrosJugadorLegacy.CatVisiblesError("002"))
+            : Responder(await cuadrosJugador.CatVisiblesAsync(id, ct)).Result!;
+    }
+
+    /// <summary>
+    /// Torneos de un jugador (inscrito, compitiendo, abiertos y en juego). Como el ASP, la licencia vacía (002) se
+    /// comprueba ANTES que las credenciales. Devuelve el código de inscripción, como hoy (decisión pendiente).
+    /// </summary>
+    [AcceptVerbs("GET", "POST", Route = "CampeonatosJugador")]
+    public async Task<ActionResult<CampeonatosJugadorLegacy>> CampeonatosJugador(CancellationToken ct)
+    {
+        var licencia = await Limpio("licjugador", VarianteLimpiar.D, ct);
+        if (licencia.Length == 0)
+        {
+            return Ok(CuadrosJugadorLegacy.CampeonatosError("002"));
+        }
+
+        if (await FederacionAsync(credenciales, registro, "CampeonatosJugador", ct) is null)
+        {
+            return Ok(CuadrosJugadorLegacy.CampeonatosError(Fallo));
+        }
+
+        return Responder(await cuadrosJugador.CampeonatosAsync(licencia, ct));
     }
 
     private ActionResult<T> Responder<T>(Resultado<T> resultado)

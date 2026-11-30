@@ -59,3 +59,51 @@ public interface ICompeticionRepository
     /// <summary>Federación de la licencia de jugador del año más reciente, o <c>null</c> si no tiene.</summary>
     Task<int?> FederacionDeJugadorAsync(int licencia, CancellationToken ct);
 }
+
+/// <summary>Cuadro de la categoría ABSOLUTO de un torneo (Cat_Visibles), con lo que decide su descripción y visibilidad.</summary>
+/// <param name="ConsolaNivel">La columna <c>Consola…</c> del desglose que corresponde a su nivel (1 = consolación espejo, no se muestra).</param>
+/// <param name="TieneNombre">Hay nombre personalizado en <c>SFEP_Torneos_Cuadros_Nombres</c> (que puede ser NULL).</param>
+public sealed record CuadroVisibleFila(
+    string Genero, string? Categoria, string? Cuadro, int? Nivel, int? Cat2, int? ConsolaNivel, bool TieneNombre, string? Nombre);
+
+/// <summary>Licencia de jugador más reciente de una persona con la provincia de su club y su ficha.</summary>
+public sealed record JugadorLicenciaFila(int Federacion, int? ProvinciaClub, int? AnioNacimiento, string? Genero);
+
+/// <summary>Estados de un torneo en CampeonatosJugador, en el orden en que salen.</summary>
+public enum EstadoCampeonato
+{
+    Inscrito,
+    Compitiendo,
+    Abierto,
+    EnJuego,
+}
+
+/// <summary>Torneo de un jugador (CampeonatosJugador) con su estado y, si está inscrito o compitiendo, su código.</summary>
+public sealed record CampeonatoJugadorFila(
+    EstadoCampeonato Estado, int IdPrueba, string? Torneo, string? Club, DateTime? FechaInicio, DateTime? FechaFin,
+    DateTime? FechaInscripcion, string? Aleatorio);
+
+/// <summary>Lectura de cuadros visibles y torneos de un jugador (Cat_Visibles y CampeonatosJugador).</summary>
+public interface ICuadrosJugadorRepository
+{
+    /// <summary><c>VerCuadros</c> del torneo (sin filtro de borrado ni visible), o <c>(false, null)</c> si no existe.</summary>
+    Task<(bool Existe, string? VerCuadros)> VerCuadrosTorneoAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary><c>VerCuadros</c> de la primera fila del desglose de cada género (M, F, X) que tenga alguna.</summary>
+    Task<IReadOnlyDictionary<string, string?>> VerCuadrosPorGeneroAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>Cuadros de la categoría ABSOLUTO de los tres géneros, por género y por el orden de presentación.</summary>
+    Task<IReadOnlyList<CuadroVisibleFila>> CuadrosAbsolutoAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>Si hay ficha con esa licencia.</summary>
+    Task<bool> FichaExisteAsync(int licencia, CancellationToken ct);
+
+    /// <summary>Licencia de jugador más reciente (con club existente), o <c>null</c>.</summary>
+    Task<JugadorLicenciaFila?> JugadorAsync(int licencia, CancellationToken ct);
+
+    /// <summary>
+    /// Torneos del jugador en el orden del ASP: inscrito, compitiendo, abiertos de su provincia, de otras provincias de
+    /// su federación y nacionales (solo aquellos con alguna categoría de su edad y género), y en juego.
+    /// </summary>
+    Task<IReadOnlyList<CampeonatoJugadorFila>> CampeonatosAsync(int licencia, JugadorLicenciaFila jugador, DateTime ahora, CancellationToken ct);
+}

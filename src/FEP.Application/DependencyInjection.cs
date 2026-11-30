@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<ClubesLegacy>();
         services.AddScoped<RankingsLegacy>();
         services.AddScoped<CompeticionLegacy>();
+        services.AddScoped<CuadrosJugadorLegacy>();
 
         return services;
     }

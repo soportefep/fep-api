@@ -44,3 +44,5 @@ Listado_Torneos?temporada=2026&tipo=LIGAS
 Categorias_Torneo?id=1000&Jug1_lic=100000
 Categorias_Torneo?id=1000&Jug1_lic=100000&Jug2_lic=100001
 TorneosFinalizadosJugador?licjugador=100000&limit=10&page=1
+Cat_Visibles?id=1000
+CampeonatosJugador?licjugador=100000
