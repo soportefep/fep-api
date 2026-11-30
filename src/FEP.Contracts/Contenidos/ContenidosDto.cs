@@ -95,3 +95,40 @@ public sealed record DocumentosCategoriaDto(string Categoria, IReadOnlyList<Docu
 /// <param name="Fecha">Fecha de la circular.</param>
 /// <param name="Url">Su fichero (la web antigua enlazaba todas al mismo).</param>
 public sealed record CircularDto(int Id, string Referencia, string? Asunto, DateTime? Fecha, string? Url);
+
+/// <summary>Noticia en un listado.</summary>
+/// <param name="Id">Id de la noticia.</param>
+/// <param name="Titulo">Titular (texto plano).</param>
+/// <param name="Resumen">Entradilla (texto plano).</param>
+/// <param name="Fecha">Fecha de la noticia.</param>
+/// <param name="ImagenUrl">Miniatura.</param>
+/// <param name="Enlace">Adónde lleva (la noticia en la web antigua, una web externa…); <c>null</c> si es solo un titular.</param>
+/// <param name="Externo">Si el enlace es a otra web (se abría en otra pestaña).</param>
+/// <param name="Visitas">Visitas.</param>
+/// <param name="Etiquetas">Temáticas.</param>
+public sealed record NoticiaResumenDto(
+    int Id, string Titulo, string? Resumen, DateTime? Fecha, string? ImagenUrl, string? Enlace, bool Externo, int Visitas, IReadOnlyList<string> Etiquetas);
+
+/// <summary>Adjunto de una noticia.</summary>
+/// <param name="Titulo">Texto del enlace.</param>
+/// <param name="Url">Fichero o web.</param>
+/// <param name="Tipo">Tipo indicado en la gestión (<c>pdf</c>, <c>web</c>, <c>you</c>…), si lo tiene.</param>
+public sealed record AdjuntoNoticiaDto(string Titulo, string? Url, string? Tipo);
+
+/// <summary>Noticia completa.</summary>
+/// <param name="Id">Id de la noticia.</param>
+/// <param name="Titulo">Titular (texto plano).</param>
+/// <param name="Resumen">Entradilla (texto plano).</param>
+/// <param name="CuerpoHtml">Cuerpo (HTML saneado).</param>
+/// <param name="Fecha">Fecha de la noticia.</param>
+/// <param name="FechaModificacion">Última modificación (la que enseñaba la web antigua).</param>
+/// <param name="ImagenUrl">Miniatura (también para compartir en redes).</param>
+/// <param name="ImagenCuerpoUrl">Imagen sobre el cuerpo, solo en la plantilla que la usa.</param>
+/// <param name="Visitas">Visitas.</param>
+/// <param name="Etiquetas">Temáticas.</param>
+/// <param name="Adjuntos">Ficheros y enlaces adjuntos.</param>
+/// <param name="Relacionadas">Hasta 6 noticias del mismo tema.</param>
+public sealed record NoticiaDto(
+    int Id, string Titulo, string? Resumen, string? CuerpoHtml, DateTime? Fecha, DateTime? FechaModificacion, string? ImagenUrl,
+    string? ImagenCuerpoUrl, int Visitas, IReadOnlyList<string> Etiquetas, IReadOnlyList<AdjuntoNoticiaDto> Adjuntos,
+    IReadOnlyList<NoticiaResumenDto> Relacionadas);

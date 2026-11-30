@@ -645,6 +645,264 @@
         }
       }
     },
+    "/api/v1/contenidos/noticias": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Noticias publicadas de la FEP, de la más reciente a la más antigua.",
+        "parameters": [
+          {
+            "name": "seccion",
+            "in": "query",
+            "description": "`general` (por defecto, sin las de pádel adaptado), `adaptado` o `mujer-y-padel`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "anio",
+            "in": "query",
+            "description": "Año de la noticia.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "mes",
+            "in": "query",
+            "description": "Mes (1–12; con un año).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "etiqueta",
+            "in": "query",
+            "description": "Temática (ver `noticias/etiquetas`).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Página (desde 1).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "description": "Noticias por página (1–100).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfNoticiaResumenDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfNoticiaResumenDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfNoticiaResumenDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/noticias/anios": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Años con noticias del listado general, del más reciente al más antiguo.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/noticias/etiquetas": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Temáticas de las noticias, por orden alfabético.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contenidos/noticias/{id}": {
+      "get": {
+        "tags": [
+          "Contenidos"
+        ],
+        "summary": "Una noticia publicada de la FEP, con su cuerpo (HTML saneado), adjuntos y noticias relacionadas.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id de la noticia.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/contenidos/documentos": {
       "get": {
         "tags": [
@@ -4888,6 +5146,35 @@
         },
         "description": "`/API/Produccion/Ligas_ActaEliminatoria` correcto."
       },
+      "AdjuntoNoticiaDto": {
+        "required": [
+          "titulo",
+          "url",
+          "tipo"
+        ],
+        "type": "object",
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "description": "Texto del enlace."
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fichero o web."
+          },
+          "tipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tipo indicado en la gestión (`pdf`, `web`, `you`…), si lo tiene."
+          }
+        },
+        "description": "Adjunto de una noticia."
+      },
       "AvisoDto": {
         "required": [
           "fecha",
@@ -8984,6 +9271,192 @@
         },
         "description": "Noticia destacada de la portada."
       },
+      "NoticiaDto": {
+        "required": [
+          "id",
+          "titulo",
+          "resumen",
+          "cuerpoHtml",
+          "fecha",
+          "fechaModificacion",
+          "imagenUrl",
+          "imagenCuerpoUrl",
+          "visitas",
+          "etiquetas",
+          "adjuntos",
+          "relacionadas"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Id de la noticia.",
+            "format": "int32"
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Titular (texto plano)."
+          },
+          "resumen": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Entradilla (texto plano)."
+          },
+          "cuerpoHtml": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cuerpo (HTML saneado)."
+          },
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de la noticia.",
+            "format": "date-time"
+          },
+          "fechaModificacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Última modificación (la que enseñaba la web antigua).",
+            "format": "date-time"
+          },
+          "imagenUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Miniatura (también para compartir en redes)."
+          },
+          "imagenCuerpoUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Imagen sobre el cuerpo, solo en la plantilla que la usa."
+          },
+          "visitas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Visitas.",
+            "format": "int32"
+          },
+          "etiquetas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Temáticas."
+          },
+          "adjuntos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdjuntoNoticiaDto"
+            },
+            "description": "Ficheros y enlaces adjuntos."
+          },
+          "relacionadas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticiaResumenDto"
+            },
+            "description": "Hasta 6 noticias del mismo tema."
+          }
+        },
+        "description": "Noticia completa."
+      },
+      "NoticiaResumenDto": {
+        "required": [
+          "id",
+          "titulo",
+          "resumen",
+          "fecha",
+          "imagenUrl",
+          "enlace",
+          "externo",
+          "visitas",
+          "etiquetas"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Id de la noticia.",
+            "format": "int32"
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Titular (texto plano)."
+          },
+          "resumen": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Entradilla (texto plano)."
+          },
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de la noticia.",
+            "format": "date-time"
+          },
+          "imagenUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Miniatura."
+          },
+          "enlace": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Adónde lleva (la noticia en la web antigua, una web externa…); `null` si es solo un titular."
+          },
+          "externo": {
+            "type": "boolean",
+            "description": "Si el enlace es a otra web (se abría en otra pestaña)."
+          },
+          "visitas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Visitas.",
+            "format": "int32"
+          },
+          "etiquetas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Temáticas."
+          }
+        },
+        "description": "Noticia en un listado."
+      },
       "NumeroFepLegacy": {
         "required": [
           "numCat",
@@ -9175,6 +9648,52 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ClubResumenDto"
+            },
+            "description": "Elementos de la página."
+          }
+        },
+        "description": "Respuesta paginada común a los listados nuevos."
+      },
+      "PaginaDtoOfNoticiaResumenDto": {
+        "required": [
+          "total",
+          "pagina",
+          "limite",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número total de elementos que cumplen los filtros.",
+            "format": "int32"
+          },
+          "pagina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Página devuelta (desde 1).",
+            "format": "int32"
+          },
+          "limite": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Elementos por página.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticiaResumenDto"
             },
             "description": "Elementos de la página."
           }
