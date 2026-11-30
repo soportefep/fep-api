@@ -2248,6 +2248,296 @@
         }
       }
     },
+    "/API/Produccion/Ligas_Calendario": {
+      "get": {
+        "tags": [
+          "LigasEliminatoriasLegacy"
+        ],
+        "summary": "Calendario de una jornada de un grupo (por defecto, el primer grupo y la próxima jornada). Como el ASP: liga y\ndespués credenciales; la jornada pedida se lee sin limpiar.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioLigaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioLigaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioLigaLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasEliminatoriasLegacy"
+        ],
+        "summary": "Calendario de una jornada de un grupo (por defecto, el primer grupo y la próxima jornada). Como el ASP: liga y\ndespués credenciales; la jornada pedida se lee sin limpiar.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioLigaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioLigaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioLigaLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Ligas_DetalleEliminatoria": {
+      "get": {
+        "tags": [
+          "LigasEliminatoriasLegacy"
+        ],
+        "summary": "Detalle de una eliminatoria. Como el ASP: liga, jornada, partido, grupo y después credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleEliminatoriaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleEliminatoriaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleEliminatoriaLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasEliminatoriasLegacy"
+        ],
+        "summary": "Detalle de una eliminatoria. Como el ASP: liga, jornada, partido, grupo y después credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleEliminatoriaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleEliminatoriaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalleEliminatoriaLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Ligas_EquiposEliminatoria": {
+      "get": {
+        "tags": [
+          "LigasEliminatoriasLegacy"
+        ],
+        "summary": "Los dos equipos de una eliminatoria. Mismas comprobaciones que el detalle.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposEliminatoriaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposEliminatoriaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposEliminatoriaLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasEliminatoriasLegacy"
+        ],
+        "summary": "Los dos equipos de una eliminatoria. Mismas comprobaciones que el detalle.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposEliminatoriaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposEliminatoriaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposEliminatoriaLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Ligas_ActaEliminatoria": {
+      "get": {
+        "tags": [
+          "LigasEliminatoriasLegacy"
+        ],
+        "summary": "Acta de una eliminatoria. Como el ASP: liga, equipo, grupo, jornada, partido y después credenciales («001»).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActaEliminatoriaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActaEliminatoriaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActaEliminatoriaLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasEliminatoriasLegacy"
+        ],
+        "summary": "Acta de una eliminatoria. Como el ASP: liga, equipo, grupo, jornada, partido y después credenciales («001»).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActaEliminatoriaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActaEliminatoriaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActaEliminatoriaLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Ligas_AccesoActa": {
+      "get": {
+        "tags": [
+          "LigasEliminatoriasLegacy"
+        ],
+        "summary": "Los dos equipos de una eliminatoria (clave «result»). Como el ASP, las credenciales se comprueban ANTES que los\nparámetros y gana el primer error.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccesoActaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccesoActaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccesoActaLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "LigasEliminatoriasLegacy"
+        ],
+        "summary": "Los dos equipos de una eliminatoria (clave «result»). Como el ASP, las credenciales se comprueban ANTES que los\nparámetros y gana el primer error.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccesoActaLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccesoActaLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccesoActaLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/API/Produccion/Ligas_Listado": {
       "get": {
         "tags": [
@@ -3429,6 +3719,112 @@
   },
   "components": {
     "schemas": {
+      "AccesoActaLegacy": {
+        "required": [
+          "result",
+          "enfrentamiento",
+          "idLocal",
+          "EquipoLocal",
+          "idVisitante",
+          "EquipoVisitante"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "enfrentamiento": {
+            "type": "string"
+          },
+          "idLocal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "EquipoLocal": {
+            "type": "string"
+          },
+          "idVisitante": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "EquipoVisitante": {
+            "type": "string"
+          }
+        },
+        "description": "`/API/Produccion/Ligas_AccesoActa` (clave «result», no «resultado»). Pese al nombre no comprueba ningún acceso:\n        da los dos equipos de una eliminatoria. Sin equipo (hoy, JSON roto): número `null`."
+      },
+      "ActaEliminatoriaLegacy": {
+        "required": [
+          "resultado",
+          "Liga",
+          "Grupo",
+          "Jornada",
+          "Enfrentamiento",
+          "NumPartidosEliminatoria",
+          "Plantilla",
+          "EstadoActa",
+          "Eliminatoria",
+          "Partidos"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Liga": {
+            "type": "string"
+          },
+          "Grupo": {
+            "type": "string"
+          },
+          "Jornada": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Enfrentamiento": {
+            "type": "string"
+          },
+          "NumPartidosEliminatoria": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Plantilla": {
+            "type": "string"
+          },
+          "EstadoActa": {
+            "type": "string"
+          },
+          "Eliminatoria": {
+            "$ref": "#/components/schemas/EliminatoriaActaLegacy"
+          },
+          "Partidos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartidoActaLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Ligas_ActaEliminatoria` correcto."
+      },
       "CabezaSerieLegacy": {
         "required": [
           "Num_CS",
@@ -3471,6 +3867,67 @@
           }
         },
         "description": "`/API/Produccion/Calendario`."
+      },
+      "CalendarioLigaLegacy": {
+        "required": [
+          "resultado",
+          "Liga",
+          "Grupo_Seleccionado",
+          "Jornada_Seleccionada",
+          "Grupos",
+          "Jornadas",
+          "Calendario",
+          "Descansa"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Liga": {
+            "type": "string"
+          },
+          "Grupo_Seleccionado": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Jornada_Seleccionada": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Grupos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrupoLigaLegacy"
+            }
+          },
+          "Jornadas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JornadaLigaLegacy"
+            }
+          },
+          "Calendario": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartidoCalendarioLegacy"
+            }
+          },
+          "Descansa": {
+            "type": "string"
+          }
+        },
+        "description": "`/API/Produccion/Ligas_Calendario` correcto (estado «100»)."
       },
       "CampeonatoJugadorLegacy": {
         "required": [
@@ -5034,6 +5491,22 @@
         },
         "description": "`/API/Produccion/Datos_Club`. `Club` es un objeto (ClubDatosLegacy) con el estado 100 y un\n        array vacío en los demás, como en la API antigua."
       },
+      "DatosEliminatoriaLegacy": {
+        "required": [
+          "Grupo",
+          "Fecha"
+        ],
+        "type": "object",
+        "properties": {
+          "Grupo": {
+            "type": "string"
+          },
+          "Fecha": {
+            "type": "string"
+          }
+        },
+        "description": "Grupo y fecha de una eliminatoria."
+      },
       "DatosEquipoLegacy": {
         "required": [
           "resultado",
@@ -5185,6 +5658,30 @@
           }
         },
         "description": "Deportista en `Ranking_FEP`."
+      },
+      "DetalleEliminatoriaLegacy": {
+        "required": [
+          "resultado",
+          "Datos",
+          "ResultadoEliminatoria",
+          "Partidos"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Datos": {
+            "$ref": "#/components/schemas/DatosEliminatoriaLegacy"
+          },
+          "ResultadoEliminatoria": {
+            "$ref": "#/components/schemas/ResultadoEliminatoriaLegacy"
+          },
+          "Partidos": {
+            "type": "array"
+          }
+        },
+        "description": "`/API/Produccion/Ligas_DetalleEliminatoria` correcto."
       },
       "DetalleEquipoLegacy": {
         "required": [
@@ -5346,6 +5843,46 @@
         },
         "description": "`/API/Produccion/Listado_Eliminados` (estados en texto)."
       },
+      "EliminatoriaActaLegacy": {
+        "required": [
+          "EquipoLocal",
+          "VictoriasLocal",
+          "WOLocal",
+          "GanaLocal",
+          "EquipoVisitante",
+          "VictoriasVisitante",
+          "WOVisitante",
+          "GanaVisitante"
+        ],
+        "type": "object",
+        "properties": {
+          "EquipoLocal": {
+            "type": "string"
+          },
+          "VictoriasLocal": {
+            "type": "string"
+          },
+          "WOLocal": {
+            "type": "string"
+          },
+          "GanaLocal": {
+            "type": "string"
+          },
+          "EquipoVisitante": {
+            "type": "string"
+          },
+          "VictoriasVisitante": {
+            "type": "string"
+          },
+          "WOVisitante": {
+            "type": "string"
+          },
+          "GanaVisitante": {
+            "type": "string"
+          }
+        },
+        "description": "Resultado global en el acta. `WOLocal`/`WOVisitante` son siempre «N», como hoy."
+      },
       "EquipoGrupoLegacy": {
         "required": [
           "idequipo",
@@ -5374,6 +5911,48 @@
           }
         },
         "description": "Equipo en `Ligas_Listado`."
+      },
+      "EquipoLocalLegacy": {
+        "required": [
+          "NumLocal",
+          "EquipoLocal"
+        ],
+        "type": "object",
+        "properties": {
+          "NumLocal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "EquipoLocal": {
+            "type": "string"
+          }
+        },
+        "description": "Equipo local de una eliminatoria."
+      },
+      "EquiposEliminatoriaLegacy": {
+        "required": [
+          "resultado",
+          "Local",
+          "Visitante"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Local": {
+            "$ref": "#/components/schemas/EquipoLocalLegacy"
+          },
+          "Visitante": {
+            "$ref": "#/components/schemas/EquipoVisitanteLegacy"
+          }
+        },
+        "description": "`/API/Produccion/Ligas_EquiposEliminatoria` correcto. Sin equipo (hoy, JSON roto): número `null`."
       },
       "EquiposGrupoLegacy": {
         "required": [
@@ -5470,6 +6049,28 @@
           }
         },
         "description": "Equipo en `Equipos_Listado` CON el teléfono y el email del capitán, como hoy (decisión pendiente).\n`Fechainscripcion` es el `IdEquipo` leído como fecha (error del ASP que se reproduce)."
+      },
+      "EquipoVisitanteLegacy": {
+        "required": [
+          "NumVisitante",
+          "EquipoVisitante"
+        ],
+        "type": "object",
+        "properties": {
+          "NumVisitante": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "EquipoVisitante": {
+            "type": "string"
+          }
+        },
+        "description": "Equipo visitante de una eliminatoria."
       },
       "FederacionDto": {
         "required": [
@@ -6148,6 +6749,24 @@
         },
         "description": "Tipo de pista y número de pistas de ese tipo."
       },
+      "JornadaLigaLegacy": {
+        "required": [
+          "Jornada"
+        ],
+        "type": "object",
+        "properties": {
+          "Jornada": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Jornada en `Ligas_Calendario`."
+      },
       "JuezLegacy": {
         "required": [
           "nombre",
@@ -6737,6 +7356,176 @@
           }
         },
         "description": "País en la API antigua (la clave del nombre es «Paises», con mayúscula)."
+      },
+      "PartidoActaLegacy": {
+        "required": [
+          "NumPartido",
+          "Jug1Local",
+          "Jug2Local",
+          "Set1Local",
+          "Set2Local",
+          "Set3Local",
+          "ObsLocal",
+          "GanaLocal",
+          "Jug1Visitante",
+          "JugVisitante",
+          "Jug2Visitante",
+          "Set1Visitante",
+          "Set2Visitante",
+          "Set3Visitante",
+          "ObsVisitante",
+          "GanaVisitante"
+        ],
+        "type": "object",
+        "properties": {
+          "NumPartido": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Jug1Local": {
+            "type": "string"
+          },
+          "Jug2Local": {
+            "type": "string"
+          },
+          "Set1Local": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Set2Local": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Set3Local": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ObsLocal": {
+            "type": "string"
+          },
+          "GanaLocal": {
+            "type": "string"
+          },
+          "Jug1Visitante": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "JugVisitante": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "Jug2Visitante": {
+            "type": "string"
+          },
+          "Set1Visitante": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Set2Visitante": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Set3Visitante": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ObsVisitante": {
+            "type": "string"
+          },
+          "GanaVisitante": {
+            "type": "string"
+          }
+        },
+        "description": "Partido del acta. Como hoy, el primer jugador visitante se llama `Jug1Visitante` en el partido 1 y\n`JugVisitante` en los partidos 2 a 6: solo una de las dos sale."
+      },
+      "PartidoCalendarioLegacy": {
+        "required": [
+          "idPartido",
+          "idEquipoLocal",
+          "EquipoLocal",
+          "Resultado",
+          "idEquipoVisitante",
+          "EquipoVisitante",
+          "Fecha"
+        ],
+        "type": "object",
+        "properties": {
+          "idPartido": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "idEquipoLocal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "EquipoLocal": {
+            "type": "string"
+          },
+          "Resultado": {
+            "type": "string"
+          },
+          "idEquipoVisitante": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "EquipoVisitante": {
+            "type": "string"
+          },
+          "Fecha": {
+            "type": "string"
+          }
+        },
+        "description": "Eliminatoria en `Ligas_Calendario`."
       },
       "PartidoLegacy": {
         "required": [
@@ -7701,6 +8490,26 @@
         },
         "description": "Resultado de un partido en `Cuadro`."
       },
+      "ResultadoEliminatoriaLegacy": {
+        "required": [
+          "EquipoLocal",
+          "EquipoVisitante",
+          "Resultado"
+        ],
+        "type": "object",
+        "properties": {
+          "EquipoLocal": {
+            "type": "string"
+          },
+          "EquipoVisitante": {
+            "type": "string"
+          },
+          "Resultado": {
+            "type": "string"
+          }
+        },
+        "description": "Equipos y resultado global de una eliminatoria."
+      },
       "ResultadoEnfrentamientoLegacy": {
         "required": [
           "fase",
@@ -8443,6 +9252,9 @@
     },
     {
       "name": "InscritosLegacy"
+    },
+    {
+      "name": "LigasEliminatoriasLegacy"
     },
     {
       "name": "LigasLegacy"

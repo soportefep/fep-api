@@ -66,3 +66,10 @@ Ligas_DetalleEquipo?liga=1000&IdEquipo=10000
 Ligas_Documentos?Liga=1000
 Equipos_Listado?IdTorneo=1000
 Ligas_DatosEquipo?liga=1000&IdEquipo=10000
+# Calendario: sin jornada, el ASP toma una jornada futura cualquiera (sin orden); la fachada, la más próxima. Comparar con jornada.
+Ligas_Calendario?liga=1000&grupo=100&jornada=1
+Ligas_Calendario?liga=1000
+Ligas_DetalleEliminatoria?liga=1000&jornada=1&partido=1&Grupo=100
+Ligas_EquiposEliminatoria?liga=1000&jornada=1&partido=1&Grupo=100
+Ligas_ActaEliminatoria?liga=1000&IdEquipo=10000&Grupo=100&Jornada=1&Partido=1
+Ligas_AccesoActa?Liga=1000&Jornada=1&Partido=1&Grupo=100
