@@ -36,6 +36,11 @@
     <ProjectReference Include="..\FEP.Infrastructure\FEP.Infrastructure.csproj" />
   </ItemGroup>
 
+  <!-- Corpus del asistente (tools/generar-corpus-asistente.ps1): se lee de la carpeta de la aplicación. -->
+  <ItemGroup>
+    <Content Update="Contenidos\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="FEP.Api.Tests" />
   </ItemGroup>

@@ -2434,6 +2434,112 @@
         }
       }
     },
+    "/api/v1/asistente/chat": {
+      "post": {
+        "tags": [
+          "Asistente"
+        ],
+        "summary": "Responde a la última pregunta de la conversación. Sin estado: el navegador envía el historial en cada petición.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeticionChatDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeticionChatDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaChatDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaChatDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaChatDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Conversación no válida (vacía, demasiado larga, roles o textos incorrectos).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas preguntas seguidas desde la misma dirección (`Retry-After`, `urlContacto`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Asistente no disponible ahora (sin configurar, presupuesto agotado o servicio caído): `urlContacto`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/API/Produccion/Clubes_Fed": {
       "get": {
         "tags": [
@@ -8923,6 +9029,40 @@
         },
         "description": "Foto de una galería."
       },
+      "FuenteChatDto": {
+        "required": [
+          "tipo",
+          "titulo",
+          "detalle",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "description": "`documento` o `ranking`."
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Título del documento o del ranking."
+          },
+          "detalle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Páginas consultadas, lista del ranking… (`null` si no aplica)."
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Enlace al documento o a la página (`null` si no está publicado)."
+          }
+        },
+        "description": "Fuente consultada."
+      },
       "GaleriaDetalleDto": {
         "required": [
           "galeria",
@@ -10116,6 +10256,30 @@
         },
         "description": "Localidad en `Clubes_Localidades`."
       },
+      "MensajeChatDto": {
+        "required": [
+          "rol",
+          "texto"
+        ],
+        "type": "object",
+        "properties": {
+          "rol": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`usuario` o `asistente`."
+          },
+          "texto": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Texto plano del mensaje."
+          }
+        },
+        "description": "Un mensaje de la conversación."
+      },
       "MicrositioDto": {
         "required": [
           "id",
@@ -11241,6 +11405,33 @@
         },
         "description": "Patrocinador o colaborador de la FEP."
       },
+      "PeticionChatDto": {
+        "required": [
+          "mensajes",
+          "idioma"
+        ],
+        "type": "object",
+        "properties": {
+          "mensajes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MensajeChatDto"
+            },
+            "description": "Conversación en orden, alternando `usuario` y `asistente`; el último, del usuario."
+          },
+          "idioma": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`es` o `en`: idioma de la interfaz (el asistente responde en el de la pregunta)."
+          }
+        },
+        "description": "Petición de `POST /api/v1/asistente/chat`. La API no guarda conversaciones: el navegador envía cada vez el\nhistorial (los últimos mensajes) y la nueva pregunta al final."
+      },
       "PortadaDto": {
         "required": [
           "noticiasDestacadas",
@@ -12210,6 +12401,37 @@
           }
         },
         "description": "Red social de la FEP."
+      },
+      "RespuestaChatDto": {
+        "required": [
+          "texto",
+          "fuentes",
+          "derivar",
+          "urlContacto"
+        ],
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string",
+            "description": "Respuesta en Markdown sencillo (negrita, listas y enlaces)."
+          },
+          "fuentes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuenteChatDto"
+            },
+            "description": "Documentos y datos consultados para responder (para citarlos en el chat)."
+          },
+          "derivar": {
+            "type": "boolean",
+            "description": "`true` si el asistente no ha podido responder con la información disponible: el chat ofrece el formulario de\n        contacto (UrlContacto)."
+          },
+          "urlContacto": {
+            "type": "string",
+            "description": "Formulario de contacto de la FEP."
+          }
+        },
+        "description": "Respuesta del asistente."
       },
       "RespuestaDatosTorneoLegacy": {
         "required": [
@@ -13201,6 +13423,9 @@
     },
     {
       "name": "Clubes"
+    },
+    {
+      "name": "Asistente"
     },
     {
       "name": "ClubesLegacy"

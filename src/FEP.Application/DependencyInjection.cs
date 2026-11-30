@@ -55,6 +55,10 @@ public static class DependencyInjection
         services.AddScoped<FEP.Application.Contenidos.ConsultarMultimedia>();
         services.AddSingleton<FEP.Application.Licencias.INivelJuego, FEP.Application.Licencias.SinNivelJuego>();
 
+        // Asistente FEPi
+        services.AddSingleton<FEP.Application.Asistente.PresupuestoAsistente>();
+        services.AddScoped<FEP.Application.Asistente.HerramientasAsistente>();
+
         return services;
     }
 }
