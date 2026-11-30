@@ -46,6 +46,8 @@ public static class DependencyInjection
         services.AddScoped<ProximosPartidosLegacy>();
         services.AddScoped<LigasLegacy>();
         services.AddScoped<EliminatoriasLigaLegacy>();
+        services.AddScoped<LicenciasLegacy>();
+        services.AddSingleton<FEP.Application.Licencias.INivelJuego, FEP.Application.Licencias.SinNivelJuego>();
 
         return services;
     }

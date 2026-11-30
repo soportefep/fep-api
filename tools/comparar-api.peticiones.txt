@@ -73,3 +73,11 @@ Ligas_DetalleEliminatoria?liga=1000&jornada=1&partido=1&Grupo=100
 Ligas_EquiposEliminatoria?liga=1000&jornada=1&partido=1&Grupo=100
 Ligas_ActaEliminatoria?liga=1000&IdEquipo=10000&Grupo=100&Jornada=1&Partido=1
 Ligas_AccesoActa?Liga=1000&Jornada=1&Partido=1&Grupo=100
+
+# Licencias (sustituye las licencias, el DNI y la fecha por unos reales de preproducción; Jugadores va por POST con cuerpo JSON)
+Datos_Ficha?NumLicencia=100000
+Info_Jugador?numlicencia=100000
+Precios_Licencias?Fed=1&ano=2026
+Tarifas?ano=2026&federacion=1
+API_NumFEP_Cat
+usuarioRegistrado?dni=00000000T&fechaNacimiento=01/01/2000

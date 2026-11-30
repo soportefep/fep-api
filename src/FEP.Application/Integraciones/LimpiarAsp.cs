@@ -23,6 +23,9 @@ public enum VarianteLimpiar
 
     /// <summary>Cat_Visibles, Cuadro, Partidos: como la D (no recorta) pero SIN cambiar «&amp;» por « AND » (lo deja tal cual).</summary>
     G,
+
+    /// <summary>Jugadores (licencias): como la C (NULL → NULL; recorta; / y \ → «:») y además quita las comillas dobles y cambia «&amp;» por « AND » (antes de / y \).</summary>
+    I,
 }
 
 /// <summary>
@@ -58,7 +61,7 @@ public static class LimpiarAsp
         }
 
         var texto = valor.ToUpperInvariant();
-        if (variante is VarianteLimpiar.A or VarianteLimpiar.C or VarianteLimpiar.E)
+        if (variante is VarianteLimpiar.A or VarianteLimpiar.C or VarianteLimpiar.E or VarianteLimpiar.I)
         {
             texto = texto.Trim(' ');
         }
@@ -76,6 +79,11 @@ public static class LimpiarAsp
         if (variante == VarianteLimpiar.F)
         {
             texto = texto.Replace("ª", "", StringComparison.Ordinal).Replace("º", "", StringComparison.Ordinal);
+        }
+
+        if (variante == VarianteLimpiar.I)
+        {
+            texto = texto.Replace("\"", "", StringComparison.Ordinal).Replace("&", " AND ", StringComparison.Ordinal);
         }
 
         texto = variante is VarianteLimpiar.G ? texto
