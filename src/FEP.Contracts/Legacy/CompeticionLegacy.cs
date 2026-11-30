@@ -184,3 +184,87 @@ public sealed record JuezLegacy(
 public sealed record DocumentoLegacy(
     [property: JsonPropertyName("nombre")] string Nombre,
     [property: JsonPropertyName("enlace")] string Enlace);
+
+/// <summary><c>/API/Produccion/Inscritos</c>.</summary>
+public sealed record RespuestaInscritosLegacy(
+    [property: JsonPropertyName("result")] string Result,
+    [property: JsonPropertyName("Inscritos")] IReadOnlyList<InscritoLegacy> Inscritos);
+
+/// <summary>
+/// Pareja inscrita en <c>Inscritos</c>. Ranking (Sunpad / 100, dos decimales), id de Sunpad y puntos son números o
+/// <c>null</c>; el id de Sunpad sale como texto si no es numérico (hoy, JSON roto).
+/// </summary>
+public sealed record InscritoLegacy(
+    [property: JsonPropertyName("Numero")] int Numero,
+    [property: JsonPropertyName("Fecha")] string Fecha,
+    [property: JsonPropertyName("Jug1")] string Jug1,
+    [property: JsonPropertyName("Jug1_Ranking")] decimal? Jug1Ranking,
+    [property: JsonPropertyName("Jug1_IdSunpad")] object? Jug1IdSunpad,
+    [property: JsonPropertyName("Jug1_Fed")] string Jug1Fed,
+    [property: JsonPropertyName("Jug2")] string Jug2,
+    [property: JsonPropertyName("Jug2_Ranking")] decimal? Jug2Ranking,
+    [property: JsonPropertyName("Jug2_IdSunpad")] object? Jug2IdSunpad,
+    [property: JsonPropertyName("Jug2_Fed")] string Jug2Fed,
+    [property: JsonPropertyName("Puntos")] double? Puntos);
+
+/// <summary><c>/API/Produccion/Listado_Insc</c> (Listado_Inscritos.asp).</summary>
+public sealed record ListadoInscritosLegacy(
+    [property: JsonPropertyName("result")] string Result,
+    [property: JsonPropertyName("Listado")] IReadOnlyList<InscritoListadoLegacy> Listado);
+
+/// <summary>
+/// Inscrito en <c>Listado_Insc</c> CON DATOS PERSONALES (DNI, teléfono, email y fecha de nacimiento de los dos
+/// jugadores), como hoy: decisión pendiente. <c>orden</c>, <c>cuadro</c> y <c>wc</c> solo salen para la federación 1004.
+/// </summary>
+public sealed record InscritoListadoLegacy(
+    [property: JsonPropertyName("IdInsc")] int IdInsc,
+    [property: JsonPropertyName("Fecha")] string Fecha,
+    [property: JsonPropertyName("Jug1_Lic")] string Jug1Lic,
+    [property: JsonPropertyName("Jug1")] string Jug1,
+    [property: JsonPropertyName("Jug1_Pt")] double Jug1Pt,
+    [property: JsonPropertyName("Jug1_dni")] string Jug1Dni,
+    [property: JsonPropertyName("Jug1_telefono")] string Jug1Telefono,
+    [property: JsonPropertyName("Jug1_email")] string Jug1Email,
+    [property: JsonPropertyName("Jug1_FechaNac")] string Jug1FechaNac,
+    [property: JsonPropertyName("Jug1_Fed")] string Jug1Fed,
+    [property: JsonPropertyName("Jug2_Lic")] string Jug2Lic,
+    [property: JsonPropertyName("Jug2")] string Jug2,
+    [property: JsonPropertyName("Jug2_Pt")] double Jug2Pt,
+    [property: JsonPropertyName("Jug2_dni")] string Jug2Dni,
+    [property: JsonPropertyName("Jug2_telefono")] string Jug2Telefono,
+    [property: JsonPropertyName("Jug2_email")] string Jug2Email,
+    [property: JsonPropertyName("Jug2_Fechanac")] string Jug2FechaNac,
+    [property: JsonPropertyName("Jug2_Fed")] string Jug2Fed,
+    [property: JsonPropertyName("Puntos")] double? Puntos,
+    [property: JsonPropertyName("Categoria")] string Categoria,
+    [property: JsonPropertyName("Genero")] string Genero,
+    [property: JsonPropertyName("CodigoInsc")] string CodigoInsc,
+    [property: JsonPropertyName("orden"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Orden,
+    [property: JsonPropertyName("cuadro"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Cuadro,
+    [property: JsonPropertyName("wc"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Wc);
+
+/// <summary><c>/API/Produccion/Listado_Eliminados</c> (estados en texto).</summary>
+public sealed record EliminadosLegacy(
+    [property: JsonPropertyName("result")] string Result,
+    [property: JsonPropertyName("Eliminados")] IReadOnlyList<EliminadoLegacy> Eliminados);
+
+/// <summary>Inscripción borrada en <c>Listado_Eliminados</c> (con el id de la operación de pago, como hoy).</summary>
+public sealed record EliminadoLegacy(
+    [property: JsonPropertyName("Numero")] int Numero,
+    [property: JsonPropertyName("aleatorio")] string Aleatorio,
+    [property: JsonPropertyName("FechaInscr")] string FechaInscr,
+    [property: JsonPropertyName("FechaEliminacion")] string FechaEliminacion,
+    [property: JsonPropertyName("Jug1")] string Jug1,
+    [property: JsonPropertyName("Jug2")] string Jug2,
+    [property: JsonPropertyName("IdTPV")] string IdTpv,
+    [property: JsonPropertyName("Pagado")] string Pagado);
+
+/// <summary><c>/API/Produccion/Coach_Autorizados</c> (estados en texto).</summary>
+public sealed record CoachAutorizadosLegacy(
+    [property: JsonPropertyName("result")] string Result,
+    [property: JsonPropertyName("Coach")] IReadOnlyList<CoachLegacy> Coach);
+
+/// <summary>Técnico acreditado en <c>Coach_Autorizados</c>.</summary>
+public sealed record CoachLegacy(
+    [property: JsonPropertyName("numlicencia")] int NumLicencia,
+    [property: JsonPropertyName("coach")] string Coach);

@@ -1842,6 +1842,238 @@
         }
       }
     },
+    "/API/Produccion/Inscritos": {
+      "get": {
+        "tags": [
+          "InscritosLegacy"
+        ],
+        "summary": "Parejas inscritas en una categoría y un género (o en una categoría de liga), por puntos.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaInscritosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaInscritosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaInscritosLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "InscritosLegacy"
+        ],
+        "summary": "Parejas inscritas en una categoría y un género (o en una categoría de liga), por puntos.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaInscritosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaInscritosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaInscritosLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Listado_Insc": {
+      "get": {
+        "tags": [
+          "InscritosLegacy"
+        ],
+        "summary": "Inscritos de un torneo CON DATOS PERSONALES de los jugadores (DNI, teléfono, email, fecha de nacimiento), como\nhoy: decisión pendiente. Categoría y género opcionales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoInscritosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoInscritosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoInscritosLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "InscritosLegacy"
+        ],
+        "summary": "Inscritos de un torneo CON DATOS PERSONALES de los jugadores (DNI, teléfono, email, fecha de nacimiento), como\nhoy: decisión pendiente. Categoría y género opcionales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoInscritosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoInscritosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoInscritosLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Listado_Eliminados": {
+      "get": {
+        "tags": [
+          "InscritosLegacy"
+        ],
+        "summary": "Inscripciones borradas de un torneo (estados en texto).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EliminadosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EliminadosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EliminadosLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "InscritosLegacy"
+        ],
+        "summary": "Inscripciones borradas de un torneo (estados en texto).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EliminadosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EliminadosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EliminadosLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Coach_Autorizados": {
+      "get": {
+        "tags": [
+          "InscritosLegacy"
+        ],
+        "summary": "Técnicos (coach) acreditados en un torneo (estados en texto).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachAutorizadosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachAutorizadosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachAutorizadosLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "InscritosLegacy"
+        ],
+        "summary": "Técnicos (coach) acreditados en un torneo (estados en texto).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachAutorizadosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachAutorizadosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachAutorizadosLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/API/Produccion/RankingFed": {
       "get": {
         "tags": [
@@ -3603,6 +3835,46 @@
         },
         "description": "Club sede de un torneo."
       },
+      "CoachAutorizadosLegacy": {
+        "required": [
+          "result",
+          "Coach"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Coach": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoachLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Coach_Autorizados` (estados en texto)."
+      },
+      "CoachLegacy": {
+        "required": [
+          "numlicencia",
+          "coach"
+        ],
+        "type": "object",
+        "properties": {
+          "numlicencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "coach": {
+            "type": "string"
+          }
+        },
+        "description": "Técnico acreditado en `Coach_Autorizados`."
+      },
       "ComunidadDto": {
         "required": [
           "id",
@@ -3915,6 +4187,70 @@
         },
         "description": "Documento de un torneo."
       },
+      "EliminadoLegacy": {
+        "required": [
+          "Numero",
+          "aleatorio",
+          "FechaInscr",
+          "FechaEliminacion",
+          "Jug1",
+          "Jug2",
+          "IdTPV",
+          "Pagado"
+        ],
+        "type": "object",
+        "properties": {
+          "Numero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "aleatorio": {
+            "type": "string"
+          },
+          "FechaInscr": {
+            "type": "string"
+          },
+          "FechaEliminacion": {
+            "type": "string"
+          },
+          "Jug1": {
+            "type": "string"
+          },
+          "Jug2": {
+            "type": "string"
+          },
+          "IdTPV": {
+            "type": "string"
+          },
+          "Pagado": {
+            "type": "string"
+          }
+        },
+        "description": "Inscripción borrada en `Listado_Eliminados` (con el id de la operación de pago, como hoy)."
+      },
+      "EliminadosLegacy": {
+        "required": [
+          "result",
+          "Eliminados"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Eliminados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EliminadoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Listado_Eliminados` (estados en texto)."
+      },
       "FederacionDto": {
         "required": [
           "id",
@@ -4181,6 +4517,215 @@
         },
         "description": "Ficha de un torneo en `Datos_Torneo`, con los campos en el MISMO orden que la API antigua. `FechaFinJugadores`\nsolo sale en torneos por equipos e `InfoAdicional` solo si hay texto y las credenciales no son de la federación 14.\n`CategoriasCuadro` es `null` si el torneo no tiene cuadros."
       },
+      "InscritoLegacy": {
+        "required": [
+          "Numero",
+          "Fecha",
+          "Jug1",
+          "Jug1_Ranking",
+          "Jug1_IdSunpad",
+          "Jug1_Fed",
+          "Jug2",
+          "Jug2_Ranking",
+          "Jug2_IdSunpad",
+          "Jug2_Fed",
+          "Puntos"
+        ],
+        "type": "object",
+        "properties": {
+          "Numero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Fecha": {
+            "type": "string"
+          },
+          "Jug1": {
+            "type": "string"
+          },
+          "Jug1_Ranking": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Jug1_IdSunpad": { },
+          "Jug1_Fed": {
+            "type": "string"
+          },
+          "Jug2": {
+            "type": "string"
+          },
+          "Jug2_Ranking": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Jug2_IdSunpad": { },
+          "Jug2_Fed": {
+            "type": "string"
+          },
+          "Puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "Pareja inscrita en `Inscritos`. Ranking (Sunpad / 100, dos decimales), id de Sunpad y puntos son números o\n`null`; el id de Sunpad sale como texto si no es numérico (hoy, JSON roto)."
+      },
+      "InscritoListadoLegacy": {
+        "required": [
+          "IdInsc",
+          "Fecha",
+          "Jug1_Lic",
+          "Jug1",
+          "Jug1_Pt",
+          "Jug1_dni",
+          "Jug1_telefono",
+          "Jug1_email",
+          "Jug1_FechaNac",
+          "Jug1_Fed",
+          "Jug2_Lic",
+          "Jug2",
+          "Jug2_Pt",
+          "Jug2_dni",
+          "Jug2_telefono",
+          "Jug2_email",
+          "Jug2_Fechanac",
+          "Jug2_Fed",
+          "Puntos",
+          "Categoria",
+          "Genero",
+          "CodigoInsc",
+          "orden",
+          "cuadro",
+          "wc"
+        ],
+        "type": "object",
+        "properties": {
+          "IdInsc": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Fecha": {
+            "type": "string"
+          },
+          "Jug1_Lic": {
+            "type": "string"
+          },
+          "Jug1": {
+            "type": "string"
+          },
+          "Jug1_Pt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Jug1_dni": {
+            "type": "string"
+          },
+          "Jug1_telefono": {
+            "type": "string"
+          },
+          "Jug1_email": {
+            "type": "string"
+          },
+          "Jug1_FechaNac": {
+            "type": "string"
+          },
+          "Jug1_Fed": {
+            "type": "string"
+          },
+          "Jug2_Lic": {
+            "type": "string"
+          },
+          "Jug2": {
+            "type": "string"
+          },
+          "Jug2_Pt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Jug2_dni": {
+            "type": "string"
+          },
+          "Jug2_telefono": {
+            "type": "string"
+          },
+          "Jug2_email": {
+            "type": "string"
+          },
+          "Jug2_Fechanac": {
+            "type": "string"
+          },
+          "Jug2_Fed": {
+            "type": "string"
+          },
+          "Puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Categoria": {
+            "type": "string"
+          },
+          "Genero": {
+            "type": "string"
+          },
+          "CodigoInsc": {
+            "type": "string"
+          },
+          "orden": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cuadro": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "wc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Inscrito en `Listado_Insc` CON DATOS PERSONALES (DNI, teléfono, email y fecha de nacimiento de los dos\njugadores), como hoy: decisión pendiente. `orden`, `cuadro` y `wc` solo salen para la federación 1004."
+      },
       "InstalacionDto": {
         "required": [
           "tipo",
@@ -4244,6 +4789,25 @@
           }
         },
         "description": "Juez de un torneo."
+      },
+      "ListadoInscritosLegacy": {
+        "required": [
+          "result",
+          "Listado"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Listado": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InscritoListadoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Listado_Insc` (Listado_Inscritos.asp)."
       },
       "ListadoTorneosLegacy": {
         "required": [
@@ -5194,6 +5758,25 @@
         },
         "description": "`/API/Produccion/Datos_Torneo`: `Torneo` es un array con la ficha (estado 100) o vacío (error)."
       },
+      "RespuestaInscritosLegacy": {
+        "required": [
+          "result",
+          "Inscritos"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Inscritos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InscritoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Inscritos`."
+      },
       "ResultadoHistorialLegacy": {
         "required": [
           "Año",
@@ -5868,6 +6451,9 @@
     },
     {
       "name": "CompeticionLegacy"
+    },
+    {
+      "name": "InscritosLegacy"
     },
     {
       "name": "RankingsLegacy"

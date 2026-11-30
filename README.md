@@ -57,7 +57,7 @@ como referencia. Las rutas publicadas **se mantienen** aunque el módulo interno
 | Territorios | API antigua | ✅ |
 | Clubes | API antigua | ✅ Lectura · `Club_Modificar` con las escrituras |
 | Rankings | API antigua | ✅ Lectura · normativa y estadísticas de la web, pendientes |
-| Competición | API antigua + web | **En curso**: torneos ✅ (calendario, listado, ficha, categorías, cuadros visibles, torneos del jugador) · pendientes cuadros, partidos e inscritos |
+| Competición | API antigua + web | **En curso**: torneos ✅ (calendario, listado, ficha, categorías, cuadros visibles, torneos del jugador) · inscritos ✅ · pendientes cuadros y partidos |
 | Licencias | API antigua + web | Pendiente (lectura) · altas y renovaciones con las escrituras |
 | Contenidos | Web (noticias, documentos, multimedia, banners, portada…) | Pendiente |
 | Federación | Web (órganos de gobierno, equipo, transparencia) · las federaciones ya están en Territorios | Pendiente |
@@ -76,7 +76,8 @@ actual). Por cada grupo: análisis del comportamiento real en `docs/api-antigua/
 | Clubes | `Clubes_Fed`, `Clubes_Cercanos`, `Clubes_Localidades`, `Clubes_Listado`, `Datos_Club` | `/api/v1/clubes`, `/clubes/cercanos`, `/clubes/localidades`, `/clubes/{id}` | Las 5 | ✅ (`Club_Modificar`, con las escrituras) |
 | Rankings | `RankingFed`, `CategoriasRanking`, `RankingFinal`, `RankingTorneo`, `RankingHistorial`, `Ranking_FEP`, `FCP_Rnk_FEP` | `/api/v1/competicion/rankings/tipos`, `/{federacion}/{tipo}`, `…/torneos/{idTorneo}`, `…/jugadores/{licencia}`, `/jugadores/{licencia}` | Las 7 | ✅ (DNI de `RankingFinal`: decisión pendiente) |
 | Competición (torneos) | `Calendario`, `Listado_Torneos`, `Datos_Torneo`, `Categorias_Torneo`, `Cat_Visibles`, `TorneosFinalizadosJugador`, `CampeonatosJugador` | `/api/v1/competicion/torneos`, `/torneos/{id}` | Las 7 | ✅ (móvil de jueces y código de inscripción: decisión pendiente) |
-| Competición (cuadros) | `Cuadro`, `Enfrentamientos`, `ProximosPartidos`, `Inscritos`, `Listado_Insc`, `Listado_Eliminados`, `Coach_Autorizados` | — | — | Analizado ([competicion-cuadros.md](docs/api-antigua/competicion-cuadros.md)) |
+| Competición (inscritos) | `Inscritos`, `Listado_Insc`, `Listado_Eliminados`, `Coach_Autorizados` | — (con la web y en `/gestion`) | Las 4 | ✅ (datos personales de `Listado_Insc`: decisión pendiente) |
+| Competición (cuadros) | `Cuadro`, `Enfrentamientos`, `ProximosPartidos` | — | — | Siguiente ([competicion-cuadros.md](docs/api-antigua/competicion-cuadros.md)) |
 | Licencias (lectura) | `Ficha`, `Info_Jugador`, `Jugadores`, `Precios_Licencias`, `tarifas`, `API_NumFEP_Cat`… | — | — | Pendiente |
 | Ligas (lectura) | `Ligas_*` de consulta | — | — | Pendiente |
 | Escrituras | Licencias, inscripciones, actas, arbitraje, login y registro | — | — | Tras el login (paso 15) |

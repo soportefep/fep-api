@@ -39,6 +39,41 @@ public sealed class CompeticionLegacyTests
         Assert.Equal((texto, visible), FEP.Application.Competicion.ReglasCuadros.Descripcion(cuadro, nivel, cat2, consola));
     }
 
+    [Theory]
+    [InlineData(1, "Primera")]
+    [InlineData(3, "Segunda")]
+    [InlineData(4, "Segunda")]
+    [InlineData(5, "Tercera")]
+    [InlineData(6, "Quinta")]
+    [InlineData(7, "Quinta")]
+    [InlineData(8, "Sexta")]     // la Sexta se decide con el tamaño de la Quinta (2): 8 y 9
+    [InlineData(9, "Sexta")]
+    [InlineData(10, null)]       // la Sexta tiene 5 parejas pero solo se reconocen 2: hereda la anterior
+    [InlineData(12, null)]
+    [InlineData(13, "Séptima")]
+    public void El_cuadro_de_cada_posicion_del_sorteo_es_el_del_ASP(int pos, string? esperado)
+    {
+        // Primera 2, sin previas, Segunda 2, Tercera 1, Cuarta 0, Quinta 2, Sexta 5, Séptima 1.
+        var desglose = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Cat1"] = 2, ["Cat2"] = 3, ["Cat2Byes"] = 1, ["Cat3"] = 1, ["Cat5"] = 2, ["Cat6"] = 5, ["Cat7"] = 1, ["CatPrevia"] = null,
+        };
+
+        Assert.Equal(esperado, FEP.Application.Competicion.ReglasInscritos.Cuadro(pos, desglose));
+    }
+
+    [Fact]
+    public void Con_previa_la_primera_es_el_Cuadro_Final_y_luego_Previa_y_PrePrevia()
+    {
+        var desglose = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Cat1"] = 4, ["Cat1Byes"] = 1, ["Cat1Letras"] = 1, ["CatPrevia"] = 2, ["CatPrePrevia"] = 1,
+        };
+
+        Assert.Equal(["Cuadro Final", "Cuadro Final", "Previa", "Previa", "Pre-Previa"],
+            Enumerable.Range(1, 5).Select(p => FEP.Application.Competicion.ReglasInscritos.Cuadro(p, desglose)));
+    }
+
     [Fact]
     public void Fecha_y_hora_corta_como_FormatDateTime_2_y_4()
     {

@@ -1,6 +1,13 @@
 # API antigua · Competición: cuadros, partidos e inscritos
 
-> **Estado (30/11/2026): análisis, pendiente de migrar.** Calendario y torneos están en [competicion.md](competicion.md).
+> **Estado (30/11/2026).** Calendario y torneos están en [competicion.md](competicion.md).
+>
+> | Operación | Estado |
+> |---|---|
+> | `Inscritos`, `Listado_Insc`, `Listado_Eliminados`, `Coach_Autorizados` | ✅ Fachada Legacy (sin cara nueva: la lista pública de inscritos irá con la web y el resto, con datos personales y de pago, en `/gestion`) |
+> | `Cuadro`, `Enfrentamientos`, `ProximosPartidos` | Siguiente |
+>
+> Diferencias deliberadas de la fachada: donde hoy hay un error 500 responde el estado que el ASP pretendía (`Coach_Autorizados` llegaba a 500 con credenciales malas, sin torneo o con un torneo inexistente; `Listado_Insc` con un torneo inexistente da la lista vacía), un 400 si un número llega como texto (también una categoría de liga como `VETERANOS` en `Inscritos`), y `Busca Pareja` si la licencia del jugador 2 es NULL. `Listado_Insc` **sigue devolviendo DNI, teléfono, email y fecha de nacimiento** y `Listado_Eliminados` el id de la operación de pago (decisión pendiente). Para la federación 1004 se reproducen el sorteo, la posición que no se reinicia y el cálculo del cuadro con el error de la «Sexta»; sin desglose, el cuadro se hereda (hoy, 500). La federación de cada jugador, en la misma consulta (hoy, dos por fila).
 >
 > ⚠️ **Urgente para sistemas** (no depende de la migración): `Resultados.asp`, `HorariosAct.asp` y `WPT.asp` no tienen
 > regla en `web.config` pero **se pueden llamar directamente** y **escriben en la BD concatenando sin limpiar** lo que
