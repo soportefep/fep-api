@@ -26,8 +26,8 @@ API única de la Federación Española de Pádel (FEP) para la **web**, la **app
 | D · Identidad y zona privada | 15 FEP.Identity · 16 `/me` de lectura · 17 Inscripciones y pagos |
 | E · Resto | 18 Gestión por módulos · 19 Integradores y fachada Legacy · 20 Cierre de la API antigua |
 
-Estado: **paso 11** (contrato OpenAPI). Bloque A terminado; del bloque B falta el paso 9 (acceso a datos), que
-espera al SQL Server local y al esquema de la BD.
+Estado: **paso 12** (migración por módulos). Bloques A y B terminados; el SQL se prueba contra un SQL Server temporal en
+Docker (en la CI) con un esquema reconstruido, a falta del esquema real de la BD.
 
 ## Módulos
 
@@ -47,8 +47,22 @@ y en los tests; las carpetas se crean al migrar o desarrollar el primer endpoint
 | `Asistente` | Chat FEPi |
 | … | Inscripciones, Pagos, Arbitraje, Ligas, Certificados, Sanciones, Elecciones, Licitaciones, Comunicaciones, Eventos, Informes, Administracion, Personal, Integraciones, Cuenta |
 
-**Orden de migración desde `web-fep-002` (paso 12):** Formación → Contenidos → Federación → Clubes → Competición →
-Rankings → Licencias → Asistente. Las rutas publicadas **se mantienen** aunque el módulo interno se llame distinto.
+**Estado del paso 12 por módulo.** Los que tienen operaciones en la API antigua se migran desde ella (tabla de la
+sección siguiente); los que solo existen en la web se migran desde las páginas ASP de la web actual, con `web-fep-002`
+como referencia. Las rutas publicadas **se mantienen** aunque el módulo interno se llame distinto.
+
+| Módulo | Fuente | Estado |
+|---|---|---|
+| Formación | Web (`index.asp`) | ✅ Convocatorias abiertas · pendientes cursos, exámenes, vídeos y bolsa de empleo |
+| Territorios | API antigua | ✅ |
+| Clubes | API antigua | ✅ Lectura · `Club_Modificar` con las escrituras |
+| Rankings | API antigua | ✅ Lectura · normativa y estadísticas de la web, pendientes |
+| Competición | API antigua + web | **Siguiente** |
+| Licencias | API antigua + web | Pendiente (lectura) · altas y renovaciones con las escrituras |
+| Contenidos | Web (noticias, documentos, multimedia, banners, portada…) | Pendiente |
+| Federación | Web (órganos de gobierno, equipo, transparencia) · las federaciones ya están en Territorios | Pendiente |
+| Asistente | Chat FEPi (`web-fep-002`; no existe en el ASP) | Pendiente |
+| Ligas | API antigua | Pendiente (lectura) · actas y equipos con las escrituras |
 
 ## Migración desde la API antigua (en producción)
 
@@ -60,8 +74,9 @@ actual). Por cada grupo: análisis del comportamiento real en `docs/api-antigua/
 |---|---|---|---|---|
 | Territorios | `provincias`, `comunidades`, `paises`, `federaciones`, `Historico` | `/api/v1/territorios/{paises,comunidades,provincias}`, `/api/v1/federacion/federaciones` | Las 5 | ✅ |
 | Clubes | `Clubes_Fed`, `Clubes_Cercanos`, `Clubes_Localidades`, `Clubes_Listado`, `Datos_Club` | `/api/v1/clubes`, `/clubes/cercanos`, `/clubes/localidades`, `/clubes/{id}` | Las 5 | ✅ (`Club_Modificar`, con las escrituras) |
-| Rankings | `CategoriasRanking`, `RankingFed`, `RankingFinal`, `RankingTorneo`, `RankingHistorial`, `Ranking_FEP`, `FCP_Rnk_FEP` | — | — | Pendiente |
-| Competición | `Calendario`, `Listado_Torneos`, `Datos_Torneo`, `Cat_Visibles`, `Cuadro`, `Inscritos`… | — | — | Pendiente |
+| Rankings | `RankingFed`, `CategoriasRanking`, `RankingFinal`, `RankingTorneo`, `RankingHistorial`, `Ranking_FEP`, `FCP_Rnk_FEP` | `/api/v1/competicion/rankings/tipos`, `/{federacion}/{tipo}`, `…/torneos/{idTorneo}`, `…/jugadores/{licencia}`, `/jugadores/{licencia}` | Las 7 | ✅ (DNI de `RankingFinal`: decisión pendiente) |
+| Competición | `Torneos`, `Calendario`, `Datos_Torneo`, `Categorias_Torneo`, `Cat_Visibles`, `Cuadro`, `Inscritos`, `Listado_Inscritos`, `Partidos`, `ProximosPartidos`, `Resultados`, `HorariosAct`, `TorneosJugador`… | — | — | Siguiente |
+| Licencias (lectura) | `Ficha`, `Info_Jugador`, `Jugadores`, `Precios_Licencias`, `tarifas`, `API_NumFEP_Cat`… | — | — | Pendiente |
 | Ligas (lectura) | `Ligas_*` de consulta | — | — | Pendiente |
 | Escrituras | Licencias, inscripciones, actas, arbitraje, login y registro | — | — | Tras el login (paso 15) |
 

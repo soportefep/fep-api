@@ -148,6 +148,405 @@
         }
       }
     },
+    "/api/v1/competicion/rankings/tipos": {
+      "get": {
+        "tags": [
+          "Rankings"
+        ],
+        "summary": "Rankings visibles de una federación, por modalidad y categoría.",
+        "parameters": [
+          {
+            "name": "federacion",
+            "in": "query",
+            "description": "Federación (0 = FEP, 1–22 autonómicas).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RankingDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RankingDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RankingDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/rankings/jugadores/{licencia}": {
+      "get": {
+        "tags": [
+          "Rankings"
+        ],
+        "summary": "Rankings en los que aparece un jugador.",
+        "parameters": [
+          {
+            "name": "licencia",
+            "in": "path",
+            "description": "Nº de licencia del jugador.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RankingDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RankingDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RankingDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/rankings/{federacion}/{tipo}": {
+      "get": {
+        "tags": [
+          "Rankings"
+        ],
+        "summary": "Clasificación de un ranking (paginada), opcionalmente de una provincia.",
+        "parameters": [
+          {
+            "name": "federacion",
+            "in": "path",
+            "description": "Federación (0 = FEP, 1–22 autonómicas).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "path",
+            "description": "Número del ranking.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "provincia",
+            "in": "query",
+            "description": "Provincia (1–99): la del club del jugador (en Canarias, la de su ficha).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Página (desde 1).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "description": "Puestos por página (1–200).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfPuestoRankingDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfPuestoRankingDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfPuestoRankingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/rankings/{federacion}/{tipo}/torneos/{idTorneo}": {
+      "get": {
+        "tags": [
+          "Rankings"
+        ],
+        "summary": "Puntos que dio un torneo en un ranking, de más a menos.",
+        "parameters": [
+          {
+            "name": "federacion",
+            "in": "path",
+            "description": "Federación (0 = FEP, 1–22 autonómicas).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "path",
+            "description": "Número del ranking.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Identificador del torneo.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PuntosTorneoDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PuntosTorneoDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PuntosTorneoDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/rankings/{federacion}/{tipo}/jugadores/{licencia}": {
+      "get": {
+        "tags": [
+          "Rankings"
+        ],
+        "summary": "Torneos de un jugador en un ranking (el más reciente primero) y cuáles entran en su average.",
+        "parameters": [
+          {
+            "name": "federacion",
+            "in": "path",
+            "description": "Federación (0 = FEP, 1–22 autonómicas).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "path",
+            "description": "Número del ranking.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "licencia",
+            "in": "path",
+            "description": "Nº de licencia del jugador.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResultadoRankingDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResultadoRankingDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResultadoRankingDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/formacion/convocatorias": {
       "get": {
         "tags": [
@@ -863,6 +1262,430 @@
         }
       }
     },
+    "/API/Produccion/RankingFed": {
+      "get": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Rankings de una federación. Como el ASP, la federación se comprueba antes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFedLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFedLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFedLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Rankings de una federación. Como el ASP, la federación se comprueba antes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFedLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFedLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFedLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/CategoriasRanking": {
+      "get": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Rankings en los que aparece un jugador.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriasRankingLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriasRankingLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriasRankingLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Rankings en los que aparece un jugador.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriasRankingLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriasRankingLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriasRankingLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/RankingFinal": {
+      "get": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Clasificación de un ranking (incluye el DNI, como hoy).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFinalLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFinalLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFinalLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Clasificación de un ranking (incluye el DNI, como hoy).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFinalLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFinalLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFinalLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/RankingTorneo": {
+      "get": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Puntos que dio un torneo en un ranking.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingTorneoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingTorneoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingTorneoLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Puntos que dio un torneo en un ranking.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingTorneoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingTorneoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingTorneoLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/RankingHistorial": {
+      "get": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Torneos de un jugador en un ranking y cuáles suman (estados en texto, como hoy).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingHistorialLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingHistorialLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingHistorialLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Torneos de un jugador en un ranking y cuáles suman (estados en texto, como hoy).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingHistorialLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingHistorialLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingHistorialLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Ranking_FEP": {
+      "get": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Clasificación de un ranking de la FEP. Como el ASP: Org_id vacío → 001, ranking vacío → 003 y después las\ncredenciales → 001; los errores van como `{\"resultado\":\"…\",\"data\":[]}`.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFepLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFepLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFepLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Clasificación de un ranking de la FEP. Como el ASP: Org_id vacío → 001, ranking vacío → 003 y después las\ncredenciales → 001; los errores van como `{\"resultado\":\"…\",\"data\":[]}`.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFepLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFepLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingFepLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/FCP_Rnk_FEP": {
+      "get": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Ranking único de la FEP por categoría de edad (para la FCP). Correcto: un array de jugadores; error o sin datos:\n`{\"result\":\"…\", \"RnkUnico\": []}`. Como el ASP, género y categoría se comprueban antes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PuestoUnicoLegacy"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PuestoUnicoLegacy"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PuestoUnicoLegacy"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "RankingsLegacy"
+        ],
+        "summary": "Ranking único de la FEP por categoría de edad (para la FCP). Correcto: un array de jugadores; error o sin datos:\n`{\"result\":\"…\", \"RnkUnico\": []}`. Como el ASP, género y categoría se comprueban antes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PuestoUnicoLegacy"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PuestoUnicoLegacy"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PuestoUnicoLegacy"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/API/Produccion/provincias": {
       "get": {
         "tags": [
@@ -1156,6 +1979,63 @@
   },
   "components": {
     "schemas": {
+      "CategoriaRankingLegacy": {
+        "required": [
+          "NumRanking",
+          "IdFederacion",
+          "Modalidad",
+          "Categoria",
+          "NombreRanking"
+        ],
+        "type": "object",
+        "properties": {
+          "NumRanking": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "IdFederacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Modalidad": {
+            "type": "string"
+          },
+          "Categoria": {
+            "type": "string"
+          },
+          "NombreRanking": {
+            "type": "string"
+          }
+        },
+        "description": "Ranking de un jugador en `CategoriasRanking`."
+      },
+      "CategoriasRankingLegacy": {
+        "required": [
+          "result",
+          "CategoriasRanking"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "CategoriasRanking": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoriaRankingLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/CategoriasRanking`."
+      },
       "ClubCercanoDto": {
         "required": [
           "club",
@@ -1795,6 +2675,50 @@
         },
         "description": "`/API/Produccion/Datos_Club`. `Club` es un objeto (ClubDatosLegacy) con el estado 100 y un\n        array vacío en los demás, como en la API antigua."
       },
+      "DeportistaFepLegacy": {
+        "required": [
+          "num_licencia",
+          "nombre",
+          "apellido1",
+          "apellido2",
+          "Posicion",
+          "Total_Torneos",
+          "Total_Puntos",
+          "Average_Torneos",
+          "Average_Puntos"
+        ],
+        "type": "object",
+        "properties": {
+          "num_licencia": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "apellido1": {
+            "type": "string"
+          },
+          "apellido2": {
+            "type": "string"
+          },
+          "Posicion": {
+            "type": "string"
+          },
+          "Total_Torneos": {
+            "type": "string"
+          },
+          "Total_Puntos": {
+            "type": "string"
+          },
+          "Average_Torneos": {
+            "type": "string"
+          },
+          "Average_Puntos": {
+            "type": "string"
+          }
+        },
+        "description": "Deportista en `Ranking_FEP`."
+      },
       "FederacionDto": {
         "required": [
           "id",
@@ -1997,6 +2921,52 @@
         },
         "description": "Respuesta paginada común a los listados nuevos."
       },
+      "PaginaDtoOfPuestoRankingDto": {
+        "required": [
+          "total",
+          "pagina",
+          "limite",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número total de elementos que cumplen los filtros.",
+            "format": "int32"
+          },
+          "pagina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Página devuelta (desde 1).",
+            "format": "int32"
+          },
+          "limite": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Elementos por página.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PuestoRankingDto"
+            },
+            "description": "Elementos de la página."
+          }
+        },
+        "description": "Respuesta paginada común a los listados nuevos."
+      },
       "PaisDto": {
         "required": [
           "id",
@@ -2188,6 +3158,667 @@
         },
         "description": "`/API/Produccion/provincias`."
       },
+      "PuestoFinalLegacy": {
+        "required": [
+          "Posicion",
+          "dni",
+          "Jugador",
+          "TotalTorneos",
+          "TotalPuntos",
+          "TorneosAverage",
+          "PuntosAverage"
+        ],
+        "type": "object",
+        "properties": {
+          "Posicion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dni": {
+            "type": "string"
+          },
+          "Jugador": {
+            "type": "string"
+          },
+          "TotalTorneos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "TotalPuntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "TorneosAverage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "PuntosAverage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "Puesto en `RankingFinal` (incluye el DNI, como hoy: ver la decisión pendiente en el análisis)."
+      },
+      "PuestoRankingDto": {
+        "required": [
+          "posicion",
+          "licencia",
+          "jugador",
+          "torneos",
+          "puntos",
+          "torneosAverage",
+          "puntosAverage"
+        ],
+        "type": "object",
+        "properties": {
+          "posicion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Posición (con filtro de provincia, la posición dentro de la provincia; los empates la comparten).",
+            "format": "int32"
+          },
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Nº de licencia del jugador.",
+            "format": "int32"
+          },
+          "jugador": {
+            "type": "string",
+            "description": "Nombre completo."
+          },
+          "torneos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Torneos jugados.",
+            "format": "int32"
+          },
+          "puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Puntos totales.",
+            "format": "double"
+          },
+          "torneosAverage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Torneos que cuentan para el average.",
+            "format": "int32"
+          },
+          "puntosAverage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Puntos del average (los que ordenan la clasificación).",
+            "format": "double"
+          }
+        },
+        "description": "Puesto de un jugador en una clasificación (nunca incluye datos personales como el DNI)."
+      },
+      "PuestoUnicoLegacy": {
+        "required": [
+          "Posicion",
+          "NumlicenciaFEP",
+          "NumlicenciaCAT",
+          "Jugador",
+          "TorneosJugados",
+          "PuntosTotales",
+          "TorneosAverage",
+          "PuntosFEP",
+          "Torneos"
+        ],
+        "type": "object",
+        "properties": {
+          "Posicion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "NumlicenciaFEP": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "NumlicenciaCAT": { },
+          "Jugador": {
+            "type": "string"
+          },
+          "TorneosJugados": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "PuntosTotales": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "TorneosAverage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "PuntosFEP": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Torneos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TorneoUnicoLegacy"
+            }
+          }
+        },
+        "description": "Jugador de `FCP_Rnk_FEP`. La respuesta correcta es un ARRAY de estos (no un objeto). `NumlicenciaCAT` es\nun número, o un texto si el número territorial guardado no es numérico (hoy, JSON roto)."
+      },
+      "PuntosTorneoDto": {
+        "required": [
+          "licencia",
+          "jugador",
+          "ronda",
+          "puntos",
+          "extra",
+          "observaciones"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Nº de licencia del jugador.",
+            "format": "int32"
+          },
+          "jugador": {
+            "type": "string",
+            "description": "Nombre completo."
+          },
+          "ronda": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Ronda alcanzada."
+          },
+          "puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Puntos obtenidos.",
+            "format": "double"
+          },
+          "extra": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Puntos o concepto extra."
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Observaciones."
+          }
+        },
+        "description": "Puntos que dio un torneo a un jugador en un ranking."
+      },
+      "PuntosTorneoLegacy": {
+        "required": [
+          "Licencia",
+          "Jugador",
+          "Ronda",
+          "Puntos",
+          "Extra",
+          "Obs"
+        ],
+        "type": "object",
+        "properties": {
+          "Licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "Jugador": {
+            "type": "string"
+          },
+          "Ronda": {
+            "type": "string"
+          },
+          "Puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Extra": {
+            "type": "string"
+          },
+          "Obs": {
+            "type": "string"
+          }
+        },
+        "description": "Jugador en `RankingTorneo`."
+      },
+      "RankingDto": {
+        "required": [
+          "federacion",
+          "tipo",
+          "nombre",
+          "modalidad",
+          "genero",
+          "categoria"
+        ],
+        "type": "object",
+        "properties": {
+          "federacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Federación (0 = FEP, 1–22 autonómicas).",
+            "format": "int32"
+          },
+          "tipo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número del ranking dentro de la federación.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del ranking."
+          },
+          "modalidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Modalidad (p. ej. «PAREJAS»)."
+          },
+          "genero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Género (M, F o X)."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Categoría (p. ej. «ABSOLUTO», «CADETE»)."
+          }
+        },
+        "description": "Un ranking de una federación."
+      },
+      "RankingFedItemLegacy": {
+        "required": [
+          "IdRanking",
+          "Modalidad",
+          "Genero",
+          "Categoria",
+          "Descripcion"
+        ],
+        "type": "object",
+        "properties": {
+          "IdRanking": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Modalidad": {
+            "type": "string"
+          },
+          "Genero": {
+            "type": "string"
+          },
+          "Categoria": {
+            "type": "string"
+          },
+          "Descripcion": {
+            "type": "string"
+          }
+        },
+        "description": "Ranking en `RankingFed`."
+      },
+      "RankingFedLegacy": {
+        "required": [
+          "result",
+          "Rankings"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Rankings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RankingFedItemLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/RankingFed`."
+      },
+      "RankingFepLegacy": {
+        "required": [
+          "resultado",
+          "id_ranking",
+          "ranking",
+          "fecha_rankeo",
+          "deportistas"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "id_ranking": {
+            "type": "string"
+          },
+          "ranking": {
+            "type": "string"
+          },
+          "fecha_rankeo": {
+            "type": "string"
+          },
+          "deportistas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeportistaFepLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Ranking_FEP` con el estado 100 (todo texto, como hoy)."
+      },
+      "RankingFinalLegacy": {
+        "required": [
+          "result",
+          "RankingFinal"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "RankingFinal": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PuestoFinalLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/RankingFinal`."
+      },
+      "RankingHistorialLegacy": {
+        "required": [
+          "result",
+          "RankingHistorial"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "RankingHistorial": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultadoHistorialLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/RankingHistorial` (`result` es un texto: «OK» o el mensaje de error)."
+      },
+      "RankingTorneoLegacy": {
+        "required": [
+          "result",
+          "RankingTorneo"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "RankingTorneo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PuntosTorneoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/RankingTorneo`."
+      },
+      "ResultadoHistorialLegacy": {
+        "required": [
+          "Año",
+          "Mes",
+          "Torneo",
+          "Avance",
+          "Extra",
+          "Puntos",
+          "Obs",
+          "Ranking"
+        ],
+        "type": "object",
+        "properties": {
+          "Año": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Mes": {
+            "type": "string"
+          },
+          "Torneo": {
+            "type": "string"
+          },
+          "Avance": {
+            "type": "string"
+          },
+          "Extra": {
+            "type": "string"
+          },
+          "Puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Obs": {
+            "type": "string"
+          },
+          "Ranking": {
+            "type": "string"
+          }
+        },
+        "description": "Torneo en `RankingHistorial`; `Ranking` = «S» si suma."
+      },
+      "ResultadoRankingDto": {
+        "required": [
+          "idTorneo",
+          "anio",
+          "torneo",
+          "fechaFin",
+          "ronda",
+          "extra",
+          "puntos",
+          "observaciones",
+          "suma"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador del torneo.",
+            "format": "int32"
+          },
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Año del torneo.",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre del torneo."
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de fin del torneo.",
+            "format": "date"
+          },
+          "ronda": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Ronda alcanzada."
+          },
+          "extra": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Puntos o concepto extra."
+          },
+          "puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Puntos obtenidos.",
+            "format": "double"
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Observaciones."
+          },
+          "suma": {
+            "type": "boolean",
+            "description": "Si el torneo entra en el average del jugador."
+          }
+        },
+        "description": "Resultado de un jugador en un torneo de un ranking."
+      },
       "ServiciosClubDto": {
         "required": [
           "escuela",
@@ -2219,6 +3850,36 @@
           }
         },
         "description": "Servicios que ofrece el club."
+      },
+      "TorneoUnicoLegacy": {
+        "required": [
+          "Torneo",
+          "FechaFin",
+          "Puntos",
+          "Obs"
+        ],
+        "type": "object",
+        "properties": {
+          "Torneo": {
+            "type": "string"
+          },
+          "FechaFin": {
+            "type": "string"
+          },
+          "Puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Obs": {
+            "type": "string"
+          }
+        },
+        "description": "Torneo que suma en `FCP_Rnk_FEP`."
       },
       "ValidationProblemDetails": {
         "type": "object",
@@ -2274,6 +3935,9 @@
       "name": "Territorios"
     },
     {
+      "name": "Rankings"
+    },
+    {
       "name": "Convocatorias"
     },
     {
@@ -2284,6 +3948,9 @@
     },
     {
       "name": "ClubesLegacy"
+    },
+    {
+      "name": "RankingsLegacy"
     },
     {
       "name": "TerritoriosLegacy"
