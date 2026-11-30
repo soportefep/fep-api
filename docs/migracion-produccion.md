@@ -67,3 +67,7 @@ La **web ASP** sigue el mismo modelo con sus páginas (redirecciones 301 a la we
    cookie de gestión): `Resultados.asp`, `HorariosAct.asp` y `WPT.asp` se pueden llamar directamente aunque no tengan
    regla y escriben en la BD con inyección SQL (bloquearlos en IIS); `Listado_Insc` publica DNI, teléfono, email y
    fecha de nacimiento de los inscritos, y `RankingFinal` el DNI de todo el ranking (ver `docs/api-antigua/`).
+   En ligas: `Ligas_DatosEquipo` publica la clave (contraseña) de cualquier equipo; `Ligas_ControlAcceso` deja entrar
+   en cualquier equipo con inyección SQL; `gestion/Liga_Acta_Pdf.asp` parece accesible sin sesión, con inyección SQL y
+   escritura de PDF en disco; `Ligas_Calendario` concatena la jornada sin limpiar en el SQL (inyección para cualquier
+   integrador; la fachada no la reproduce) (ver `docs/api-antigua/ligas.md`).

@@ -55,3 +55,21 @@ Cuadro?id=1000&Nivel=1&Genero=M&Categoria=ABSOLUTO&Fase=FINAL
 Cuadro?id=1000&Nivel=1&Genero=M&Categoria=ABSOLUTO&Fase=CONSOLA
 Enfrentamientos?id=1000&Nivel=1&Genero=M&Categoria=ABSOLUTO&Fase=FINAL
 ProximosPartidos?licjugador=100000
+
+# Ligas por equipos (sustituye la liga, el grupo, el equipo y el torneo por unos reales de preproducción)
+Ligas_Listado?Liga=1000
+Ligas_Listado?Liga=1000&grupo=100
+Ligas_Info?Liga=1000
+Ligas_Categorias?liga=1000
+Ligas_Clasificacion?Liga=1000
+Ligas_DetalleEquipo?liga=1000&IdEquipo=10000
+Ligas_Documentos?Liga=1000
+Equipos_Listado?IdTorneo=1000
+Ligas_DatosEquipo?liga=1000&IdEquipo=10000
+# Calendario: sin jornada, el ASP toma una jornada futura cualquiera (sin orden); la fachada, la más próxima. Comparar con jornada.
+Ligas_Calendario?liga=1000&grupo=100&jornada=1
+Ligas_Calendario?liga=1000
+Ligas_DetalleEliminatoria?liga=1000&jornada=1&partido=1&Grupo=100
+Ligas_EquiposEliminatoria?liga=1000&jornada=1&partido=1&Grupo=100
+Ligas_ActaEliminatoria?liga=1000&IdEquipo=10000&Grupo=100&Jornada=1&Partido=1
+Ligas_AccesoActa?Liga=1000&Jornada=1&Partido=1&Grupo=100
