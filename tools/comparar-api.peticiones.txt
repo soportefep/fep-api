@@ -1,0 +1,22 @@
+# Peticiones de LECTURA para tools/comparar-api.ps1 (una por línea, sin credenciales).
+# Añade las de cada grupo a medida que se migra. Nunca operaciones que escriban.
+
+# Territorios
+provincias
+provincias?comunidad=13
+comunidades
+paises
+Historico
+federaciones
+
+# Clubes
+Clubes_Fed?Fed=13
+Clubes_Fed?Fed=13&limit=10&page=2
+Clubes_Fed?Fed=13&Busqueda=madrid
+Clubes_Fed?Fed=13&orderBy=PROVINCIA&orderDirection=DESC
+Clubes_Listado?provincia=28
+Clubes_Listado?provincia=28&localidad=Alcobendas
+Clubes_Cercanos?Latitud=40.4168&Longitud=-3.7038&Radio=10
+Clubes_Localidades?provincia=28
+Datos_Club?idclub=0280001
+Datos_Club?idclub=9999999

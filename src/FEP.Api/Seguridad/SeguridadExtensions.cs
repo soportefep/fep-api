@@ -6,9 +6,9 @@ namespace FEP.Api.Seguridad;
 internal static class SeguridadExtensions
 {
     /// <summary>
-    /// Políticas por superficie y por permiso de gestión. La autenticación (validar los tokens de FEP.Identity y las
-    /// credenciales Org_id/Secret_Key de la fachada Legacy) se añade aquí en los pasos 15 y 19. Hasta entonces, un
-    /// endpoint protegido responde siempre 401: nada queda abierto por error.
+    /// Políticas por superficie y por permiso de gestión. La autenticación (validar los tokens de FEP.Identity) se añade
+    /// aquí en el paso 15; hasta entonces, un endpoint protegido responde siempre 401: nada queda abierto por error.
+    /// La fachada Legacy no usa estas políticas: comprueba Org_id/Secret_Key en cada operación, como la API antigua.
     /// </summary>
     public static IServiceCollection AddFepSeguridad(this IServiceCollection services)
     {
@@ -31,10 +31,7 @@ internal static class SeguridadExtensions
             .AddPolicy(Politicas.Partner, p => p
                 .RequireAuthenticatedUser()
                 .RequireClaim("client_id")
-                .RequireClaim("federacion"))
-            .AddPolicy(Politicas.Legacy, p => p
-                .RequireAuthenticatedUser()
-                .RequireClaim("org_id"));
+                .RequireClaim("federacion"));
 
         foreach (var permiso in Permisos.Todos)
         {

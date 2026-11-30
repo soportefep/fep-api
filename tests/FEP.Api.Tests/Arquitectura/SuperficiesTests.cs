@@ -57,8 +57,10 @@ public sealed class SuperficiesTests
             {
                 var superficie = Superficies.First(s => s.Base.IsAssignableFrom(t));
                 var rutas = Rutas(t);
+                // La fachada Legacy usa el prefijo exacto en la clase y la operación en cada acción (/API/Produccion/paises).
                 return rutas.Count == 0 ||
-                       rutas.Any(r => !r.StartsWith(superficie.Prefijo + "/", StringComparison.OrdinalIgnoreCase));
+                       rutas.Any(r => !r.Equals(superficie.Prefijo, StringComparison.OrdinalIgnoreCase)
+                                      && !r.StartsWith(superficie.Prefijo + "/", StringComparison.OrdinalIgnoreCase));
             })
             .Select(t => t.FullName)
             .ToList();
@@ -88,6 +90,5 @@ public sealed class SuperficiesTests
         Assert.Contains(typeof(MeControllerBase), bases);
         Assert.Contains(typeof(GestionControllerBase), bases);
         Assert.Contains(typeof(PartnersControllerBase), bases);
-        Assert.Contains(typeof(LegacyControllerBase), bases);
     }
 }

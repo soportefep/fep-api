@@ -2,7 +2,8 @@ namespace FEP.Api.Seguridad;
 
 /// <summary>
 /// Políticas de autorización, una por superficie (las de cada permiso de gestión, en <see cref="Permisos"/>).
-/// La pública y la de webhooks no tienen política: son anónimas y se protegen de otra forma.
+/// La pública y la de webhooks no tienen política: son anónimas y se protegen de otra forma. La fachada Legacy tampoco:
+/// comprueba Org_id/Secret_Key en cada operación y responde el estado 001 de la API antigua.
 /// </summary>
 public static class Politicas
 {
@@ -14,7 +15,4 @@ public static class Politicas
 
     /// <summary>Integrador con client credentials ligado a una federación.</summary>
     public const string Partner = "partner";
-
-    /// <summary>Integrador de la API antigua (Org_id/Secret_Key), solo en la fachada temporal.</summary>
-    public const string Legacy = "legacy";
 }

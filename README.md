@@ -50,6 +50,26 @@ y en los tests; las carpetas se crean al migrar o desarrollar el primer endpoint
 **Orden de migración desde `web-fep-002` (paso 12):** Formación → Contenidos → Federación → Clubes → Competición →
 Rankings → Licencias → Asistente. Las rutas publicadas **se mantienen** aunque el módulo interno se llame distinto.
 
+## Migración desde la API antigua (en producción)
+
+La fuente de verdad es la API antigua en ASP (`/API/Produccion/<Operacion>`, 78 rutas en el `web.config` de la web
+actual). Por cada grupo: análisis del comportamiento real en `docs/api-antigua/`, endpoint nuevo y ruta en la
+**fachada Legacy** que responde igual que hoy. `web-fep-002` solo es referencia secundaria.
+
+| Grupo | Operaciones antiguas | Endpoints nuevos | Fachada Legacy | Estado |
+|---|---|---|---|---|
+| Territorios | `provincias`, `comunidades`, `paises`, `federaciones`, `Historico` | `/api/v1/territorios/{paises,comunidades,provincias}`, `/api/v1/federacion/federaciones` | Las 5 | ✅ |
+| Clubes | `Clubes_Fed`, `Clubes_Cercanos`, `Clubes_Localidades`, `Clubes_Listado`, `Datos_Club` | `/api/v1/clubes`, `/clubes/cercanos`, `/clubes/localidades`, `/clubes/{id}` | Las 5 | ✅ (`Club_Modificar`, con las escrituras) |
+| Rankings | `CategoriasRanking`, `RankingFed`, `RankingFinal`, `RankingTorneo`, `RankingHistorial`, `Ranking_FEP`, `FCP_Rnk_FEP` | — | — | Pendiente |
+| Competición | `Calendario`, `Listado_Torneos`, `Datos_Torneo`, `Cat_Visibles`, `Cuadro`, `Inscritos`… | — | — | Pendiente |
+| Ligas (lectura) | `Ligas_*` de consulta | — | — | Pendiente |
+| Escrituras | Licencias, inscripciones, actas, arbitraje, login y registro | — | — | Tras el login (paso 15) |
+
+**Cómo se pasa a producción** (sin corte y operación a operación): ver [`docs/migracion-produccion.md`](docs/migracion-produccion.md).
+Antes de desviar un grupo, `tools/comparar-api.ps1` compara las respuestas de la API antigua y de la fachada en
+preproducción (credenciales en las variables de entorno `FEP_ORG_ID`/`FEP_SECRET_KEY`; peticiones en
+`tools/comparar-api.peticiones.txt`).
+
 ## Base de datos de pruebas
 
 - `db/esquema/*.sql`: esquema de **pruebas** por módulo, con solo las columnas que usa la API. Es una reconstrucción;

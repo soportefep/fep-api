@@ -8,42 +8,58 @@
 -- Cada tipo marcado «SUPUESTO» hay que confirmarlo con el esquema real (sistemas). Cuando llegue, se sustituye por el
 -- script real de estas tablas y los tests dirán si alguna consulta no encaja.
 --
--- Deliberadamente NO incluye columnas con secretos (Secret_Key, AccessToken, ClaveMod…): la API nunca las lee.
+-- Deliberadamente NO incluye columnas con secretos (AccessToken, ClaveMod…): la API nunca las lee. (La única excepción,
+-- Org_id/Secret_Key para la fachada Legacy, está en 005-territorios.sql.)
 -- La base de datos se crea con COLLATE Modern_Spanish_CI_AS (SUPUESTO: sin distinguir mayúsculas, sí acentos).
 -- =====================================================================================================================
 
--- Provincias. SUPUESTO: IdProvincia e IdComunidad enteros (el ASP los comparaba sin comillas).
-CREATE TABLE dbo.SFEP_Provincias (
-    IdProvincia  int          NOT NULL CONSTRAINT PK_SFEP_Provincias PRIMARY KEY,
-    Provincia    varchar(100) NOT NULL,
-    IdComunidad  int          NULL
-);
-GO
-
--- Federaciones (0 = FEP; 1–22 autonómicas). Solo columnas no sensibles.
-CREATE TABLE dbo.SFEP_Federaciones (
-    IdFederacion int          NOT NULL CONSTRAINT PK_SFEP_Federaciones PRIMARY KEY,
-    Abreviatura  varchar(20)  NULL,
-    Comunidad    int          NULL,
-    Web          varchar(300) NULL
-);
-GO
+-- SFEP_Provincias y SFEP_Federaciones están en 005-territorios.sql.
 
 -- Clubes. SUPUESTO: IdClub char(7) con ceros a la izquierda (la API antigua lo documenta como char 7; el ASP lo
--- comparaba entre comillas). Provincia y Comunidad enteros. CP y teléfonos como texto (el repositorio los convierte).
+-- comparaba entre comillas). Provincia y Comunidad enteros. CP, teléfonos y coordenadas como texto (el repositorio los
+-- lee como texto por si en la BD real son numéricos). Baja, Borrado, Independiente y los servicios 'S'/'N'. Las
+-- columnas que usan Clubes_Fed, Clubes_Listado, Clubes_Cercanos, Clubes_Localidades y club.asp de la API antigua.
 CREATE TABLE dbo.SFEP_Clubes (
-    IdClub       char(7)      NOT NULL CONSTRAINT PK_SFEP_Clubes PRIMARY KEY,
-    Club         varchar(200) NULL,
-    Presidente   varchar(200) NULL,
-    Direccion    varchar(300) NULL,
-    CP           varchar(10)  NULL,
-    Localidad    varchar(150) NULL,
-    Provincia    int          NULL,
-    Comunidad    int          NULL,
-    Telefono     varchar(30)  NULL,
-    Telefono2    varchar(30)  NULL,
-    Email        varchar(200) NULL,
-    Web          varchar(300) NULL
+    IdClub            char(7)      NOT NULL CONSTRAINT PK_SFEP_Clubes PRIMARY KEY,
+    Club              varchar(200) NULL,
+    Presidente        varchar(200) NULL,
+    Direccion         varchar(300) NULL,
+    CP                varchar(10)  NULL,
+    Localidad         varchar(150) NULL,
+    Provincia         int          NULL,
+    Comunidad         int          NULL,
+    Telefono          varchar(30)  NULL,
+    Telefono2         varchar(30)  NULL,
+    Email             varchar(200) NULL,
+    EmailFiscal       varchar(200) NULL,
+    Web               varchar(300) NULL,
+    Latitud           varchar(40)  NULL,
+    Longitud          varchar(40)  NULL,
+    Renovado          char(1)      NULL,
+    Baja              char(1)      NULL,
+    Borrado           char(1)      NULL,
+    Independiente     char(1)      NULL,
+    Clases            char(1)      NULL,
+    TPV               char(1)      NULL,
+    ReservaWeb        char(1)      NULL,
+    ReservaSMS        char(1)      NULL,
+    ReservaTelf       char(1)      NULL,
+    OrganizaPartidos  char(1)      NULL,
+    PistasCubMuro     int          NULL,
+    PistasDesMuro     int          NULL,
+    PistasCubCristal  int          NULL,
+    PistasDesCristal  int          NULL,
+    PistasInd         int          NULL,
+    Logo              varchar(200) NULL
+);
+GO
+
+-- Fotos de los clubes (club.asp). SUPUESTO: Borrado 'S'/'N'.
+CREATE TABLE dbo.SFEP_Clubes_Fotos (
+    Id       int          NOT NULL IDENTITY(1, 1) CONSTRAINT PK_SFEP_Clubes_Fotos PRIMARY KEY,
+    IdClub   char(7)      NOT NULL,
+    Foto     varchar(200) NULL,
+    Borrado  char(1)      NULL
 );
 GO
 
