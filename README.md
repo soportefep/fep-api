@@ -59,11 +59,16 @@ actual). Por cada grupo: análisis del comportamiento real en `docs/api-antigua/
 | Grupo | Operaciones antiguas | Endpoints nuevos | Fachada Legacy | Estado |
 |---|---|---|---|---|
 | Territorios | `provincias`, `comunidades`, `paises`, `federaciones`, `Historico` | `/api/v1/territorios/{paises,comunidades,provincias}`, `/api/v1/federacion/federaciones` | Las 5 | ✅ |
-| Clubes | `Clubes_Fed`, `Clubes_Cercanos`, `Clubes_Localidades`, `Clubes_Listado`, `Datos_Club` | — | — | Pendiente |
+| Clubes | `Clubes_Fed`, `Clubes_Cercanos`, `Clubes_Localidades`, `Clubes_Listado`, `Datos_Club` | `/api/v1/clubes`, `/clubes/cercanos`, `/clubes/localidades`, `/clubes/{id}` | Las 5 | ✅ (`Club_Modificar`, con las escrituras) |
 | Rankings | `CategoriasRanking`, `RankingFed`, `RankingFinal`, `RankingTorneo`, `RankingHistorial`, `Ranking_FEP`, `FCP_Rnk_FEP` | — | — | Pendiente |
 | Competición | `Calendario`, `Listado_Torneos`, `Datos_Torneo`, `Cat_Visibles`, `Cuadro`, `Inscritos`… | — | — | Pendiente |
 | Ligas (lectura) | `Ligas_*` de consulta | — | — | Pendiente |
 | Escrituras | Licencias, inscripciones, actas, arbitraje, login y registro | — | — | Tras el login (paso 15) |
+
+**Cómo se pasa a producción** (sin corte y operación a operación): ver [`docs/migracion-produccion.md`](docs/migracion-produccion.md).
+Antes de desviar un grupo, `tools/comparar-api.ps1` compara las respuestas de la API antigua y de la fachada en
+preproducción (credenciales en las variables de entorno `FEP_ORG_ID`/`FEP_SECRET_KEY`; peticiones en
+`tools/comparar-api.peticiones.txt`).
 
 ## Base de datos de pruebas
 

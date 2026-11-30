@@ -14,7 +14,7 @@ public sealed class EsquemaClubesTests(BaseDatosPruebas bd)
     [FactConDocker]
     public async Task Los_datos_de_prueba_se_cargan()
     {
-        Assert.Equal(6, await bd.EscalarAsync("SELECT COUNT(*) FROM dbo.SFEP_Clubes"));
+        Assert.Equal(10, await bd.EscalarAsync("SELECT COUNT(*) FROM dbo.SFEP_Clubes"));
         Assert.Equal(7, await bd.EscalarAsync("SELECT COUNT(*) FROM dbo.SFEP_Clubes_Licencia"));
     }
 

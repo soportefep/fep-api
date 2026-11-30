@@ -246,6 +246,623 @@
         }
       }
     },
+    "/api/v1/clubes": {
+      "get": {
+        "tags": [
+          "Clubes"
+        ],
+        "summary": "Busca clubes activos (paginado, por nombre).",
+        "parameters": [
+          {
+            "name": "federacion",
+            "in": "query",
+            "description": "Federación autonómica (1–99).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "provincia",
+            "in": "query",
+            "description": "Provincia (1–99).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "localidad",
+            "in": "query",
+            "description": "Localidad exacta (sin distinguir mayúsculas ni tildes).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "description": "Texto contenido en el nombre del club (sin distinguir mayúsculas ni tildes).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "description": "Página (desde 1).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "description": "Clubes por página (1–100).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfClubResumenDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfClubResumenDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaDtoOfClubResumenDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clubes/cercanos": {
+      "get": {
+        "tags": [
+          "Clubes"
+        ],
+        "summary": "Clubes activos a menos de radioKm km de un punto, por distancia.",
+        "parameters": [
+          {
+            "name": "latitud",
+            "in": "query",
+            "description": "Latitud del punto (grados decimales).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          {
+            "name": "longitud",
+            "in": "query",
+            "description": "Longitud del punto (grados decimales).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          },
+          {
+            "name": "radioKm",
+            "in": "query",
+            "description": "Radio en km (como mucho 200).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubCercanoDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubCercanoDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClubCercanoDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clubes/localidades": {
+      "get": {
+        "tags": [
+          "Clubes"
+        ],
+        "summary": "Localidades con clubes activos en una provincia.",
+        "parameters": [
+          {
+            "name": "provincia",
+            "in": "query",
+            "description": "Provincia (1–99).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clubes/{id}": {
+      "get": {
+        "tags": [
+          "Clubes"
+        ],
+        "summary": "Ficha de un club activo.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Código del club (p. ej. 0280001).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubDetalleDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubDetalleDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubDetalleDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Clubes_Fed": {
+      "get": {
+        "tags": [
+          "ClubesLegacy"
+        ],
+        "summary": "Clubes de una federación, paginados.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesFedLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesFedLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesFedLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ClubesLegacy"
+        ],
+        "summary": "Clubes de una federación, paginados.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesFedLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesFedLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesFedLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Clubes_Listado": {
+      "get": {
+        "tags": [
+          "ClubesLegacy"
+        ],
+        "summary": "Clubes por provincia y localidad.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesListadoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesListadoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesListadoLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ClubesLegacy"
+        ],
+        "summary": "Clubes por provincia y localidad.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesListadoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesListadoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesListadoLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Clubes_Cercanos": {
+      "get": {
+        "tags": [
+          "ClubesLegacy"
+        ],
+        "summary": "Clubes a menos de Radio km de un punto.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesCercanosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesCercanosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesCercanosLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ClubesLegacy"
+        ],
+        "summary": "Clubes a menos de Radio km de un punto.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesCercanosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesCercanosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesCercanosLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Clubes_Localidades": {
+      "get": {
+        "tags": [
+          "ClubesLegacy"
+        ],
+        "summary": "Localidades con clubes de una provincia.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalidadesLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalidadesLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalidadesLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ClubesLegacy"
+        ],
+        "summary": "Localidades con clubes de una provincia.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalidadesLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalidadesLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalidadesLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Datos_Club": {
+      "get": {
+        "tags": [
+          "ClubesLegacy"
+        ],
+        "summary": "Ficha de un club. Como en club.asp, el idclub se comprueba antes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosClubLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosClubLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosClubLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ClubesLegacy"
+        ],
+        "summary": "Ficha de un club. Como en club.asp, el idclub se comprueba antes que las credenciales.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosClubLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosClubLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosClubLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/API/Produccion/provincias": {
       "get": {
         "tags": [
@@ -539,6 +1156,502 @@
   },
   "components": {
     "schemas": {
+      "ClubCercanoDto": {
+        "required": [
+          "club",
+          "distanciaKm"
+        ],
+        "type": "object",
+        "properties": {
+          "club": {
+            "description": "Datos del club.",
+            "$ref": "#/components/schemas/ClubResumenDto"
+          },
+          "distanciaKm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Distancia al punto, en km con un decimal.",
+            "format": "double"
+          }
+        },
+        "description": "Club cercano a un punto (`GET /api/v1/clubes/cercanos`)."
+      },
+      "ClubCercanoLegacy": {
+        "required": [
+          "Idclub",
+          "Nombre",
+          "Provincia",
+          "Localidad",
+          "CP",
+          "Latitud",
+          "Longitud",
+          "Distancia",
+          "Direccion",
+          "Telefono",
+          "Web"
+        ],
+        "type": "object",
+        "properties": {
+          "Idclub": {
+            "type": "string"
+          },
+          "Nombre": {
+            "type": "string"
+          },
+          "Provincia": {
+            "type": "string"
+          },
+          "Localidad": {
+            "type": "string"
+          },
+          "CP": {
+            "type": "string"
+          },
+          "Latitud": {
+            "type": "string"
+          },
+          "Longitud": {
+            "type": "string"
+          },
+          "Distancia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Direccion": {
+            "type": "string"
+          },
+          "Telefono": {
+            "type": "string"
+          },
+          "Web": {
+            "type": "string"
+          }
+        },
+        "description": "Club en `Clubes_Cercanos`; `Distancia` es un número con un decimal."
+      },
+      "ClubDetalleDto": {
+        "required": [
+          "idClub",
+          "nombre",
+          "idProvincia",
+          "provincia",
+          "localidad",
+          "direccion",
+          "codigoPostal",
+          "telefonos",
+          "emails",
+          "web",
+          "latitud",
+          "longitud",
+          "instalaciones",
+          "servicios",
+          "imagenes",
+          "logoUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "idClub": {
+            "type": "string",
+            "description": "Código del club."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre."
+          },
+          "idProvincia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Provincia.",
+            "format": "int32"
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre de la provincia."
+          },
+          "localidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Localidad."
+          },
+          "direccion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Dirección."
+          },
+          "codigoPostal": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código postal."
+          },
+          "telefonos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Teléfonos de contacto."
+          },
+          "emails": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Emails de contacto (el general y, si es distinto, el de facturación)."
+          },
+          "web": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Web."
+          },
+          "latitud": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Latitud.",
+            "format": "double"
+          },
+          "longitud": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Longitud.",
+            "format": "double"
+          },
+          "instalaciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstalacionDto"
+            },
+            "description": "Pistas por tipo (solo los tipos con alguna pista)."
+          },
+          "servicios": {
+            "description": "Servicios del club.",
+            "$ref": "#/components/schemas/ServiciosClubDto"
+          },
+          "imagenes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "URLs de las fotos del club."
+          },
+          "logoUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "URL del logotipo, si tiene."
+          }
+        },
+        "description": "Ficha de un club (`GET /api/v1/clubes/{id}`)."
+      },
+      "ClubesCercanosLegacy": {
+        "required": [
+          "result",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubCercanoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Clubes_Cercanos`."
+      },
+      "ClubesFedLegacy": {
+        "required": [
+          "result",
+          "recordsTotal",
+          "Clubes"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "recordsTotal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "Clubes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubFedLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Clubes_Fed`. `recordsTotal` (texto) solo aparece con el estado 100."
+      },
+      "ClubesListadoLegacy": {
+        "required": [
+          "resultado",
+          "Clubes"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "Clubes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubListadoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Clubes_Listado` (con éxito, `resultado` va vacío, como hoy)."
+      },
+      "ClubFedLegacy": {
+        "required": [
+          "Idclub",
+          "Nombre",
+          "Provincia",
+          "Localidad",
+          "Direccion",
+          "Email",
+          "CP",
+          "Latitud",
+          "Longitud",
+          "Telefono",
+          "Web",
+          "Renovado"
+        ],
+        "type": "object",
+        "properties": {
+          "Idclub": {
+            "type": "string"
+          },
+          "Nombre": {
+            "type": "string"
+          },
+          "Provincia": {
+            "type": "string"
+          },
+          "Localidad": {
+            "type": "string"
+          },
+          "Direccion": {
+            "type": "string"
+          },
+          "Email": {
+            "type": "string"
+          },
+          "CP": {
+            "type": "string"
+          },
+          "Latitud": {
+            "type": "string"
+          },
+          "Longitud": {
+            "type": "string"
+          },
+          "Telefono": {
+            "type": "string"
+          },
+          "Web": {
+            "type": "string"
+          },
+          "Renovado": {
+            "type": "string"
+          }
+        },
+        "description": "Club en `Clubes_Fed` (todo texto)."
+      },
+      "ClubListadoLegacy": {
+        "required": [
+          "Idclub",
+          "Nombre",
+          "Provincia",
+          "Localidad",
+          "Direccion",
+          "Email",
+          "CP",
+          "Telefono",
+          "Web",
+          "Renovado"
+        ],
+        "type": "object",
+        "properties": {
+          "Idclub": {
+            "type": "string"
+          },
+          "Nombre": {
+            "type": "string"
+          },
+          "Provincia": {
+            "type": "string"
+          },
+          "Localidad": {
+            "type": "string"
+          },
+          "Direccion": {
+            "type": "string"
+          },
+          "Email": {
+            "type": "string"
+          },
+          "CP": {
+            "type": "string"
+          },
+          "Telefono": {
+            "type": "string"
+          },
+          "Web": {
+            "type": "string"
+          },
+          "Renovado": {
+            "type": "string"
+          }
+        },
+        "description": "Club en `Clubes_Listado` (`Provincia` es el número de provincia, en texto)."
+      },
+      "ClubResumenDto": {
+        "required": [
+          "idClub",
+          "nombre",
+          "idProvincia",
+          "provincia",
+          "localidad",
+          "direccion",
+          "codigoPostal",
+          "telefono",
+          "email",
+          "web",
+          "latitud",
+          "longitud",
+          "renovado"
+        ],
+        "type": "object",
+        "properties": {
+          "idClub": {
+            "type": "string",
+            "description": "Código del club (con ceros a la izquierda)."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del club."
+          },
+          "idProvincia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Provincia.",
+            "format": "int32"
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre de la provincia."
+          },
+          "localidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Localidad."
+          },
+          "direccion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Dirección."
+          },
+          "codigoPostal": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código postal."
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Teléfono de contacto."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email de contacto."
+          },
+          "web": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Web del club."
+          },
+          "latitud": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Latitud (grados decimales).",
+            "format": "double"
+          },
+          "longitud": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Longitud (grados decimales).",
+            "format": "double"
+          },
+          "renovado": {
+            "type": "boolean",
+            "description": "Tiene renovada la afiliación del año en curso."
+          }
+        },
+        "description": "Club en los listados (`GET /api/v1/clubes`)."
+      },
       "ComunidadDto": {
         "required": [
           "id",
@@ -668,6 +1781,20 @@
         },
         "description": "Acción formativa con inscripción abierta. Respuesta de `GET /api/v1/formacion/convocatorias`; misma forma que\nla API de web-fep-002 (la consumen la portada de la web y su mock `formacion-convocatorias.json`)."
       },
+      "DatosClubLegacy": {
+        "required": [
+          "result",
+          "Club"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Club": { }
+        },
+        "description": "`/API/Produccion/Datos_Club`. `Club` es un objeto (ClubDatosLegacy) con el estado 100 y un\n        array vacío en los demás, como en la API antigua."
+      },
       "FederacionDto": {
         "required": [
           "id",
@@ -770,6 +1897,106 @@
         },
         "description": "Federación en la API antigua."
       },
+      "InstalacionDto": {
+        "required": [
+          "tipo",
+          "pistas"
+        ],
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "description": "Tipo de pista."
+          },
+          "pistas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de pistas.",
+            "format": "int32"
+          }
+        },
+        "description": "Tipo de pista y número de pistas de ese tipo."
+      },
+      "LocalidadesLegacy": {
+        "required": [
+          "result",
+          "Localidades"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Localidades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalidadLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Clubes_Localidades`."
+      },
+      "LocalidadLegacy": {
+        "required": [
+          "localidad"
+        ],
+        "type": "object",
+        "properties": {
+          "localidad": {
+            "type": "string"
+          }
+        },
+        "description": "Localidad en `Clubes_Localidades`."
+      },
+      "PaginaDtoOfClubResumenDto": {
+        "required": [
+          "total",
+          "pagina",
+          "limite",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número total de elementos que cumplen los filtros.",
+            "format": "int32"
+          },
+          "pagina": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Página devuelta (desde 1).",
+            "format": "int32"
+          },
+          "limite": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Elementos por página.",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubResumenDto"
+            },
+            "description": "Elementos de la página."
+          }
+        },
+        "description": "Respuesta paginada común a los listados nuevos."
+      },
       "PaisDto": {
         "required": [
           "id",
@@ -835,6 +2062,44 @@
           }
         },
         "description": "País en la API antigua (la clave del nombre es «Paises», con mayúscula)."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "ProvinciaDto": {
         "required": [
@@ -923,6 +2188,38 @@
         },
         "description": "`/API/Produccion/provincias`."
       },
+      "ServiciosClubDto": {
+        "required": [
+          "escuela",
+          "tpv",
+          "reservaWeb",
+          "reservaSms",
+          "reservaTelefono",
+          "organizaPartidos"
+        ],
+        "type": "object",
+        "properties": {
+          "escuela": {
+            "type": "boolean"
+          },
+          "tpv": {
+            "type": "boolean"
+          },
+          "reservaWeb": {
+            "type": "boolean"
+          },
+          "reservaSms": {
+            "type": "boolean"
+          },
+          "reservaTelefono": {
+            "type": "boolean"
+          },
+          "organizaPartidos": {
+            "type": "boolean"
+          }
+        },
+        "description": "Servicios que ofrece el club."
+      },
       "ValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -981,6 +2278,12 @@
     },
     {
       "name": "Federaciones"
+    },
+    {
+      "name": "Clubes"
+    },
+    {
+      "name": "ClubesLegacy"
     },
     {
       "name": "TerritoriosLegacy"

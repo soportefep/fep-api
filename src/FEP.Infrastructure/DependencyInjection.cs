@@ -1,4 +1,6 @@
+using FEP.Application.Clubes;
 using FEP.Application.Comun;
+using FEP.Infrastructure.Datos.Repositorios.Clubes;
 using FEP.Application.Federacion;
 using FEP.Application.Formacion;
 using FEP.Application.Integraciones;
@@ -33,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<ITerritoriosRepository, TerritoriosRepository>();
         services.AddScoped<IFederacionesRepository, FederacionesRepository>();
         services.AddScoped<ICredencialesLegacy, CredencialesLegacyRepository>();
+        services.AddScoped<IClubesRepository, ClubesRepository>();
 
         return services;
     }

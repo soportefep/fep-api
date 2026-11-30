@@ -1,3 +1,4 @@
+using FEP.Application.Clubes;
 using FEP.Application.Federacion;
 using FEP.Application.Formacion;
 using FEP.Application.Integraciones;
@@ -21,8 +22,12 @@ public static class DependencyInjection
         services.AddScoped<ConsultarTerritorios>();
         services.AddScoped<ConsultarFederaciones>();
 
+        // Clubes
+        services.AddScoped<ConsultarClubes>();
+
         // Fachada Legacy (API antigua)
         services.AddScoped<TerritoriosLegacy>();
+        services.AddScoped<ClubesLegacy>();
 
         return services;
     }

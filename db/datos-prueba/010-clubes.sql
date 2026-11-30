@@ -12,7 +12,36 @@ INSERT INTO dbo.SFEP_Clubes (IdClub, Club, Presidente, Direccion, CP, Localidad,
     ('0280003', 'Club No Renovado',           NULL,                  NULL,                NULL,    'Madrid',          28, 13, NULL,        NULL,        NULL,                 NULL),   -- sin afiliación del año
     ('0410001', 'Pádel Sevilla Ñandú',        NULL,                  NULL,                '41001', 'Sevilla',         41, 1,  NULL,        NULL,        NULL,                 NULL),   -- ñ y tilde
     ('0290001', 'Club Málaga 100% Pádel',     NULL,                  NULL,                '29001', 'Málaga',          29, 1,  NULL,        NULL,        NULL,                 NULL),   -- % en el nombre (escapar LIKE)
-    ('0500001', 'Club Sin Federación',        NULL,                  NULL,                '50001', 'Zaragoza',        50, 2,  NULL,        NULL,        NULL,                 NULL);   -- comunidad sin federación
+    ('0500001', 'Club Sin Federación',        NULL,                  NULL,                '50001', 'Zaragoza',        50, 2,  NULL,        NULL,        NULL,                 NULL),   -- comunidad sin federación
+    ('0280004', 'Club Dado de Baja',          NULL,                  NULL,                '28002', 'Madrid',          28, 13, NULL,        NULL,        NULL,                 NULL),   -- baja: solo en Clubes_Cercanos y Localidades antiguos
+    ('0280005', 'NO ELEGIR (prueba)',         NULL,                  NULL,                NULL,    'Madrid',          28, 13, NULL,        NULL,        NULL,                 NULL),   -- excluido por nombre en Clubes_Fed
+    ('0280006', 'Club Independiente',         NULL,                  NULL,                NULL,    'Madrid',          28, 13, NULL,        NULL,        NULL,                 NULL),   -- excluido en Clubes_Listado
+    ('0280007', 'Club Borrado Prueba',        NULL,                  NULL,                NULL,    'Madrid',          28, 13, NULL,        NULL,        NULL,                 NULL);   -- Borrado='S' pero Baja='N'
+GO
+
+-- Valores por defecto de las columnas de estado y servicios.
+UPDATE dbo.SFEP_Clubes SET Baja = 'N', Borrado = 'N', Independiente = 'N', Renovado = 'N';
+GO
+
+-- Casos concretos.
+UPDATE dbo.SFEP_Clubes SET Renovado = 'S', Latitud = '40.4168', Longitud = '-3.7038',
+       Email = 'info@topclub.test',              -- «TOP» desaparece en la fachada (limpiar)
+       EmailFiscal = 'facturas@ejemplo.test',
+       Clases = 'S', TPV = 'S', ReservaWeb = 'S', ReservaSMS = 'N', ReservaTelf = 'S', OrganizaPartidos = 'N',
+       PistasCubMuro = 2, PistasDesMuro = 0, PistasCubCristal = 4, PistasDesCristal = 1, PistasInd = 0, Logo = 'logo1.png'
+WHERE IdClub = '0280001';
+UPDATE dbo.SFEP_Clubes SET Latitud = '40.5400', Longitud = '-3.6400' WHERE IdClub = '0280002';   -- Alcobendas (~15 km)
+UPDATE dbo.SFEP_Clubes SET Latitud = '37.3891', Longitud = '-5.9845' WHERE IdClub = '0410001';   -- Sevilla
+UPDATE dbo.SFEP_Clubes SET Baja = 'S', Latitud = '40.4200', Longitud = '-3.7000' WHERE IdClub = '0280004';   -- a ~0,5 km del 0280001
+UPDATE dbo.SFEP_Clubes SET Independiente = 'S' WHERE IdClub = '0280006';
+UPDATE dbo.SFEP_Clubes SET Borrado = 'S' WHERE IdClub = '0280007';
+GO
+
+-- Fotos del club 0280001 (una borrada: no debe salir).
+INSERT INTO dbo.SFEP_Clubes_Fotos (IdClub, Foto, Borrado) VALUES
+    ('0280001', 'foto1.jpg',   'N'),
+    ('0280001', 'foto2.jpg',   'N'),
+    ('0280001', 'borrada.jpg', 'S');
 GO
 
 -- Afiliación anual: todos renovados en 2026 salvo 0280003; 0280002 además en 2025.
