@@ -81,3 +81,6 @@ Precios_Licencias?Fed=1&ano=2026
 Tarifas?ano=2026&federacion=1
 API_NumFEP_Cat
 usuarioRegistrado?dni=00000000T&fechaNacimiento=01/01/2000
+
+# Contenidos (API antigua)
+Documentos?federacion=1

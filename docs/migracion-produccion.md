@@ -75,3 +75,6 @@ La **web ASP** sigue el mismo modelo con sus páginas (redirecciones 301 a la we
    consultar; `Datos_Ficha` publica la cuenta bancaria, el DNI y datos de salud de cualquier licencia; `Jugadores` tiene
    inyección SQL libre en el cuerpo JSON y vuelca datos personales en masa; `usuarioRegistrado` es un oráculo DNI + fecha
    de nacimiento (ver `docs/api-antigua/licencias.md`).
+   En la web pública: inyección SQL sin autenticar en `News.asp`, `Documentos_Multimedia.asp` y `Microsite.asp`;
+   `Documentos_Multimedia_Previo.asp` escribe en cada visita; XSS reflejado en `Microsite.asp` (ver
+   `docs/web-antigua/contenidos.md`).
