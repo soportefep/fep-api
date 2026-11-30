@@ -1933,6 +1933,227 @@
         }
       }
     },
+    "/api/v1/competicion/calendario": {
+      "get": {
+        "tags": [
+          "Calendario"
+        ],
+        "summary": "Pruebas visibles de una federación y un año, por fecha; para la FEP, también los ficheros del calendario.",
+        "parameters": [
+          {
+            "name": "federacion",
+            "in": "query",
+            "description": "Federación (0 = FEP, por defecto; 1–99 autonómicas).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "anio",
+            "in": "query",
+            "description": "Año; sin él, el más reciente con pruebas de esa federación.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "description": "Categoría del calendario (ver `/categorias`).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarioDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/calendario/anios": {
+      "get": {
+        "tags": [
+          "Calendario"
+        ],
+        "summary": "Años con pruebas visibles de una federación, del más reciente al más antiguo.",
+        "parameters": [
+          {
+            "name": "federacion",
+            "in": "query",
+            "description": "Federación (0 = FEP, por defecto).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/calendario/categorias": {
+      "get": {
+        "tags": [
+          "Calendario"
+        ],
+        "summary": "Categorías del calendario.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategoriaCalendarioDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategoriaCalendarioDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategoriaCalendarioDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/torneos": {
       "get": {
         "tags": [
@@ -5885,6 +6106,59 @@
         },
         "description": "Cabeza de serie. `Num_CS` es un número, o texto si no lo es (hoy, JSON roto)."
       },
+      "CalendarioDto": {
+        "required": [
+          "federacion",
+          "anio",
+          "documentos",
+          "solicitudOrganizacionAbierta",
+          "pruebas"
+        ],
+        "type": "object",
+        "properties": {
+          "federacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Federación (0 = FEP, 1–99 autonómicas).",
+            "format": "int32"
+          },
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Año del calendario.",
+            "format": "int32"
+          },
+          "documentos": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Ficheros del calendario de la FEP (solo en la federación 0).",
+                "$ref": "#/components/schemas/DocumentosCalendarioDto"
+              }
+            ]
+          },
+          "solicitudOrganizacionAbierta": {
+            "type": "boolean",
+            "description": "Si está abierto el plazo para pedir la organización de torneos de la FEP."
+          },
+          "pruebas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PruebaCalendarioDto"
+            },
+            "description": "Pruebas visibles con fecha de inicio, por fecha."
+          }
+        },
+        "description": "Calendario de una federación y un año (`GET /api/v1/competicion/calendario`)."
+      },
       "CalendarioLegacy": {
         "required": [
           "resultado",
@@ -6031,6 +6305,37 @@
           }
         },
         "description": "`/API/Produccion/CampeonatosJugador` (TorneosJugador.asp)."
+      },
+      "CategoriaCalendarioDto": {
+        "required": [
+          "id",
+          "nombre",
+          "clave"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Texto que pinta la web."
+          },
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Clave corta (la que filtra `Calendario` de la API antigua)."
+          }
+        },
+        "description": "Categoría del calendario."
       },
       "CategoriaInscripcionDto": {
         "required": [
@@ -7873,6 +8178,47 @@
           }
         },
         "description": "Documento de una liga."
+      },
+      "DocumentosCalendarioDto": {
+        "required": [
+          "calendarioUrl",
+          "actualizado",
+          "licitacionUrl",
+          "calendarioLicitacionUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "calendarioUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Calendario en PDF."
+          },
+          "actualizado": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha en la que se subió el calendario.",
+            "format": "date-time"
+          },
+          "licitacionUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Documento de la licitación de torneos (la web antigua lo enlaza como «Descarga del Calendario»)."
+          },
+          "calendarioLicitacionUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Calendario de los torneos que se licitan."
+          }
+        },
+        "description": "Ficheros del calendario de la FEP que sube la gestión."
       },
       "DocumentosCategoriaDto": {
         "required": [
@@ -11647,6 +11993,82 @@
         },
         "description": "`/API/Produccion/provincias`."
       },
+      "PruebaCalendarioDto": {
+        "required": [
+          "id",
+          "fechaInicio",
+          "fechaFin",
+          "campeonato",
+          "idCategoria",
+          "categoria",
+          "sede",
+          "idTorneo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador de la prueba en el calendario.",
+            "format": "int32"
+          },
+          "fechaInicio": {
+            "type": "string",
+            "description": "Primer día.",
+            "format": "date"
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Último día, si se sabe.",
+            "format": "date"
+          },
+          "campeonato": {
+            "type": "string",
+            "description": "Nombre del campeonato."
+          },
+          "idCategoria": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Categoría del calendario (ver `/calendario/categorias`).",
+            "format": "int32"
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Texto de la categoría."
+          },
+          "sede": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Sede, si se sabe."
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Torneo con su página (`/competicion/torneos/{id}`), si lo tiene.",
+            "format": "int32"
+          }
+        },
+        "description": "Prueba del calendario."
+      },
       "PruebaCalendarioLegacy": {
         "required": [
           "fechaini",
@@ -13417,6 +13839,9 @@
     },
     {
       "name": "Contenidos"
+    },
+    {
+      "name": "Calendario"
     },
     {
       "name": "Torneos"

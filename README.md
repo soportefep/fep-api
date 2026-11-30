@@ -57,7 +57,7 @@ como referencia. Las rutas publicadas **se mantienen** aunque el módulo interno
 | Territorios | API antigua | ✅ |
 | Clubes | API antigua | ✅ Lectura · `Club_Modificar` con las escrituras |
 | Rankings | API antigua | ✅ Lectura · normativa y estadísticas de la web, pendientes |
-| Competición | API antigua + web | ✅ API antigua (las 14 operaciones de lectura) · pendientes las páginas de la web (calendarios, campeonatos, organización de torneos…) y las escrituras |
+| Competición | API antigua + web | ✅ API antigua (las 14 operaciones de lectura) · web: **calendario hecho** (`/api/v1/competicion/calendario`); pendientes campeonatos e inscritos, cuadros y marcadores ([competicion.md](docs/web-antigua/competicion.md)) · escrituras con el login |
 | Licencias | API antigua + web | **Lectura hecha** (7 operaciones) · altas y renovaciones con las escrituras |
 | Contenidos | Web (noticias, documentos, multimedia, banners, portada…) + `Documentos` de la API antigua | ✅ **Hecho** (4 lotes): portada, documentos por categoría, circulares, noticias, galerías, micrositios y fachada `Documentos` ([contenidos.md](docs/web-antigua/contenidos.md)) |
 | Federación | Web (ficha y estadísticas de cada federación, órganos de gobierno, equipo, transparencia, Asamblea) · el listado ya está en Territorios | **Ficha y estadísticas hechas** (`/api/v1/federacion/federaciones/{id}` y `…/estadisticas`) · las páginas de HTML fijo se quedan en el front · Asamblea, censo electoral y contacto con el login y las escrituras ([federacion.md](docs/web-antigua/federacion.md)) |

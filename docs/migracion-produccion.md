@@ -81,3 +81,7 @@ La **web ASP** sigue el mismo modelo con sus páginas (redirecciones 301 a la we
    En Federación: inyección SQL sin autenticar en `Datos_Federacion.asp`; el acceso de la Asamblea solo mira que la
    cookie `ControlAsambleaSFEP` no esté vacía (sin firmar) y las claves de las federaciones están escritas en el código;
    `Contacto.asp` sin antispam y con copia oculta a una cuenta personal externa (ver `docs/web-antigua/federacion.md`).
+   En Competición: inyección SQL sin autenticar en los cuadros (`Cuadro*`), `Torneos_Previo`, `Camp_Clasificatorio`,
+   `Camp_Equipos_Inscritos_Excell` y `Camp_Equipos_Integrantes` (que además hace un UPDATE en cada visita);
+   `Sortear_Inscritos.asp` cambia el sorteo sin login; `Camp_Equipos_Resumen` publica teléfonos y emails (ver
+   `docs/web-antigua/competicion.md`).
