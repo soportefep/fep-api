@@ -1,5 +1,6 @@
 using FEP.Application.Comun;
 using FEP.Application.Contenidos;
+using FEP.Contracts.Comun;
 using FEP.Contracts.Contenidos;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,8 +11,41 @@ namespace FEP.Api.Controllers.Publico.Contenidos;
 /// lateral y pie). HTML saneado en el servidor; URLs absolutas. Ver docs/web-antigua/contenidos.md.
 /// </summary>
 [Route(RutasApi.Publico + "/contenidos")]
-public sealed class ContenidosController(ConsultarContenidos casoDeUso) : PublicoControllerBase
+public sealed class ContenidosController(ConsultarContenidos casoDeUso, ConsultarDocumentosWeb documentos) : PublicoControllerBase
 {
+    /// <summary>Documentos de la FEP de una categoría, en el orden de la web.</summary>
+    /// <param name="categoria">
+    /// <c>estatutos</c>, <c>memorias</c>, <c>normativas</c>, <c>reglamentos</c>, <c>tarifas-arbitraje</c>, <c>ayudas</c> o
+    /// <c>mantenimiento</c>.
+    /// </param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("documentos")]
+    [ProducesResponseType(typeof(DocumentosCategoriaDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<ActionResult<DocumentosCategoriaDto>> Documentos([FromQuery] string? categoria, CancellationToken ct) =>
+        Responder(await documentos.DocumentosAsync(categoria, ct));
+
+    /// <summary>Circulares de la FEP, de la más reciente a la más antigua.</summary>
+    /// <param name="anio">Año de la circular.</param>
+    /// <param name="mes">Mes de la circular (1–12).</param>
+    /// <param name="texto">Texto que buscar en la referencia o el asunto.</param>
+    /// <param name="pagina">Página (desde 1).</param>
+    /// <param name="limite">Circulares por página (1–100).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("circulares")]
+    [ProducesResponseType(typeof(PaginaDto<CircularDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<ActionResult<PaginaDto<CircularDto>>> Circulares(
+        [FromQuery] int? anio, [FromQuery] int? mes, [FromQuery] string? texto, [FromQuery] int pagina = 1, [FromQuery] int limite = 50,
+        CancellationToken ct = default) =>
+        Responder(await documentos.CircularesAsync(anio, mes, texto, pagina, limite, ct));
+
+    /// <summary>Años con circulares, del más reciente al más antiguo (para el filtro).</summary>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("circulares/anios")]
+    [ProducesResponseType(typeof(IReadOnlyList<int>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<int>>> AniosCirculares(CancellationToken ct) => Ok(await documentos.AniosCircularesAsync(ct));
+
     /// <summary>Todo lo que pinta la portada y el marco común de la web, en una llamada.</summary>
     /// <param name="ct">Cancelación de la petición.</param>
     [HttpGet("portada")]

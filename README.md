@@ -59,7 +59,7 @@ como referencia. Las rutas publicadas **se mantienen** aunque el módulo interno
 | Rankings | API antigua | ✅ Lectura · normativa y estadísticas de la web, pendientes |
 | Competición | API antigua + web | ✅ API antigua (las 14 operaciones de lectura) · pendientes las páginas de la web (calendarios, campeonatos, organización de torneos…) y las escrituras |
 | Licencias | API antigua + web | **Lectura hecha** (7 operaciones) · altas y renovaciones con las escrituras |
-| Contenidos | Web (noticias, documentos, multimedia, banners, portada…) + `Documentos` de la API antigua | **Lote 1 hecho**: portada y fachada `Documentos` ([contenidos.md](docs/web-antigua/contenidos.md)) · pendientes documentos por categoría, circulares, noticias, multimedia y micrositios |
+| Contenidos | Web (noticias, documentos, multimedia, banners, portada…) + `Documentos` de la API antigua | **Lotes 1 y 2 hechos**: portada, documentos por categoría, circulares y fachada `Documentos` ([contenidos.md](docs/web-antigua/contenidos.md)) · pendientes noticias, multimedia y micrositios |
 | Federación | Web (órganos de gobierno, equipo, transparencia) · las federaciones ya están en Territorios | Pendiente |
 | Asistente | Chat FEPi (`web-fep-002`; no existe en el ASP) | Pendiente |
 | Ligas | API antigua | **Lectura hecha** (13 operaciones; `Ligas_ControlAcceso` no se reproduce) · `DatosNuevoJugador`, actas y equipos con las escrituras |

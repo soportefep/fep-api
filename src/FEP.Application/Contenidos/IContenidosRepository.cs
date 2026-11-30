@@ -68,3 +68,28 @@ public interface IContenidosRepository
     /// <summary>Redes sociales, por orden.</summary>
     Task<IReadOnlyList<RedSocialFila>> RedesSocialesAsync(CancellationToken ct);
 }
+
+/// <summary>Documento de una categoría de la web (<c>SFEP_Web_Apartados_Archivos</c>).</summary>
+public sealed record DocumentoCategoriaFila(string? Texto, string? Archivo, string? Icono, string? Revision);
+
+/// <summary>Circular de la FEP (<c>SFEP_Circulares</c>).</summary>
+public sealed record CircularFila(int IdCircular, string? Nombre, string? Contenido, DateTime? Fecha, string? Linka);
+
+/// <summary>Filtros de las circulares (ya comprobados).</summary>
+public sealed record FiltroCirculares(int? Anio, int? Mes, string? Texto, int Pagina, int Limite);
+
+/// <summary>Lote 2: documentos por categoría y circulares (Documentos_*.asp y Documentos_Circulares.asp).</summary>
+public interface IDocumentosWebRepository
+{
+    /// <summary>
+    /// Documentos de la FEP de una categoría (<c>Pagina</c>), por revisión descendente o por texto, como cada página del
+    /// ASP (desempate por archivo).
+    /// </summary>
+    Task<IReadOnlyList<DocumentoCategoriaFila>> DocumentosAsync(string pagina, bool porRevision, CancellationToken ct);
+
+    /// <summary>Una página de circulares visibles y no borradas, de la más reciente a la más antigua, y el total.</summary>
+    Task<(int Total, IReadOnlyList<CircularFila> Pagina)> CircularesAsync(FiltroCirculares filtro, CancellationToken ct);
+
+    /// <summary>Años con circulares visibles, del más reciente al más antiguo.</summary>
+    Task<IReadOnlyList<int>> AniosCircularesAsync(CancellationToken ct);
+}

@@ -75,3 +75,23 @@ public sealed record PortadaDto(
     IReadOnlyList<FotoDto> FotosUltimas,
     IReadOnlyList<OpcionMenuDto> Menu,
     IReadOnlyList<RedSocialDto> RedesSociales);
+
+/// <summary>Documento de una categoría de la web (estatutos, normativas, reglamentos…).</summary>
+/// <param name="Titulo">Título (texto plano).</param>
+/// <param name="Revision">Revisión o fecha tal como la escribe la FEP (texto).</param>
+/// <param name="Url">Fichero.</param>
+/// <param name="Tipo">Tipo de fichero indicado en la gestión (<c>pdf</c>…), si lo tiene.</param>
+public sealed record DocumentoWebDto(string Titulo, string? Revision, string? Url, string? Tipo);
+
+/// <summary>Documentos de una categoría.</summary>
+/// <param name="Categoria">Categoría pedida.</param>
+/// <param name="Elementos">Documentos, en el orden de la web.</param>
+public sealed record DocumentosCategoriaDto(string Categoria, IReadOnlyList<DocumentoWebDto> Elementos);
+
+/// <summary>Circular de la FEP.</summary>
+/// <param name="Id">Id de la circular.</param>
+/// <param name="Referencia">Referencia (p. ej. «CIRCULAR 18-2026-SG»).</param>
+/// <param name="Asunto">Asunto (texto plano).</param>
+/// <param name="Fecha">Fecha de la circular.</param>
+/// <param name="Url">Su fichero (la web antigua enlazaba todas al mismo).</param>
+public sealed record CircularDto(int Id, string Referencia, string? Asunto, DateTime? Fecha, string? Url);

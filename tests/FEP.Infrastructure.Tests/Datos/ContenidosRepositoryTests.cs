@@ -70,3 +70,46 @@ public sealed class ContenidosRepositoryTests(BaseDatosPruebas bd)
         Assert.Equal(["X", "Instagram"], redes.Select(r => r.Nombre));
     }
 }
+
+/// <summary>SQL de contenidos (lote 2: documentos por categoría y circulares) contra el SQL Server temporal (086).</summary>
+[Collection(ColeccionBaseDatos.Nombre)]
+public sealed class DocumentosWebRepositoryTests(BaseDatosPruebas bd)
+{
+    private async Task<T> Repo<T>(Func<IDocumentosWebRepository, Task<T>> accion)
+    {
+        var configuracion = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:FEP"] = bd.CadenaConexion })
+            .Build();
+        await using var servicios = new ServiceCollection().AddFepInfrastructure(configuracion).BuildServiceProvider();
+        await using var ambito = servicios.CreateAsyncScope();
+        return await accion(ambito.ServiceProvider.GetRequiredService<IDocumentosWebRepository>());
+    }
+
+    [FactConDocker]
+    public async Task Los_documentos_de_la_FEP_de_cada_categoria_en_el_orden_de_su_pagina()
+    {
+        var normativas = await Repo(r => r.DocumentosAsync("normativa", true, default));
+        var reglamentos = await Repo(r => r.DocumentosAsync("reglamento", false, default));
+        var mantenimiento = await Repo(r => r.DocumentosAsync("mantenimiento", true, default));
+
+        Assert.Equal(["normativa 2030.pdf", "normativa 2029.pdf"], normativas.Select(d => d.Archivo));   // revisión descendente
+        Assert.Equal(["anexo.pdf", "reglamento.pdf"], reglamentos.Select(d => d.Archivo));                // por texto
+        Assert.Equal(["pistas.pdf"], mantenimiento.Select(d => d.Archivo));                               // sin la de otra federación
+    }
+
+    [FactConDocker]
+    public async Task Las_circulares_visibles_filtradas_y_paginadas()
+    {
+        var (total, todas) = await Repo(r => r.CircularesAsync(new FiltroCirculares(null, null, null, 1, 50), default));
+        Assert.Equal(3, total);
+        Assert.Equal(["CIRCULAR 02-2030-SG", "CIRCULAR 01-2030-SG", "CIRCULAR 18-2029-SG"], todas.Select(c => c.Nombre));
+
+        Assert.Equal(2, (await Repo(r => r.CircularesAsync(new FiltroCirculares(2030, null, null, 1, 50), default))).Total);
+        Assert.Equal(1, (await Repo(r => r.CircularesAsync(new FiltroCirculares(2030, 1, null, 1, 50), default))).Total);
+        Assert.Equal(1, (await Repo(r => r.CircularesAsync(new FiltroCirculares(null, null, "10%", 1, 50), default))).Total);
+        Assert.Equal(0, (await Repo(r => r.CircularesAsync(new FiltroCirculares(null, null, "_", 1, 50), default))).Total);   // «_» literal, no comodín
+        var (_, segunda) = await Repo(r => r.CircularesAsync(new FiltroCirculares(null, null, null, 2, 2), default));
+        Assert.Equal(["CIRCULAR 18-2029-SG"], segunda.Select(c => c.Nombre));
+        Assert.Equal([2030, 2029], await Repo(r => r.AniosCircularesAsync(default)));
+    }
+}
