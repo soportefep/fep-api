@@ -268,3 +268,125 @@ public sealed record CoachAutorizadosLegacy(
 public sealed record CoachLegacy(
     [property: JsonPropertyName("numlicencia")] int NumLicencia,
     [property: JsonPropertyName("coach")] string Coach);
+
+/// <summary>
+/// <c>/API/Produccion/Cuadro</c> y <c>/API/Produccion/Enfrentamientos</c> con el estado 100 (con un error:
+/// <c>{"result":"0NN","data":[]}</c>, ver <see cref="CuadroErrorLegacy"/>). Los tipos de línea, horario y resultado son
+/// los de cada operación (Enfrentamientos añade ids).
+/// </summary>
+public sealed record CuadroLegacy<TLinea, THorario, TResultado>(
+    [property: JsonPropertyName("result")] string Result,
+    [property: JsonPropertyName("Titulo_Cuadro")] string TituloCuadro,
+    [property: JsonPropertyName("Observaciones_Cuadro")] string ObservacionesCuadro,
+    [property: JsonPropertyName("NumAvanceMax")] int NumAvanceMax,
+    [property: JsonPropertyName("cuadro")] IReadOnlyList<TLinea> Cuadro,
+    [property: JsonPropertyName("Cabezas_Serie")] IReadOnlyList<CabezaSerieLegacy> CabezasSerie,
+    [property: JsonPropertyName("Clasificacion")] IReadOnlyList<ClasificacionLegacy> Clasificacion,
+    [property: JsonPropertyName("Horarios")] IReadOnlyList<THorario> Horarios,
+    [property: JsonPropertyName("Resultados")] IReadOnlyList<TResultado> Resultados);
+
+/// <summary>Error de <c>Cuadro</c> / <c>Enfrentamientos</c>.</summary>
+public sealed record CuadroErrorLegacy(
+    [property: JsonPropertyName("result")] string Result,
+    [property: JsonPropertyName("data")] IReadOnlyList<object> Data);
+
+/// <summary>Línea de <c>Cuadro</c>.</summary>
+public sealed record LineaCuadroLegacy(
+    [property: JsonPropertyName("Fase")] string Fase,
+    [property: JsonPropertyName("NumAvance")] int? NumAvance,
+    [property: JsonPropertyName("Avance")] string Avance,
+    [property: JsonPropertyName("Linea")] int? Linea,
+    [property: JsonPropertyName("CS")] string CS,
+    [property: JsonPropertyName("Previa")] string Previa,
+    [property: JsonPropertyName("Pareja")] string Pareja);
+
+/// <summary>Línea de <c>Enfrentamientos</c>: añade la pareja y el <c>IdFicha</c> de sus jugadores (pese al nombre, no la licencia).</summary>
+public sealed record LineaEnfrentamientoLegacy(
+    [property: JsonPropertyName("Fase")] string Fase,
+    [property: JsonPropertyName("NumAvance")] int? NumAvance,
+    [property: JsonPropertyName("Avance")] string Avance,
+    [property: JsonPropertyName("Linea")] int? Linea,
+    [property: JsonPropertyName("CS")] string CS,
+    [property: JsonPropertyName("Previa")] string Previa,
+    [property: JsonPropertyName("IdPareja")] int IdPareja,
+    [property: JsonPropertyName("Jug1_Lic")] int? Jug1Lic,
+    [property: JsonPropertyName("Jug2_Lic")] int? Jug2Lic,
+    [property: JsonPropertyName("Pareja")] string Pareja);
+
+/// <summary>Cabeza de serie. <c>Num_CS</c> es un número, o texto si no lo es (hoy, JSON roto).</summary>
+public sealed record CabezaSerieLegacy(
+    [property: JsonPropertyName("Num_CS")] object? NumCs,
+    [property: JsonPropertyName("Pareja")] string Pareja,
+    [property: JsonPropertyName("Puntos")] double? Puntos);
+
+/// <summary>Fila de la clasificación de una liguilla.</summary>
+public sealed record ClasificacionLegacy(
+    [property: JsonPropertyName("Posicion")] int? Posicion,
+    [property: JsonPropertyName("Pareja")] string Pareja,
+    [property: JsonPropertyName("Puntos")] double? Puntos,
+    [property: JsonPropertyName("Partidos_ganados")] double? PartidosGanados,
+    [property: JsonPropertyName("Partidos_perdidos")] double? PartidosPerdidos,
+    [property: JsonPropertyName("Sets_ganados")] double? SetsGanados,
+    [property: JsonPropertyName("Sets_perdidos")] double? SetsPerdidos,
+    [property: JsonPropertyName("Dif_sets")] double? DifSets,
+    [property: JsonPropertyName("Juegos_ganados")] double? JuegosGanados,
+    [property: JsonPropertyName("Juegos_perdidos")] double? JuegosPerdidos,
+    [property: JsonPropertyName("Dif_juegos")] double? DifJuegos);
+
+/// <summary>Horario de un partido en <c>Cuadro</c>.</summary>
+public sealed record HorarioCuadroLegacy(
+    [property: JsonPropertyName("fase")] string Fase,
+    [property: JsonPropertyName("NumAvance")] int? NumAvance,
+    [property: JsonPropertyName("avance")] string Avance,
+    [property: JsonPropertyName("posicion")] int? Posicion,
+    [property: JsonPropertyName("lugar")] string Lugar,
+    [property: JsonPropertyName("horario")] string Horario,
+    [property: JsonPropertyName("streaming")] bool Streaming);
+
+/// <summary>Horario de un partido en <c>Enfrentamientos</c> (con <c>IdPartido</c>).</summary>
+public sealed record HorarioEnfrentamientoLegacy(
+    [property: JsonPropertyName("fase")] string Fase,
+    [property: JsonPropertyName("IdPartido")] int IdPartido,
+    [property: JsonPropertyName("NumAvance")] int? NumAvance,
+    [property: JsonPropertyName("avance")] string Avance,
+    [property: JsonPropertyName("posicion")] int? Posicion,
+    [property: JsonPropertyName("lugar")] string Lugar,
+    [property: JsonPropertyName("horario")] string Horario,
+    [property: JsonPropertyName("streaming")] bool Streaming);
+
+/// <summary>Resultado de un partido en <c>Cuadro</c>.</summary>
+public sealed record ResultadoCuadroLegacy(
+    [property: JsonPropertyName("fase")] string Fase,
+    [property: JsonPropertyName("NumAvance")] int? NumAvance,
+    [property: JsonPropertyName("avance")] string Avance,
+    [property: JsonPropertyName("posicion")] int? Posicion,
+    [property: JsonPropertyName("gana")] int Gana,
+    [property: JsonPropertyName("resultado")] string Resultado,
+    [property: JsonPropertyName("incidencia")] string Incidencia);
+
+/// <summary>Resultado de un partido en <c>Enfrentamientos</c> (con <c>IdPartido</c>).</summary>
+public sealed record ResultadoEnfrentamientoLegacy(
+    [property: JsonPropertyName("fase")] string Fase,
+    [property: JsonPropertyName("IdPartido")] int IdPartido,
+    [property: JsonPropertyName("NumAvance")] int? NumAvance,
+    [property: JsonPropertyName("avance")] string Avance,
+    [property: JsonPropertyName("posicion")] int? Posicion,
+    [property: JsonPropertyName("gana")] int Gana,
+    [property: JsonPropertyName("resultado")] string Resultado,
+    [property: JsonPropertyName("incidencia")] string Incidencia);
+
+/// <summary><c>/API/Produccion/ProximosPartidos</c> (pese al nombre, los partidos de los últimos 48 meses y los futuros).</summary>
+public sealed record RespuestaProximosPartidosLegacy(
+    [property: JsonPropertyName("result")] string Result,
+    [property: JsonPropertyName("Partidos")] IReadOnlyList<PartidoLegacy> Partidos);
+
+/// <summary>Partido de un jugador en <c>ProximosPartidos</c>.</summary>
+public sealed record PartidoLegacy(
+    [property: JsonPropertyName("idCompeticion")] int IdCompeticion,
+    [property: JsonPropertyName("Nombre")] string Nombre,
+    [property: JsonPropertyName("RondaActual")] string RondaActual,
+    [property: JsonPropertyName("Fecha")] string Fecha,
+    [property: JsonPropertyName("Hora")] string Hora,
+    [property: JsonPropertyName("Lugar")] string Lugar,
+    [property: JsonPropertyName("Pista")] string Pista,
+    [property: JsonPropertyName("Oponente")] string Oponente);

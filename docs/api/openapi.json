@@ -1842,6 +1842,180 @@
         }
       }
     },
+    "/API/Produccion/Cuadro": {
+      "get": {
+        "tags": [
+          "CuadrosLegacy"
+        ],
+        "summary": "Cuadro de una categoría: líneas, cabezas de serie, clasificación de liguilla, horarios y resultados. Como el ASP, se\ncomprueban todos los parámetros y gana el ÚLTIMO que falla (sin fase → 006 aunque las credenciales estén mal).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroLegacyOfLineaCuadroLegacyAndHorarioCuadroLegacyAndResultadoCuadroLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroLegacyOfLineaCuadroLegacyAndHorarioCuadroLegacyAndResultadoCuadroLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroLegacyOfLineaCuadroLegacyAndHorarioCuadroLegacyAndResultadoCuadroLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CuadrosLegacy"
+        ],
+        "summary": "Cuadro de una categoría: líneas, cabezas de serie, clasificación de liguilla, horarios y resultados. Como el ASP, se\ncomprueban todos los parámetros y gana el ÚLTIMO que falla (sin fase → 006 aunque las credenciales estén mal).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroLegacyOfLineaCuadroLegacyAndHorarioCuadroLegacyAndResultadoCuadroLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroLegacyOfLineaCuadroLegacyAndHorarioCuadroLegacyAndResultadoCuadroLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroLegacyOfLineaCuadroLegacyAndHorarioCuadroLegacyAndResultadoCuadroLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/Enfrentamientos": {
+      "get": {
+        "tags": [
+          "CuadrosLegacy"
+        ],
+        "summary": "Como `Cuadro` pero con ids (pareja, `IdFicha` de los jugadores y partido) y el horario con fecha corta.\nLa federación 1 ve también los horarios no visibles del cuadro, como hoy.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroLegacyOfLineaEnfrentamientoLegacyAndHorarioEnfrentamientoLegacyAndResultadoEnfrentamientoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroLegacyOfLineaEnfrentamientoLegacyAndHorarioEnfrentamientoLegacyAndResultadoEnfrentamientoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroLegacyOfLineaEnfrentamientoLegacyAndHorarioEnfrentamientoLegacyAndResultadoEnfrentamientoLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CuadrosLegacy"
+        ],
+        "summary": "Como `Cuadro` pero con ids (pareja, `IdFicha` de los jugadores y partido) y el horario con fecha corta.\nLa federación 1 ve también los horarios no visibles del cuadro, como hoy.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroLegacyOfLineaEnfrentamientoLegacyAndHorarioEnfrentamientoLegacyAndResultadoEnfrentamientoLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroLegacyOfLineaEnfrentamientoLegacyAndHorarioEnfrentamientoLegacyAndResultadoEnfrentamientoLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroLegacyOfLineaEnfrentamientoLegacyAndHorarioEnfrentamientoLegacyAndResultadoEnfrentamientoLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/API/Produccion/ProximosPartidos": {
+      "get": {
+        "tags": [
+          "CuadrosLegacy"
+        ],
+        "summary": "Partidos de una persona (por su IdFicha) de los últimos 48 meses y los futuros.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaProximosPartidosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaProximosPartidosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaProximosPartidosLegacy"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "CuadrosLegacy"
+        ],
+        "summary": "Partidos de una persona (por su IdFicha) de los últimos 48 meses y los futuros.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaProximosPartidosLegacy"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaProximosPartidosLegacy"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaProximosPartidosLegacy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/API/Produccion/Inscritos": {
       "get": {
         "tags": [
@@ -2791,6 +2965,30 @@
   },
   "components": {
     "schemas": {
+      "CabezaSerieLegacy": {
+        "required": [
+          "Num_CS",
+          "Pareja",
+          "Puntos"
+        ],
+        "type": "object",
+        "properties": {
+          "Num_CS": { },
+          "Pareja": {
+            "type": "string"
+          },
+          "Puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "Cabeza de serie. `Num_CS` es un número, o texto si no lo es (hoy, JSON roto)."
+      },
       "CalendarioLegacy": {
         "required": [
           "resultado",
@@ -3282,6 +3480,118 @@
           }
         },
         "description": "`/API/Produccion/Cat_Visibles` con el estado 100 (sin `data`: un array por género)."
+      },
+      "ClasificacionLegacy": {
+        "required": [
+          "Posicion",
+          "Pareja",
+          "Puntos",
+          "Partidos_ganados",
+          "Partidos_perdidos",
+          "Sets_ganados",
+          "Sets_perdidos",
+          "Dif_sets",
+          "Juegos_ganados",
+          "Juegos_perdidos",
+          "Dif_juegos"
+        ],
+        "type": "object",
+        "properties": {
+          "Posicion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Pareja": {
+            "type": "string"
+          },
+          "Puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Partidos_ganados": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Partidos_perdidos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Sets_ganados": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Sets_perdidos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Dif_sets": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Juegos_ganados": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Juegos_perdidos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "Dif_juegos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "Fila de la clasificación de una liguilla."
       },
       "ClubCercanoDto": {
         "required": [
@@ -4061,6 +4371,134 @@
         },
         "description": "Cuadro visible en `Datos_Torneo`."
       },
+      "CuadroLegacyOfLineaCuadroLegacyAndHorarioCuadroLegacyAndResultadoCuadroLegacy": {
+        "required": [
+          "result",
+          "Titulo_Cuadro",
+          "Observaciones_Cuadro",
+          "NumAvanceMax",
+          "cuadro",
+          "Cabezas_Serie",
+          "Clasificacion",
+          "Horarios",
+          "Resultados"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Titulo_Cuadro": {
+            "type": "string"
+          },
+          "Observaciones_Cuadro": {
+            "type": "string"
+          },
+          "NumAvanceMax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cuadro": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineaCuadroLegacy"
+            }
+          },
+          "Cabezas_Serie": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CabezaSerieLegacy"
+            }
+          },
+          "Clasificacion": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClasificacionLegacy"
+            }
+          },
+          "Horarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HorarioCuadroLegacy"
+            }
+          },
+          "Resultados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultadoCuadroLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Cuadro` y `/API/Produccion/Enfrentamientos` con el estado 100 (con un error:\n        `{\"result\":\"0NN\",\"data\":[]}`, ver CuadroErrorLegacy). Los tipos de línea, horario y resultado son\n        los de cada operación (Enfrentamientos añade ids)."
+      },
+      "CuadroLegacyOfLineaEnfrentamientoLegacyAndHorarioEnfrentamientoLegacyAndResultadoEnfrentamientoLegacy": {
+        "required": [
+          "result",
+          "Titulo_Cuadro",
+          "Observaciones_Cuadro",
+          "NumAvanceMax",
+          "cuadro",
+          "Cabezas_Serie",
+          "Clasificacion",
+          "Horarios",
+          "Resultados"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Titulo_Cuadro": {
+            "type": "string"
+          },
+          "Observaciones_Cuadro": {
+            "type": "string"
+          },
+          "NumAvanceMax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cuadro": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineaEnfrentamientoLegacy"
+            }
+          },
+          "Cabezas_Serie": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CabezaSerieLegacy"
+            }
+          },
+          "Clasificacion": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClasificacionLegacy"
+            }
+          },
+          "Horarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HorarioEnfrentamientoLegacy"
+            }
+          },
+          "Resultados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultadoEnfrentamientoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/Cuadro` y `/API/Produccion/Enfrentamientos` con el estado 100 (con un error:\n        `{\"result\":\"0NN\",\"data\":[]}`, ver CuadroErrorLegacy). Los tipos de línea, horario y resultado son\n        los de cada operación (Enfrentamientos añade ids)."
+      },
       "CuadroVisibleLegacy": {
         "required": [
           "Nivel",
@@ -4517,6 +4955,111 @@
         },
         "description": "Ficha de un torneo en `Datos_Torneo`, con los campos en el MISMO orden que la API antigua. `FechaFinJugadores`\nsolo sale en torneos por equipos e `InfoAdicional` solo si hay texto y las credenciales no son de la federación 14.\n`CategoriasCuadro` es `null` si el torneo no tiene cuadros."
       },
+      "HorarioCuadroLegacy": {
+        "required": [
+          "fase",
+          "NumAvance",
+          "avance",
+          "posicion",
+          "lugar",
+          "horario",
+          "streaming"
+        ],
+        "type": "object",
+        "properties": {
+          "fase": {
+            "type": "string"
+          },
+          "NumAvance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "avance": {
+            "type": "string"
+          },
+          "posicion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lugar": {
+            "type": "string"
+          },
+          "horario": {
+            "type": "string"
+          },
+          "streaming": {
+            "type": "boolean"
+          }
+        },
+        "description": "Horario de un partido en `Cuadro`."
+      },
+      "HorarioEnfrentamientoLegacy": {
+        "required": [
+          "fase",
+          "IdPartido",
+          "NumAvance",
+          "avance",
+          "posicion",
+          "lugar",
+          "horario",
+          "streaming"
+        ],
+        "type": "object",
+        "properties": {
+          "fase": {
+            "type": "string"
+          },
+          "IdPartido": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "NumAvance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "avance": {
+            "type": "string"
+          },
+          "posicion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lugar": {
+            "type": "string"
+          },
+          "horario": {
+            "type": "string"
+          },
+          "streaming": {
+            "type": "boolean"
+          }
+        },
+        "description": "Horario de un partido en `Enfrentamientos` (con `IdPartido`)."
+      },
       "InscritoLegacy": {
         "required": [
           "Numero",
@@ -4790,6 +5333,131 @@
         },
         "description": "Juez de un torneo."
       },
+      "LineaCuadroLegacy": {
+        "required": [
+          "Fase",
+          "NumAvance",
+          "Avance",
+          "Linea",
+          "CS",
+          "Previa",
+          "Pareja"
+        ],
+        "type": "object",
+        "properties": {
+          "Fase": {
+            "type": "string"
+          },
+          "NumAvance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Avance": {
+            "type": "string"
+          },
+          "Linea": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "CS": {
+            "type": "string"
+          },
+          "Previa": {
+            "type": "string"
+          },
+          "Pareja": {
+            "type": "string"
+          }
+        },
+        "description": "Línea de `Cuadro`."
+      },
+      "LineaEnfrentamientoLegacy": {
+        "required": [
+          "Fase",
+          "NumAvance",
+          "Avance",
+          "Linea",
+          "CS",
+          "Previa",
+          "IdPareja",
+          "Jug1_Lic",
+          "Jug2_Lic",
+          "Pareja"
+        ],
+        "type": "object",
+        "properties": {
+          "Fase": {
+            "type": "string"
+          },
+          "NumAvance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Avance": {
+            "type": "string"
+          },
+          "Linea": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "CS": {
+            "type": "string"
+          },
+          "Previa": {
+            "type": "string"
+          },
+          "IdPareja": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Jug1_Lic": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Jug2_Lic": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Pareja": {
+            "type": "string"
+          }
+        },
+        "description": "Línea de `Enfrentamientos`: añade la pareja y el `IdFicha` de sus jugadores (pese al nombre, no la licencia)."
+      },
       "ListadoInscritosLegacy": {
         "required": [
           "result",
@@ -5062,6 +5730,51 @@
           }
         },
         "description": "País en la API antigua (la clave del nombre es «Paises», con mayúscula)."
+      },
+      "PartidoLegacy": {
+        "required": [
+          "idCompeticion",
+          "Nombre",
+          "RondaActual",
+          "Fecha",
+          "Hora",
+          "Lugar",
+          "Pista",
+          "Oponente"
+        ],
+        "type": "object",
+        "properties": {
+          "idCompeticion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "Nombre": {
+            "type": "string"
+          },
+          "RondaActual": {
+            "type": "string"
+          },
+          "Fecha": {
+            "type": "string"
+          },
+          "Hora": {
+            "type": "string"
+          },
+          "Lugar": {
+            "type": "string"
+          },
+          "Pista": {
+            "type": "string"
+          },
+          "Oponente": {
+            "type": "string"
+          }
+        },
+        "description": "Partido de un jugador en `ProximosPartidos`."
       },
       "ProblemDetails": {
         "type": "object",
@@ -5777,6 +6490,140 @@
         },
         "description": "`/API/Produccion/Inscritos`."
       },
+      "RespuestaProximosPartidosLegacy": {
+        "required": [
+          "result",
+          "Partidos"
+        ],
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "Partidos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartidoLegacy"
+            }
+          }
+        },
+        "description": "`/API/Produccion/ProximosPartidos` (pese al nombre, los partidos de los últimos 48 meses y los futuros)."
+      },
+      "ResultadoCuadroLegacy": {
+        "required": [
+          "fase",
+          "NumAvance",
+          "avance",
+          "posicion",
+          "gana",
+          "resultado",
+          "incidencia"
+        ],
+        "type": "object",
+        "properties": {
+          "fase": {
+            "type": "string"
+          },
+          "NumAvance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "avance": {
+            "type": "string"
+          },
+          "posicion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "gana": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "resultado": {
+            "type": "string"
+          },
+          "incidencia": {
+            "type": "string"
+          }
+        },
+        "description": "Resultado de un partido en `Cuadro`."
+      },
+      "ResultadoEnfrentamientoLegacy": {
+        "required": [
+          "fase",
+          "IdPartido",
+          "NumAvance",
+          "avance",
+          "posicion",
+          "gana",
+          "resultado",
+          "incidencia"
+        ],
+        "type": "object",
+        "properties": {
+          "fase": {
+            "type": "string"
+          },
+          "IdPartido": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "NumAvance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "avance": {
+            "type": "string"
+          },
+          "posicion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "gana": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "resultado": {
+            "type": "string"
+          },
+          "incidencia": {
+            "type": "string"
+          }
+        },
+        "description": "Resultado de un partido en `Enfrentamientos` (con `IdPartido`)."
+      },
       "ResultadoHistorialLegacy": {
         "required": [
           "Año",
@@ -6451,6 +7298,9 @@
     },
     {
       "name": "CompeticionLegacy"
+    },
+    {
+      "name": "CuadrosLegacy"
     },
     {
       "name": "InscritosLegacy"
