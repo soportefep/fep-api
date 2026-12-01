@@ -54,6 +54,7 @@ public sealed class TerritoriosRepositoryTests(BaseDatosPruebas bd)
 
         Assert.Equal([0, 1, 13], federaciones.Select(f => f.Id));
         Assert.Equal("Federación Andaluza (prueba)", federaciones[1].Nombre);
+        Assert.Equal("https://federacion-andaluza.example", federaciones[1].Web);
     }
 
     [FactConDocker]

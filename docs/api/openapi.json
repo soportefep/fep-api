@@ -2213,6 +2213,14 @@
             }
           },
           {
+            "name": "inscripcion",
+            "in": "query",
+            "description": "`abierta`: solo los de plazo de inscripción abierto ahora (hora de Madrid), el que cierra antes primero; en equipos, el de preinscripción.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "pagina",
             "in": "query",
             "description": "Página (desde 1).",
@@ -8868,7 +8876,9 @@
           "id",
           "nombre",
           "abreviatura",
-          "idComunidad"
+          "idComunidad",
+          "web",
+          "banderaUrl"
         ],
         "type": "object",
         "properties": {
@@ -8901,6 +8911,17 @@
             ],
             "description": "Comunidad autónoma de la federación.",
             "format": "int32"
+          },
+          "web": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Web de la federación, con esquema; `null` si no tiene."
+          },
+          "banderaUrl": {
+            "type": "string",
+            "description": "Bandera o escudo (la misma que en su ficha)."
           }
         },
         "description": "Federación (`GET /api/v1/federacion/federaciones`): 0 = FEP, 1–22 = autonómicas."

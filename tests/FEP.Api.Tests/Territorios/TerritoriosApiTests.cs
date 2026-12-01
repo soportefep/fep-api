@@ -23,7 +23,7 @@ public sealed class TerritoriosApiTests(FabricaApi fabrica) : IClassFixture<Fabr
             Task.FromResult<IReadOnlyList<Provincia>>([new(28, "Madrid", 13)]);
 
         public Task<IReadOnlyList<FederacionFila>> ObtenerFederacionesAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<FederacionFila>>([new(13, "Federación de Madrid", "MAD", 13)]);
+            Task.FromResult<IReadOnlyList<FederacionFila>>([new(13, "Federación de Madrid", "MAD", 13, "www.fmpadel.com")]);
     }
 
     private WebApplicationFactory<Program> Api() => fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
@@ -37,7 +37,7 @@ public sealed class TerritoriosApiTests(FabricaApi fabrica) : IClassFixture<Fabr
     [InlineData("/api/v1/territorios/paises", """[{"id":1,"nombre":"España"}]""")]
     [InlineData("/api/v1/territorios/comunidades", """[{"id":13,"nombre":"Madrid"}]""")]
     [InlineData("/api/v1/territorios/provincias?comunidad=13", """[{"id":28,"nombre":"Madrid","idComunidad":13}]""")]
-    [InlineData("/api/v1/federacion/federaciones", """[{"id":13,"nombre":"Federación de Madrid","abreviatura":"MAD","idComunidad":13}]""")]
+    [InlineData("/api/v1/federacion/federaciones", """[{"id":13,"nombre":"Federación de Madrid","abreviatura":"MAD","idComunidad":13,"web":"https://www.fmpadel.com","banderaUrl":"https://www.padelfederacion.es/refs/images/13.jpg"}]""")]
     public async Task Devuelve_JSON_coherente_sin_credenciales(string ruta, string esperado)
     {
         var recibido = await Api().CreateClient().GetStringAsync(new Uri(ruta, UriKind.Relative));

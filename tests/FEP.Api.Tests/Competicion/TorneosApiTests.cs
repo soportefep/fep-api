@@ -32,6 +32,28 @@ public sealed class TorneosApiTests(FabricaApi fabrica) : IClassFixture<FabricaA
     }
 
     [Theory]
+    [InlineData("abierta")]
+    [InlineData("ABIERTA")]
+    public async Task Con_inscripcion_abierta_salen_solo_los_de_plazo_abierto_y_el_que_cierra_antes_primero(string valor)
+    {
+        var pagina = await new CompeticionFalsos { ConPlazos = true }.Api(fabrica).CreateClient().GetFromJsonAsync<JsonElement>(
+            new Uri($"/api/v1/competicion/torneos?federacion=13&temporada=2026&inscripcion={valor}", UriKind.Relative));
+
+        Assert.Equal(2, pagina.GetProperty("total").GetInt32());
+        Assert.Equal([2007, 2001], pagina.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("id").GetInt32()));
+    }
+
+    [Fact]
+    public async Task Sin_el_filtro_de_inscripcion_salen_tambien_los_cerrados_en_el_orden_de_siempre()
+    {
+        var pagina = await new CompeticionFalsos { ConPlazos = true }.Api(fabrica).CreateClient().GetFromJsonAsync<JsonElement>(
+            new Uri("/api/v1/competicion/torneos?federacion=13&temporada=2026", UriKind.Relative));
+
+        Assert.Equal([2001, 2004, 2006, 2007], pagina.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("id").GetInt32()));
+    }
+
+    [Theory]
+    [InlineData("?federacion=13&temporada=2026&inscripcion=cerrada")]
     [InlineData("?federacion=100&temporada=2026")]
     [InlineData("?federacion=13&temporada=26")]
     [InlineData("?federacion=13&temporada=2026&limite=500")]

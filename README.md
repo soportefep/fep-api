@@ -83,6 +83,10 @@ actual). Por cada grupo: análisis del comportamiento real en `docs/api-antigua/
 | Ligas (lectura) | `Ligas_Listado`, `Ligas_Info`, `Ligas_Categorias`, `Ligas_Clasificacion`, `Ligas_DatosEquipo`, `Ligas_DetalleEquipo`, `Ligas_Documentos`, `Equipos_Listado`, `Ligas_Calendario`, `Ligas_DetalleEliminatoria`, `Ligas_EquiposEliminatoria`, `Ligas_ActaEliminatoria`, `Ligas_AccesoActa` | — (con la web) | 13 de 13 | Hecho ([ligas.md](docs/api-antigua/ligas.md); `Ligas_DatosEquipo` mantiene la clave del equipo por decisión; `Ligas_ControlAcceso`: no se reproduce) |
 | Escrituras | Licencias, inscripciones, actas, arbitraje, login y registro | — | — | Tras el login (paso 15) |
 
+**Conexión de la web nueva** (`padelfederacion-web`, ASP.NET Core, paso 13): la web llama a la API desde su servidor.
+Ya están conectadas las noticias y las federaciones. Qué endpoint alimenta cada bloque, qué falta en la API y las
+decisiones pendientes, en [`docs/web-nueva.md`](docs/web-nueva.md).
+
 **Cómo se pasa a producción** (sin corte y operación a operación): ver [`docs/migracion-produccion.md`](docs/migracion-produccion.md).
 Antes de desviar un grupo, `tools/comparar-api.ps1` compara las respuestas de la API antigua y de la fachada en
 preproducción (credenciales en las variables de entorno `FEP_ORG_ID`/`FEP_SECRET_KEY`; peticiones en

@@ -35,13 +35,23 @@ internal sealed class CompeticionFalsos : ICompeticionRepository, ICredencialesL
             new(new DateTime(2026, 3, 1), null, "Copa \"Menores\"", null, "Categoría Menores "),
             new(new DateTime(2026, 5, 1), new DateTime(2026, 5, 3), "Campeonato Autonómico", "Madrid", "ABSOLUTO")]);
 
+    /// <summary>Añade dos torneos con plazos de inscripción alrededor del reloj (solo para los tests del filtro).</summary>
+    public bool ConPlazos { get; init; }
+
     public Task<IReadOnlyList<TorneoFila>> TorneosAsync(FiltroTorneos filtro, CancellationToken ct)
     {
         UltimoFiltro = filtro;
-        return Task.FromResult<IReadOnlyList<TorneoFila>>(filtro.IdFederacion == 0 ? [] : [
+        List<TorneoFila> filas = filtro.IdFederacion == 0 ? [] : [
             new(2001, 13, "Open Prueba Madrid  ", "Club de Pádel Ejemplo", new DateTime(2026, 12, 12), new DateTime(2026, 12, 14),
                 new DateTime(2026, 12, 9, 9, 5, 0), "PAREJAS   ", "PADEL", "Madrid "),
-            new(2004, 13, "Torneo Sin Club", null, new DateTime(2026, 3, 8), null, null, "PAREJAS", "PADEL", null)]);
+            new(2004, 13, "Torneo Sin Club", null, new DateTime(2026, 3, 8), null, null, "PAREJAS", "PADEL", null)];
+        if (ConPlazos && filas.Count > 0)
+        {
+            // Reloj: 30/11/2026 10:00 en Madrid. Uno cerró hace un minuto y otro cierra mañana (antes que el 2001).
+            filas.Add(new(2006, 13, "Plazo Cerrado", null, new DateTime(2026, 12, 20), null, new DateTime(2026, 11, 30, 9, 59, 0), "PAREJAS", "PADEL", null));
+            filas.Add(new(2007, 13, "Cierra Mañana", null, new DateTime(2026, 12, 5), null, new DateTime(2026, 12, 1, 12, 0, 0), "EQUIPOS", "PADEL", null));
+        }
+        return Task.FromResult<IReadOnlyList<TorneoFila>>(filas);
     }
 
     public Task<(int Total, IReadOnlyList<TorneoFila> Filas)> FinalizadosAsync(int idFederacion, DateTime antesDe, int saltar, int limite, CancellationToken ct)
