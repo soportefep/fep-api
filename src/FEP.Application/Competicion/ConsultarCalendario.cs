@@ -89,12 +89,15 @@ public sealed class ConsultarCalendario(ICalendarioRepository repositorio, IRelo
                 p.IdCategoria,
                 Texto.Limpio(p.Categoria),
                 Texto.Limpio(p.Sede),
-                p.IdPrueba is > 0 && Texto.Limpio(p.Link) != "#" ? p.IdPrueba : null))]));
+                p.IdPrueba is > 0 && Texto.Limpio(p.Link) != "#" ? p.IdPrueba : null,
+                GruposCompeticion.DeCategoria(p.Categoria)))]));
     }
 
     public async Task<IReadOnlyList<CategoriaCalendarioDto>> CategoriasAsync(CancellationToken ct) =>
         [.. (await repositorio.CategoriasAsync(ct).ConfigureAwait(false))
-            .Select(c => new CategoriaCalendarioDto(c.Id, Texto.Limpio(c.TextoCategoria) ?? Texto.Requerido(c.Categoria), Texto.Limpio(c.Categoria)))];
+            .Select(c => new CategoriaCalendarioDto(
+                c.Id, Texto.Limpio(c.TextoCategoria) ?? Texto.Requerido(c.Categoria), Texto.Limpio(c.Categoria),
+                GruposCompeticion.DeCategoria(c.Categoria, c.TextoCategoria)))];
 
     private static ErrorValidacion? Federacion(int federacion) =>
         federacion is < 0 or > 99 ? new(nameof(federacion), "La federación debe estar entre 0 y 99.") : null;

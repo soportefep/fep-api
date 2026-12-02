@@ -27,11 +27,14 @@ public sealed record DocumentosCalendarioDto(string? CalendarioUrl, DateTime? Ac
 /// <param name="Categoria">Texto de la categoría.</param>
 /// <param name="Sede">Sede, si se sabe.</param>
 /// <param name="IdTorneo">Torneo con su página (<c>/competicion/torneos/{id}</c>), si lo tiene.</param>
+/// <param name="Grupos">Grupos de la prueba: <c>absoluto</c>, <c>menores</c>, <c>veteranos</c>, <c>silla</c>. Puede tener varios (Absoluta y Veteranos) o ninguno (Sub 23, Autonómico).</param>
 public sealed record PruebaCalendarioDto(
-    int Id, DateOnly FechaInicio, DateOnly? FechaFin, string Campeonato, int? IdCategoria, string? Categoria, string? Sede, int? IdTorneo);
+    int Id, DateOnly FechaInicio, DateOnly? FechaFin, string Campeonato, int? IdCategoria, string? Categoria, string? Sede, int? IdTorneo,
+    IReadOnlyList<string> Grupos);
 
 /// <summary>Categoría del calendario.</summary>
 /// <param name="Id">Identificador.</param>
 /// <param name="Nombre">Texto que pinta la web.</param>
 /// <param name="Clave">Clave corta (la que filtra <c>Calendario</c> de la API antigua).</param>
-public sealed record CategoriaCalendarioDto(int Id, string Nombre, string? Clave);
+/// <param name="Grupos">Grupos de la categoría: <c>absoluto</c>, <c>menores</c>, <c>veteranos</c>, <c>silla</c> (varios o ninguno).</param>
+public sealed record CategoriaCalendarioDto(int Id, string Nombre, string? Clave, IReadOnlyList<string> Grupos);

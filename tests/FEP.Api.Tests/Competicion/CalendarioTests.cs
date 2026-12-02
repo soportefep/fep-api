@@ -65,9 +65,9 @@ public sealed class CalendarioTests(FabricaApi fabrica) : IClassFixture<FabricaA
              "documentos":{"calendarioUrl":"https://www.padelfederacion.es/refs/docs/calendario%20fep.pdf","actualizado":"2031-01-15T10:00:00",
                            "licitacionUrl":"https://www.padelfederacion.es/refs/docs/licitacion.pdf","calendarioLicitacionUrl":null},
              "pruebas":[
-              {"id":9,"fechaInicio":"2031-01-05","fechaFin":null,"campeonato":"Con enlace almohadilla","idCategoria":1,"categoria":"Absoluto","sede":null,"idTorneo":null},
-              {"id":7,"fechaInicio":"2031-03-10","fechaFin":"2031-03-12","campeonato":"Open FEP 2031","idCategoria":1,"categoria":"Absoluto","sede":"Madrid","idTorneo":500},
-              {"id":8,"fechaInicio":"2031-03-10","fechaFin":null,"campeonato":"Menores","idCategoria":2,"categoria":"Menores","sede":"Sevilla","idTorneo":null}]}
+              {"id":9,"fechaInicio":"2031-01-05","fechaFin":null,"campeonato":"Con enlace almohadilla","idCategoria":1,"categoria":"Absoluto","sede":null,"idTorneo":null,"grupos":["absoluto"]},
+              {"id":7,"fechaInicio":"2031-03-10","fechaFin":"2031-03-12","campeonato":"Open FEP 2031","idCategoria":1,"categoria":"Absoluto","sede":"Madrid","idTorneo":500,"grupos":["absoluto"]},
+              {"id":8,"fechaInicio":"2031-03-10","fechaFin":null,"campeonato":"Menores","idCategoria":2,"categoria":"Menores","sede":"Sevilla","idTorneo":null,"grupos":["menores"]}]}
             """, await Get("/api/v1/competicion/calendario"));
         Assert.Equal((0, 2031, (int?)null), falso.Ultima);
     }
@@ -89,7 +89,7 @@ public sealed class CalendarioTests(FabricaApi fabrica) : IClassFixture<FabricaA
     {
         IgualQue("[2031,2030]", await Get("/api/v1/competicion/calendario/anios"));
         IgualQue("[]", await Get("/api/v1/competicion/calendario/anios?federacion=13"));
-        IgualQue("""[{"id":1,"nombre":"Absoluto","clave":"ABSOLUTO"},{"id":2,"nombre":"MENORES","clave":"MENORES"}]""",
+        IgualQue("""[{"id":1,"nombre":"Absoluto","clave":"ABSOLUTO","grupos":["absoluto"]},{"id":2,"nombre":"MENORES","clave":"MENORES","grupos":["menores"]}]""",
             await Get("/api/v1/competicion/calendario/categorias"));
     }
 
