@@ -49,6 +49,7 @@ public sealed class ContenidosRepositoryTests(BaseDatosPruebas bd)
         Assert.Single(await Repo(r => r.BannersAsync(TipoBanner.Interes, default)));
         Assert.Equal(["Aviso de las dos webs", "Cierre de <a href=\"javascript:alert(1)\" onclick=\"x()\">licencias</a>"], avisos.Select(a => a.Texto));
         Assert.Equal(["Colabora", "Marca Uno"], patrocinadores.Select(p => p.Nombre));
+        Assert.Equal([null, 1], patrocinadores.Select(p => p.Nivel));   // columna Nivel de 098
     }
 
     [FactConDocker]

@@ -13,6 +13,10 @@ public sealed class ConsultarFichaTorneo(IDatosTorneoRepository repositorio)
 
     private static string? TextoONulo(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
 
+    /// <summary>URL del cartel de un torneo de ese año (<c>Paginas/Torneos/&lt;año&gt;/&lt;fichero&gt;</c>), o <c>null</c> si no tiene.</summary>
+    internal static string? CartelUrl(int anio, string? fotoCartel) =>
+        string.IsNullOrWhiteSpace(fotoCartel) ? null : UrlArchivos + anio + "/" + Uri.EscapeDataString(fotoCartel.Trim());
+
     private static DateOnly? Dia(DateTime? fecha) => fecha is { } f ? DateOnly.FromDateTime(f) : null;
 
     private static decimal? Coordenada(string? texto) =>
@@ -43,7 +47,7 @@ public sealed class ConsultarFichaTorneo(IDatosTorneoRepository repositorio)
             int.TryParse(t.Provincia, NumberStyles.Integer, CultureInfo.InvariantCulture, out var provincia) ? provincia : null,
             string.IsNullOrWhiteSpace(t.Club) ? null : new ClubTorneoDto(
                 t.IdClub?.Trim() ?? string.Empty, t.Club.Trim(), TextoONulo(t.Direccion), TextoONulo(t.Web), Coordenada(t.Latitud), Coordenada(t.Longitud)),
-            anio is null || string.IsNullOrWhiteSpace(t.FotoCartel) ? null : UrlArchivos + anio + "/" + Uri.EscapeDataString(t.FotoCartel.Trim()),
+            t.Anio is { } a ? CartelUrl(a, t.FotoCartel) : null,
             t.PagoTpv == "S", t.Wildcard == "S", t.NumCoach ?? 0,
             TextoONulo(t.InfoAdicional), TextoONulo(t.InfoInscripcion), TextoONulo(t.TextoInfoObservaciones),
             TextoONulo(t.TextoInfoImagen), TextoONulo(t.TextoInfoSeguridad),

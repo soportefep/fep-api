@@ -11,9 +11,12 @@ namespace FEP.Contracts.Competicion;
 /// <param name="Ciudad">Ciudad.</param>
 /// <param name="Modalidad">Modalidad.</param>
 /// <param name="Tipo">Tipo de torneo (PAREJAS, EQUIPOS…).</param>
+/// <param name="CartelUrl">Cartel del torneo, si lo tiene.</param>
+/// <param name="Grupos">Grupos de competición (<c>absoluto</c>, <c>menores</c>, <c>veteranos</c>, <c>silla</c>) según la
+/// categoría de su prueba en el calendario. Vacía si el torneo no está en el calendario o su categoría no es de ningún grupo.</param>
 public sealed record TorneoResumenDto(
     int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
-    string? Club, string? Ciudad, string? Modalidad, string? Tipo);
+    string? Club, string? Ciudad, string? Modalidad, string? Tipo, string? CartelUrl, IReadOnlyList<string> Grupos);
 
 /// <summary>Ficha de un torneo (sin cuadros: están en los endpoints de cuadros).</summary>
 /// <param name="Id">Identificador público del torneo (<c>IdPrueba</c>).</param>

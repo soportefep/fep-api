@@ -33,4 +33,22 @@ public sealed class GruposCompeticionTests
     [Fact]
     public void Una_categoria_nueva_se_clasifica_sola_sin_tildes_ni_mayusculas() =>
         Assert.Equal([GruposCompeticion.Menores], GruposCompeticion.DeCategoria("MENÓRES por equipos"));
+
+    /// <summary>Torneos reales de la FEP de 2026 (ModalidadTorneo y nombre, tal como están en la BD).</summary>
+    [Theory]
+    [InlineData("ABSOLUTO", "CAMPEONATO DE ESPAÑA ABSOLUTO POR PAREJAS EN SILLA 👨‍🦽", "silla")]
+    [InlineData("ABSOLUTO", "II OPEN NACIONAL PSR CIUDAD DE MÁLAGA", "silla")]
+    [InlineData("ABSOLUTO", "VIII OPEN NACIONAL CIUTAT DE GAVÀ DE PÀDEL EN CADIRA 2026", "silla")]
+    [InlineData("ABSOLUTO", "CAMPEONATO DE ESPAÑA SSAA 2026 PADEL EN SILLA", "silla")]
+    [InlineData("ABSOLUTO", "I COPA DE ESPAÑA DE LIGAS AUTONÓMICAS PLATA - HEAD", "absoluto")]
+    [InlineData("ABSOLUTO", "FIP SILVER ALCALÁ DE GUADAIRA", "absoluto")]
+    [InlineData("MENORES", "MASTER FINAL MENORES BABOLAT", "menores")]
+    [InlineData("VETERANOS", "I COPA DE LIGAS AUTONÓMICAS DE VETERANOS", "veteranos")]
+    [InlineData("SEL_ABS", "XX CTO. DE ESPAÑA POR SELECCIONES AUTONÓMICAS ABSOLUTAS", "absoluto")]
+    [InlineData("SEL_MEN", "XXIII CTO. ESPAÑA POR  SELECCIONES AUTONÓMICAS DE MENORES", "menores")]
+    [InlineData("SEL_VET", "XIX CTO. ESPAÑA SELECCIONES AUTONÓMICAS DE VETERANOS 1ª y 2ª CAT.", "veteranos")]
+    [InlineData("PADEL", "Open de un club", "")]
+    [InlineData("ABSOLUTO", "Open Sillas Altas", "absoluto")]   // «silla» tiene que ser una palabra entera
+    public void Los_torneos_reales_caen_en_su_grupo_por_modalidad_y_nombre(string modalidad, string nombre, string esperado) =>
+        Assert.Equal(esperado.Split(',', StringSplitOptions.RemoveEmptyEntries), GruposCompeticion.DeTorneo(modalidad, nombre));
 }

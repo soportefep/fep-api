@@ -1,5 +1,4 @@
-using System.Globalization;
-using System.Text;
+using FEP.Application.Comun;
 
 namespace FEP.Application.Competicion;
 
@@ -26,20 +25,38 @@ public static class GruposCompeticion
     /// <summary>Grupos de una categoría a partir de sus textos (clave y texto largo), en el orden absoluto, menores, veteranos, silla.</summary>
     public static IReadOnlyList<string> DeCategoria(params string?[] textos)
     {
-        var normalizado = string.Join(' ', textos.Where(t => !string.IsNullOrWhiteSpace(t)).Select(Normalizar));
+        var normalizado = string.Join(' ', textos.Where(t => !string.IsNullOrWhiteSpace(t)).Select(TextoBusqueda.Normalizar));
         return [.. Raices.Where(r => normalizado.Contains(r.Raiz, StringComparison.Ordinal)).Select(r => r.Grupo)];
     }
 
-    private static string Normalizar(string? texto)
+    private static readonly string[] PalabrasSilla = ["silla", "psr", "cadira", "cadeira"];
+
+    /// <summary>
+    /// Grupo de un torneo a partir de sus propios datos, que en la BD real sí están siempre:
+    /// <list type="bullet">
+    /// <item>Silla de ruedas si el nombre lo dice («EN SILLA», «PSR» = pádel en silla de ruedas, «EN CADIRA»): estos torneos
+    /// tienen <c>ModalidadTorneo</c> = ABSOLUTO.</item>
+    /// <item>Si no, por <c>ModalidadTorneo</c>: ABSOLUTO y SEL_ABS → absoluto; MENORES y SEL_MEN → menores; VETERANOS y
+    /// SEL_VET → veteranos (valores reales a 02/12/2026).</item>
+    /// </list>
+    /// Vacía si no encaja en ninguno.
+    /// </summary>
+    public static IReadOnlyList<string> DeTorneo(string? modalidad, string? nombre)
     {
-        var sb = new StringBuilder();
-        foreach (var c in (texto ?? string.Empty).Normalize(NormalizationForm.FormD))
+        var palabras = TextoBusqueda.Normalizar(nombre).Split(
+            [' ', '-', '.', ',', '(', ')', '/'], StringSplitOptions.RemoveEmptyEntries);
+        if (palabras.Any(p => PalabrasSilla.Contains(p, StringComparer.Ordinal)))
         {
-            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-            {
-                sb.Append(char.ToLowerInvariant(c));
-            }
+            return [Silla];
         }
-        return sb.ToString();
+
+        var m = TextoBusqueda.Normalizar(modalidad).Trim();
+        return m switch
+        {
+            "absoluto" or "sel_abs" => [Absoluto],
+            "menores" or "sel_men" => [Menores],
+            "veteranos" or "sel_vet" => [Veteranos],
+            _ => DeCategoria(m),
+        };
     }
 }

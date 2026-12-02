@@ -23,6 +23,21 @@ public sealed class TorneosApiTests(FabricaApi fabrica) : IClassFixture<FabricaA
     }
 
     [Fact]
+    public async Task Cada_torneo_lleva_su_cartel_y_los_grupos_de_su_prueba_del_calendario()
+    {
+        var pagina = await new CompeticionFalsos().Api(fabrica).CreateClient()
+            .GetFromJsonAsync<JsonElement>(new Uri("/api/v1/competicion/torneos?federacion=13&temporada=2026", UriKind.Relative));
+        var conCartel = pagina.GetProperty("items")[0];
+        var sinNada = pagina.GetProperty("items")[1];
+
+        Assert.Equal("https://www.padelfederacion.es/Paginas/Torneos/2026/cartel%20open.jpg", conCartel.GetProperty("cartelUrl").GetString());
+        Assert.Equal(["absoluto"], conCartel.GetProperty("grupos").EnumerateArray().Select(g => g.GetString()));
+        // Sin cartel ni prueba en el calendario: cartel nulo y lista vacía (nunca nula).
+        Assert.Equal(JsonValueKind.Null, sinNada.GetProperty("cartelUrl").ValueKind);
+        Assert.Equal(0, sinNada.GetProperty("grupos").GetArrayLength());
+    }
+
+    [Fact]
     public async Task Las_ligas_son_los_torneos_por_equipos_con_liga()
     {
         var falsos = new CompeticionFalsos();
@@ -41,6 +56,12 @@ public sealed class TorneosApiTests(FabricaApi fabrica) : IClassFixture<FabricaA
 
         Assert.Equal(2, pagina.GetProperty("total").GetInt32());
         Assert.Equal([2007, 2001], pagina.GetProperty("items").EnumerateArray().Select(t => t.GetProperty("id").GetInt32()));
+        // Las entidades HTML del nombre (emojis guardados por la gestión) salen convertidas.
+        Assert.Equal("Cierra Mañana ⚽", pagina.GetProperty("items")[0].GetProperty("nombre").GetString());
+        // Sin cartel propio: el del banner de eventos que enlaza al torneo. Grupo por su modalidad (SEL_VET).
+        Assert.Equal("https://www.padelfederacion.es/refs/images/Banners/Cartel%20Copa.png",
+            pagina.GetProperty("items")[0].GetProperty("cartelUrl").GetString());
+        Assert.Equal(["veteranos"], pagina.GetProperty("items")[0].GetProperty("grupos").EnumerateArray().Select(g => g.GetString()));
     }
 
     [Fact]

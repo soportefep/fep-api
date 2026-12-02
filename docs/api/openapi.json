@@ -343,6 +343,27 @@
               "format": "int32",
               "default": 100
             }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "description": "Buscar jugador: solo los que tienen en el nombre todas estas palabras (3 letras o más, sin distinguir mayúsculas ni tildes). Cada uno conserva su puesto.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "licencia",
+            "in": "query",
+            "description": "Buscar por número de licencia: solo ese jugador, con su puesto.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -540,6 +561,106 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licencias": {
+      "get": {
+        "tags": [
+          "Licencias"
+        ],
+        "summary": "Licencias que encajan con el nombre o la fecha de nacimiento (al menos uno), por apellidos. Devuelve solo\nnúmero, nombre y apellidos, y como mucho 50; si había más, `hayMas` = true.",
+        "parameters": [
+          {
+            "name": "tipo",
+            "in": "query",
+            "description": "jugador, tecnico, arbitro o silla.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "federacion",
+            "in": "query",
+            "description": "Federación de la licencia (1–99). Obligatoria para jugador y silla; en el resto no se usa.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "description": "Palabras del nombre o los apellidos (todas deben aparecer; al menos 3 letras si no hay fecha).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "nacimiento",
+            "in": "query",
+            "description": "Fecha de nacimiento (AAAA-MM-DD).",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusquedaLicenciasDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusquedaLicenciasDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusquedaLicenciasDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Tipo desconocido, falta la federación, o no hay texto suficiente ni fecha.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas búsquedas seguidas desde la misma dirección.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -6090,6 +6211,27 @@
         },
         "description": "Banner de la web."
       },
+      "BusquedaLicenciasDto": {
+        "required": [
+          "licencias",
+          "hayMas"
+        ],
+        "type": "object",
+        "properties": {
+          "licencias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LicenciaEncontradaDto"
+            },
+            "description": "Licencias encontradas, por apellidos y nombre (como mucho 50)."
+          },
+          "hayMas": {
+            "type": "boolean",
+            "description": "Si había más resultados de los que se devuelven: hay que afinar la búsqueda."
+          }
+        },
+        "description": "Resultado del buscador de licencias."
+      },
       "CabezaSerieLegacy": {
         "required": [
           "Num_CS",
@@ -10333,6 +10475,53 @@
         },
         "description": "Persona del listado, como hoy: CON DNI, fecha de nacimiento, domicilio y email (pasados por `limpiar`)."
       },
+      "LicenciaEncontradaDto": {
+        "required": [
+          "licencia",
+          "numero",
+          "nombre",
+          "apellido1",
+          "apellido2"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia.",
+            "format": "int32"
+          },
+          "numero": {
+            "type": "string",
+            "description": "Número tal como se muestra («PS» delante en las de silla de ruedas)."
+          },
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre."
+          },
+          "apellido1": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Primer apellido."
+          },
+          "apellido2": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Segundo apellido."
+          }
+        },
+        "description": "Licencia encontrada por el buscador público (como Licencias_Buscar: número, apellidos y nombre)."
+      },
       "LicenciasAnioDto": {
         "required": [
           "anio",
@@ -11741,7 +11930,8 @@
           "tipo",
           "logoUrl",
           "enlace",
-          "orden"
+          "orden",
+          "nivel"
         ],
         "type": "object",
         "properties": {
@@ -11776,6 +11966,13 @@
             ],
             "description": "Orden.",
             "format": "int32"
+          },
+          "nivel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Franja de la portada: `principal`, `patrocinador` u `homologado`; `null` si no se ha indicado."
           }
         },
         "description": "Patrocinador o colaborador de la FEP."
@@ -13666,7 +13863,9 @@
           "club",
           "ciudad",
           "modalidad",
-          "tipo"
+          "tipo",
+          "cartelUrl",
+          "grupos"
         ],
         "type": "object",
         "properties": {
@@ -13743,6 +13942,20 @@
               "string"
             ],
             "description": "Tipo de torneo (PAREJAS, EQUIPOS…)."
+          },
+          "cartelUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cartel del torneo, si lo tiene."
+          },
+          "grupos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Grupos de competición (`absoluto`, `menores`, `veteranos`, `silla`) según la\n            categoría de su prueba en el calendario. Vacía si el torneo no está en el calendario o su categoría no es de ningún grupo."
           }
         },
         "description": "Torneo en un listado."
@@ -13867,6 +14080,9 @@
     },
     {
       "name": "Rankings"
+    },
+    {
+      "name": "Licencias"
     },
     {
       "name": "Convocatorias"

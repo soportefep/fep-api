@@ -49,6 +49,11 @@ public sealed class CompeticionRepositoryTests(BaseDatosPruebas bd)
         Assert.Equal([2001, 2004], torneos.Select(t => t.IdPrueba));   // por fin de inscripción descendente
         Assert.Equal("Club de Pádel Ejemplo", torneos[0].Club);
         Assert.Null(torneos[1].Club);
+        // Cartel y categoría de la prueba del calendario enlazada (095); el 2004 no tiene ninguno.
+        Assert.Equal(("cartel open.jpg", "ABSOLUTO"), (torneos[0].FotoCartel, torneos[0].CategoriaCalendario));
+        Assert.Equal((null, null), (torneos[1].FotoCartel, torneos[1].CategoriaCalendario));
+        // Cartel desde el banner de eventos que enlaza al torneo (aunque esté oculto); el de IdTorneo=20041 no cuenta.
+        Assert.Equal((null, "cartel 2004.png"), (torneos[0].CartelBanner, torneos[1].CartelBanner));
         Assert.Equal([2002], ligas.Select(t => t.IdPrueba));
         Assert.Empty(otraModalidad);
     }

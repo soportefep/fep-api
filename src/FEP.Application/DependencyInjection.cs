@@ -31,6 +31,9 @@ public static class DependencyInjection
         // Rankings
         services.AddScoped<ConsultarRankings>();
 
+        // Licencias (buscador público)
+        services.AddScoped<FEP.Application.Licencias.BuscarLicencias>();
+
         // Competición
         services.AddScoped<ConsultarTorneos>();
         services.AddScoped<ConsultarFichaTorneo>();

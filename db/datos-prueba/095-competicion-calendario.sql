@@ -18,3 +18,16 @@ GO
 INSERT INTO dbo.SFEP_Calendario_Archivo (Archivo, Fecha, ArchivosLicitacion, CalendarioLicitacion, HabitaSolicitud) VALUES
     ('calendario fep.pdf', '2031-01-15T10:00:00', 'licitacion.pdf', 'https://externo.example/cal.pdf', 'S');
 GO
+
+-- Listado de torneos (cartel y grupo): el torneo 2001 tiene cartel y está enlazado a la prueba absoluta de su calendario;
+-- el 2004 no tiene ni cartel ni prueba.
+UPDATE dbo.SFEP_Calendario SET IdPrueba = 2001 WHERE Federacion = 13 AND Campeonato = 'Campeonato Autonómico Absoluto';
+UPDATE dbo.SFEP_Torneos SET FotoCartel = 'cartel open.jpg' WHERE IdPrueba = 2001;
+GO
+
+-- Cartel desde los banners de eventos (como en la BD real): el del 2004 está oculto (evento pasado) y debe usarse igual;
+-- el de IdTorneo=20041 no es del 2004. Ocultos para no cambiar los banners visibles de 085.
+INSERT INTO dbo.SFEP_Banners (Banner, Imagen, Link, Orden, Tipo, Visible, Borrado, Portal) VALUES
+    ('Cartel del 2004', 'cartel 2004.png', 'https://www.padelfederacion.es/Camp_Silla.asp?IdTorneo=2004', 90, 'Evento', 'N', 'N', 'FEP'),
+    ('Otro torneo',     'otro.png',        'Camp_Equipos.asp?IdTorneo=20041&x=1',                          91, 'Evento', 'N', 'N', 'FEP');
+GO

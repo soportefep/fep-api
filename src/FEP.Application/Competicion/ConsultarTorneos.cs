@@ -8,10 +8,41 @@ namespace FEP.Application.Competicion;
 /// Casos de uso de torneos para la cara nueva. Origen: Listado_Torneos de la API antigua, con los datos sin alterar,
 /// fechas ISO y paginado.
 /// </summary>
-public sealed class ConsultarTorneos(ICompeticionRepository repositorio, IReloj reloj)
+public sealed class ConsultarTorneos(ICompeticionRepository repositorio, IReloj reloj, Contenidos.OpcionesContenidos opciones)
 {
     /// <summary>Único valor admitido hoy en el filtro <c>inscripcion</c>.</summary>
     public const string InscripcionAbierta = "abierta";
+
+    /// <summary>
+    /// Cartel del torneo: el suyo (<c>FotoCartel</c>) si lo tiene; si no, la imagen del banner de eventos que enlaza a él,
+    /// que es donde comunicación sube los carteles.
+    /// </summary>
+    private string? Cartel(int temporada, TorneoFila f)
+    {
+        if (ConsultarFichaTorneo.CartelUrl(temporada, f.FotoCartel) is { } propio)
+        {
+            return propio;
+        }
+
+        if (TextoONulo(f.CartelBanner) is not { } banner)
+        {
+            return null;
+        }
+
+        if (banner.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || banner.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return banner;
+        }
+
+        var ruta = string.Join('/', banner.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.EscapeDataString));
+        return opciones.UrlBase + opciones.CarpetaBannersEvento + ruta;
+    }
+
+    /// <summary>Grupos: por los datos del torneo (modalidad y nombre); si no salen, por su prueba del calendario.</summary>
+    private static IReadOnlyList<string> Grupos(TorneoFila f) =>
+        GruposCompeticion.DeTorneo(f.ModalidadTorneo, f.Torneo) is { Count: > 0 } g ? g
+        : f.CategoriaCalendario is null && f.TextoCategoriaCalendario is null ? []
+        : GruposCompeticion.DeCategoria(f.CategoriaCalendario, f.TextoCategoriaCalendario);
 
     private static string? TextoONulo(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
 
@@ -67,8 +98,11 @@ public sealed class ConsultarTorneos(ICompeticionRepository repositorio, IReloj 
         }
 
         var items = filas.Skip((pagina - 1) * limite).Take(limite).Select(f => new TorneoResumenDto(
-            f.IdPrueba, f.IdFederacion, f.Torneo?.Trim() ?? string.Empty, Dia(f.FechaInicio), Dia(f.FechaFin), f.FechaInscripcion,
-            TextoONulo(f.Club), TextoONulo(f.Ciudad), TextoONulo(f.ModalidadTorneo), TextoONulo(f.TipoTorneo))).ToList();
+            // La gestión guarda algunos nombres con entidades HTML (emojis como «&#128104;»): se devuelven ya convertidos.
+            f.IdPrueba, f.IdFederacion, System.Net.WebUtility.HtmlDecode(f.Torneo?.Trim() ?? string.Empty), Dia(f.FechaInicio), Dia(f.FechaFin), f.FechaInscripcion,
+            TextoONulo(f.Club), TextoONulo(f.Ciudad), TextoONulo(f.ModalidadTorneo), TextoONulo(f.TipoTorneo),
+            Cartel(temporada, f),
+            Grupos(f))).ToList();
         return Resultado<PaginaDto<TorneoResumenDto>>.Ok(new PaginaDto<TorneoResumenDto>(filas.Count, pagina, limite, items));
     }
 }

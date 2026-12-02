@@ -54,8 +54,31 @@ public sealed class RankingsApiTests(FabricaApi fabrica) : IClassFixture<Fabrica
         Assert.Equal(2, rankings.GetArrayLength());
     }
 
+    [Fact]
+    public async Task Buscar_por_nombre_ignora_mayusculas_y_tildes_y_conserva_el_puesto()
+    {
+        var pagina = await Get("/13/101?texto=" + Uri.EscapeDataString("PENA ana"));
+        var puesto = pagina.GetProperty("items")[0];
+
+        Assert.Equal(1, pagina.GetProperty("total").GetInt32());
+        Assert.Equal("Ana Peña TOP", puesto.GetProperty("jugador").GetString());
+        Assert.Equal(2, puesto.GetProperty("posicion").GetInt32());
+    }
+
+    [Fact]
+    public async Task Buscar_por_licencia_devuelve_solo_ese_jugador_con_su_puesto()
+    {
+        var pagina = await Get("/13/101?licencia=900002");
+
+        Assert.Equal(1, pagina.GetProperty("total").GetInt32());
+        Assert.Equal(1, pagina.GetProperty("items")[0].GetProperty("posicion").GetInt32());
+        Assert.Equal(0, (await Get("/13/101?licencia=123")).GetProperty("total").GetInt32());
+    }
+
     [Theory]
     [InlineData("/tipos?federacion=100")]
+    [InlineData("/13/101?texto=ab")]
+    [InlineData("/13/101?licencia=0")]
     [InlineData("/13/101?limite=500")]
     [InlineData("/13/101?provincia=0")]
     [InlineData("/13/0")]

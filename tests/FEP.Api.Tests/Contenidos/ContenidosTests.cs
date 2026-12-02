@@ -47,7 +47,7 @@ public sealed class ContenidosTests(FabricaApi fabrica) : IClassFixture<FabricaA
 
         public Task<IReadOnlyList<PatrocinadorFila>> PatrocinadoresAsync(CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<PatrocinadorFila>>([
-                new(2, "Colabora", "colabora.png", "https://colabora.example", 1, "C"), new(1, "Marca Uno", "marca1.png", "www.marca1.example", 2, "P")]);
+                new(2, "Colabora", "colabora.png", "https://colabora.example", 1, "C"), new(1, "Marca Uno", "marca1.png", "www.marca1.example", 2, "P", 1)]);
 
         public Task<IReadOnlyList<FotoGaleriaFila>> UltimasFotosAsync(int limite, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<FotoGaleriaFila>>([new(1, "final 1.jpg", "Final", new DateTime(2029, 12, 20), new DateTime(2030, 1, 2, 12, 0, 0))]);
@@ -143,8 +143,8 @@ public sealed class ContenidosTests(FabricaApi fabrica) : IClassFixture<FabricaA
     public async Task Patrocinadores_menu_redes_y_fotos()
     {
         IgualQue("""
-            [{"nombre":"Colabora","tipo":"colaborador","logoUrl":"https://www.padelfederacion.es/refs/images/banners/colabora.png","enlace":"https://colabora.example","orden":1},
-             {"nombre":"Marca Uno","tipo":"patrocinador","logoUrl":"https://www.padelfederacion.es/refs/images/banners/marca1.png","enlace":"https://www.marca1.example","orden":2}]
+            [{"nombre":"Colabora","tipo":"colaborador","logoUrl":"https://www.padelfederacion.es/refs/images/banners/colabora.png","enlace":"https://colabora.example","orden":1,"nivel":null},
+             {"nombre":"Marca Uno","tipo":"patrocinador","logoUrl":"https://www.padelfederacion.es/refs/images/banners/marca1.png","enlace":"https://www.marca1.example","orden":2,"nivel":"principal"}]
             """, await Get("/api/v1/contenidos/patrocinadores"));
         IgualQue("""
             [{"id":10,"texto":"Federación","enlace":null,"ventana":"_parent","icono":null,"orden":1,"hijos":[

@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<ILigasRepository, LigasRepository>();
         services.AddScoped<IEliminatoriasLigaRepository, EliminatoriasLigaRepository>();
         services.AddScoped<FEP.Application.Licencias.ILicenciasRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.LicenciasRepository>();
+        services.AddScoped<FEP.Application.Licencias.IBuscadorLicenciasRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.BuscadorLicenciasRepository>();
         services.AddScoped<FEP.Application.Contenidos.IContenidosRepository, FEP.Infrastructure.Datos.Repositorios.Contenidos.ContenidosRepository>();
         services.AddScoped<FEP.Application.Contenidos.IDocumentosWebRepository, FEP.Infrastructure.Datos.Repositorios.Contenidos.DocumentosWebRepository>();
         services.AddScoped<FEP.Application.Contenidos.INoticiasRepository, FEP.Infrastructure.Datos.Repositorios.Contenidos.NoticiasRepository>();
