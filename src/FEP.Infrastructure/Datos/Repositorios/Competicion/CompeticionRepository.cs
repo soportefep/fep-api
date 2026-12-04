@@ -112,11 +112,11 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
     public async Task<NacimientoFila?> NacimientoAsync(int licencia, CancellationToken ct)
     {
         // La fecha se lee como texto (en la BD real puede ser fecha o texto dd/mm/aaaa: SUPUESTO) y se convierte con
-        // TRY_CONVERT; si no se entiende, el año queda NULL (en el ASP, error).
+        // conversión tolerante; si no se entiende, el año queda NULL (en el ASP, error).
         const string sql = """
             SELECT TOP (1)
                    CAST(CASE WHEN CAST(fi.FechaNac AS nvarchar(30)) = '' THEN 1 ELSE 0 END AS bit) AS Vacia,
-                   YEAR(TRY_CONVERT(date, fi.FechaNac, 103)) AS Anio
+                   YEAR((CASE WHEN ISDATE(CAST(fi.FechaNac AS nvarchar(60))) = 1 THEN CONVERT(date, fi.FechaNac, 103) END)) AS Anio
             FROM SFEP_Fichas AS fi
             WHERE fi.LicenciaJugador = @Licencia
             ORDER BY fi.IdFicha;

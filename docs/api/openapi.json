@@ -2457,6 +2457,174 @@
         }
       }
     },
+    "/api/v1/competicion/torneos/{id}/equipos": {
+      "get": {
+        "tags": [
+          "Torneos"
+        ],
+        "summary": "Equipos inscritos (no borrados) de un torneo visible por equipos, por género, de más a menos puntos, con sus\njugadores. Solo nombre del equipo, club y puntos, y de cada jugador nombre, federación y puntos: nunca el capitán ni\nDNI, teléfono, email o fecha de nacimiento. Lista vacía si el torneo no tiene equipos (por ejemplo, de parejas).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposInscritosDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposInscritosDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquiposInscritosDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/torneos/{id}/inscritos": {
+      "get": {
+        "tags": [
+          "Torneos"
+        ],
+        "summary": "Parejas inscritas (inscripciones no borradas) de un torneo visible, por categoría y género, de más a menos puntos.\nSolo los géneros y categorías que la web pública muestra (desglose visible y no borrado). Solo nombres, federación\ny puntos: nunca DNI, teléfono, email ni fecha de nacimiento.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscritosTorneoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscritosTorneoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscritosTorneoDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/torneos/{id}/cuadros": {
+      "get": {
+        "tags": [
+          "Torneos"
+        ],
+        "summary": "Todos los cuadros visibles de un torneo visible (todas las categorías, géneros, niveles y fases, incluidas previas,\nconsolaciones y grupos), con sus rondas, partidos, horarios visibles (hora de Madrid) y resultados. Lista vacía si\naún no tiene cuadros visibles. Cada grupo de liguilla es un cuadro (su fase es el nombre del grupo).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CuadroDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CuadroDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CuadroDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clubes": {
       "get": {
         "tags": [
@@ -6776,6 +6944,37 @@
         },
         "description": "Categoría de inscripción en `Datos_Torneo`. `EdadMaxima`/`EdadMinima` son los años de nacimiento\nmínimo y máximo (nombres cruzados, como hoy); `SinLicencia` es lo contrario de `Renovado`."
       },
+      "CategoriaInscritosDto": {
+        "required": [
+          "categoria",
+          "genero",
+          "nombre",
+          "parejas"
+        ],
+        "type": "object",
+        "properties": {
+          "categoria": {
+            "type": "string",
+            "description": "Categoría tal como está guardada (`ABSOLUTO`, `Cat40`…, o la categoría de liga)."
+          },
+          "genero": {
+            "type": "string",
+            "description": "Género tal como está guardado (M, F o X)."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre para mostrar («Absoluta masculina», «Categoría +40 años femenina»…)."
+          },
+          "parejas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParejaInscritaDto"
+            },
+            "description": "Parejas, de más a menos puntos (a igualdad, la primera inscrita)."
+          }
+        },
+        "description": "Inscritos de una categoría y un género."
+      },
       "CategoriaRankingLegacy": {
         "required": [
           "NumRanking",
@@ -7862,6 +8061,84 @@
         },
         "description": "Cuadro visible en `Datos_Torneo`."
       },
+      "CuadroDto": {
+        "required": [
+          "categoria",
+          "genero",
+          "nivel",
+          "fase",
+          "titulo",
+          "observaciones",
+          "rondas",
+          "campeon",
+          "finalista"
+        ],
+        "type": "object",
+        "properties": {
+          "categoria": {
+            "type": "string",
+            "description": "Categoría tal como está guardada."
+          },
+          "genero": {
+            "type": "string",
+            "description": "Género tal como está guardado (M, F o X)."
+          },
+          "nivel": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Nivel (1–10 categorías, 21 previa, 31 pre-previa, 201/301/401/501 previas de 2ª a 5ª).",
+            "format": "int32"
+          },
+          "fase": {
+            "type": "string",
+            "description": "Nombre del cuadro tal como está guardado (`Final`, `Consola`, `GrupoA`, `Liguilla`…)."
+          },
+          "titulo": {
+            "type": "string",
+            "description": "Título para mostrar (nombre personalizado o el de su nivel y fase)."
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Observaciones de la categoría (texto tal cual)."
+          },
+          "rondas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RondaDto"
+            },
+            "description": "Rondas de la primera a la final (en grupos, por partido o jornada)."
+          },
+          "campeon": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Pareja campeona, si ya la hay (solo eliminatorias).",
+                "$ref": "#/components/schemas/ParejaCuadroDto"
+              }
+            ]
+          },
+          "finalista": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Pareja finalista, si ya hay campeón (solo eliminatorias).",
+                "$ref": "#/components/schemas/ParejaCuadroDto"
+              }
+            ]
+          }
+        },
+        "description": "Cuadro de un torneo (eliminatoria, consolación, previa o grupo de liguilla)."
+      },
       "CuadroLegacyOfLineaCuadroLegacyAndHorarioCuadroLegacyAndResultadoCuadroLegacy": {
         "required": [
           "result",
@@ -8668,6 +8945,56 @@
         },
         "description": "Equipo en `Ligas_Listado`."
       },
+      "EquipoInscritoDto": {
+        "required": [
+          "id",
+          "nombre",
+          "club",
+          "puntos",
+          "jugadores"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número del equipo (`IdEquipo`).",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del equipo; si no tiene, el de su club."
+          },
+          "club": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Club al que representa, si es un club."
+          },
+          "puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Puntos del equipo con los que se inscribió.",
+            "format": "double"
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JugadorPublicoDto"
+            },
+            "description": "Jugadores del equipo (no borrados), de más a menos puntos."
+          }
+        },
+        "description": "Equipo inscrito (sin capitán ni contacto)."
+      },
       "EquipoLocalLegacy": {
         "required": [
           "NumLocal",
@@ -8728,6 +9055,32 @@
           }
         },
         "description": "`/API/Produccion/Ligas_Listado`: equipos de un grupo."
+      },
+      "EquiposInscritosDto": {
+        "required": [
+          "idTorneo",
+          "generos"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador público del torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "generos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GeneroEquiposDto"
+            },
+            "description": "Una lista por género (masculino, femenino y mixto, en ese orden), solo los que tienen equipos."
+          }
+        },
+        "description": "Equipos inscritos en un torneo por equipos, por género (solo inscripciones no borradas)."
       },
       "EquiposTorneoLegacy": {
         "required": [
@@ -9682,6 +10035,32 @@
         },
         "description": "Galería de fotos o vídeos."
       },
+      "GeneroEquiposDto": {
+        "required": [
+          "genero",
+          "nombre",
+          "equipos"
+        ],
+        "type": "object",
+        "properties": {
+          "genero": {
+            "type": "string",
+            "description": "Género tal como está guardado (M, F o X)."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre para mostrar («Masculino», «Femenino», «Mixto»)."
+          },
+          "equipos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EquipoInscritoDto"
+            },
+            "description": "Equipos, de más a menos puntos (a igualdad, el primero inscrito)."
+          }
+        },
+        "description": "Equipos inscritos de un género."
+      },
       "GrupoLigaLegacy": {
         "required": [
           "Fase",
@@ -10086,6 +10465,32 @@
         },
         "description": "Inscrito en `Listado_Insc` CON DATOS PERSONALES (DNI, teléfono, email y fecha de nacimiento de los dos\njugadores), como hoy: decisión pendiente. `orden`, `cuadro` y `wc` solo salen para la federación 1004."
       },
+      "InscritosTorneoDto": {
+        "required": [
+          "idTorneo",
+          "categorias"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador público del torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "categorias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoriaInscritosDto"
+            },
+            "description": "Listas de inscritos visibles, una por categoría y género."
+          }
+        },
+        "description": "Parejas inscritas en un torneo, por categoría y género (solo inscripciones no borradas)."
+      },
       "InstalacionDto": {
         "required": [
           "tipo",
@@ -10474,6 +10879,49 @@
           }
         },
         "description": "Persona del listado, como hoy: CON DNI, fecha de nacimiento, domicilio y email (pasados por `limpiar`)."
+      },
+      "JugadorPublicoDto": {
+        "required": [
+          "nombre",
+          "federacion",
+          "ranking",
+          "puntos"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "description": "Nombre y apellidos."
+          },
+          "federacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Abreviatura de la federación de su licencia más reciente."
+          },
+          "ranking": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Posición en el ranking (hoy no la guarda la inscripción: siempre `null`).",
+            "format": "int32"
+          },
+          "puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Puntos del jugador con los que se inscribió.",
+            "format": "double"
+          }
+        },
+        "description": "Jugador en un listado público (solo el nombre y datos deportivos: nunca DNI, teléfono, email ni nacimiento)."
       },
       "LicenciaEncontradaDto": {
         "required": [
@@ -11709,6 +12157,82 @@
         },
         "description": "País en la API antigua (la clave del nombre es «Paises», con mayúscula)."
       },
+      "ParejaCuadroDto": {
+        "required": [
+          "idPareja",
+          "jugadores",
+          "cabezaDeSerie"
+        ],
+        "type": "object",
+        "properties": {
+          "idPareja": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Número de la pareja en el cuadro (`null` en un bye o una plaza de previa).",
+            "format": "int32"
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Nombres de los jugadores (o del equipo; «BYE» o «PREVIA A» si la plaza está libre)."
+          },
+          "cabezaDeSerie": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Cabeza de serie.",
+            "format": "int32"
+          }
+        },
+        "description": "Pareja (o equipo) en un cuadro."
+      },
+      "ParejaInscritaDto": {
+        "required": [
+          "idPareja",
+          "jugadores",
+          "puntos"
+        ],
+        "type": "object",
+        "properties": {
+          "idPareja": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Número de inscripción.",
+            "format": "int32"
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JugadorPublicoDto"
+            },
+            "description": "Jugadores (uno solo si busca pareja)."
+          },
+          "puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Puntos de la pareja con los que se inscribió (los del ranking que se usa para el sorteo).",
+            "format": "double"
+          }
+        },
+        "description": "Pareja inscrita."
+      },
       "PartidoActaLegacy": {
         "required": [
           "NumPartido",
@@ -11878,6 +12402,124 @@
           }
         },
         "description": "Eliminatoria en `Ligas_Calendario`."
+      },
+      "PartidoDto": {
+        "required": [
+          "idPartido",
+          "posicion",
+          "pareja1",
+          "pareja2",
+          "ganador",
+          "resultado",
+          "horario",
+          "lugar",
+          "pista",
+          "streamingUrl",
+          "streaming",
+          "incidencia"
+        ],
+        "type": "object",
+        "properties": {
+          "idPartido": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Identificador del partido.",
+            "format": "int32"
+          },
+          "posicion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Posición del partido en su ronda (desde 1).",
+            "format": "int32"
+          },
+          "pareja1": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Pareja de arriba (`null` si aún no se conoce).",
+                "$ref": "#/components/schemas/ParejaCuadroDto"
+              }
+            ]
+          },
+          "pareja2": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Pareja de abajo (`null` si aún no se conoce).",
+                "$ref": "#/components/schemas/ParejaCuadroDto"
+              }
+            ]
+          },
+          "ganador": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "1 o 2 si ya hay ganador; `null` si no.",
+            "format": "int32"
+          },
+          "resultado": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Resultado tal como está guardado («6/4 6/3», «W.O.»…)."
+          },
+          "horario": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Día y hora (hora de Madrid, con su desfase).",
+            "format": "date-time"
+          },
+          "lugar": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Lugar."
+          },
+          "pista": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Pista."
+          },
+          "streamingUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Dirección de la retransmisión (hoy la BD solo guarda si se retransmite: siempre `null`)."
+          },
+          "streaming": {
+            "type": "boolean",
+            "description": "Se retransmite."
+          },
+          "incidencia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Incidencia del partido (lesión, abandono…)."
+          }
+        },
+        "description": "Partido de un cuadro, con su horario (si es visible) y su resultado."
       },
       "PartidoLegacy": {
         "required": [
@@ -13418,6 +14060,37 @@
           }
         },
         "description": "Resultado de un jugador en un torneo de un ranking."
+      },
+      "RondaDto": {
+        "required": [
+          "avance",
+          "nombre",
+          "partidos"
+        ],
+        "type": "object",
+        "properties": {
+          "avance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de ronda como se guarda (1 final, 2 semifinales, 3 cuartos…; en grupos, el nº de partido).",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre de la ronda («Final», «Semifinales», «Cuartos», «Octavos»…; en grupos, «Jornada n» o «Partido n»)."
+          },
+          "partidos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartidoDto"
+            },
+            "description": "Partidos de la ronda, por posición."
+          }
+        },
+        "description": "Ronda de un cuadro."
       },
       "ServiciosClubDto": {
         "required": [

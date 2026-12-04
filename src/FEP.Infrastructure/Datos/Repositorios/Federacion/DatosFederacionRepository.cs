@@ -74,7 +74,7 @@ internal sealed class DatosFederacionRepository(IDbConnectionFactory conexiones)
                    ISNULL(SUM(CASE WHEN e.Edad > 23 AND e.Edad <= 39 THEN 1 ELSE 0 END), 0) AS Senior,
                    ISNULL(SUM(CASE WHEN e.Edad > 39 THEN 1 ELSE 0 END), 0) AS Veteranos
             FROM (
-                SELECT @Anio - YEAR(TRY_CONVERT(datetime, f.FechaNac, 103)) AS Edad
+                SELECT @Anio - YEAR((CASE WHEN ISDATE(CAST(f.FechaNac AS nvarchar(60))) = 1 THEN CONVERT(datetime, f.FechaNac, 103) END)) AS Edad
                 {Jugadores}{deLaFederacion}
             ) AS e;
 

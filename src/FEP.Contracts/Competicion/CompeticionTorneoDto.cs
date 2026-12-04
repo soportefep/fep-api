@@ -1,0 +1,88 @@
+namespace FEP.Contracts.Competicion;
+
+/// <summary>Parejas inscritas en un torneo, por categoría y género (solo inscripciones no borradas).</summary>
+/// <param name="IdTorneo">Identificador público del torneo (<c>IdPrueba</c>).</param>
+/// <param name="Categorias">Listas de inscritos visibles, una por categoría y género.</param>
+public sealed record InscritosTorneoDto(int IdTorneo, IReadOnlyList<CategoriaInscritosDto> Categorias);
+
+/// <summary>Inscritos de una categoría y un género.</summary>
+/// <param name="Categoria">Categoría tal como está guardada (<c>ABSOLUTO</c>, <c>Cat40</c>…, o la categoría de liga).</param>
+/// <param name="Genero">Género tal como está guardado (M, F o X).</param>
+/// <param name="Nombre">Nombre para mostrar («Absoluta masculina», «Categoría +40 años femenina»…).</param>
+/// <param name="Parejas">Parejas, de más a menos puntos (a igualdad, la primera inscrita).</param>
+public sealed record CategoriaInscritosDto(string Categoria, string Genero, string Nombre, IReadOnlyList<ParejaInscritaDto> Parejas);
+
+/// <summary>Pareja inscrita.</summary>
+/// <param name="IdPareja">Número de inscripción.</param>
+/// <param name="Jugadores">Jugadores (uno solo si busca pareja).</param>
+/// <param name="Puntos">Puntos de la pareja con los que se inscribió (los del ranking que se usa para el sorteo).</param>
+public sealed record ParejaInscritaDto(int? IdPareja, IReadOnlyList<JugadorPublicoDto> Jugadores, decimal? Puntos);
+
+/// <summary>Equipos inscritos en un torneo por equipos, por género (solo inscripciones no borradas).</summary>
+/// <param name="IdTorneo">Identificador público del torneo (<c>IdPrueba</c>).</param>
+/// <param name="Generos">Una lista por género (masculino, femenino y mixto, en ese orden), solo los que tienen equipos.</param>
+public sealed record EquiposInscritosDto(int IdTorneo, IReadOnlyList<GeneroEquiposDto> Generos);
+
+/// <summary>Equipos inscritos de un género.</summary>
+/// <param name="Genero">Género tal como está guardado (M, F o X).</param>
+/// <param name="Nombre">Nombre para mostrar («Masculino», «Femenino», «Mixto»).</param>
+/// <param name="Equipos">Equipos, de más a menos puntos (a igualdad, el primero inscrito).</param>
+public sealed record GeneroEquiposDto(string Genero, string Nombre, IReadOnlyList<EquipoInscritoDto> Equipos);
+
+/// <summary>Equipo inscrito (sin capitán ni contacto).</summary>
+/// <param name="Id">Número del equipo (<c>IdEquipo</c>).</param>
+/// <param name="Nombre">Nombre del equipo; si no tiene, el de su club.</param>
+/// <param name="Club">Club al que representa, si es un club.</param>
+/// <param name="Puntos">Puntos del equipo con los que se inscribió.</param>
+/// <param name="Jugadores">Jugadores del equipo (no borrados), de más a menos puntos.</param>
+public sealed record EquipoInscritoDto(int Id, string Nombre, string? Club, decimal? Puntos, IReadOnlyList<JugadorPublicoDto> Jugadores);
+
+/// <summary>Jugador en un listado público (solo el nombre y datos deportivos: nunca DNI, teléfono, email ni nacimiento).</summary>
+/// <param name="Nombre">Nombre y apellidos.</param>
+/// <param name="Federacion">Abreviatura de la federación de su licencia más reciente.</param>
+/// <param name="Ranking">Posición en el ranking (hoy no la guarda la inscripción: siempre <c>null</c>).</param>
+/// <param name="Puntos">Puntos del jugador con los que se inscribió.</param>
+public sealed record JugadorPublicoDto(string Nombre, string? Federacion, int? Ranking, decimal? Puntos);
+
+/// <summary>Cuadro de un torneo (eliminatoria, consolación, previa o grupo de liguilla).</summary>
+/// <param name="Categoria">Categoría tal como está guardada.</param>
+/// <param name="Genero">Género tal como está guardado (M, F o X).</param>
+/// <param name="Nivel">Nivel (1–10 categorías, 21 previa, 31 pre-previa, 201/301/401/501 previas de 2ª a 5ª).</param>
+/// <param name="Fase">Nombre del cuadro tal como está guardado (<c>Final</c>, <c>Consola</c>, <c>GrupoA</c>, <c>Liguilla</c>…).</param>
+/// <param name="Titulo">Título para mostrar (nombre personalizado o el de su nivel y fase).</param>
+/// <param name="Observaciones">Observaciones de la categoría (texto tal cual).</param>
+/// <param name="Rondas">Rondas de la primera a la final (en grupos, por partido o jornada).</param>
+/// <param name="Campeon">Pareja campeona, si ya la hay (solo eliminatorias).</param>
+/// <param name="Finalista">Pareja finalista, si ya hay campeón (solo eliminatorias).</param>
+public sealed record CuadroDto(
+    string Categoria, string Genero, int Nivel, string Fase, string Titulo, string? Observaciones, IReadOnlyList<RondaDto> Rondas,
+    ParejaCuadroDto? Campeon, ParejaCuadroDto? Finalista);
+
+/// <summary>Ronda de un cuadro.</summary>
+/// <param name="Avance">Número de ronda como se guarda (1 final, 2 semifinales, 3 cuartos…; en grupos, el nº de partido).</param>
+/// <param name="Nombre">Nombre de la ronda («Final», «Semifinales», «Cuartos», «Octavos»…; en grupos, «Jornada n» o «Partido n»).</param>
+/// <param name="Partidos">Partidos de la ronda, por posición.</param>
+public sealed record RondaDto(int Avance, string Nombre, IReadOnlyList<PartidoDto> Partidos);
+
+/// <summary>Partido de un cuadro, con su horario (si es visible) y su resultado.</summary>
+/// <param name="IdPartido">Identificador del partido.</param>
+/// <param name="Posicion">Posición del partido en su ronda (desde 1).</param>
+/// <param name="Pareja1">Pareja de arriba (<c>null</c> si aún no se conoce).</param>
+/// <param name="Pareja2">Pareja de abajo (<c>null</c> si aún no se conoce).</param>
+/// <param name="Ganador">1 o 2 si ya hay ganador; <c>null</c> si no.</param>
+/// <param name="Resultado">Resultado tal como está guardado («6/4 6/3», «W.O.»…).</param>
+/// <param name="Horario">Día y hora (hora de Madrid, con su desfase).</param>
+/// <param name="Lugar">Lugar.</param>
+/// <param name="Pista">Pista.</param>
+/// <param name="StreamingUrl">Dirección de la retransmisión (hoy la BD solo guarda si se retransmite: siempre <c>null</c>).</param>
+/// <param name="Streaming">Se retransmite.</param>
+/// <param name="Incidencia">Incidencia del partido (lesión, abandono…).</param>
+public sealed record PartidoDto(
+    int? IdPartido, int Posicion, ParejaCuadroDto? Pareja1, ParejaCuadroDto? Pareja2, int? Ganador, string? Resultado,
+    DateTimeOffset? Horario, string? Lugar, string? Pista, string? StreamingUrl, bool Streaming, string? Incidencia);
+
+/// <summary>Pareja (o equipo) en un cuadro.</summary>
+/// <param name="IdPareja">Número de la pareja en el cuadro (<c>null</c> en un bye o una plaza de previa).</param>
+/// <param name="Jugadores">Nombres de los jugadores (o del equipo; «BYE» o «PREVIA A» si la plaza está libre).</param>
+/// <param name="CabezaDeSerie">Cabeza de serie.</param>
+public sealed record ParejaCuadroDto(int? IdPareja, IReadOnlyList<string> Jugadores, int? CabezaDeSerie);

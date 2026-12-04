@@ -25,14 +25,15 @@ public sealed class ConsultarFichaTorneo(IDatosTorneoRepository repositorio)
     /// <summary>La ficha, o <c>null</c> si el torneo no existe, está borrado o no es visible.</summary>
     public async Task<TorneoDetalleDto?> FichaAsync(int idTorneo, CancellationToken ct)
     {
-        if (idTorneo < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { Visible: "S" } t)
+        if (idTorneo < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t || TextoONulo(t.Visible) != "S")
         {
             return null;
         }
 
         // Misma fuente de categorías que el ASP (desglose, categorías de liga con inscripciones o categorías de liga).
-        var liga = t.Liga != "N" || await repositorio.HayInscripcionesDeLigaAsync(idTorneo, ct).ConfigureAwait(false);
-        var categorias = t.Liga != "N" ? await repositorio.CategoriasLigaAsync(idTorneo, ct).ConfigureAwait(false)
+        var esLiga = TextoONulo(t.Liga) != "N";
+        var liga = esLiga || await repositorio.HayInscripcionesDeLigaAsync(idTorneo, ct).ConfigureAwait(false);
+        var categorias = esLiga ? await repositorio.CategoriasLigaAsync(idTorneo, ct).ConfigureAwait(false)
             : liga ? await repositorio.CategoriasLigaInscritasAsync(idTorneo, ct).ConfigureAwait(false)
             : await repositorio.CategoriasDesgloseAsync(idTorneo, ct).ConfigureAwait(false);
         var jueces = await repositorio.JuecesAsync(idTorneo, ct).ConfigureAwait(false);
@@ -48,7 +49,7 @@ public sealed class ConsultarFichaTorneo(IDatosTorneoRepository repositorio)
             string.IsNullOrWhiteSpace(t.Club) ? null : new ClubTorneoDto(
                 t.IdClub?.Trim() ?? string.Empty, t.Club.Trim(), TextoONulo(t.Direccion), TextoONulo(t.Web), Coordenada(t.Latitud), Coordenada(t.Longitud)),
             t.Anio is { } a ? CartelUrl(a, t.FotoCartel) : null,
-            t.PagoTpv == "S", t.Wildcard == "S", t.NumCoach ?? 0,
+            TextoONulo(t.PagoTpv) == "S", TextoONulo(t.Wildcard) == "S", t.NumCoach ?? 0,
             TextoONulo(t.InfoAdicional), TextoONulo(t.InfoInscripcion), TextoONulo(t.TextoInfoObservaciones),
             TextoONulo(t.TextoInfoImagen), TextoONulo(t.TextoInfoSeguridad),
             [.. categorias.Select(c => new CategoriaInscripcionDto(
@@ -59,7 +60,7 @@ public sealed class ConsultarFichaTorneo(IDatosTorneoRepository repositorio)
                 c.ClubAutonomia is 0 ? null : TextoONulo(c.ClubAutonomiaNombre),
                 c.ResidenciaProvincia is 0 ? null : TextoONulo(c.ResidenciaProvinciaNombre),
                 c.ClubProvincia is 0 ? null : TextoONulo(c.ClubProvinciaNombre),
-                c.Comunitarios != "N", c.Extranjeros != "N", c.Residentes != "N", c.Renovado == "S"))],
+                TextoONulo(c.Comunitarios) != "N", TextoONulo(c.Extranjeros) != "N", TextoONulo(c.Residentes) != "N", TextoONulo(c.Renovado) == "S"))],
             [.. jueces.Select(j => new JuezTorneoDto(j.NombreCompleto?.Trim() ?? string.Empty, TextoONulo(j.Tipo)))],
             [.. documentos.Where(d => !string.IsNullOrWhiteSpace(d.Archivo) && anio is not null).Select(d => new DocumentoTorneoDto(
                 TextoONulo(d.Link) ?? d.Archivo!.Trim(), UrlArchivos + anio + "/" + Uri.EscapeDataString(d.Archivo!.Trim())))]);

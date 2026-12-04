@@ -562,3 +562,51 @@ entre filas, una consulta por bloque (sin N+1) y **sin DNI, teléfono, email ni 
 | `GET /api/v1/competicion/torneos/{idPrueba}/inscripciones?estado=activas|eliminadas` | `Listado_Insc` y `Listado_Eliminados` **solo para la federación organizadora** (autorización por federación), con código de inscripción, orden y cuadro asignado; pagos como estado, sin `IdTPV`; datos de contacto solo con un permiso explícito |
 | `GET /api/v1/competicion/torneos/{idPrueba}/coaches` | `Coach_Autorizados` (solo inscripciones no borradas) |
 | `GET /api/v1/competicion/jugadores/{licencia}/partidos?desde=&hasta=` | `ProximosPartidos` por **licencia** (no `IdFicha`), rango explícito (por defecto, desde hoy), ordenado por fecha |
+
+### Hecho (04/12/2026): inscritos y cuadros de la cara nueva
+
+En lugar de un endpoint por cuadro, la web pide de una vez todo lo de un torneo:
+
+- `GET /api/v1/competicion/torneos/{id}/inscritos` → `{ idTorneo, categorias: [{ categoria, genero, nombre, parejas:
+  [{ idPareja, puntos, jugadores: [{ nombre, federacion, ranking, puntos }] }] }] }`. Inscripciones no borradas de un
+  torneo visible (404 si no existe, está borrado o no es visible). Visibilidad de `Camp_Parejas`: solo los géneros con
+  alguna fila del desglose `Visible='S'` y las categorías del desglose no borradas (en modalidad `ABSOLUTO`, todas las
+  del género, como `Camp_Parejas_Inscritos`); las de una categoría de liga, con su nombre. Nombre = `Nombre Apellido1
+  Apellido2`; licencia del jugador 2 a 0 o NULL → un solo jugador («Busca Pareja»). Parejas de más a menos `PtPareja`
+  (luego por fecha de inscripción). `ranking` siempre `null` (la inscripción no guarda la posición; el Sunpad es de una
+  plataforma externa y no se publica). La consulta **no lee** DNI, teléfono, email, nacimiento ni pagos.
+- `GET /api/v1/competicion/torneos/{id}/cuadros` → `[{ categoria, genero, nivel, fase, titulo, observaciones, rondas:
+  [{ avance, nombre, partidos: [{ idPartido, posicion, pareja1, pareja2, ganador, resultado, horario, lugar, pista,
+  streamingUrl, streaming, incidencia }] }], campeon, finalista }]`, pareja = `{ idPareja, jugadores, cabezaDeSerie }`.
+  - Todos los cuadros (categorías, géneros, niveles, previas, consolaciones y grupos) en el orden de `SFEP_Categorias` y
+    `SFEP_Torneos_OrdenCuadros`. Se ocultan: todos si `SFEP_Torneos.VerCuadros='N'`; los de una categoría y género si su
+    desglose tiene `VerCuadros='N'`; un cuadro si su columna `Ver…` de nivel (la misma regla que `Cuadro`) o su
+    `Ver<Grupo>` vale `N`; las consolaciones espejo (`Consola…=1`, como `Cat_Visibles`). Sin desglose, se muestra.
+  - Partido `posicion p` de la ronda `avance a` = líneas `2p-1` y `2p` de esa ronda (así los pintan `Cuadro*.asp`), con el
+    horario y el resultado de `(a, p)`. Plaza libre: `jugadores = ["PREVIA A"]` o `["BYE"]` con `idPareja = null`.
+  - Eliminatorias: rondas de la primera a la final; `campeon` = línea de avance 0 y `finalista` la otra de la final.
+  - Liguillas y grupos: **cada grupo es un cuadro** (`fase` = su nombre, p. ej. `GrupoA`), con una ronda por partido
+    (`avance` ascendente) llamada «Jornada n» según la regla de `Cuadro` (3–6 parejas) o «Partido n»; sin campeón. La
+    clasificación (`SFEP_Torneos_Liguilla`) no se incluye todavía.
+  - Solo horarios `Visible='S'`; `horario` con el desfase de Madrid de ese día; `Obs` del horario no se devuelve.
+    `streamingUrl` siempre `null`: la BD solo guarda si se retransmite (`VS`), que sale en `streaming`.
+  - `resultado` tal cual (sin quitar «y lesión»); `ganador` 2 si `GanaPareja2='S'`, 1 si `GanaPareja1='S'`;
+    `incidencia` = `ObsEquipo2` o `ObsEquipo1` sin `--`. Nada se arrastra de un partido a otro.
+
+**Columnas `Id` que la BD real no tiene.** El esquema de pruebas añadió una clave `Id IDENTITY` a casi todas las tablas
+y varias consultas desempatan por ella, pero el SQL de la web y de la API antigua solo usa `Id` en
+`SFEP_Torneos_OrdenCuadros` (y en tablas de otros módulos): `SFEP_Torneos_Jueces` usa `IdJuez`, `SFEP_Torneos_Adjuntos`
+`IdArchivo` y el resto (`Desglose`, `Cuadros`, `Cuadros_Nombres`, `Jugadores`, `Equipos`, `Liguilla`, `Horarios`,
+`Resultados`, `Licencia`…) no tiene ninguna. Era la causa del 500 de `/api/v1/competicion/torneos/{id}` (corregido). Las
+consultas nuevas no usan `Id`. **Pendiente** de comprobar con el esquema real las de la fachada Legacy que aún lo usan
+(`CuadrosRepository`, `CuadrosJugadorRepository`, `DatosTorneoRepository.CuadrosAsync`/`DesglosesAsync`,
+`EliminatoriasLigaRepository`, `LigasRepository`, `PartidosJugadorRepository`, `LicenciasRepository`,
+`CompeticionRepository.FederacionDeJugadorAsync`, `RankingsRepository`).
+
+## Compatibilidad de la BD real (4 de diciembre de 2026)
+
+La base de datos de producción está en **nivel de compatibilidad 100 (SQL Server 2008)**: `TRY_CONVERT`, `TRY_CAST` y
+`TRY_PARSE` no existen ahí («'TRY_CONVERT' no es un nombre de función integrada reconocido», error 195), aunque el
+servidor sí admita `OFFSET/FETCH`. Era la causa real del 500 de la ficha, inscritos y cuadros. Las conversiones
+tolerantes se escriben con `CASE` + `LIKE`/`ISDATE` (y la conexión fija `SET DATEFORMAT dmy` para que `ISDATE` valide
+igual que el estilo 103). No usar funciones `TRY_*` en SQL nuevo.

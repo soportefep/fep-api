@@ -12,20 +12,35 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones) : I
 {
     public async Task<TorneoDatosFila?> TorneoAsync(int idPrueba, CancellationToken ct)
     {
+        // Lectura TOLERANTE (los tipos reales no están confirmados): números con conversión tolerante, textos y flags como nvarchar
+        // (un bit o un char se leen igual), la fecha de preinscripción con conversión tolerante, el club con TOP (1) (un IdClub
+        // repetido no debe duplicar la fila) y TOP (1) del torneo por si IdPrueba se repite.
         const string sql = """
-            SELECT CAST(t.IdPrueba AS int) AS IdPrueba, CAST(t.IdFederacion AS int) AS IdFederacion, CAST(t.[Año] AS int) AS Anio,
-                   t.Torneo, t.FechaInicio, t.FechaFin, CAST(t.Provincia AS nvarchar(20)) AS Provincia, t.Ciudad, t.Visible,
-                   t.TipoTorneo, t.ModalidadTorneo, t.InfoAdicional, t.FechaInscripcion, t.FechaPreInscripcion,
-                   c.Club, c.Direccion, CAST(c.IdClub AS nvarchar(20)) AS IdClub,
-                   CAST(c.Latitud AS nvarchar(40)) AS Latitud, CAST(c.Longitud AS nvarchar(40)) AS Longitud, c.Web,
-                   t.Liga, t.FotoCartel, t.PagoTPV AS PagoTpv, t.Wildcard, t.InfoInscripcion, t.TextoInfoObservaciones,
-                   t.TextoInfoImagen, t.TextoInfoSeguridad, CAST(t.NumCoach AS int) AS NumCoach
+            SELECT TOP (1) (CASE WHEN LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60))))) END) AS IdPrueba, ISNULL((CASE WHEN LTRIM(RTRIM(CAST(t.IdFederacion AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(t.IdFederacion AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST(t.IdFederacion AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST(t.IdFederacion AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST(t.IdFederacion AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST(t.IdFederacion AS nvarchar(60))))) END), 0) AS IdFederacion,
+                   (CASE WHEN LTRIM(RTRIM(CAST(t.[Año] AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(t.[Año] AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST(t.[Año] AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST(t.[Año] AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST(t.[Año] AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST(t.[Año] AS nvarchar(60))))) END) AS Anio,
+                   CAST(t.Torneo AS nvarchar(max)) AS Torneo, (CASE WHEN ISDATE(CAST(t.FechaInicio AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaInicio, 103) END) AS FechaInicio,
+                   (CASE WHEN ISDATE(CAST(t.FechaFin AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaFin, 103) END) AS FechaFin, CAST(t.Provincia AS nvarchar(20)) AS Provincia,
+                   CAST(t.Ciudad AS nvarchar(max)) AS Ciudad, CAST(t.Visible AS nvarchar(10)) AS Visible,
+                   CAST(t.TipoTorneo AS nvarchar(100)) AS TipoTorneo, CAST(t.ModalidadTorneo AS nvarchar(100)) AS ModalidadTorneo,
+                   CAST(t.InfoAdicional AS nvarchar(max)) AS InfoAdicional, (CASE WHEN ISDATE(CAST(t.FechaInscripcion AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaInscripcion, 103) END) AS FechaInscripcion,
+                   (CASE WHEN ISDATE(CAST(t.FechaPreInscripcion AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaPreInscripcion, 103) END) AS FechaPreInscripcion,
+                   c.Club, c.Direccion, c.IdClub, c.Latitud, c.Longitud, c.Web,
+                   CAST(t.Liga AS nvarchar(10)) AS Liga, CAST(t.FotoCartel AS nvarchar(400)) AS FotoCartel,
+                   CAST(t.PagoTPV AS nvarchar(10)) AS PagoTpv, CAST(t.Wildcard AS nvarchar(10)) AS Wildcard,
+                   CAST(t.InfoInscripcion AS nvarchar(max)) AS InfoInscripcion,
+                   CAST(t.TextoInfoObservaciones AS nvarchar(max)) AS TextoInfoObservaciones,
+                   CAST(t.TextoInfoImagen AS nvarchar(max)) AS TextoInfoImagen,
+                   CAST(t.TextoInfoSeguridad AS nvarchar(max)) AS TextoInfoSeguridad, (CASE WHEN LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60))))) END) AS NumCoach
             FROM SFEP_Torneos AS t
-            LEFT JOIN SFEP_Clubes AS c ON t.Club = c.IdClub
+            OUTER APPLY (SELECT TOP (1) CAST(cl.Club AS nvarchar(400)) AS Club, CAST(cl.Direccion AS nvarchar(400)) AS Direccion,
+                                CAST(cl.IdClub AS nvarchar(20)) AS IdClub, CAST(cl.Latitud AS nvarchar(40)) AS Latitud,
+                                CAST(cl.Longitud AS nvarchar(40)) AS Longitud, CAST(cl.Web AS nvarchar(400)) AS Web
+                         FROM SFEP_Clubes AS cl
+                         WHERE cl.IdClub = t.Club) AS c
             WHERE t.IdPrueba = @Id AND t.Borrado = 'N';
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
-        var f = await conexion.QuerySingleOrDefaultAsync<FilaTorneo>(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
+        var f = await conexion.QueryFirstOrDefaultAsync<FilaTorneo>(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
         return f is null ? null : new TorneoDatosFila(
             f.IdPrueba, f.IdFederacion, f.Anio, f.Torneo, f.FechaInicio, f.FechaFin, f.Provincia, f.Ciudad, f.Visible, f.TipoTorneo,
             f.ModalidadTorneo, f.InfoAdicional, f.FechaInscripcion, f.FechaPreInscripcion, f.Club, f.Direccion, f.IdClub, f.Latitud,
@@ -44,21 +59,33 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones) : I
         return await conexion.ExecuteScalarAsync<bool>(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
     }
 
-    // Columnas de una categoría (desglose o liga «x») con los nombres de comunidad y provincia resueltos.
+    // Número decimal leído con tolerancia: si la columna es texto con coma decimal («15,50») también se entiende; si no se
+    // entiende, NULL (antes, CAST → error de conversión y 500 de toda la ficha).
+    private static string Decimal(string columna) =>
+        $"(CASE WHEN REPLACE(LTRIM(RTRIM(CAST(REPLACE(CAST({columna} AS nvarchar(40)), ',', '.') AS nvarchar(60)))), ',', '.') LIKE '%[0-9]%' AND REPLACE(LTRIM(RTRIM(CAST(REPLACE(CAST({columna} AS nvarchar(40)), ',', '.') AS nvarchar(60)))), ',', '.') NOT LIKE '%[^0-9.-]%' AND REPLACE(LTRIM(RTRIM(CAST(REPLACE(CAST({columna} AS nvarchar(40)), ',', '.') AS nvarchar(60)))), ',', '.') NOT LIKE '%.%.%' AND REPLACE(LTRIM(RTRIM(CAST(REPLACE(CAST({columna} AS nvarchar(40)), ',', '.') AS nvarchar(60)))), ',', '.') NOT LIKE '_%-%' AND LEN(REPLACE(LTRIM(RTRIM(CAST(REPLACE(CAST({columna} AS nvarchar(40)), ',', '.') AS nvarchar(60)))), ',', '.')) <= 18 THEN CONVERT(decimal(18, 4), REPLACE(LTRIM(RTRIM(CAST(REPLACE(CAST({columna} AS nvarchar(40)), ',', '.') AS nvarchar(60)))), ',', '.')) END)";
+
+    // Columnas de una categoría (desglose o liga «x») con los nombres de comunidad y provincia resueltos. Lectura
+    // TOLERANTE: números con conversión tolerante y textos/flags como nvarchar (los tipos reales no están confirmados).
     private static string ColumnasCategoria(string x, string idCat, string categoria) => $"""
-        {idCat} AS IdCat, {categoria} AS Categoria, {x}.Genero, {x}.Renovado, CAST({x}.Cuota AS decimal(18, 4)) AS Cuota,
-        CAST({x}.AnoMin AS int) AS AnoMin, CAST({x}.AnoMax AS int) AS AnoMax,
-        CAST({x}.RestriccionRankingIni AS int) AS RankingIni, CAST({x}.RestriccionRankingFin AS int) AS RankingFin,
-        CAST({x}.SunpadMin AS decimal(18, 4)) AS SunpadMin, CAST({x}.SunpadMax AS decimal(18, 4)) AS SunpadMax,
-        CAST({x}.ResidenciaAutonomia AS int) AS ResidenciaAutonomia,
-        (SELECT TOP (1) co.Comunidad FROM SFEP_Comunidades AS co WHERE co.IdComunidad = {x}.ResidenciaAutonomia) AS ResidenciaAutonomiaNombre,
-        CAST({x}.ClubAutonomia AS int) AS ClubAutonomia,
-        (SELECT TOP (1) co.Comunidad FROM SFEP_Comunidades AS co WHERE co.IdComunidad = {x}.ClubAutonomia) AS ClubAutonomiaNombre,
-        CAST({x}.ResidenciaProvincia AS int) AS ResidenciaProvincia,
-        (SELECT TOP (1) p.Provincia FROM SFEP_Provincias AS p WHERE p.IdProvincia = {x}.ResidenciaProvincia) AS ResidenciaProvinciaNombre,
-        CAST({x}.ClubProvincia AS int) AS ClubProvincia,
-        (SELECT TOP (1) p.Provincia FROM SFEP_Provincias AS p WHERE p.IdProvincia = {x}.ClubProvincia) AS ClubProvinciaNombre,
-        {x}.Comunitarios, {x}.Extranjeros, {x}.Residentes
+        {idCat} AS IdCat, CAST({categoria} AS nvarchar(200)) AS Categoria, CAST({x}.Genero AS nvarchar(10)) AS Genero,
+        CAST({x}.Renovado AS nvarchar(10)) AS Renovado, {Decimal(x + ".Cuota")} AS Cuota,
+        (CASE WHEN LTRIM(RTRIM(CAST({x}.AnoMin AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({x}.AnoMin AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST({x}.AnoMin AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST({x}.AnoMin AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST({x}.AnoMin AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST({x}.AnoMin AS nvarchar(60))))) END) AS AnoMin, (CASE WHEN LTRIM(RTRIM(CAST({x}.AnoMax AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({x}.AnoMax AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST({x}.AnoMax AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST({x}.AnoMax AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST({x}.AnoMax AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST({x}.AnoMax AS nvarchar(60))))) END) AS AnoMax,
+        (CASE WHEN LTRIM(RTRIM(CAST({x}.RestriccionRankingIni AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({x}.RestriccionRankingIni AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST({x}.RestriccionRankingIni AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST({x}.RestriccionRankingIni AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST({x}.RestriccionRankingIni AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST({x}.RestriccionRankingIni AS nvarchar(60))))) END) AS RankingIni, (CASE WHEN LTRIM(RTRIM(CAST({x}.RestriccionRankingFin AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({x}.RestriccionRankingFin AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST({x}.RestriccionRankingFin AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST({x}.RestriccionRankingFin AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST({x}.RestriccionRankingFin AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST({x}.RestriccionRankingFin AS nvarchar(60))))) END) AS RankingFin,
+        {Decimal(x + ".SunpadMin")} AS SunpadMin, {Decimal(x + ".SunpadMax")} AS SunpadMax,
+        (CASE WHEN LTRIM(RTRIM(CAST({x}.ResidenciaAutonomia AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({x}.ResidenciaAutonomia AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST({x}.ResidenciaAutonomia AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST({x}.ResidenciaAutonomia AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST({x}.ResidenciaAutonomia AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST({x}.ResidenciaAutonomia AS nvarchar(60))))) END) AS ResidenciaAutonomia,
+        (SELECT TOP (1) CAST(co.Comunidad AS nvarchar(200)) FROM SFEP_Comunidades AS co
+         WHERE co.IdComunidad = (CASE WHEN LTRIM(RTRIM(CAST({x}.ResidenciaAutonomia AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({x}.ResidenciaAutonomia AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST({x}.ResidenciaAutonomia AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST({x}.ResidenciaAutonomia AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST({x}.ResidenciaAutonomia AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST({x}.ResidenciaAutonomia AS nvarchar(60))))) END)) AS ResidenciaAutonomiaNombre,
+        (CASE WHEN LTRIM(RTRIM(CAST({x}.ClubAutonomia AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({x}.ClubAutonomia AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST({x}.ClubAutonomia AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST({x}.ClubAutonomia AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST({x}.ClubAutonomia AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST({x}.ClubAutonomia AS nvarchar(60))))) END) AS ClubAutonomia,
+        (SELECT TOP (1) CAST(co.Comunidad AS nvarchar(200)) FROM SFEP_Comunidades AS co
+         WHERE co.IdComunidad = (CASE WHEN LTRIM(RTRIM(CAST({x}.ClubAutonomia AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({x}.ClubAutonomia AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST({x}.ClubAutonomia AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST({x}.ClubAutonomia AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST({x}.ClubAutonomia AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST({x}.ClubAutonomia AS nvarchar(60))))) END)) AS ClubAutonomiaNombre,
+        (CASE WHEN LTRIM(RTRIM(CAST({x}.ResidenciaProvincia AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({x}.ResidenciaProvincia AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST({x}.ResidenciaProvincia AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST({x}.ResidenciaProvincia AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST({x}.ResidenciaProvincia AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST({x}.ResidenciaProvincia AS nvarchar(60))))) END) AS ResidenciaProvincia,
+        (SELECT TOP (1) CAST(p.Provincia AS nvarchar(200)) FROM SFEP_Provincias AS p
+         WHERE p.IdProvincia = (CASE WHEN LTRIM(RTRIM(CAST({x}.ResidenciaProvincia AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({x}.ResidenciaProvincia AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST({x}.ResidenciaProvincia AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST({x}.ResidenciaProvincia AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST({x}.ResidenciaProvincia AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST({x}.ResidenciaProvincia AS nvarchar(60))))) END)) AS ResidenciaProvinciaNombre,
+        (CASE WHEN LTRIM(RTRIM(CAST({x}.ClubProvincia AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({x}.ClubProvincia AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST({x}.ClubProvincia AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST({x}.ClubProvincia AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST({x}.ClubProvincia AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST({x}.ClubProvincia AS nvarchar(60))))) END) AS ClubProvincia,
+        (SELECT TOP (1) CAST(p.Provincia AS nvarchar(200)) FROM SFEP_Provincias AS p
+         WHERE p.IdProvincia = (CASE WHEN LTRIM(RTRIM(CAST({x}.ClubProvincia AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({x}.ClubProvincia AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST({x}.ClubProvincia AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST({x}.ClubProvincia AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST({x}.ClubProvincia AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST({x}.ClubProvincia AS nvarchar(60))))) END)) AS ClubProvinciaNombre,
+        CAST({x}.Comunitarios AS nvarchar(10)) AS Comunitarios, CAST({x}.Extranjeros AS nvarchar(10)) AS Extranjeros,
+        CAST({x}.Residentes AS nvarchar(10)) AS Residentes
         """;
 
     public Task<IReadOnlyList<CategoriaInscripcionFila>> CategoriasDesgloseAsync(int idPrueba, CancellationToken ct) =>
@@ -67,7 +94,8 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones) : I
             FROM SFEP_Torneos_Desglose AS d
             INNER JOIN SFEP_Categorias AS ca ON d.Tipo = ca.TextoCategoria
             WHERE d.IdPrueba = @Id AND d.Visible = 'S' AND d.Borrado = 'N'
-            ORDER BY ca.Categoria, d.Id;
+            -- Sin desempate por «Id»: SFEP_Torneos_Desglose no tiene esa columna en la BD real (500 en producción).
+            ORDER BY ca.Categoria, CASE d.Genero WHEN 'M' THEN 1 WHEN 'F' THEN 2 WHEN 'X' THEN 3 ELSE 4 END, d.Tipo;
             """, idPrueba, ct);
 
     public Task<IReadOnlyList<CategoriaInscripcionFila>> CategoriasLigaInscritasAsync(int idPrueba, CancellationToken ct) =>
@@ -100,14 +128,15 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones) : I
 
     public async Task<IReadOnlyList<JuezFila>> JuecesAsync(int idPrueba, CancellationToken ct)
     {
-        // El ASP no ordenaba: aquí, por el orden en que se asignaron.
+        // El ASP no ordenaba: aquí, por el orden en que se asignaron (IdJuez; la tabla real no tiene «Id»).
         const string sql = """
-            SELECT fi.NombreCompleto, fi.Movil, jt.Tipo
+            SELECT CAST(fi.NombreCompleto AS nvarchar(400)) AS NombreCompleto, CAST(fi.Movil AS nvarchar(40)) AS Movil,
+                   CAST(jt.Tipo AS nvarchar(100)) AS Tipo
             FROM SFEP_Fichas AS fi
             INNER JOIN SFEP_Torneos_Jueces AS j ON fi.LicenciaArbitro = j.IdLicencia
             INNER JOIN SFEP_Torneos_JuecesTipos AS jt ON j.Tipo = jt.Tipo
             WHERE j.IdPrueba = @Id AND j.Borrado = 'N'
-            ORDER BY j.Id;
+            ORDER BY j.IdJuez;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var filas = await conexion.QueryAsync<FilaJuez>(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
@@ -116,8 +145,8 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones) : I
 
     public async Task<IReadOnlyList<DocumentoTorneoFila>> DocumentosAsync(int idPrueba, CancellationToken ct)
     {
-        // OJO: en SFEP_Torneos_Adjuntos la columna IdTorneo guarda el IdPrueba.
-        const string sql = "SELECT a.Archivo, a.Link FROM SFEP_Torneos_Adjuntos AS a WHERE a.IdTorneo = @Id ORDER BY a.Id;";
+        // OJO: en SFEP_Torneos_Adjuntos la columna IdTorneo guarda el IdPrueba; la clave es IdArchivo (no hay «Id»).
+        const string sql = "SELECT CAST(a.Archivo AS nvarchar(400)) AS Archivo, CAST(a.Link AS nvarchar(400)) AS Link FROM SFEP_Torneos_Adjuntos AS a WHERE a.IdTorneo = @Id ORDER BY a.IdArchivo;";
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var filas = await conexion.QueryAsync<FilaDocumento>(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. filas.Select(f => new DocumentoTorneoFila(f.Archivo, f.Link))];
@@ -195,7 +224,8 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones) : I
     public async Task<IReadOnlyDictionary<(string Genero, string Tipo), IReadOnlyDictionary<string, object?>>> DesglosesAsync(int idPrueba, CancellationToken ct)
     {
         // SELECT * como el ASP: los flags Ver… son muchas columnas y el de los grupos se elige por nombre («Ver» + cuadro).
-        const string sql = "SELECT * FROM SFEP_Torneos_Desglose WHERE IdPrueba = @Id ORDER BY Id;";
+        // Sin «ORDER BY Id»: SFEP_Torneos_Desglose no tiene esa columna en la BD real (500 en producción).
+        const string sql = "SELECT * FROM SFEP_Torneos_Desglose WHERE IdPrueba = @Id ORDER BY Genero, Tipo;";
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var filas = await conexion.QueryAsync(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
 

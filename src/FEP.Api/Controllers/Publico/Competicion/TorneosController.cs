@@ -8,7 +8,8 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 
 /// <summary>Torneos de cada federación.</summary>
 [Route(RutasApi.Publico + "/competicion/torneos")]
-public sealed class TorneosController(ConsultarTorneos casoDeUso, ConsultarFichaTorneo ficha) : PublicoControllerBase
+public sealed class TorneosController(ConsultarTorneos casoDeUso, ConsultarFichaTorneo ficha, ConsultarCompeticionTorneo competicion)
+    : PublicoControllerBase
 {
     /// <summary>Torneos visibles de una federación y una temporada (paginado), el de inscripción más lejana primero.</summary>
     /// <param name="federacion">Federación organizadora (0 = FEP, 1–22 autonómicas).</param>
@@ -46,4 +47,43 @@ public sealed class TorneosController(ConsultarTorneos casoDeUso, ConsultarFicha
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<ActionResult<TorneoDetalleDto>> Detalle(int id, CancellationToken ct) =>
         await ficha.FichaAsync(id, ct) is { } torneo ? Ok(torneo) : NotFound();
+
+    /// <summary>
+    /// Equipos inscritos (no borrados) de un torneo visible por equipos, por género, de más a menos puntos, con sus
+    /// jugadores. Solo nombre del equipo, club y puntos, y de cada jugador nombre, federación y puntos: nunca el capitán ni
+    /// DNI, teléfono, email o fecha de nacimiento. Lista vacía si el torneo no tiene equipos (por ejemplo, de parejas).
+    /// </summary>
+    /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("{id:int}/equipos")]
+    [ProducesResponseType(typeof(EquiposInscritosDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<EquiposInscritosDto>> Equipos(int id, CancellationToken ct) =>
+        await competicion.EquiposAsync(id, ct) is { } equipos ? Ok(equipos) : NotFound();
+
+    /// <summary>
+    /// Parejas inscritas (inscripciones no borradas) de un torneo visible, por categoría y género, de más a menos puntos.
+    /// Solo los géneros y categorías que la web pública muestra (desglose visible y no borrado). Solo nombres, federación
+    /// y puntos: nunca DNI, teléfono, email ni fecha de nacimiento.
+    /// </summary>
+    /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("{id:int}/inscritos")]
+    [ProducesResponseType(typeof(InscritosTorneoDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<InscritosTorneoDto>> Inscritos(int id, CancellationToken ct) =>
+        await competicion.InscritosAsync(id, ct) is { } inscritos ? Ok(inscritos) : NotFound();
+
+    /// <summary>
+    /// Todos los cuadros visibles de un torneo visible (todas las categorías, géneros, niveles y fases, incluidas previas,
+    /// consolaciones y grupos), con sus rondas, partidos, horarios visibles (hora de Madrid) y resultados. Lista vacía si
+    /// aún no tiene cuadros visibles. Cada grupo de liguilla es un cuadro (su fase es el nombre del grupo).
+    /// </summary>
+    /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("{id:int}/cuadros")]
+    [ProducesResponseType(typeof(IReadOnlyList<CuadroDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<IReadOnlyList<CuadroDto>>> Cuadros(int id, CancellationToken ct) =>
+        await competicion.CuadrosAsync(id, ct) is { } cuadros ? Ok(cuadros) : NotFound();
 }

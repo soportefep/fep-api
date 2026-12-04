@@ -1,0 +1,96 @@
+namespace FEP.Application.Competicion;
+
+/// <summary>Torneo no borrado con lo que decide qué se publica de él.</summary>
+/// <param name="VerCuadros">Flag del torneo: «N» oculta todos sus cuadros (NULL los deja ver, como Cat_Visibles).</param>
+public sealed record TorneoCompeticionFila(int IdPrueba, string? Visible, string? VerCuadros, string? TipoTorneo, string? ModalidadTorneo);
+
+/// <summary>
+/// Fila del desglose de un torneo (<c>SFEP_Torneos_Desglose</c>) con TODAS sus columnas (los flags <c>Ver…</c>,
+/// <c>Consola…</c>, <c>Visible</c>, <c>Borrado</c>, <c>TextoCuadros</c>…), con los nombres sin distinguir mayúsculas.
+/// </summary>
+public sealed record DesgloseFila(IReadOnlyDictionary<string, object?> Columnas)
+{
+    /// <summary>Valor de texto de una columna, recortado (<c>null</c> si no existe, es NULL o está vacío).</summary>
+    public string? Texto(string columna) =>
+        Columnas.GetValueOrDefault(columna) is { } valor and not DBNull ? Comun.Texto.Limpio(Convert.ToString(valor, System.Globalization.CultureInfo.InvariantCulture)) : null;
+
+    /// <summary>Valor numérico entero de una columna (<c>null</c> si no existe o no es un número).</summary>
+    public int? Entero(string columna) =>
+        int.TryParse(Texto(columna), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
+}
+
+/// <summary>
+/// Inscripción no borrada para el listado público. SOLO nombres, federación y puntos: la consulta no lee DNI, teléfono,
+/// email, fecha de nacimiento ni datos de pago.
+/// </summary>
+/// <param name="CategoriaLiga">Nombre de la categoría de liga (<c>SFEP_Torneos_Ligas</c>) si la inscripción tiene <c>CatLiga</c>.</param>
+/// <param name="Jug2Licencia">Licencia del jugador 2 (0 o NULL = busca pareja).</param>
+public sealed record InscritoPublicoFila(
+    int IdInsc, string? Genero, string? Categoria, int? CatLiga, string? CategoriaLiga, decimal? PtPareja, DateTime? FechaInscripcion,
+    string? Jug1Nombre, string? Jug1Apellido1, string? Jug1Apellido2, string? Jug1Fed, decimal? PtJug1,
+    int? Jug2Licencia, string? Jug2Nombre, string? Jug2Apellido1, string? Jug2Apellido2, string? Jug2Fed, decimal? PtJug2);
+
+/// <summary>Torneo, desglose e inscripciones (una ida a la BD).</summary>
+public sealed record InscritosTorneoDatos(TorneoCompeticionFila Torneo, IReadOnlyList<DesgloseFila> Desgloses, IReadOnlyList<InscritoPublicoFila> Inscritos);
+
+/// <summary>Línea de cualquier cuadro del torneo (<c>SFEP_Torneos_Cuadros</c>).</summary>
+public sealed record LineaTorneoFila(
+    string? Genero, string? Categoria, string? Cuadro, int? Nivel, int? Avance, int? Posicion, int? Pareja, string? Cds, string? Letra, string? Exento);
+
+/// <summary>Jugador de una pareja de los cuadros (<c>SFEP_Torneos_Jugadores</c>), solo con su nombre.</summary>
+public sealed record JugadorCuadroFila(string? Genero, string? Categoria, int NumPareja, int? OrdenPareja, string? Jugador);
+
+/// <summary>Nombre personalizado de un cuadro (<c>SFEP_Torneos_Cuadros_Nombres</c>).</summary>
+public sealed record NombreCuadroFila(string? Genero, string? Categoria, string? Cuadro, int? Nivel, string? Nombre);
+
+/// <summary>Horario visible de un partido de cualquier cuadro del torneo.</summary>
+public sealed record HorarioTorneoFila(
+    string? Genero, string? Categoria, string? Cuadro, int? Nivel, int? Avance, int? Posicion, int? IdPartido, DateTime? Dia,
+    string? Lugar, string? Pista, string? Obs, string? Vs);
+
+/// <summary>Resultado de un partido de cualquier cuadro del torneo.</summary>
+public sealed record ResultadoTorneoFila(
+    string? Genero, string? Categoria, string? Cuadro, int? Nivel, int? Avance, int? Posicion, int? IdPartido, string? Resultado,
+    string? GanaPareja1, string? GanaPareja2, string? ObsEquipo1, string? ObsEquipo2);
+
+/// <summary>Cuadro distinto del torneo en su orden de presentación (categoría, género, orden del cuadro, nivel).</summary>
+public sealed record CuadroTorneoClaveFila(string? Genero, string? Categoria, string? Cuadro, int? Nivel);
+
+/// <summary>Todo lo que necesitan los cuadros de un torneo, leído de una vez.</summary>
+/// <param name="CategoriasLiga">Nombre de cada categoría de liga (por su id) usada como categoría de algún cuadro.</param>
+public sealed record CuadrosTorneoDatos(
+    TorneoCompeticionFila Torneo, IReadOnlyList<DesgloseFila> Desgloses, IReadOnlyList<CuadroTorneoClaveFila> Cuadros,
+    IReadOnlyList<LineaTorneoFila> Lineas, IReadOnlyList<JugadorCuadroFila> Jugadores, IReadOnlyList<EquipoFila> Equipos,
+    IReadOnlyList<NombreCuadroFila> Nombres, IReadOnlyDictionary<int, string> CategoriasLiga,
+    IReadOnlyList<HorarioTorneoFila> Horarios, IReadOnlyList<ResultadoTorneoFila> Resultados);
+
+/// <summary>Equipo inscrito (<c>SFEP_Inscripciones_Equipos</c>) con el nombre de su club. Sin capitán ni contacto.</summary>
+public sealed record EquipoInscritoFila(int IdEquipo, string? Genero, string? NombreEquipo, string? Club, decimal? Puntos);
+
+/// <summary>
+/// Jugador de un equipo inscrito (<c>SFEP_Inscripciones_Equipos_Jugadores</c>) con la federación de su licencia más
+/// reciente. Sin DNI, teléfono, email ni nacimiento.
+/// </summary>
+public sealed record JugadorEquipoPublicoFila(int IdEquipo, string? Nombre, string? Apellido1, string? Apellido2, string? Federacion, decimal? Puntos);
+
+/// <summary>Torneo no borrado con sus equipos inscritos y sus jugadores.</summary>
+public sealed record EquiposTorneoDatos(TorneoCompeticionFila Torneo, IReadOnlyList<EquipoInscritoFila> Equipos, IReadOnlyList<JugadorEquipoPublicoFila> Jugadores);
+
+/// <summary>
+/// Lectura pública de la competición de un torneo (inscritos y cuadros). Origen: Inscritos, Cuadro y Enfrentamientos de
+/// la API antigua (docs/api-antigua/competicion-cuadros.md) y las páginas públicas Camp_Parejas / Cuadro*.
+/// </summary>
+public interface ITorneoCompeticionRepository
+{
+    /// <summary>Torneo no borrado, su desglose y sus inscripciones no borradas; <c>null</c> si el torneo no existe.</summary>
+    Task<InscritosTorneoDatos?> InscritosAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>
+    /// Torneo no borrado, su desglose y TODOS sus cuadros (líneas, jugadores, equipos, nombres, horarios VISIBLES y
+    /// resultados); <c>null</c> si el torneo no existe.
+    /// </summary>
+    Task<CuadrosTorneoDatos?> CuadrosAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>Torneo no borrado, sus equipos inscritos no borrados y sus jugadores no borrados; <c>null</c> si el torneo no existe.</summary>
+    Task<EquiposTorneoDatos?> EquiposAsync(int idPrueba, CancellationToken ct);
+}

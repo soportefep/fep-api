@@ -13,7 +13,7 @@ namespace FEP.Infrastructure.Datos.Repositorios.Licencias;
 /// <item>Técnico y árbitro: fichas con <c>LicenciaTecnico</c> o <c>LicenciaArbitro</c>, sin federación.</item>
 /// </list>
 /// Cada palabra debe aparecer en <c>NombreCompleto</c>, sin distinguir mayúsculas ni tildes («pena» encuentra «Peña»;
-/// el ASP sí las distinguía). La fecha se compara con <c>TRY_CONVERT(date, FechaNac, 103)</c>,
+/// el ASP sí las distinguía). La fecha se compara con una conversión tolerante (estilo 103),
 /// que vale tanto si la columna es fecha como si es texto dd/mm/aaaa.
 /// </summary>
 internal sealed class BuscadorLicenciasRepository(IDbConnectionFactory conexiones) : IBuscadorLicenciasRepository
@@ -55,7 +55,7 @@ internal sealed class BuscadorLicenciasRepository(IDbConnectionFactory conexione
 
         if (filtro.Nacimiento is { } nacimiento)
         {
-            condiciones.Add("TRY_CONVERT(date, f.FechaNac, 103) = @Nacimiento");
+            condiciones.Add("(CASE WHEN ISDATE(CAST(f.FechaNac AS nvarchar(60))) = 1 THEN CONVERT(date, f.FechaNac, 103) END) = @Nacimiento");
             parametros.Add("Nacimiento", nacimiento.ToDateTime(TimeOnly.MinValue));
         }
 

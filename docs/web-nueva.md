@@ -87,6 +87,9 @@ avisos, los patrocinadores, las últimas fotos, el menú y las redes. Conviene u
 | Especiales de la Selección (`/especiales.html`) | `/contenidos/noticias?etiqueta=…`; vídeos con `/contenidos/multimedia/galerias?tipo=video` | 🟡 Usa el marco común (federaciones 🔗); los datos de cada especial son editoriales: front o micrositio (`/contenidos/micrositios/{id}`) |
 | `propuestas.html` | — | Página interna: no necesita API |
 | Futuras: noticia, ranking, torneo, club, federación, galería, documentos, circulares | Ya existen en la API (`docs/api/openapi.json`) | ✅ Falta crearlas en la web |
+| Torneo · ficha | `/competicion/torneos/{id}` | ✅ Corregido el 500 de producción (04/12/2026, ver § 4) |
+| Torneo · inscritos | `/competicion/torneos/{id}/inscritos` → `categorias[].parejas[].jugadores[]` (nombre, federación, puntos) | ✅ Nuevo (04/12/2026). Mismas listas que `Camp_Parejas_Inscritos`; sin DNI, teléfono, email ni nacimiento. `ranking` siempre `null` (la inscripción no guarda la posición) |
+| Torneo · cuadros, horarios y resultados | `/competicion/torneos/{id}/cuadros` → `[].rondas[].partidos[]` | ✅ Nuevo (04/12/2026). Todos los cuadros visibles (categorías, géneros, niveles, previas, consolaciones y grupos); cada grupo de liguilla es un cuadro. `horario` con desfase de Madrid; `streamingUrl` siempre `null` (la BD solo guarda `streaming`) |
 
 ## 4. Qué falta en la API para la portada
 
@@ -112,6 +115,13 @@ compatibles en v1.
    falta estadísticas de jugador.
 7. **Newsletter:** el primer `POST` público.
 8. *(Opcional)* Antetítulo e imagen grande en los banners de portada, si el hero se va a gestionar desde la BD.
+
+**Ficha, inscritos y cuadros de un torneo (04/12/2026).** `/competicion/torneos/{id}` daba 500 en producción para
+cualquier id: sus consultas ordenaban por una columna `Id` que el esquema de pruebas inventó y que la BD real no tiene
+(`SFEP_Torneos_Jueces` usa `IdJuez`, `SFEP_Torneos_Adjuntos` `IdArchivo` y `SFEP_Torneos_Desglose` no tiene clave
+simple). Corregido y con lectura tolerante (`TRY_CONVERT`, textos como `nvarchar`). Nuevos `…/{id}/inscritos` y
+`…/{id}/cuadros` con la misma lectura. **Pendiente de revisar** con el esquema real: otras consultas de la fachada
+Legacy usan también `Id` en tablas que no lo tienen (ver `docs/api-antigua/competicion-cuadros.md`).
 
 ## 5. Decisiones
 
