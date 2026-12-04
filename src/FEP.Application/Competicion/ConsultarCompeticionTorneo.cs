@@ -123,11 +123,26 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
 
     private static readonly string[] OrdenGeneros = ["M", "F", "X"];
 
+    // Comunidad que representa cada equipo en las copas por comunidades (Grupo2), con los nombres de
+    // Camp_Equipos_ModificarCOPA.asp (allí era un Select Case fijo).
+    private static readonly Dictionary<int, string> ComunidadesCopa = new()
+    {
+        [1] = "MADRID", [2] = "CATALUÑA", [3] = "PAIS VASCO", [6] = "ANDALUCIA", [7] = "ASTURIAS", [8] = "GALICIA",
+        [9] = "MELILLA", [10] = "NAVARRA", [11] = "ARAGÓN", [12] = "EXTREMADURA", [13] = "CANTABRIA", [14] = "COM. VALENCIANA",
+        [15] = "MURCIA", [16] = "CEUTA", [17] = "BALEARES", [18] = "CANARIAS", [19] = "LA RIOJA", [21] = "CYL", [22] = "CLM",
+    };
+
+    private static readonly string[] CategoriasCopa =
+        ["Primera categoría", "Segunda categoría", "Tercera categoría", "Cuarta categoría", "Quinta categoría", "Sexta categoría"];
+
     /// <summary>
-    /// Equipos inscritos (no borrados) de un torneo visible, por género (masculino, femenino, mixto y, si hubiera, otros),
-    /// de más a menos puntos; <c>null</c> si el torneo no existe, está borrado o no es visible. Un torneo sin equipos (por
-    /// ejemplo, de parejas) da la lista vacía. Origen: Equipos_Listado de la API antigua, sin capitán ni ningún dato de
-    /// contacto: solo nombre, club, puntos y, de cada jugador, nombre, federación y puntos.
+    /// Equipos inscritos (no borrados) de un torneo visible, por género (masculino, femenino, mixto y, si hubiera, otros) y
+    /// categoría; <c>null</c> si el torneo no existe, está borrado o no es visible. Un torneo sin equipos (por ejemplo, de
+    /// parejas) da la lista vacía. Origen: Equipos_Listado de la API antigua y Camp_Equipos_Modificar(COPA).asp de la web,
+    /// con el nombre del capitán/a pero sin ningún dato de contacto: nombre, club, comunidad, puntos y, de cada jugador, nombre, licencia, categoría, federación
+    /// y puntos. Reglas de la web, sin sus listas fijas de torneos: si los equipos representan a comunidades (copas,
+    /// <c>Grupo2</c>), van por categoría (<c>PuntosInicio</c> 1–6) y solo los aceptados (si ya hay alguno); los de menores, por
+    /// grupo (infantil, cadete, junior); en ligas autonómicas o provinciales el equipo es su federación.
     /// </summary>
     public async Task<EquiposInscritosDto?> EquiposAsync(int idTorneo, CancellationToken ct)
     {
@@ -137,22 +152,68 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             return null;
         }
 
+        var copa = datos.Equipos.Any(e => e.Grupo2 is not null);
+        var equipos = copa && datos.Equipos.Any(Aceptado) ? datos.Equipos.Where(Aceptado).ToList() : datos.Equipos;
+        var porFederacion = Texto.Limpio(datos.ClaseEquipos)?.ToUpperInvariant() is "AUTONOMICA" or "PROVINCIAL" && !copa;
         var porEquipo = datos.Jugadores.ToLookup(j => j.IdEquipo);
-        var generos = datos.Equipos
-            .GroupBy(e => Texto.Requerido(e.Genero).ToUpperInvariant())
-            .OrderBy(g => Array.IndexOf(OrdenGeneros, g.Key) is var i && i >= 0 ? i : OrdenGeneros.Length).ThenBy(g => g.Key, StringComparer.Ordinal)
-            .Select(g => new GeneroEquiposDto(g.Key, NombreGenero(g.Key), [.. g
-                .OrderByDescending(e => e.Puntos ?? decimal.MinValue).ThenBy(e => e.IdEquipo)
-                .Select(e => new EquipoInscritoDto(
-                    e.IdEquipo,
-                    Texto.Limpio(e.NombreEquipo) ?? Texto.Limpio(e.Club) ?? string.Create(CultureInfo.InvariantCulture, $"Equipo {e.IdEquipo}"),
-                    Texto.Limpio(e.Club),
-                    e.Puntos,
-                    [.. porEquipo[e.IdEquipo]
-                        .Select(j => new JugadorPublicoDto(NombreCompleto(j.Nombre, j.Apellido1, j.Apellido2), Fed(j.Federacion), null, j.Puntos))
-                        .OrderByDescending(j => j.Puntos ?? decimal.MinValue).ThenBy(j => j.Nombre, StringComparer.CurrentCulture)]))]))
+        var grupos = equipos
+            .Select(e => (Fila: e, Genero: Texto.Requerido(e.Genero).ToUpperInvariant(), Categoria: CategoriaEquipo(e, copa)))
+            .GroupBy(x => (x.Genero, x.Categoria.Orden, x.Categoria.Nombre))
+            .OrderBy(g => Array.IndexOf(OrdenGeneros, g.Key.Genero) is var i && i >= 0 ? i : OrdenGeneros.Length)
+            .ThenBy(g => g.Key.Genero, StringComparer.Ordinal).ThenBy(g => g.Key.Orden)
+            .Select(g => new GrupoEquiposDto(
+                g.Key.Genero, g.Key.Nombre,
+                g.Key.Nombre is { } cat ? $"{NombreGenero(g.Key.Genero)} · {cat}" : NombreGenero(g.Key.Genero),
+                [.. g.Select(x => x.Fila)
+                    .OrderBy(e => Texto.Limpio(porFederacion ? e.Federacion ?? e.Club : e.Club ?? e.Federacion) ?? Texto.Limpio(e.NombreEquipo), StringComparer.CurrentCulture)
+                    .ThenBy(e => e.NumEquipo ?? 0).ThenBy(e => e.IdEquipo)
+                    .Select(e => new EquipoInscritoDto(
+                        e.IdEquipo,
+                        NombreEquipo(e, porFederacion),
+                        Texto.Limpio(e.Club),
+                        (e.Grupo2 is { } g2 ? ComunidadesCopa.GetValueOrDefault(g2) : null) ?? Texto.Limpio(e.Comunidad),
+                        e.Puntos,
+                        [.. porEquipo[e.IdEquipo]
+                            .Select(j => new JugadorPublicoDto(
+                                NombreCompleto(j.Nombre, j.Apellido1, j.Apellido2), Fed(j.Federacion), null, j.Puntos, j.Licencia is > 0 ? j.Licencia : null,
+                                Texto.Limpio(j.Categoria)))
+                            .OrderByDescending(j => j.Puntos ?? decimal.MinValue).ThenBy(j => j.Nombre, StringComparer.CurrentCulture)],
+                        Texto.Limpio(e.Capitan)))]))
             .ToList();
-        return new EquiposInscritosDto(idTorneo, generos);
+        return new EquiposInscritosDto(idTorneo, grupos);
+
+        static bool Aceptado(EquipoInscritoFila e) => Texto.Limpio(e.Aceptado)?.ToUpperInvariant() == "S";
+    }
+
+    /// <summary>Categoría de un equipo y su orden: la de la copa (1–6), la de menores (grupo) o ninguna.</summary>
+    private static (int Orden, string? Nombre) CategoriaEquipo(EquipoInscritoFila e, bool copa) =>
+        copa && e.PuntosInicio is >= 1 and <= 6 ? (e.PuntosInicio.Value, CategoriasCopa[e.PuntosInicio.Value - 1])
+        : e.Grupo switch
+        {
+            1 or 10 => (11, "Infantil"),
+            2 or 20 => (12, "Cadete"),
+            3 or 30 => (13, "Junior"),
+            _ => (0, null),
+        };
+
+    /// <summary>
+    /// Nombre del equipo como Camp_Equipos_Modificar: el suyo; si no tiene, el de su club (o su federación, en ligas
+    /// autonómicas o provinciales) con « - Equipo N» si el club lleva más de uno.
+    /// </summary>
+    private static string NombreEquipo(EquipoInscritoFila e, bool porFederacion)
+    {
+        if (Texto.Limpio(e.NombreEquipo) is { } nombre)
+        {
+            return nombre;
+        }
+
+        var baseNombre = Texto.Limpio(porFederacion ? e.Federacion ?? e.Club : e.Club ?? e.Federacion);
+        if (baseNombre is null)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"Equipo {e.IdEquipo}");
+        }
+
+        return e.NumEquipo is > 0 ? string.Create(CultureInfo.InvariantCulture, $"{baseNombre} - Equipo {e.NumEquipo}") : baseNombre;
     }
 
     private static string NombreGenero(string genero) => genero switch
@@ -203,7 +264,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             var fase = Texto.Requerido(c.Cuadro);
             var nivel = c.Nivel ?? 0;
             var desglose = datos.Desgloses.FirstOrDefault(d => Igual.Equals(d.Texto("Genero"), genero) && Igual.Equals(d.Texto("Tipo"), categoria));
-            if (!Visible(desglose, fase, nivel))
+            if (!Visible(desglose, fase, nivel, equipos))
             {
                 continue;
             }
@@ -259,8 +320,12 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
     public static bool EsGrupo(string fase) =>
         fase.StartsWith("LIG", StringComparison.OrdinalIgnoreCase) || fase.StartsWith("GRU", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Si un cuadro se publica según la fila del desglose de su categoría y género (sin fila, sí).</summary>
-    public static bool Visible(DesgloseFila? desglose, string fase, int nivel)
+    /// <summary>
+    /// Si un cuadro se publica según la fila del desglose de su categoría y género (sin fila, sí). En los torneos por
+    /// equipos (<paramref name="equipos"/>) las consolaciones se publican con <c>Ver{Primera…Quinta}C</c>, como los
+    /// enlaces de Camp_Equipos.asp, y no con la regla de la consolación «espejo» de los de parejas.
+    /// </summary>
+    public static bool Visible(DesgloseFila? desglose, string fase, int nivel, bool equipos = false)
     {
         if (desglose is null)
         {
@@ -272,20 +337,40 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             return false;
         }
 
+        // Por equipos, la consolación de cada nivel solo depende de su Ver…C (aunque el cuadro final esté oculto).
+        var consolacion = fase.StartsWith('C') || fase.StartsWith('c');
+        if (equipos && consolacion)
+        {
+            return ColumnaConsolacionEquipos(nivel) is not { } ver || desglose.Texto(ver) != "N";
+        }
+
         // Columna Ver… de su nivel (Cuadro.asp: solo «LIGUILLA» usa las de liguilla) y la Ver<Grupo> de Datos_Torneo.
         if (CuadroLegacy.ColumnaVisible(nivel, fase.ToUpperInvariant()) is { } columna && desglose.Texto(columna) == "N")
         {
             return false;
         }
 
-        if (EsGrupo(fase) && desglose.Texto("Ver" + fase) == "N")
+        // Ver<Grupo> (VerGrupoA…). «LIGUILLA» exacto ya va por nivel arriba (VerLiguilla, VerLiguilla2…): si no, la
+        // VerLiguilla del nivel 1 escondía las liguillas de los demás niveles (Copa de Ligas de Veteranos, 28854).
+        if (EsGrupo(fase) && !Igual.Equals(fase.Trim(), "LIGUILLA") && desglose.Texto("Ver" + fase.Trim()) == "N")
         {
             return false;
         }
 
         // Consolación «espejo» (Cat_Visibles): no se muestra.
-        return !(fase.StartsWith('C') || fase.StartsWith('c')) || desglose.Entero(ColumnaConsola(nivel) ?? string.Empty) != 1;
+        return !consolacion || desglose.Entero(ColumnaConsola(nivel) ?? string.Empty) != 1;
     }
+
+    /// <summary>Columna que publica la consolación de un nivel en Camp_Equipos.asp (VerPrimeraC…VerQuintaC).</summary>
+    private static string? ColumnaConsolacionEquipos(int nivel) => nivel switch
+    {
+        1 => "VerPrimeraC",
+        2 => "VerSegundaC",
+        3 => "VerTerceraC",
+        4 => "VerCuartaC",
+        5 => "VerQuintaC",
+        _ => null,
+    };
 
     private static string? ColumnaConsola(int nivel) => nivel switch
     {

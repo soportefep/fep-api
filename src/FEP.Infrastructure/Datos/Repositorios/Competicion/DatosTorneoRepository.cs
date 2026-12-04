@@ -240,6 +240,42 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones) : I
         return resultado;
     }
 
+    public async Task<DirectoTorneoFila> DirectoAsync(int idPrueba, CancellationToken ct)
+    {
+        // Marcadores: como el «sql_arbitraje» de Camp_Parejas.asp (visibles, no borrados, por partido). IdPartido se lee
+        // tolerante (si no es un número, NULL: el marcador sale igual, sin enlazar a su partido).
+        const string sql = """
+            SELECT (CASE WHEN LTRIM(RTRIM(CAST(a.IdPartido AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(a.IdPartido AS nvarchar(60))))) <= 9
+                          AND LTRIM(RTRIM(CAST(a.IdPartido AS nvarchar(60)))) NOT LIKE '%[^0-9]%'
+                         THEN CONVERT(int, LTRIM(RTRIM(CAST(a.IdPartido AS nvarchar(60))))) END) AS IdPartido,
+                   LTRIM(RTRIM(CAST(a.Aleatorio AS nvarchar(100)))) AS Aleatorio
+            FROM SFEP_Torneos_Arbitraje AS a
+            WHERE a.IdPrueba = @Id AND a.Borrado = 'N' AND a.Visible = 'S'
+            ORDER BY a.IdPartido;
+
+            SELECT TOP (1) CAST(t.VisibleVideo AS nvarchar(10)) AS VisibleVideo, CAST(t.Youtube AS nvarchar(max)) AS Youtube
+            FROM SFEP_Torneos AS t
+            WHERE t.IdPrueba = @Id;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
+        var marcadores = (await lector.ReadAsync<FilaMarcador>().ConfigureAwait(false)).Select(m => new MarcadorFila(m.IdPartido, m.Aleatorio)).ToList();
+        var video = await lector.ReadSingleOrDefaultAsync<FilaVideo>().ConfigureAwait(false);
+        return new DirectoTorneoFila(marcadores, video?.VisibleVideo, video?.Youtube);
+    }
+
+    private sealed class FilaMarcador
+    {
+        public int? IdPartido { get; set; }
+        public string? Aleatorio { get; set; }
+    }
+
+    private sealed class FilaVideo
+    {
+        public string? VisibleVideo { get; set; }
+        public string? Youtube { get; set; }
+    }
+
     private sealed class FilaTorneo
     {
         public int IdPrueba { get; set; }

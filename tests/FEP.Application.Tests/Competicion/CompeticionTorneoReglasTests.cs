@@ -45,6 +45,22 @@ public sealed class CompeticionTorneoReglasTests
         Assert.False(ConsultarCompeticionTorneo.Visible(Desglose(("VerCuadros", "N")), "Final", 1));
     }
 
+    /// <summary>Copa de Ligas de Veteranos (28854): liguillas de los niveles 2–4 y consolaciones por equipos con Ver…C.</summary>
+    [Fact]
+    public void Por_equipos_salen_las_liguillas_de_cada_nivel_y_las_consolaciones_con_su_VerC()
+    {
+        var d = Desglose(("VerPrimera", "S"), ("VerCuarta", "N"), ("VerLiguilla", "N"), ("VerLiguilla2", "S"), ("VerLiguilla3", "N"),
+            ("VerPrimeraC", "S"), ("VerSegundaC", "N"), ("VerCuartaC", "S"), ("Consola1", 1), ("Consola4", 1));
+
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Liguilla", 1, equipos: true));
+        Assert.True(ConsultarCompeticionTorneo.Visible(d, "Liguilla", 2, equipos: true));   // antes la tapaba VerLiguilla
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Liguilla", 3, equipos: true));
+        Assert.True(ConsultarCompeticionTorneo.Visible(d, "Consola", 1, equipos: true));     // VerPrimeraC = S aunque sea «espejo»
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Consola", 2, equipos: true));
+        Assert.True(ConsultarCompeticionTorneo.Visible(d, "Consola", 4, equipos: true));     // aunque el cuadro final (VerCuarta) esté oculto
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Consola", 1));                   // por parejas sigue la regla del espejo
+    }
+
     [Fact]
     public void Las_horas_de_la_BD_llevan_el_desfase_de_Madrid_de_ese_dia()
     {
@@ -59,4 +75,16 @@ public sealed class CompeticionTorneoReglasTests
     [InlineData("SUB23", "X", "SUB23 mixta")]
     public void Los_nombres_de_categoria_son_legibles(string categoria, string genero, string esperado) =>
         Assert.Equal(esperado, ConsultarCompeticionTorneo.NombreCategoria(categoria, genero));
+
+    [Theory]
+    [InlineData("https://www.youtube.com/watch?v=L34o95OpQMo", "L34o95OpQMo")]
+    [InlineData("https://www.youtube.com/watch?feature=share&v=L34o95OpQMo&t=10", "L34o95OpQMo")]
+    [InlineData("https://youtu.be/L34o95OpQMo?si=abc", "L34o95OpQMo")]
+    [InlineData("https://www.youtube.com/live/L34o95OpQMo", "L34o95OpQMo")]
+    [InlineData("<iframe src=\"https://www.youtube-nocookie.com/embed/L34o95OpQMo?si=x\"></iframe>", "L34o95OpQMo")]
+    [InlineData("https://www.youtube.com/@FedEspPadel", null)]
+    [InlineData("https://vimeo.com/12345678901", null)]
+    [InlineData("   ", null)]
+    public void El_video_de_la_gestion_se_reduce_a_un_enlace_de_YouTube(string texto, string? id) =>
+        Assert.Equal(id is null ? null : "https://www.youtube.com/watch?v=" + id, ConsultarFichaTorneo.VideoYoutube(texto));
 }

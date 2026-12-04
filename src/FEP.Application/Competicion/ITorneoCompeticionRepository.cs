@@ -64,17 +64,32 @@ public sealed record CuadrosTorneoDatos(
     IReadOnlyList<NombreCuadroFila> Nombres, IReadOnlyDictionary<int, string> CategoriasLiga,
     IReadOnlyList<HorarioTorneoFila> Horarios, IReadOnlyList<ResultadoTorneoFila> Resultados);
 
-/// <summary>Equipo inscrito (<c>SFEP_Inscripciones_Equipos</c>) con el nombre de su club. Sin capitán ni contacto.</summary>
-public sealed record EquipoInscritoFila(int IdEquipo, string? Genero, string? NombreEquipo, string? Club, decimal? Puntos);
+/// <summary>
+/// Equipo inscrito (<c>SFEP_Inscripciones_Equipos</c>) con el nombre de su club o de su federación (en las ligas
+/// autonómicas, <c>Equipo</c> es la federación) y la comunidad del club. Sin capitán ni contacto.
+/// </summary>
+/// <param name="Grupo">Grupo de menores (1/10 infantil, 2/20 cadete, 3/30 junior).</param>
+/// <param name="Grupo2">Comunidad a la que representa en las copas por comunidades (código del ASP).</param>
+/// <param name="PuntosInicio">Categoría (1–6) en las copas por categorías.</param>
+/// <param name="Aceptado">«S» si la organización lo ha aceptado (las copas solo enseñan los aceptados).</param>
+public sealed record EquipoInscritoFila(
+    int IdEquipo, string? Genero, string? NombreEquipo, string? Club, decimal? Puntos, int? NumEquipo = null, int? Grupo = null,
+    int? Grupo2 = null, int? PuntosInicio = null, string? Aceptado = null, string? Comunidad = null, string? Federacion = null,
+    string? Capitan = null);
 
 /// <summary>
 /// Jugador de un equipo inscrito (<c>SFEP_Inscripciones_Equipos_Jugadores</c>) con la federación de su licencia más
-/// reciente. Sin DNI, teléfono, email ni nacimiento.
+/// reciente, su licencia y su categoría por edad. Sin DNI, teléfono, email ni nacimiento.
 /// </summary>
-public sealed record JugadorEquipoPublicoFila(int IdEquipo, string? Nombre, string? Apellido1, string? Apellido2, string? Federacion, decimal? Puntos);
+public sealed record JugadorEquipoPublicoFila(
+    int IdEquipo, string? Nombre, string? Apellido1, string? Apellido2, string? Federacion, decimal? Puntos, int? Licencia = null,
+    string? Categoria = null);
 
 /// <summary>Torneo no borrado con sus equipos inscritos y sus jugadores.</summary>
-public sealed record EquiposTorneoDatos(TorneoCompeticionFila Torneo, IReadOnlyList<EquipoInscritoFila> Equipos, IReadOnlyList<JugadorEquipoPublicoFila> Jugadores);
+/// <param name="ClaseEquipos">Clase de la competición por equipos (<c>AUTONOMICA</c>, <c>PROVINCIAL</c>…).</param>
+public sealed record EquiposTorneoDatos(
+    TorneoCompeticionFila Torneo, IReadOnlyList<EquipoInscritoFila> Equipos, IReadOnlyList<JugadorEquipoPublicoFila> Jugadores,
+    string? ClaseEquipos = null);
 
 /// <summary>
 /// Lectura pública de la competición de un torneo (inscritos y cuadros). Origen: Inscritos, Cuadro y Enfrentamientos de

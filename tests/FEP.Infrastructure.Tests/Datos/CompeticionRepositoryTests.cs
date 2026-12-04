@@ -47,6 +47,8 @@ public sealed class CompeticionRepositoryTests(BaseDatosPruebas bd)
         var otraModalidad = await Repo(r => r.TorneosAsync(new FiltroTorneos(13, 2026, "N", "MINI", null), default));
 
         Assert.Equal([2001, 2004], torneos.Select(t => t.IdPrueba));   // por fin de inscripción descendente
+        // Ni el FIP (2008), ni el de empresas (2009), ni el del programa Impulso (2010), como Campeonatos.asp (100).
+        Assert.Equal((null, "SILLA"), (torneos[0].Circuito, torneos[1].Circuito));
         Assert.Equal("Club de Pádel Ejemplo", torneos[0].Club);
         Assert.Null(torneos[1].Club);
         // Cartel y categoría de la prueba del calendario enlazada (095); el 2004 no tiene ninguno.

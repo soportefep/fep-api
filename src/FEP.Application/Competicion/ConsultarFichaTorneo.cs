@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using FEP.Contracts.Competicion;
 
 namespace FEP.Application.Competicion;
@@ -7,7 +8,7 @@ namespace FEP.Application.Competicion;
 /// Ficha de un torneo para la cara nueva. Origen: Datos_Torneo de la API antigua, pero solo de torneos visibles, con los
 /// textos sin alterar, coordenadas y cuotas numéricas, fechas ISO y los jueces SIN datos de contacto.
 /// </summary>
-public sealed class ConsultarFichaTorneo(IDatosTorneoRepository repositorio)
+public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository repositorio)
 {
     private const string UrlArchivos = "https://www.padelfederacion.es/Paginas/Torneos/";
 
@@ -16,6 +17,19 @@ public sealed class ConsultarFichaTorneo(IDatosTorneoRepository repositorio)
     /// <summary>URL del cartel de un torneo de ese año (<c>Paginas/Torneos/&lt;año&gt;/&lt;fichero&gt;</c>), o <c>null</c> si no tiene.</summary>
     internal static string? CartelUrl(int anio, string? fotoCartel) =>
         string.IsNullOrWhiteSpace(fotoCartel) ? null : UrlArchivos + anio + "/" + Uri.EscapeDataString(fotoCartel.Trim());
+
+    /// <summary>Marcador en directo de la web actual (el mismo iframe de la sección «Marcadores on-line»).</summary>
+    private const string UrlMarcador = "https://www.padelfederacion.es/ArbitrajeCtoFep.asp?Id=";
+
+    /// <summary>
+    /// Vídeo de YouTube a partir del texto de la gestión (un enlace watch, youtu.be, live, shorts o el código de un iframe
+    /// embed): <c>https://www.youtube.com/watch?v=&lt;id&gt;</c>; <c>null</c> si no hay un vídeo de YouTube.
+    /// </summary>
+    internal static string? VideoYoutube(string? texto) =>
+        string.IsNullOrWhiteSpace(texto) || VideoId().Match(texto) is not { Success: true } m ? null : "https://www.youtube.com/watch?v=" + m.Groups[1].Value;
+
+    [GeneratedRegex(@"(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?(?:[^""'\s]*&)?v=|live/|shorts/|v/)|youtu\.be/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])", RegexOptions.IgnoreCase)]
+    private static partial Regex VideoId();
 
     private static DateOnly? Dia(DateTime? fecha) => fecha is { } f ? DateOnly.FromDateTime(f) : null;
 
@@ -38,6 +52,7 @@ public sealed class ConsultarFichaTorneo(IDatosTorneoRepository repositorio)
             : await repositorio.CategoriasDesgloseAsync(idTorneo, ct).ConfigureAwait(false);
         var jueces = await repositorio.JuecesAsync(idTorneo, ct).ConfigureAwait(false);
         var documentos = await repositorio.DocumentosAsync(idTorneo, ct).ConfigureAwait(false);
+        var directo = await repositorio.DirectoAsync(idTorneo, ct).ConfigureAwait(false);
 
         var equipos = t.TipoTorneo?.Trim() == "EQUIPOS";
         var anio = t.Anio?.ToString(CultureInfo.InvariantCulture);
@@ -63,6 +78,9 @@ public sealed class ConsultarFichaTorneo(IDatosTorneoRepository repositorio)
                 TextoONulo(c.Comunitarios) != "N", TextoONulo(c.Extranjeros) != "N", TextoONulo(c.Residentes) != "N", TextoONulo(c.Renovado) == "S"))],
             [.. jueces.Select(j => new JuezTorneoDto(j.NombreCompleto?.Trim() ?? string.Empty, TextoONulo(j.Tipo)))],
             [.. documentos.Where(d => !string.IsNullOrWhiteSpace(d.Archivo) && anio is not null).Select(d => new DocumentoTorneoDto(
-                TextoONulo(d.Link) ?? d.Archivo!.Trim(), UrlArchivos + anio + "/" + Uri.EscapeDataString(d.Archivo!.Trim())))]);
+                TextoONulo(d.Link) ?? d.Archivo!.Trim(), UrlArchivos + anio + "/" + Uri.EscapeDataString(d.Archivo!.Trim())))],
+            TextoONulo(directo?.VisibleVideo) == "S" ? VideoYoutube(directo!.Youtube) : null,
+            [.. (directo?.Marcadores ?? []).Where(m => !string.IsNullOrWhiteSpace(m.Aleatorio))
+                .Select(m => new MarcadorTorneoDto(m.IdPartido is > 0 ? m.IdPartido : null, UrlMarcador + Uri.EscapeDataString(m.Aleatorio!.Trim())))]);
     }
 }

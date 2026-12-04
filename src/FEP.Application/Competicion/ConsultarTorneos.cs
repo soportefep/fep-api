@@ -40,7 +40,7 @@ public sealed class ConsultarTorneos(ICompeticionRepository repositorio, IReloj 
 
     /// <summary>Grupos: por los datos del torneo (modalidad y nombre); si no salen, por su prueba del calendario.</summary>
     private static IReadOnlyList<string> Grupos(TorneoFila f) =>
-        GruposCompeticion.DeTorneo(f.ModalidadTorneo, f.Torneo) is { Count: > 0 } g ? g
+        GruposCompeticion.DeTorneo(f.ModalidadTorneo, f.Torneo, f.Circuito) is { Count: > 0 } g ? g
         : f.CategoriaCalendario is null && f.TextoCategoriaCalendario is null ? []
         : GruposCompeticion.DeCategoria(f.CategoriaCalendario, f.TextoCategoriaCalendario);
 

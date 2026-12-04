@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace FEP.Contracts.Competicion;
 
 /// <summary>Parejas inscritas en un torneo, por categoría y género (solo inscripciones no borradas).</summary>
@@ -18,31 +20,46 @@ public sealed record CategoriaInscritosDto(string Categoria, string Genero, stri
 /// <param name="Puntos">Puntos de la pareja con los que se inscribió (los del ranking que se usa para el sorteo).</param>
 public sealed record ParejaInscritaDto(int? IdPareja, IReadOnlyList<JugadorPublicoDto> Jugadores, decimal? Puntos);
 
-/// <summary>Equipos inscritos en un torneo por equipos, por género (solo inscripciones no borradas).</summary>
+/// <summary>Equipos inscritos en un torneo por equipos, por género y categoría (solo inscripciones no borradas).</summary>
 /// <param name="IdTorneo">Identificador público del torneo (<c>IdPrueba</c>).</param>
-/// <param name="Generos">Una lista por género (masculino, femenino y mixto, en ese orden), solo los que tienen equipos.</param>
-public sealed record EquiposInscritosDto(int IdTorneo, IReadOnlyList<GeneroEquiposDto> Generos);
+/// <param name="Grupos">
+/// Una lista por género (masculino, femenino y mixto, en ese orden) y, dentro, por categoría; solo las que tienen equipos.
+/// </param>
+public sealed record EquiposInscritosDto(int IdTorneo, IReadOnlyList<GrupoEquiposDto> Grupos);
 
-/// <summary>Equipos inscritos de un género.</summary>
+/// <summary>Equipos inscritos de un género y una categoría.</summary>
 /// <param name="Genero">Género tal como está guardado (M, F o X).</param>
-/// <param name="Nombre">Nombre para mostrar («Masculino», «Femenino», «Mixto»).</param>
-/// <param name="Equipos">Equipos, de más a menos puntos (a igualdad, el primero inscrito).</param>
-public sealed record GeneroEquiposDto(string Genero, string Nombre, IReadOnlyList<EquipoInscritoDto> Equipos);
+/// <param name="Categoria">
+/// Categoría para mostrar si el torneo las tiene («Primera categoría»… en las copas por categorías; «Infantil», «Cadete»
+/// o «Junior» en menores); <c>null</c> si no.
+/// </param>
+/// <param name="Nombre">Nombre para mostrar («Masculino», «Femenino · Primera categoría»…).</param>
+/// <param name="Equipos">Equipos por orden de club (o de nombre) y número de equipo, como la web pública.</param>
+public sealed record GrupoEquiposDto(string Genero, string? Categoria, string Nombre, IReadOnlyList<EquipoInscritoDto> Equipos);
 
-/// <summary>Equipo inscrito (sin capitán ni contacto).</summary>
+/// <summary>Equipo inscrito: su capitán/a (solo el nombre, como el listado en Excel de la web: decisión del 04/12/2026), sin contacto.</summary>
 /// <param name="Id">Número del equipo (<c>IdEquipo</c>).</param>
-/// <param name="Nombre">Nombre del equipo; si no tiene, el de su club.</param>
+/// <param name="Nombre">Nombre del equipo; si no tiene, el de su club (o su federación) y su número de equipo.</param>
 /// <param name="Club">Club al que representa, si es un club.</param>
+/// <param name="Comunidad">Comunidad a la que representa (en las copas por comunidades) o la de su club.</param>
 /// <param name="Puntos">Puntos del equipo con los que se inscribió.</param>
 /// <param name="Jugadores">Jugadores del equipo (no borrados), de más a menos puntos.</param>
-public sealed record EquipoInscritoDto(int Id, string Nombre, string? Club, decimal? Puntos, IReadOnlyList<JugadorPublicoDto> Jugadores);
+/// <param name="Capitan">Nombre del capitán/a del equipo, si lo tiene (sin teléfono ni email).</param>
+public sealed record EquipoInscritoDto(
+    int Id, string Nombre, string? Club, string? Comunidad, decimal? Puntos, IReadOnlyList<JugadorPublicoDto> Jugadores,
+    string? Capitan = null);
 
 /// <summary>Jugador en un listado público (solo el nombre y datos deportivos: nunca DNI, teléfono, email ni nacimiento).</summary>
 /// <param name="Nombre">Nombre y apellidos.</param>
 /// <param name="Federacion">Abreviatura de la federación de su licencia más reciente.</param>
 /// <param name="Ranking">Posición en el ranking (hoy no la guarda la inscripción: siempre <c>null</c>).</param>
 /// <param name="Puntos">Puntos del jugador con los que se inscribió.</param>
-public sealed record JugadorPublicoDto(string Nombre, string? Federacion, int? Ranking, decimal? Puntos);
+/// <param name="Licencia">Número de licencia (en los equipos; en las parejas, <c>null</c>).</param>
+/// <param name="Categoria">Categoría por edad con la que se inscribió (ABSOLUTO, JUNIOR, CAT35…; en los equipos).</param>
+public sealed record JugadorPublicoDto(
+    string Nombre, string? Federacion, int? Ranking, decimal? Puntos,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Licencia = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Categoria = null);
 
 /// <summary>Cuadro de un torneo (eliminatoria, consolación, previa o grupo de liguilla).</summary>
 /// <param name="Categoria">Categoría tal como está guardada.</param>

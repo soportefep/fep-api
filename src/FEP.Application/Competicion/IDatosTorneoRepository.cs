@@ -39,6 +39,12 @@ public sealed record CuadroTorneoFila(
     string? Genero, string? Cat, int? Nivel, string? Cuadro, bool TieneNombre, string? Nombre, bool FinalTieneNombre,
     int NumParejas, int? Tamano, bool HayInscripciones, int? CatLigaInscripcion, string? CategoriaInscripcion, string? CategoriaLiga);
 
+/// <summary>Marcador on-line de un partido: <c>Aleatorio</c> es la clave pública del marcador (ArbitrajeCtoFep.asp?Id=…).</summary>
+public sealed record MarcadorFila(int? IdPartido, string? Aleatorio);
+
+/// <summary>Marcadores activos de un torneo y su vídeo (texto libre de la gestión: un enlace o el código de un iframe).</summary>
+public sealed record DirectoTorneoFila(IReadOnlyList<MarcadorFila> Marcadores, string? VisibleVideo, string? Youtube);
+
 /// <summary>Lectura de la ficha completa de un torneo (Datos_Torneo).</summary>
 public interface IDatosTorneoRepository
 {
@@ -71,4 +77,11 @@ public interface IDatosTorneoRepository
     /// deciden qué cuadros se muestran), con los nombres de columna sin distinguir mayúsculas.
     /// </summary>
     Task<IReadOnlyDictionary<(string Genero, string Tipo), IReadOnlyDictionary<string, object?>>> DesglosesAsync(int idPrueba, CancellationToken ct);
+
+    /// <summary>
+    /// Marcadores on-line activos del torneo (<c>SFEP_Torneos_Arbitraje</c> visibles y no borrados, por partido, como la
+    /// sección «Marcadores on-line» de Camp_Parejas/Camp_Equipos/Camp_Silla) y el vídeo que se guarda en la gestión
+    /// (Torneos_Video.asp: <c>Youtube</c> y <c>VisibleVideo</c>).
+    /// </summary>
+    Task<DirectoTorneoFila> DirectoAsync(int idPrueba, CancellationToken ct) => Task.FromResult(new DirectoTorneoFila([], null, null));
 }

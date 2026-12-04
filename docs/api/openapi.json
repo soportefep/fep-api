@@ -2054,6 +2054,832 @@
         }
       }
     },
+    "/api/v1/competicion/torneos/{idTorneo}/busco-pareja": {
+      "get": {
+        "tags": [
+          "BuscoPareja"
+        ],
+        "summary": "Jugadores que buscan pareja en el torneo (género, categoría, licencia, nombre, lado, provincia y observaciones;\nnunca el email), si se admiten altas (`abierto`: torneo de menores con la inscripción abierta) y las\nopciones del formulario.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (IdPrueba).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscoParejaTorneoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscoParejaTorneoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuscoParejaTorneoDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo o no es visible.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "BuscoPareja"
+        ],
+        "summary": "Alta en la lista. Pide la clave personal de la licencia (la de «Solicita tu clave»).",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (IdPrueba).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AltaBuscoParejaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AltaBuscoParejaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Alta hecha: el jugador tal como sale en la lista.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/JugadorBuscoParejaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JugadorBuscoParejaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JugadorBuscoParejaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta un dato o no es válido.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La clave no es la de esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El torneo no es de menores o la inscripción está cerrada, o la licencia ya está en la lista.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones seguidas.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/torneos/{idTorneo}/busco-pareja/{id}/acceso": {
+      "post": {
+        "tags": [
+          "BuscoPareja"
+        ],
+        "summary": "Datos de un alta (con su email) para modificarla. Solo con la clave personal de su licencia.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (IdPrueba).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Alta.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaveBuscoParejaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaveBuscoParejaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AltaBuscoParejaDatosDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AltaBuscoParejaDatosDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AltaBuscoParejaDatosDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La clave no es la de esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el alta en ese torneo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El alta ya no está en la lista (inscrito o baja).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/torneos/{idTorneo}/busco-pareja/{id}": {
+      "put": {
+        "tags": [
+          "BuscoPareja"
+        ],
+        "summary": "Cambia categoría, lado, provincia, email y observaciones de un alta (con la clave personal).",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (IdPrueba).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Alta.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModificarBuscoParejaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModificarBuscoParejaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AltaBuscoParejaDatosDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AltaBuscoParejaDatosDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AltaBuscoParejaDatosDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta un dato o no es válido.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La clave no es la de esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el alta en ese torneo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El alta ya no está en la lista.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/torneos/{idTorneo}/busco-pareja/{id}/baja": {
+      "post": {
+        "tags": [
+          "BuscoPareja"
+        ],
+        "summary": "Saca un alta de la lista (con la clave personal).",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (IdPrueba).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Alta.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaveBuscoParejaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaveBuscoParejaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Baja hecha."
+          },
+          "403": {
+            "description": "La clave no es la de esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el alta en ese torneo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El alta ya no está en la lista.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/torneos/{idTorneo}/busco-pareja/{id}/contacto": {
+      "post": {
+        "tags": [
+          "BuscoPareja"
+        ],
+        "summary": "Manda al jugador un correo con la licencia, el nombre, el email y el mensaje de quien contacta (no se publican);\nla respuesta le llega directamente. Como mucho un contacto al día a la misma persona, 10 al día por licencia o\nemail y 30 al día a un mismo jugador.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (IdPrueba).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Alta del jugador con quien se quiere contactar.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactoBuscoParejaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactoBuscoParejaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Correo enviado."
+          },
+          "400": {
+            "description": "Falta un dato o no es válido.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el alta en ese torneo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El jugador ya no busca pareja o la inscripción está cerrada.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados contactos (por minuto desde la IP, o en 24 horas).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No se ha podido enviar el correo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/calendario": {
       "get": {
         "tags": [
@@ -2462,7 +3288,7 @@
         "tags": [
           "Torneos"
         ],
-        "summary": "Equipos inscritos (no borrados) de un torneo visible por equipos, por género, de más a menos puntos, con sus\njugadores. Solo nombre del equipo, club y puntos, y de cada jugador nombre, federación y puntos: nunca el capitán ni\nDNI, teléfono, email o fecha de nacimiento. Lista vacía si el torneo no tiene equipos (por ejemplo, de parejas).",
+        "summary": "Equipos inscritos (no borrados) de un torneo visible por equipos, por género, de más a menos puntos, con sus\njugadores. Nombre del equipo, club, puntos y nombre del capitán/a, y de cada jugador nombre, licencia, categoría por\nedad, federación y puntos (como el listado en Excel de la web): nunca el contacto del capitán ni\nDNI, teléfono, email o fecha de nacimiento. Lista vacía si el torneo no tiene equipos (por ejemplo, de parejas).",
         "parameters": [
           {
             "name": "id",
@@ -6248,6 +7074,139 @@
         },
         "description": "Adjunto de una noticia."
       },
+      "AltaBuscoParejaDatosDto": {
+        "required": [
+          "id",
+          "idTorneo",
+          "licencia",
+          "jugador",
+          "categoria",
+          "lado",
+          "provincia",
+          "email",
+          "observaciones"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "jugador": {
+            "type": "string"
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lado": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Datos de un alta para modificarla (solo con la clave correcta: incluye el email)."
+      },
+      "AltaBuscoParejaDto": {
+        "required": [
+          "licencia",
+          "clave",
+          "categoria",
+          "lado",
+          "provincia",
+          "email",
+          "observaciones"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lado": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Alta en «Busco pareja». La clave es la clave personal de la licencia (la de «Solicita tu clave»)."
+      },
       "ArchivoMicrositioDto": {
         "required": [
           "titulo",
@@ -6378,6 +7337,66 @@
           }
         },
         "description": "Banner de la web."
+      },
+      "BuscoParejaTorneoDto": {
+        "required": [
+          "idTorneo",
+          "torneo",
+          "abierto",
+          "jugadores",
+          "categorias",
+          "lados",
+          "provincias"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "abierto": {
+            "type": "boolean",
+            "description": "Se admiten altas y contactos: torneo de menores con la inscripción abierta."
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JugadorBuscoParejaDto"
+            },
+            "description": "Jugadores disponibles (los que no se han inscrito ni dado de baja), del alta más antigua a la más nueva."
+          },
+          "categorias": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Categorías de juego que se pueden elegir."
+          },
+          "lados": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Lados de juego que se pueden elegir."
+          },
+          "provincias": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Provincias de residencia que se pueden elegir."
+          }
+        },
+        "description": "«Busco pareja» de un torneo de menores (antes `Busco-Pareja` de la web de menores): quién busca pareja y las\nopciones del formulario de alta."
       },
       "BusquedaLicenciasDto": {
         "required": [
@@ -7283,6 +8302,21 @@
         },
         "description": "`/API/Produccion/Ligas_Clasificacion`."
       },
+      "ClaveBuscoParejaDto": {
+        "required": [
+          "clave"
+        ],
+        "type": "object",
+        "properties": {
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Clave personal de la licencia de un alta, para ver sus datos o darla de baja."
+      },
       "ClubCercanoDto": {
         "required": [
           "club",
@@ -7940,6 +8974,43 @@
           }
         },
         "description": "Comunidad autónoma en la API antigua."
+      },
+      "ContactoBuscoParejaDto": {
+        "required": [
+          "licencia",
+          "email",
+          "mensaje"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mensaje": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "web": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "«Contactar» con un jugador de la lista: la FEP le manda un correo con estos datos (sin publicar ninguno). `Web` es\nun campo trampa para robots: el formulario lo oculta y una persona lo deja vacío."
       },
       "ConvocatoriaDto": {
         "required": [
@@ -8950,6 +10021,7 @@
           "id",
           "nombre",
           "club",
+          "comunidad",
           "puntos",
           "jugadores"
         ],
@@ -8966,7 +10038,7 @@
           },
           "nombre": {
             "type": "string",
-            "description": "Nombre del equipo; si no tiene, el de su club."
+            "description": "Nombre del equipo; si no tiene, el de su club (o su federación) y su número de equipo."
           },
           "club": {
             "type": [
@@ -8974,6 +10046,13 @@
               "string"
             ],
             "description": "Club al que representa, si es un club."
+          },
+          "comunidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Comunidad a la que representa (en las copas por comunidades) o la de su club."
           },
           "puntos": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
@@ -8991,9 +10070,16 @@
               "$ref": "#/components/schemas/JugadorPublicoDto"
             },
             "description": "Jugadores del equipo (no borrados), de más a menos puntos."
+          },
+          "capitan": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre del capitán/a del equipo, si lo tiene (sin teléfono ni email)."
           }
         },
-        "description": "Equipo inscrito (sin capitán ni contacto)."
+        "description": "Equipo inscrito: su capitán/a (solo el nombre, como el listado en Excel de la web: decisión del 04/12/2026), sin contacto."
       },
       "EquipoLocalLegacy": {
         "required": [
@@ -9059,7 +10145,7 @@
       "EquiposInscritosDto": {
         "required": [
           "idTorneo",
-          "generos"
+          "grupos"
         ],
         "type": "object",
         "properties": {
@@ -9072,15 +10158,15 @@
             "description": "Identificador público del torneo (`IdPrueba`).",
             "format": "int32"
           },
-          "generos": {
+          "grupos": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GeneroEquiposDto"
+              "$ref": "#/components/schemas/GrupoEquiposDto"
             },
-            "description": "Una lista por género (masculino, femenino y mixto, en ese orden), solo los que tienen equipos."
+            "description": "Una lista por género (masculino, femenino y mixto, en ese orden) y, dentro, por categoría; solo las que tienen equipos."
           }
         },
-        "description": "Equipos inscritos en un torneo por equipos, por género (solo inscripciones no borradas)."
+        "description": "Equipos inscritos en un torneo por equipos, por género y categoría (solo inscripciones no borradas)."
       },
       "EquiposTorneoLegacy": {
         "required": [
@@ -10035,9 +11121,10 @@
         },
         "description": "Galería de fotos o vídeos."
       },
-      "GeneroEquiposDto": {
+      "GrupoEquiposDto": {
         "required": [
           "genero",
+          "categoria",
           "nombre",
           "equipos"
         ],
@@ -10047,19 +11134,26 @@
             "type": "string",
             "description": "Género tal como está guardado (M, F o X)."
           },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Categoría para mostrar si el torneo las tiene («Primera categoría»… en las copas por categorías; «Infantil», «Cadete»\no «Junior» en menores); `null` si no."
+          },
           "nombre": {
             "type": "string",
-            "description": "Nombre para mostrar («Masculino», «Femenino», «Mixto»)."
+            "description": "Nombre para mostrar («Masculino», «Femenino · Primera categoría»…)."
           },
           "equipos": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/EquipoInscritoDto"
             },
-            "description": "Equipos, de más a menos puntos (a igualdad, el primero inscrito)."
+            "description": "Equipos por orden de club (o de nombre) y número de equipo, como la web pública."
           }
         },
-        "description": "Equipos inscritos de un género."
+        "description": "Equipos inscritos de un género y una categoría."
       },
       "GrupoLigaLegacy": {
         "required": [
@@ -10573,6 +11667,88 @@
         },
         "description": "Juez de un torneo."
       },
+      "JugadorBuscoParejaDto": {
+        "required": [
+          "id",
+          "genero",
+          "categoria",
+          "licencia",
+          "jugador",
+          "lado",
+          "provincia",
+          "observaciones",
+          "fecha"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador del alta (para contactar o modificar).",
+            "format": "int32"
+          },
+          "genero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "M o F (de la ficha)."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "BENJAMIN, ALEVIN, INFANTIL, CADETE o JUNIOR."
+          },
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia.",
+            "format": "int32"
+          },
+          "jugador": {
+            "type": "string",
+            "description": "Nombre y apellidos (de la ficha, en mayúsculas)."
+          },
+          "lado": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "DRIVE, REVES o AMBOS."
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Provincia de residencia."
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Texto público que escribió el jugador (texto plano)."
+          },
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cuándo se dio de alta, en hora de Madrid (sin zona).",
+            "format": "date-time"
+          }
+        },
+        "description": "Jugador disponible en «Busco pareja», con lo mismo que publicaba la web de menores (nombre completo y licencia,\ndecisión de la FEP del 04/12/2026). Nunca el email: el contacto se hace por correo desde la FEP."
+      },
       "JugadorContactoLegacy": {
         "required": [
           "Num",
@@ -10919,6 +12095,23 @@
             ],
             "description": "Puntos del jugador con los que se inscribió.",
             "format": "double"
+          },
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia (en los equipos; en las parejas, `null`).",
+            "format": "int32"
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Categoría por edad con la que se inscribió (ABSOLUTO, JUNIOR, CAT35…; en los equipos)."
           }
         },
         "description": "Jugador en un listado público (solo el nombre y datos deportivos: nunca DNI, teléfono, email ni nacimiento)."
@@ -11268,6 +12461,30 @@
         },
         "description": "Localidad en `Clubes_Localidades`."
       },
+      "MarcadorTorneoDto": {
+        "required": [
+          "idPartido",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "idPartido": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Partido del cuadro (el `idPartido` de los cuadros y horarios), si se sabe.",
+            "format": "int32"
+          },
+          "url": {
+            "type": "string",
+            "description": "Página del marcador en directo (para un iframe)."
+          }
+        },
+        "description": "Marcador on-line de un partido del torneo."
+      },
       "MensajeChatDto": {
         "required": [
           "rol",
@@ -11342,6 +12559,56 @@
           }
         },
         "description": "Micrositio (una mini web dentro de la de la FEP)."
+      },
+      "ModificarBuscoParejaDto": {
+        "required": [
+          "clave",
+          "categoria",
+          "lado",
+          "provincia",
+          "email",
+          "observaciones"
+        ],
+        "type": "object",
+        "properties": {
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lado": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Cambio de los datos de un alta (con la clave personal de esa licencia)."
       },
       "NoticiaDestacadaDto": {
         "required": [
@@ -14439,6 +15706,23 @@
               "$ref": "#/components/schemas/DocumentoTorneoDto"
             },
             "description": "Documentos de interés."
+          },
+          "videoUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Vídeo del torneo en YouTube (`https://www.youtube.com/watch?v=…`) que se guarda en la gestión (Torneos_Video.asp),\nsi está marcado como visible; `null` si no hay."
+          },
+          "marcadores": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MarcadorTorneoDto"
+            },
+            "description": "Marcadores on-line activos (los partidos que se están arbitrando en directo), por partido."
           }
         },
         "description": "Ficha de un torneo (sin cuadros: están en los endpoints de cuadros)."
@@ -14765,6 +16049,9 @@
     },
     {
       "name": "Contenidos"
+    },
+    {
+      "name": "BuscoPareja"
     },
     {
       "name": "Calendario"

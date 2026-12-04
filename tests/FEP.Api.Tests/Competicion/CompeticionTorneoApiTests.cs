@@ -100,52 +100,72 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
 
         public Task<EquiposTorneoDatos?> EquiposAsync(int idPrueba, CancellationToken ct)
         {
-            if (idPrueba is not (8001 or 8002 or 8004))
+            switch (idPrueba)
             {
-                return Task.FromResult<EquiposTorneoDatos?>(null);
+                case 8004:
+                    return Task.FromResult<EquiposTorneoDatos?>(new(Torneo(idPrueba), [], []));   // torneo sin equipos
+                case 8005:
+                    // Copa por comunidades: categorías por PuntosInicio, solo los aceptados y la comunidad de Grupo2.
+                    return Task.FromResult<EquiposTorneoDatos?>(new(Torneo(idPrueba), [
+                        new(20, "M", "PADEL SINEU", "Padel Sineu", 0m, 0, null, 17, 1, "S", "OTRA"),
+                        new(21, "M", "CLUB INTERNACIONAL", "Club Internacional", 236m, 0, null, 1, 1, "S"),
+                        new(22, "M", null, "Club Segunda", 10m, 2, null, 99, 2, "S", "ARAGÓN"),
+                        new(23, "M", "No aceptado", "Club Fuera", 50m, 0, null, 1, 1, "N"),
+                        new(24, "F", "Femenino", "Club F", 5m, 0, null, 6, 1, "S ")], [], "AUTONOMICA"));
+                case 8006:
+                    // Liga autonómica: el equipo es su federación; los de menores, por grupo.
+                    return Task.FromResult<EquiposTorneoDatos?>(new(Torneo(idPrueba), [
+                        new(30, "M", null, null, 1m, 1, 20, Federacion: "Federación Madrileña"),
+                        new(31, "M", " ", "Club X", 2m, 0, null, Federacion: "Federación Aragonesa")], [], " autonomica "));
+                case not (8001 or 8002):
+                    return Task.FromResult<EquiposTorneoDatos?>(null);
             }
 
-            if (idPrueba == 8004)
-            {
-                return Task.FromResult<EquiposTorneoDatos?>(new(Torneo(idPrueba), [], []));   // torneo sin equipos
-            }
-
-            // 8001: femenino y masculino desordenados; un equipo sin nombre (sale el del club) y uno sin club.
+            // 8001: femenino y masculino desordenados; un equipo sin nombre (sale el del club), uno sin club y dos del mismo club.
             IReadOnlyList<EquipoInscritoFila> equipos = [
                 new(10, "F", "Club Uno Femenino ", "Club Uno", 300m),
-                new(11, "M", "  ", "Club Dos ", 150m),
+                new(11, "M", "  ", "Club Dos ", 150m, Comunidad: "ANDALUCIA", Capitan: " CAPITANA DE PRUEBA "),
                 new(12, "M", "Selección de Madrid", null, 900m),
-                new(13, "M", "Empate", "Club Tres", 150m)];
+                new(13, "M", "Empate", "Club Tres", 150m),
+                new(14, "M", null, "Club Dos", 10m, NumEquipo: 2)];
             IReadOnlyList<JugadorEquipoPublicoFila> jugadores = [
                 new(11, "Luis", "Ejemplo", null, "MAD", 50m),
-                new(11, "Ana ", "Prueba", "Ensayo", "-", 100m),
+                new(11, "Ana ", "Prueba", "Ensayo", "-", 100m, 123456, "CAT35 "),
                 new(12, "Óscar", "Canario", null, null, null)];
             return Task.FromResult<EquiposTorneoDatos?>(new(Torneo(idPrueba), equipos, jugadores));
         }
     }
 
     [Fact]
-    public async Task Los_equipos_salen_por_genero_de_mas_a_menos_puntos_y_sin_datos_de_contacto()
+    public async Task Los_equipos_salen_por_genero_y_club_y_sin_datos_de_contacto()
     {
         var respuesta = await Api().CreateClient().GetStringAsync(new Uri("/api/v1/competicion/torneos/8001/equipos", UriKind.Relative));
         var json = JsonDocument.Parse(respuesta).RootElement;
-        var generos = json.GetProperty("generos");
+        var grupos = json.GetProperty("grupos");
 
-        Assert.Equal(["M", "F"], generos.EnumerateArray().Select(g => g.GetProperty("genero").GetString()));
-        Assert.Equal("Masculino", generos[0].GetProperty("nombre").GetString());
-        var masculinos = generos[0].GetProperty("equipos");
-        // De más a menos puntos; a igualdad, el primero inscrito (11 antes que 13).
-        Assert.Equal([12, 11, 13], masculinos.EnumerateArray().Select(e => e.GetProperty("id").GetInt32()));
-        Assert.Equal("Selección de Madrid", masculinos[0].GetProperty("nombre").GetString());
-        Assert.Equal(JsonValueKind.Null, masculinos[0].GetProperty("club").ValueKind);
-        // Sin nombre de equipo: el del club.
-        Assert.Equal("Club Dos", masculinos[1].GetProperty("nombre").GetString());
-        var jugadores = masculinos[1].GetProperty("jugadores");
+        Assert.Equal(["M", "F"], grupos.EnumerateArray().Select(g => g.GetProperty("genero").GetString()));
+        Assert.Equal("Masculino", grupos[0].GetProperty("nombre").GetString());
+        Assert.Equal(JsonValueKind.Null, grupos[0].GetProperty("categoria").ValueKind);
+        var masculinos = grupos[0].GetProperty("equipos");
+        // Por club (o por nombre, si no tiene) y número de equipo, como la web pública.
+        Assert.Equal([11, 14, 13, 12], masculinos.EnumerateArray().Select(e => e.GetProperty("id").GetInt32()));
+        Assert.Equal("Selección de Madrid", masculinos[3].GetProperty("nombre").GetString());
+        Assert.Equal(JsonValueKind.Null, masculinos[3].GetProperty("club").ValueKind);
+        // Sin nombre de equipo: el del club (con su número si el club lleva más de uno), y la comunidad del club.
+        Assert.Equal("Club Dos", masculinos[0].GetProperty("nombre").GetString());
+        Assert.Equal("ANDALUCIA", masculinos[0].GetProperty("comunidad").GetString());
+        Assert.Equal("Club Dos - Equipo 2", masculinos[1].GetProperty("nombre").GetString());
+        var jugadores = masculinos[0].GetProperty("jugadores");
         Assert.Equal(["Ana Prueba Ensayo", "Luis Ejemplo"], jugadores.EnumerateArray().Select(j => j.GetProperty("nombre").GetString()));
         Assert.Equal(JsonValueKind.Null, jugadores[0].GetProperty("federacion").ValueKind);   // «-» = sin federación
         Assert.Equal("MAD", jugadores[1].GetProperty("federacion").GetString());
-        // Nada de capitán ni contacto.
-        foreach (var prohibido in new[] { "capitan", "telefono", "email", "dni", "fechaNac" })
+        // Como el listado en Excel de la web: licencia y categoría por edad de cada jugador y el nombre del capitán/a.
+        Assert.Equal(123456, jugadores[0].GetProperty("licencia").GetInt32());
+        Assert.Equal("CAT35", jugadores[0].GetProperty("categoria").GetString());
+        Assert.False(jugadores[1].TryGetProperty("licencia", out _));   // sin licencia, ni el campo
+        Assert.Equal("CAPITANA DE PRUEBA", masculinos[0].GetProperty("capitan").GetString());
+        // Nada de contacto.
+        foreach (var prohibido in new[] { "telefono", "email", "dni", "fechaNac", "clave" })
         {
             Assert.DoesNotContain($"\"{prohibido}\"", respuesta, StringComparison.OrdinalIgnoreCase);
         }
@@ -154,12 +174,42 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
     [Fact]
     public async Task Un_torneo_sin_equipos_da_la_lista_vacia_y_uno_oculto_o_inexistente_404()
     {
-        Assert.Equal(0, (await Get("/api/v1/competicion/torneos/8004/equipos")).GetProperty("generos").GetArrayLength());
+        Assert.Equal(0, (await Get("/api/v1/competicion/torneos/8004/equipos")).GetProperty("grupos").GetArrayLength());
         foreach (var id in new[] { 8002, 9999 })
         {
             var r = await Api().CreateClient().GetAsync(new Uri($"/api/v1/competicion/torneos/{id}/equipos", UriKind.Relative));
             Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
         }
+    }
+
+    [Fact]
+    public async Task En_una_copa_por_comunidades_salen_por_categoria_solo_los_aceptados_y_con_su_comunidad()
+    {
+        var grupos = (await Get("/api/v1/competicion/torneos/8005/equipos")).GetProperty("grupos");
+
+        Assert.Equal(["Masculino · Primera categoría", "Masculino · Segunda categoría", "Femenino · Primera categoría"],
+            grupos.EnumerateArray().Select(g => g.GetProperty("nombre").GetString()));
+        Assert.Equal("Primera categoría", grupos[0].GetProperty("categoria").GetString());
+        var primera = grupos[0].GetProperty("equipos");
+        // Sin el no aceptado (23); por club.
+        Assert.Equal([21, 20], primera.EnumerateArray().Select(e => e.GetProperty("id").GetInt32()));
+        // La comunidad que representa (Grupo2) manda sobre la de su club.
+        Assert.Equal(["MADRID", "BALEARES"], primera.EnumerateArray().Select(e => e.GetProperty("comunidad").GetString()));
+        var segunda = grupos[1].GetProperty("equipos")[0];
+        // Grupo2 desconocido: la comunidad del club. En la copa el nombre es el del club aunque sea «AUTONOMICA».
+        Assert.Equal("ARAGÓN", segunda.GetProperty("comunidad").GetString());
+        Assert.Equal("Club Segunda - Equipo 2", segunda.GetProperty("nombre").GetString());
+        Assert.Equal("ANDALUCIA", grupos[2].GetProperty("equipos")[0].GetProperty("comunidad").GetString());
+    }
+
+    [Fact]
+    public async Task En_una_liga_autonomica_el_equipo_es_su_federacion_y_los_de_menores_van_por_grupo()
+    {
+        var grupos = (await Get("/api/v1/competicion/torneos/8006/equipos")).GetProperty("grupos");
+
+        Assert.Equal(["Masculino", "Masculino · Cadete"], grupos.EnumerateArray().Select(g => g.GetProperty("nombre").GetString()));
+        Assert.Equal("Federación Aragonesa", grupos[0].GetProperty("equipos")[0].GetProperty("nombre").GetString());
+        Assert.Equal("Federación Madrileña - Equipo 1", grupos[1].GetProperty("equipos")[0].GetProperty("nombre").GetString());
     }
 
     private WebApplicationFactory<Program> Api() => fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>

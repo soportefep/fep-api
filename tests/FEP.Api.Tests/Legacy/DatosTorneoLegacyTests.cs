@@ -55,6 +55,11 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
         public Task<IReadOnlyList<JuezFila>> JuecesAsync(int idPrueba, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<JuezFila>>(idPrueba == 4001 ? [new("Marta Ñúñez", "600 000 000", "juez árbitro")] : []);
 
+        public Task<DirectoTorneoFila> DirectoAsync(int idPrueba, CancellationToken ct) => Task.FromResult(idPrueba == 4001
+            ? new DirectoTorneoFila([new MarcadorFila(12, "AbC123 "), new MarcadorFila(null, "x y"), new MarcadorFila(13, "  ")], "S ",
+                "<iframe width=\"560\" src=\"https://www.youtube.com/embed/LC3hm8qtWRQ?si=w6Vw26JaGa1e-bEr\"></iframe>")
+            : new DirectoTorneoFila([], "N", "https://youtu.be/LC3hm8qtWRQ"));
+
         public Task<IReadOnlyList<DocumentoTorneoFila>> DocumentosAsync(int idPrueba, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<DocumentoTorneoFila>>(idPrueba == 4001 ? [new("reglamento.pdf", "Reglamento ")] : []);
 
@@ -188,6 +193,13 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
         Assert.Equal("Marta Ñúñez", juez.GetProperty("nombre").GetString());
         Assert.False(juez.TryGetProperty("telefono", out _));
         Assert.False(juez.TryGetProperty("movil", out _));
+        // Vídeo de la gestión (iframe → enlace watch) y marcadores activos con su partido (sin clave, fuera).
+        Assert.Equal("https://www.youtube.com/watch?v=LC3hm8qtWRQ", ficha.GetProperty("videoUrl").GetString());
+        var marcadores = ficha.GetProperty("marcadores");
+        Assert.Equal(2, marcadores.GetArrayLength());
+        Assert.Equal((12, "https://www.padelfederacion.es/ArbitrajeCtoFep.asp?Id=AbC123"), (marcadores[0].GetProperty("idPartido").GetInt32(), marcadores[0].GetProperty("url").GetString()));
+        Assert.Equal(JsonValueKind.Null, marcadores[1].GetProperty("idPartido").ValueKind);
+        Assert.Equal("https://www.padelfederacion.es/ArbitrajeCtoFep.asp?Id=x%20y", marcadores[1].GetProperty("url").GetString());
     }
 
     [Theory]

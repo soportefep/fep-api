@@ -47,7 +47,7 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
         //   Camp_Silla.asp, circuitomenores…). Se toma el más reciente, esté visible o no (los pasados se ocultan).
         //   El id tiene que acabar ahí o ir seguido de algo que no sea un dígito (que 2867 no coja 28677).
         var sql = $"""
-            SELECT {ColumnasTorneo}, t.FotoCartel, cal.Categoria AS CategoriaCalendario, cal.TextoCategoria AS TextoCategoriaCalendario,
+            SELECT {ColumnasTorneo}, t.Circuito, t.FotoCartel, cal.Categoria AS CategoriaCalendario, cal.TextoCategoria AS TextoCategoriaCalendario,
                    ban.Imagen AS CartelBanner
             FROM SFEP_Torneos AS t
             LEFT JOIN SFEP_Clubes AS c ON t.Club = c.IdClub
@@ -65,6 +65,8 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
                        OR b.Link LIKE '%IdTorneo=' + CAST(t.IdPrueba AS varchar(12)) + '[^0-9]%')
                 ORDER BY b.IdBanner DESC) AS ban
             WHERE t.Borrado = 'N' AND t.Visible = 'S' AND t.IdFederacion = @Federacion AND t.[Año] = @Anio AND t.Liga = @Liga
+              -- Como Campeonatos.asp: fuera los torneos de empresas, del programa Impulso y los ligados al FIP (19721).
+              AND ISNULL(t.Empresas, 'N') = 'N' AND ISNULL(t.ProgramaImpulso, 'N') = 'N' AND ISNULL(t.TorneoLigadoFEP, 0) <> 19721
               AND (@Modalidad IS NULL OR t.ModalidadTorneo = @Modalidad)
               AND (@Tipo IS NULL OR t.TipoTorneo = @Tipo)
             ORDER BY t.FechaInscripcion DESC, t.IdPrueba DESC;
@@ -182,10 +184,11 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
         public string? CategoriaCalendario { get; set; }
         public string? TextoCategoriaCalendario { get; set; }
         public string? CartelBanner { get; set; }
+        public string? Circuito { get; set; }
 
         public TorneoFila ARecord() =>
             new(IdPrueba, IdFederacion, Torneo, Club, FechaInicio, FechaFin, FechaInscripcion, TipoTorneo, ModalidadTorneo, Ciudad,
-                FotoCartel, CategoriaCalendario, TextoCategoriaCalendario, CartelBanner);
+                FotoCartel, CategoriaCalendario, TextoCategoriaCalendario, CartelBanner, Circuito);
     }
 
     private sealed class FilaNacimiento

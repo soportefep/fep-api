@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<ConsultarFichaTorneo>();
         services.AddScoped<ConsultarCompeticionTorneo>();
         services.AddScoped<ConsultarCalendario>();
+        services.AddScoped<BuscoPareja>();
 
         // Fachada Legacy (API antigua)
         services.AddScoped<TerritoriosLegacy>();

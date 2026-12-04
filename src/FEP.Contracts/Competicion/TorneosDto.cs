@@ -43,12 +43,23 @@ public sealed record TorneoResumenDto(
 /// <param name="Categorias">Categorías en las que se puede inscribir.</param>
 /// <param name="Jueces">Jueces del torneo (sin datos de contacto).</param>
 /// <param name="Documentos">Documentos de interés.</param>
+/// <param name="VideoUrl">
+/// Vídeo del torneo en YouTube (<c>https://www.youtube.com/watch?v=…</c>) que se guarda en la gestión (Torneos_Video.asp),
+/// si está marcado como visible; <c>null</c> si no hay.
+/// </param>
+/// <param name="Marcadores">Marcadores on-line activos (los partidos que se están arbitrando en directo), por partido.</param>
 public sealed record TorneoDetalleDto(
     int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
     DateTime? FinInscripcionJugadores, string? Tipo, string? Modalidad, string? Ciudad, int? Provincia, ClubTorneoDto? Club,
     string? CartelUrl, bool PagoTpv, bool Wildcard, int Entrenadores, string? InfoAdicional, string? InfoInscripcion,
     string? Observaciones, string? InfoImagen, string? InfoSeguridad, IReadOnlyList<CategoriaInscripcionDto> Categorias,
-    IReadOnlyList<JuezTorneoDto> Jueces, IReadOnlyList<DocumentoTorneoDto> Documentos);
+    IReadOnlyList<JuezTorneoDto> Jueces, IReadOnlyList<DocumentoTorneoDto> Documentos,
+    string? VideoUrl = null, IReadOnlyList<MarcadorTorneoDto>? Marcadores = null);
+
+/// <summary>Marcador on-line de un partido del torneo.</summary>
+/// <param name="IdPartido">Partido del cuadro (el <c>idPartido</c> de los cuadros y horarios), si se sabe.</param>
+/// <param name="Url">Página del marcador en directo (para un iframe).</param>
+public sealed record MarcadorTorneoDto(int? IdPartido, string Url);
 
 /// <summary>Club sede de un torneo.</summary>
 /// <param name="Id">Código del club.</param>

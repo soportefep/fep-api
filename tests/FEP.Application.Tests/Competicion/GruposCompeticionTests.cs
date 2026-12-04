@@ -51,4 +51,13 @@ public sealed class GruposCompeticionTests
     [InlineData("ABSOLUTO", "Open Sillas Altas", "absoluto")]   // «silla» tiene que ser una palabra entera
     public void Los_torneos_reales_caen_en_su_grupo_por_modalidad_y_nombre(string modalidad, string nombre, string esperado) =>
         Assert.Equal(esperado.Split(',', StringSplitOptions.RemoveEmptyEntries), GruposCompeticion.DeTorneo(modalidad, nombre));
+
+    /// <summary>X Open Fekoor Bizkaia: el nombre no lo dice, pero su circuito es SILLA (lo que mira Campeonatos.asp).</summary>
+    [Theory]
+    [InlineData("SILLA", "silla")]
+    [InlineData("SILLA ", "silla")]
+    [InlineData(null, "absoluto")]
+    [InlineData("", "absoluto")]
+    public void El_circuito_SILLA_manda_sobre_la_modalidad(string? circuito, string esperado) =>
+        Assert.Equal([esperado], GruposCompeticion.DeTorneo("ABSOLUTO", "X OPEN FEKOOR BIZKAIA", circuito));
 }

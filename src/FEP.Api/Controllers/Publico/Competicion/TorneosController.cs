@@ -50,7 +50,8 @@ public sealed class TorneosController(ConsultarTorneos casoDeUso, ConsultarFicha
 
     /// <summary>
     /// Equipos inscritos (no borrados) de un torneo visible por equipos, por género, de más a menos puntos, con sus
-    /// jugadores. Solo nombre del equipo, club y puntos, y de cada jugador nombre, federación y puntos: nunca el capitán ni
+    /// jugadores. Nombre del equipo, club, puntos y nombre del capitán/a, y de cada jugador nombre, licencia, categoría por
+    /// edad, federación y puntos (como el listado en Excel de la web): nunca el contacto del capitán ni
     /// DNI, teléfono, email o fecha de nacimiento. Lista vacía si el torneo no tiene equipos (por ejemplo, de parejas).
     /// </summary>
     /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>

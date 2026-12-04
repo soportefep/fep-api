@@ -34,15 +34,20 @@ public static class GruposCompeticion
     /// <summary>
     /// Grupo de un torneo a partir de sus propios datos, que en la BD real sí están siempre:
     /// <list type="bullet">
-    /// <item>Silla de ruedas si el nombre lo dice («EN SILLA», «PSR» = pádel en silla de ruedas, «EN CADIRA»): estos torneos
+    /// <item>Silla de ruedas si <c>Circuito</c> = SILLA (lo que mira Campeonatos.asp para poner «SILLA RUEDAS») o si el nombre lo dice («EN SILLA», «PSR» = pádel en silla de ruedas, «EN CADIRA»): estos torneos
     /// tienen <c>ModalidadTorneo</c> = ABSOLUTO.</item>
     /// <item>Si no, por <c>ModalidadTorneo</c>: ABSOLUTO y SEL_ABS → absoluto; MENORES y SEL_MEN → menores; VETERANOS y
     /// SEL_VET → veteranos (valores reales a 02/12/2026).</item>
     /// </list>
     /// Vacía si no encaja en ninguno.
     /// </summary>
-    public static IReadOnlyList<string> DeTorneo(string? modalidad, string? nombre)
+    public static IReadOnlyList<string> DeTorneo(string? modalidad, string? nombre, string? circuito = null)
     {
+        if (string.Equals(circuito?.Trim(), "SILLA", StringComparison.OrdinalIgnoreCase))
+        {
+            return [Silla];
+        }
+
         var palabras = TextoBusqueda.Normalizar(nombre).Split(
             [' ', '-', '.', ',', '(', ')', '/'], StringSplitOptions.RemoveEmptyEntries);
         if (palabras.Any(p => PalabrasSilla.Contains(p, StringComparer.Ordinal)))

@@ -35,6 +35,27 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
     // vista JugadorUltimoAno ⋈ SFEP_Licencia). Se calcula una vez para las licencias del torneo y SIN la vista: la vista
     // agrupa toda SFEP_Licencia en cada uso y el listado tardaba 20-30 s o más en la BD real. Aquí, por cada licencia, la
     // fila más reciente de SFEP_Licencia (la de jugador primero), que es la misma que daba la vista.
+    // Las licencias se cargan antes en @Lic (las de las parejas o las de los jugadores de los equipos).
+    // IdLicencia se compara con la licencia como TEXTO (varchar): si la columna es de texto, compararla con un int la
+    // convertía fila a fila (sin índice, SFEP_Licencia entera por cada licencia: con los cientos de jugadores de una copa
+    // por equipos pasaba de 30 s); si es numérica, el texto se convierte a número y también usa el índice.
+    // Una sola pasada por conjuntos (ROW_NUMBER, válido en compatibilidad 100) y no un TOP (1) por licencia: con un
+    // CROSS APPLY por licencia, si SFEP_Licencia no tiene un índice útil por IdLicencia se recorría la tabla entera una vez
+    // por jugador (cientos en una copa por equipos o un máster de menores) y se pasaba de los 30 s. OPTION (RECOMPILE) hace
+    // que el optimizador vea cuántas licencias hay de verdad en @Lic (sin él, supone 1 fila y elige bucles anidados).
+    private const string FederacionesDeLicencias = """
+        DECLARE @Fed TABLE (Lic int NOT NULL PRIMARY KEY, Fed nvarchar(20) NULL);
+        INSERT INTO @Fed (Lic, Fed)
+        SELECT u.Lic, u.Fed
+        FROM (SELECT k.Lic, CAST(f.Abreviatura AS nvarchar(20)) AS Fed,
+                     ROW_NUMBER() OVER (PARTITION BY k.Lic ORDER BY CASE WHEN l.Tipo = 'J' THEN 0 ELSE 1 END, l.[Año] DESC) AS Orden
+              FROM @Lic AS k
+              INNER JOIN SFEP_Licencia AS l ON l.IdLicencia = CAST(k.Lic AS varchar(20))
+              INNER JOIN SFEP_Federaciones AS f ON l.Federacion = f.IdFederacion) AS u
+        WHERE u.Orden = 1
+        OPTION (RECOMPILE);
+        """;
+
     private static readonly string Federaciones = $"""
         DECLARE @Lic TABLE (Lic int NOT NULL PRIMARY KEY);
         INSERT INTO @Lic (Lic)
@@ -42,16 +63,7 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         FROM SFEP_Inscripciones AS i
         CROSS APPLY (SELECT {Entero("i.Jug1_Licencia")} AS Lic UNION ALL SELECT {Entero("i.Jug2_Licencia")}) AS x
         WHERE i.IdPrueba = @Id AND i.Borrado = 'N' AND x.Lic IS NOT NULL;
-
-        DECLARE @Fed TABLE (Lic int NOT NULL PRIMARY KEY, Fed nvarchar(20) NULL);
-        INSERT INTO @Fed (Lic, Fed)
-        SELECT k.Lic, u.Fed
-        FROM @Lic AS k
-        CROSS APPLY (SELECT TOP (1) CAST(f.Abreviatura AS nvarchar(20)) AS Fed
-                     FROM SFEP_Licencia AS l
-                     INNER JOIN SFEP_Federaciones AS f ON l.Federacion = f.IdFederacion
-                     WHERE l.IdLicencia = k.Lic
-                     ORDER BY CASE WHEN l.Tipo = 'J' THEN 0 ELSE 1 END, l.[Año] DESC) AS u;
+        {FederacionesDeLicencias}
         """;
 
     private static string Federacion(string licencia) => $"(SELECT fd.Fed FROM @Fed AS fd WHERE fd.Lic = {Entero(licencia)})";
@@ -92,16 +104,20 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
     }
 
     /// <summary>
-    /// Equipos inscritos de un torneo por equipos. Origen: Equipos_Listado.asp de la API antigua, SIN capitán, teléfono,
+    /// Equipos inscritos de un torneo por equipos. Origen: Equipos_Listado.asp de la API antigua, con el NOMBRE del capitán/a
+    /// (como el Excel de la web) y la licencia y categoría de cada jugador, pero SIN teléfono,
     /// email ni DNI (la fachada Legacy los sigue dando; esta cara pública no). El club, con LEFT JOIN: un equipo de una
-    /// selección autonómica no es de ningún club y también sale. La federación de cada jugador se calcula una vez para
-    /// todas las licencias del torneo, como en los inscritos de parejas.
+    /// selección autonómica no es de ningún club y también sale. En ligas autonómicas o provinciales, <c>Equipo</c> es la
+    /// federación (Camp_Equipos_Integrantes.asp la cruza con <c>SFEP_Federaciones.IdFederacion</c>): se leen las dos y decide la
+    /// aplicación. La federación de cada jugador se calcula una vez para todas las licencias del torneo, como en los
+    /// inscritos de parejas (sin la vista JugadorUltimoAno).
     /// </summary>
     public async Task<EquiposTorneoDatos?> EquiposAsync(int idPrueba, CancellationToken ct)
     {
         var sql = $"""
             SET NOCOUNT ON;
             {Torneo}
+            SELECT TOP (1) CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos FROM SFEP_Torneos AS t WHERE t.IdPrueba = @Id AND t.Borrado = 'N';
 
             DECLARE @Lic TABLE (Lic int NOT NULL PRIMARY KEY);
             INSERT INTO @Lic (Lic)
@@ -110,41 +126,43 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             INNER JOIN SFEP_Inscripciones_Equipos AS e ON j.IdEquipo = e.IdEquipo
             CROSS APPLY (SELECT {Entero("j.NumLicencia")} AS Lic) AS x
             WHERE e.IdPrueba = @Id AND e.Borrado = 'N' AND j.Borrado = 'N' AND x.Lic IS NOT NULL;
-
-            DECLARE @Fed TABLE (Lic int NOT NULL PRIMARY KEY, Fed nvarchar(20) NULL);
-            INSERT INTO @Fed (Lic, Fed)
-            SELECT k.Lic, MIN(CAST(f.Abreviatura AS nvarchar(20)))
-            FROM @Lic AS k
-            INNER JOIN JugadorUltimoAno AS u ON u.LicenciaJugador = k.Lic
-            INNER JOIN SFEP_Licencia AS l ON l.Tipo = u.Tipo AND l.[Año] = u.Ano AND u.LicenciaJugador = l.IdLicencia
-            INNER JOIN SFEP_Federaciones AS f ON l.Federacion = f.IdFederacion
-            GROUP BY k.Lic;
+            {FederacionesDeLicencias}
 
             SELECT {Entero("e.IdEquipo")} AS IdEquipo, CAST(e.Genero AS nvarchar(10)) AS Genero,
-                   CAST(e.NombreEquipo AS nvarchar(200)) AS NombreEquipo, CAST(c.Club AS nvarchar(300)) AS Club, {Decimal("e.Puntos")} AS Puntos
+                   CAST(e.NombreEquipo AS nvarchar(200)) AS NombreEquipo, CAST(c.Club AS nvarchar(300)) AS Club, {Decimal("e.Puntos")} AS Puntos,
+                   {Entero("e.NumEquipo")} AS NumEquipo, {Entero("e.Grupo")} AS Grupo, {Entero("e.Grupo2")} AS Grupo2,
+                   {Entero("e.PuntosInicio")} AS PuntosInicio, CAST(e.Aceptado AS nvarchar(10)) AS Aceptado,
+                   CAST(co.Comunidad AS nvarchar(200)) AS Comunidad, CAST(fe.Federacion AS nvarchar(200)) AS Federacion,
+                   CAST(e.Capitan AS nvarchar(300)) AS Capitan
             FROM SFEP_Inscripciones_Equipos AS e
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = e.Equipo
+            LEFT JOIN SFEP_Comunidades AS co ON co.IdComunidad = {Entero("c.Comunidad")}
+            LEFT JOIN SFEP_Federaciones AS fe ON fe.IdFederacion = {Entero("e.Equipo")}
             WHERE e.IdPrueba = @Id AND e.Borrado = 'N'
             ORDER BY e.IdEquipo;
 
             SELECT {Entero("j.IdEquipo")} AS IdEquipo, CAST(j.Nombre AS nvarchar(200)) AS Nombre,
                    CAST(j.Apellido1 AS nvarchar(200)) AS Apellido1, CAST(j.Apellido2 AS nvarchar(200)) AS Apellido2,
-                   {Federacion("j.NumLicencia")} AS Federacion, {Decimal("j.Puntos")} AS Puntos
+                   {Federacion("j.NumLicencia")} AS Federacion, {Decimal("j.Puntos")} AS Puntos,
+                   {Entero("j.NumLicencia")} AS Licencia, CAST(j.Categoria AS nvarchar(50)) AS Categoria
             FROM SFEP_Inscripciones_Equipos_Jugadores AS j
             INNER JOIN SFEP_Inscripciones_Equipos AS e ON j.IdEquipo = e.IdEquipo
             WHERE e.IdPrueba = @Id AND e.Borrado = 'N' AND j.Borrado = 'N'
-            ORDER BY j.IdEquipo, j.Id;
+            ORDER BY j.IdEquipo, j.IdTj;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
         var torneo = (await lector.ReadAsync<FilaTorneo>().ConfigureAwait(false)).FirstOrDefault();
+        var clase = (await lector.ReadAsync<string?>().ConfigureAwait(false)).FirstOrDefault();
         var equipos = (await lector.ReadAsync<FilaEquipoInscrito>().ConfigureAwait(false))
             .Where(e => e.IdEquipo is not null)
-            .Select(e => new EquipoInscritoFila(e.IdEquipo!.Value, e.Genero, e.NombreEquipo, e.Club, e.Puntos)).ToList();
+            .Select(e => new EquipoInscritoFila(
+                e.IdEquipo!.Value, e.Genero, e.NombreEquipo, e.Club, e.Puntos, e.NumEquipo, e.Grupo, e.Grupo2, e.PuntosInicio, e.Aceptado,
+                e.Comunidad, e.Federacion, e.Capitan)).ToList();
         var jugadores = (await lector.ReadAsync<FilaJugadorEquipo>().ConfigureAwait(false))
             .Where(j => j.IdEquipo is not null)
-            .Select(j => new JugadorEquipoPublicoFila(j.IdEquipo!.Value, j.Nombre, j.Apellido1, j.Apellido2, j.Federacion, j.Puntos)).ToList();
-        return torneo is null ? null : new EquiposTorneoDatos(torneo.ARecord(), equipos, jugadores);
+            .Select(j => new JugadorEquipoPublicoFila(j.IdEquipo!.Value, j.Nombre, j.Apellido1, j.Apellido2, j.Federacion, j.Puntos, j.Licencia, j.Categoria)).ToList();
+        return torneo is null ? null : new EquiposTorneoDatos(torneo.ARecord(), equipos, jugadores, clase);
     }
 
     private sealed class FilaEquipoInscrito
@@ -154,6 +172,14 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         public string? NombreEquipo { get; set; }
         public string? Club { get; set; }
         public decimal? Puntos { get; set; }
+        public int? NumEquipo { get; set; }
+        public int? Grupo { get; set; }
+        public int? Grupo2 { get; set; }
+        public int? PuntosInicio { get; set; }
+        public string? Aceptado { get; set; }
+        public string? Comunidad { get; set; }
+        public string? Federacion { get; set; }
+        public string? Capitan { get; set; }
     }
 
     private sealed class FilaJugadorEquipo
@@ -164,6 +190,8 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         public string? Apellido2 { get; set; }
         public string? Federacion { get; set; }
         public decimal? Puntos { get; set; }
+        public int? Licencia { get; set; }
+        public string? Categoria { get; set; }
     }
 
     public async Task<CuadrosTorneoDatos?> CuadrosAsync(int idPrueba, CancellationToken ct)
