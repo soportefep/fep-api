@@ -12,12 +12,21 @@ GO
 
 -- Marcadores on-line (ArbitrajeCtoFep.asp?Id=<Aleatorio>) y vídeo del torneo que se guarda en la gestión (Torneos_Video.asp).
 CREATE TABLE dbo.SFEP_Torneos_Arbitraje (
-    IdArbitraje int          NOT NULL IDENTITY(1, 1) CONSTRAINT PK_SFEP_Torneos_Arbitraje PRIMARY KEY,
+    IdPartido   int          NOT NULL IDENTITY(1, 1) CONSTRAINT PK_SFEP_Torneos_Arbitraje PRIMARY KEY,
     IdPrueba    int          NOT NULL,
-    IdPartido   int          NULL,
+    Genero      char(1)      NULL,
+    Categoria   varchar(50)  NULL,
+    Nivel       int          NULL,
+    Avance      int          NULL,
+    Posicion    int          NULL,
+    Horario     datetime     NULL,
+    Pareja1     int          NULL,
+    Pareja2     int          NULL,
     Aleatorio   varchar(50)  NULL,
     Visible     char(1)      NOT NULL CONSTRAINT DF_SFEP_Torneos_Arbitraje_Visible DEFAULT 'S',
-    Borrado     char(1)      NOT NULL CONSTRAINT DF_SFEP_Torneos_Arbitraje_Borrado DEFAULT 'N'
+    Borrado     char(1)      NOT NULL CONSTRAINT DF_SFEP_Torneos_Arbitraje_Borrado DEFAULT 'N',
+    -- Columna añadida en producción para el enlace de YouTube del partido (el nombre real no importa: se busca el enlace).
+    EnlaceYoutube nvarchar(500) NULL
 );
 GO
 

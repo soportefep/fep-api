@@ -48,18 +48,27 @@ public sealed record TorneoResumenDto(
 /// si está marcado como visible; <c>null</c> si no hay.
 /// </param>
 /// <param name="Marcadores">Marcadores on-line activos (los partidos que se están arbitrando en directo), por partido.</param>
+/// <param name="Videos">Retransmisión en YouTube de cada partido (la que se guarda en el arbitraje activo), por partido del cuadro.</param>
+/// <param name="Retransmitidos">
+/// Partidos del cuadro (<c>idPartido</c>) con marcador en el arbitraje activo, publicado o no: todos se retransmiten en directo.
+/// </param>
 public sealed record TorneoDetalleDto(
     int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
     DateTime? FinInscripcionJugadores, string? Tipo, string? Modalidad, string? Ciudad, int? Provincia, ClubTorneoDto? Club,
     string? CartelUrl, bool PagoTpv, bool Wildcard, int Entrenadores, string? InfoAdicional, string? InfoInscripcion,
     string? Observaciones, string? InfoImagen, string? InfoSeguridad, IReadOnlyList<CategoriaInscripcionDto> Categorias,
     IReadOnlyList<JuezTorneoDto> Jueces, IReadOnlyList<DocumentoTorneoDto> Documentos,
-    string? VideoUrl = null, IReadOnlyList<MarcadorTorneoDto>? Marcadores = null);
+    string? VideoUrl = null, IReadOnlyList<MarcadorTorneoDto>? Marcadores = null, IReadOnlyList<VideoPartidoDto>? Videos = null,
+    IReadOnlyList<int>? Retransmitidos = null);
 
 /// <summary>Marcador on-line de un partido del torneo.</summary>
 /// <param name="IdPartido">Partido del cuadro (el <c>idPartido</c> de los cuadros y horarios), si se sabe.</param>
 /// <param name="Url">Página del marcador en directo (para un iframe).</param>
-public sealed record MarcadorTorneoDto(int? IdPartido, string Url);
+/// <param name="EnJuego">
+/// El partido se está jugando: el marcador está publicado, el torneo no ha terminado y el partido es de hoy (la gestión
+/// no marca el final del partido; la web lo da por terminado en cuanto tiene resultado).
+/// </param>
+public sealed record MarcadorTorneoDto(int? IdPartido, string Url, bool EnJuego = false);
 
 /// <summary>Club sede de un torneo.</summary>
 /// <param name="Id">Código del club.</param>
@@ -104,3 +113,8 @@ public sealed record JuezTorneoDto(string Nombre, string? Tipo);
 /// <param name="Nombre">Nombre del documento.</param>
 /// <param name="Url">Dirección del fichero.</param>
 public sealed record DocumentoTorneoDto(string Nombre, string Url);
+
+/// <summary>Retransmisión en YouTube de un partido del torneo.</summary>
+/// <param name="IdPartido">Partido del cuadro (el <c>idPartido</c> de los cuadros y horarios).</param>
+/// <param name="Url">Vídeo de YouTube (<c>https://www.youtube.com/watch?v=…</c>).</param>
+public sealed record VideoPartidoDto(int IdPartido, string Url);

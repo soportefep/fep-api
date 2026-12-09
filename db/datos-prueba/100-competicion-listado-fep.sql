@@ -12,11 +12,16 @@ INSERT INTO dbo.SFEP_Torneos (IdPrueba, IdFederacion, Torneo, FechaInicio, Fecha
     (2010, 13, 'Torneo Impulso',  '2026-12-20', '2026-12-22', '2026-12-15T20:00:00', 'ABSOLUTO', 'PAREJAS', 'N', 'N', 'S', 2026, 'N', 'S', 0);
 GO
 
--- Marcadores del 4001: uno activo, uno oculto y uno borrado; y su vídeo, visible.
-INSERT INTO dbo.SFEP_Torneos_Arbitraje (IdPrueba, IdPartido, Aleatorio, Visible, Borrado) VALUES
-    (4001, 7, 'ABC123   ', 'S', 'N'),
-    (4001, 8, 'OCULTO',    'N', 'N'),
-    (4001, 9, 'BORRADO',   'S', 'S');
+-- Arbitraje activo del 4001: uno activo con su vídeo, uno oculto (su vídeo sí cuenta) y uno borrado; y el vídeo del
+-- torneo, visible. El partido del cuadro sale de los horarios (género, categoría, nivel, avance y posición; categoría
+-- propia para no tocar los cuadros del 4001).
+INSERT INTO dbo.SFEP_Torneos_Horarios (IdPrueba, IdPartido, Categoria, Cuadro, Avance, Genero, Posicion, Nivel, Visible) VALUES
+    (4001, 71, 'DIRECTO', 'Final', 1, 'M', 1, 1, 'S'),
+    (4001, 72, 'DIRECTO', 'Final', 1, 'M', 2, 1, 'S');
+INSERT INTO dbo.SFEP_Torneos_Arbitraje (IdPrueba, Genero, Categoria, Nivel, Avance, Posicion, Aleatorio, Visible, Borrado, EnlaceYoutube) VALUES
+    (4001, 'M', 'DIRECTO', 1, 1, 1, 'ABC123   ', 'S', 'N', 'https://www.youtube.com/live/AbCdEfGhIj1?si=x'),
+    (4001, 'M', 'DIRECTO', 1, 1, 2, 'OCULTO',    'N', 'N', ' https://youtu.be/ZyXwVuTsRq2 '),
+    (4001, 'M', 'DIRECTO', 1, 2, 1, 'BORRADO',   'S', 'S', NULL);
 GO
 
 UPDATE dbo.SFEP_Torneos SET VisibleVideo = 'S', Youtube = 'https://youtu.be/L34o95OpQMo' WHERE IdPrueba = 4001;

@@ -36,7 +36,9 @@ public sealed class DatosTorneoRepositoryTests(BaseDatosPruebas bd)
     {
         var d = await Repo(r => r.DirectoAsync(4001, default));
 
-        Assert.Equal([new MarcadorFila(7, "ABC123")], d.Marcadores);   // ni el oculto ni el borrado
+        Assert.Equal(   // el borrado no; el oculto sí (no se publica su marcador, pero su vídeo cuenta)
+            [new MarcadorFila(71, "ABC123", true, "https://www.youtube.com/live/AbCdEfGhIj1?si=x"), new MarcadorFila(72, "OCULTO", false, "https://youtu.be/ZyXwVuTsRq2")],
+            d.Marcadores);
         Assert.Equal(("S", "https://youtu.be/L34o95OpQMo"), (d.VisibleVideo?.Trim(), d.Youtube));
         Assert.Empty((await Repo(r => r.DirectoAsync(2001, default))).Marcadores);
     }

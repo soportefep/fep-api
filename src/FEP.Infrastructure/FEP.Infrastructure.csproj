@@ -25,4 +25,8 @@
     <ProjectReference Include="..\FEP.Application\FEP.Application.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="FEP.Infrastructure.Tests" />
+  </ItemGroup>
+
 </Project>

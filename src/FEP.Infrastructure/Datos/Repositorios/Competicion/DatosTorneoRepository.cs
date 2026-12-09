@@ -1,4 +1,7 @@
+using System.Data.Common;
+using System.Globalization;
 using Dapper;
+using Microsoft.Extensions.Logging;
 using FEP.Application.Competicion;
 
 namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
@@ -8,7 +11,7 @@ namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
 /// parámetros. Lo que el ASP consultaba por cada cuadro (nombre, nombre del Final, inscripciones, categoría de liga,
 /// parejas y tamaño) y por cada categoría (comunidades y provincias) va dentro de la misma consulta.
 /// </summary>
-internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones) : IDatosTorneoRepository
+internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones, ILogger<DatosTorneoRepository>? log = null) : IDatosTorneoRepository
 {
     public async Task<TorneoDatosFila?> TorneoAsync(int idPrueba, CancellationToken ct)
     {
@@ -240,34 +243,233 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones) : I
         return resultado;
     }
 
+    /// <summary>Clave de la fila de arbitraje (su IdPartido), tolerante: si no es un número, NULL.</summary>
+    private const string IdArbitraje = """
+        (CASE WHEN LTRIM(RTRIM(CAST(a.IdPartido AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(a.IdPartido AS nvarchar(60))))) <= 9
+                   AND LTRIM(RTRIM(CAST(a.IdPartido AS nvarchar(60)))) NOT LIKE '%[^0-9]%'
+              THEN CONVERT(int, LTRIM(RTRIM(CAST(a.IdPartido AS nvarchar(60))))) END)
+        """;
+
     public async Task<DirectoTorneoFila> DirectoAsync(int idPrueba, CancellationToken ct)
     {
-        // Marcadores: como el «sql_arbitraje» de Camp_Parejas.asp (visibles, no borrados, por partido). IdPartido se lee
-        // tolerante (si no es un número, NULL: el marcador sale igual, sin enlazar a su partido).
-        const string sql = """
-            SELECT (CASE WHEN LTRIM(RTRIM(CAST(a.IdPartido AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(a.IdPartido AS nvarchar(60))))) <= 9
-                          AND LTRIM(RTRIM(CAST(a.IdPartido AS nvarchar(60)))) NOT LIKE '%[^0-9]%'
-                         THEN CONVERT(int, LTRIM(RTRIM(CAST(a.IdPartido AS nvarchar(60))))) END) AS IdPartido,
-                   LTRIM(RTRIM(CAST(a.Aleatorio AS nvarchar(100)))) AS Aleatorio
-            FROM SFEP_Torneos_Arbitraje AS a
-            WHERE a.IdPrueba = @Id AND a.Borrado = 'N' AND a.Visible = 'S'
-            ORDER BY a.IdPartido;
-
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var video = await conexion.QuerySingleOrDefaultAsync<FilaVideo>(new CommandDefinition("""
             SELECT TOP (1) CAST(t.VisibleVideo AS nvarchar(10)) AS VisibleVideo, CAST(t.Youtube AS nvarchar(max)) AS Youtube
             FROM SFEP_Torneos AS t
             WHERE t.IdPrueba = @Id;
-            """;
-        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
-        using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
-        var marcadores = (await lector.ReadAsync<FilaMarcador>().ConfigureAwait(false)).Select(m => new MarcadorFila(m.IdPartido, m.Aleatorio)).ToList();
-        var video = await lector.ReadSingleOrDefaultAsync<FilaVideo>().ConfigureAwait(false);
+            """, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
+
+        // El arbitraje activo es un extra: si su lectura falla (la tabla de producción no es como se espera), la ficha
+        // sale igual, sin marcadores ni vídeos por partido.
+        IReadOnlyList<MarcadorFila> marcadores;
+        try
+        {
+            marcadores = await MarcadoresAsync(conexion, idPrueba, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log?.LogWarning(ex, "No se pudo leer el arbitraje activo del torneo {IdPrueba}", idPrueba);
+            marcadores = [];
+        }
+
         return new DirectoTorneoFila(marcadores, video?.VisibleVideo, video?.Youtube);
     }
 
-    private sealed class FilaMarcador
+    /// <summary>
+    /// Arbitraje activo (gestion/Torneos_ArbitrajeActivo*.asp): una fila por partido arbitrado on-line (no borradas). Se lee
+    /// por pasos, cada uno a prueba de fallos, para que lo que se pueda leer salga aunque otra parte falle:
+    /// 1. las filas, con la misma consulta que la web antigua (Camp_Parejas.asp): clave, marcador y si está publicado;
+    /// 2. su partido: la gestión guarda género, categoría, nivel, avance y posición, y con eso se busca el partido en los
+    ///    horarios (el IdPartido de la fila es su propia clave, no la del partido); y el día del partido;
+    /// 3. el enlace de YouTube de cada partido, en una columna de texto añadida después: se miran todas las columnas de texto
+    ///    de la tabla y se toma el primer valor con un enlace de YouTube.
+    /// </summary>
+    private async Task<IReadOnlyList<MarcadorFila>> MarcadoresAsync(DbConnection conexion, int idPrueba, CancellationToken ct)
     {
-        public int? IdPartido { get; set; }
+        var filas = (await conexion.QueryAsync<FilaArbitraje>(new CommandDefinition($"""
+            SELECT {IdArbitraje} AS IdArbitraje,
+                   LTRIM(RTRIM(CAST(a.Aleatorio AS nvarchar(100)))) AS Aleatorio, LTRIM(RTRIM(CAST(a.Visible AS nvarchar(10)))) AS Visible
+            FROM SFEP_Torneos_Arbitraje AS a
+            WHERE a.IdPrueba = @Id AND a.Borrado = 'N'
+            ORDER BY a.IdPartido;
+            """, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        if (filas.Count == 0)
+        {
+            return [];
+        }
+
+        // Primero por las parejas; si esa lectura falla en la BD de producción, como antes (género, categoría, nivel, avance y posición).
+        var partidos = await PasoAsync<IReadOnlyDictionary<int, (int? IdPartido, DateTime? Dia)>?>("partidos por parejas", idPrueba, async () => await PartidosArbitrajeAsync(conexion, idPrueba, true, ct).ConfigureAwait(false), null).ConfigureAwait(false)
+            ?? await PasoAsync("partidos", idPrueba, () => PartidosArbitrajeAsync(conexion, idPrueba, false, ct), new Dictionary<int, (int? IdPartido, DateTime? Dia)>()).ConfigureAwait(false);
+        var videos = await PasoAsync("vídeos", idPrueba, () => VideosArbitrajeAsync(conexion, idPrueba, ct), new Dictionary<int, string>()).ConfigureAwait(false);
+        return [.. filas.Select(f =>
+        {
+            var p = f.IdArbitraje is { } k ? partidos.GetValueOrDefault(k) : default;
+            return new MarcadorFila(p.IdPartido is > 0 ? p.IdPartido : null, f.Aleatorio, string.Equals(f.Visible, "S", StringComparison.OrdinalIgnoreCase),
+                f.IdArbitraje is { } c ? videos.GetValueOrDefault(c) : null, p.Dia);
+        })];
+    }
+
+    private async Task<T> PasoAsync<T>(string paso, int idPrueba, Func<Task<T>> leer, T siFalla)
+    {
+        try
+        {
+            return await leer().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log?.LogWarning(ex, "Arbitraje activo del torneo {IdPrueba}: no se pudieron leer los {Paso}", idPrueba, paso);
+            return siFalla;
+        }
+    }
+
+    /// <summary>Partido del cuadro y día de cada fila de arbitraje (por su clave).</summary>
+    private static async Task<IReadOnlyDictionary<int, (int? IdPartido, DateTime? Dia)>> PartidosArbitrajeAsync(DbConnection conexion, int idPrueba, bool conParejas, CancellationToken ct)
+    {
+        // Sin parejas: exactamente la lectura que ya funcionaba en producción (sin Pareja1/Pareja2/Visible ni orden).
+        var parejasArbitraje = conParejas
+            ? ", LTRIM(RTRIM(CAST(a.Pareja1 AS nvarchar(30)))) AS Pareja1, LTRIM(RTRIM(CAST(a.Pareja2 AS nvarchar(30)))) AS Pareja2" : "";
+        var parejasHorario = conParejas
+            ? ", LTRIM(RTRIM(CAST(h.Pareja1 AS nvarchar(30)))) AS Pareja1, LTRIM(RTRIM(CAST(h.Pareja2 AS nvarchar(30)))) AS Pareja2, LTRIM(RTRIM(CAST(h.Visible AS nvarchar(10)))) AS Visible"
+            : "";
+        var claves = (await conexion.QueryAsync<FilaClaveArbitraje>(new CommandDefinition($"""
+            SELECT {IdArbitraje} AS IdArbitraje,
+                   LTRIM(RTRIM(CAST(a.Genero AS nvarchar(20)))) AS Genero, LTRIM(RTRIM(CAST(a.Categoria AS nvarchar(100)))) AS Categoria,
+                   LTRIM(RTRIM(CAST(a.Nivel AS nvarchar(20)))) AS Nivel, LTRIM(RTRIM(CAST(a.Avance AS nvarchar(20)))) AS Avance,
+                   LTRIM(RTRIM(CAST(a.Posicion AS nvarchar(20)))) AS Posicion, LTRIM(RTRIM(CONVERT(nvarchar(60), a.Horario, 120))) AS Horario
+                   {parejasArbitraje}
+            FROM SFEP_Torneos_Arbitraje AS a
+            WHERE a.IdPrueba = @Id AND a.Borrado = 'N';
+            """, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+
+        // IdPartido de los horarios, tolerante (si no es un número, no se usa).
+        var horarios = (await conexion.QueryAsync<FilaHorarioArbitraje>(new CommandDefinition($"""
+            SELECT LTRIM(RTRIM(CAST(h.IdPartido AS nvarchar(60)))) AS IdPartido,
+                   LTRIM(RTRIM(CAST(h.Genero AS nvarchar(20)))) AS Genero, LTRIM(RTRIM(CAST(h.Categoria AS nvarchar(100)))) AS Categoria,
+                   LTRIM(RTRIM(CAST(h.Nivel AS nvarchar(20)))) AS Nivel, LTRIM(RTRIM(CAST(h.Avance AS nvarchar(20)))) AS Avance,
+                   LTRIM(RTRIM(CAST(h.Posicion AS nvarchar(20)))) AS Posicion, h.Dia AS Dia
+                   {parejasHorario}
+            FROM SFEP_Torneos_Horarios AS h
+            WHERE h.IdPrueba = @Id;
+            """, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false))
+            .Where(h => int.TryParse(h.IdPartido, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > 0)
+            .ToList();
+
+        var resultado = new Dictionary<int, (int? IdPartido, DateTime? Dia)>();
+        foreach (var c in claves.Where(c => c.IdArbitraje is not null))
+        {
+            var h = HorarioDe(c, horarios);
+            resultado.TryAdd(c.IdArbitraje!.Value, (
+                h is not null ? int.Parse(h.IdPartido!, CultureInfo.InvariantCulture) : null,
+                Fecha(c.Horario) ?? h?.Dia));
+        }
+
+        return resultado;
+    }
+
+    /// <summary>
+    /// Horario (partido) de una fila de arbitraje. Primero por las dos parejas (las inscripciones que la gestión copia del
+    /// horario al crear el marcador), que no se repiten; si dos parejas se cruzan más de una vez, el de su misma ronda.
+    /// Si no, por género, categoría, nivel, avance y posición. Entre varios, el horario visible (el que sale en los cuadros).
+    /// </summary>
+    internal static FilaHorarioArbitraje? HorarioDe(FilaClaveArbitraje c, IReadOnlyList<FilaHorarioArbitraje> horarios)
+    {
+        static bool Pareja(string? p) => !string.IsNullOrWhiteSpace(p) && p.Trim() != "0";
+        static bool Visible(FilaHorarioArbitraje h) => string.Equals(h.Visible, "S", StringComparison.OrdinalIgnoreCase);
+
+        var clave = ClavePartido(c.Genero, c.Categoria, c.Nivel, c.Avance, c.Posicion);
+        if (Pareja(c.Pareja1) && Pareja(c.Pareja2))
+        {
+            var mismas = horarios.Where(h => (h.Pareja1 == c.Pareja1 && h.Pareja2 == c.Pareja2) || (h.Pareja1 == c.Pareja2 && h.Pareja2 == c.Pareja1)).ToList();
+            if (mismas.Count > 0)
+            {
+                return mismas.OrderByDescending(h => h.Avance == c.Avance).ThenByDescending(h => ClavePartido(h.Genero, h.Categoria, h.Nivel, h.Avance, h.Posicion) == clave)
+                    .ThenByDescending(Visible).First();
+            }
+        }
+
+        return horarios.Where(h => ClavePartido(h.Genero, h.Categoria, h.Nivel, h.Avance, h.Posicion) == clave).OrderByDescending(Visible).FirstOrDefault();
+    }
+
+    /// <summary>Enlace de YouTube de cada fila de arbitraje (por su clave), buscado en todas sus columnas de texto.</summary>
+    private static async Task<IReadOnlyDictionary<int, string>> VideosArbitrajeAsync(DbConnection conexion, int idPrueba, CancellationToken ct)
+    {
+        var columnas = (await conexion.QueryAsync<string>(new CommandDefinition("""
+            SELECT c.name FROM sys.columns AS c
+            WHERE c.object_id = OBJECT_ID('dbo.SFEP_Torneos_Arbitraje')
+              AND TYPE_NAME(c.system_type_id) IN ('varchar', 'nvarchar', 'char', 'nchar', 'text', 'ntext')
+            ORDER BY c.column_id;
+            """, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        if (columnas.Count == 0)
+        {
+            return new Dictionary<int, string>();
+        }
+
+        // Los nombres salen del catálogo de la propia BD y van entre corchetes (escapados): no entra nada de fuera.
+        var valores = columnas.Select(c => $"CAST(a.[{c.Replace("]", "]]", StringComparison.Ordinal)}] AS nvarchar(max))").ToList();
+        var sql = $"""
+            SELECT {IdArbitraje} AS IdArbitraje, {string.Join(", ", valores.Select((v, i) => $"{v} AS C{i}"))}
+            FROM SFEP_Torneos_Arbitraje AS a
+            WHERE a.IdPrueba = @Id AND a.Borrado = 'N' AND ({string.Join(" OR ", valores.Select(v => $"{v} LIKE '%youtu%'"))});
+            """;
+        var resultado = new Dictionary<int, string>();
+        foreach (IDictionary<string, object?> fila in await conexion.QueryAsync(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false))
+        {
+            if (fila["IdArbitraje"] is int k
+                && fila.Where(c => c.Key != "IdArbitraje").Select(c => c.Value as string)
+                    .FirstOrDefault(v => v is not null && v.Contains("youtu", StringComparison.OrdinalIgnoreCase)) is { } enlace)
+            {
+                resultado.TryAdd(k, enlace.Trim());
+            }
+        }
+
+        return resultado;
+    }
+
+    private static string ClavePartido(string? genero, string? categoria, string? nivel, string? avance, string? posicion) =>
+        string.Join("|", new[] { genero, categoria, nivel, avance, posicion }.Select(x => (x ?? string.Empty).Trim().ToUpperInvariant()));
+
+    /// <summary>Fecha de una columna de tipo desconocido (datetime o el texto que guardaba el ASP, «dd/mm/aaaa hh:mm:ss»).</summary>
+    internal static DateTime? Fecha(object? valor) => valor switch
+    {
+        DateTime d => d,
+        DateTimeOffset o => o.DateTime,
+        string s when DateTime.TryParse(s.Trim(), CultureInfo.GetCultureInfo("es-ES"), DateTimeStyles.None, out var d) => d,
+        _ => null,
+    };
+
+    private sealed class FilaArbitraje
+    {
+        public int? IdArbitraje { get; set; }
         public string? Aleatorio { get; set; }
+        public string? Visible { get; set; }
+    }
+
+    internal sealed class FilaClaveArbitraje
+    {
+        public int? IdArbitraje { get; set; }
+        public string? Genero { get; set; }
+        public string? Categoria { get; set; }
+        public string? Nivel { get; set; }
+        public string? Avance { get; set; }
+        public string? Posicion { get; set; }
+        public string? Horario { get; set; }
+        public string? Pareja1 { get; set; }
+        public string? Pareja2 { get; set; }
+    }
+
+    internal sealed class FilaHorarioArbitraje
+    {
+        public string? IdPartido { get; set; }
+        public string? Genero { get; set; }
+        public string? Categoria { get; set; }
+        public string? Nivel { get; set; }
+        public string? Avance { get; set; }
+        public string? Posicion { get; set; }
+        public DateTime? Dia { get; set; }
+        public string? Pareja1 { get; set; }
+        public string? Pareja2 { get; set; }
+        public string? Visible { get; set; }
     }
 
     private sealed class FilaVideo

@@ -14,7 +14,7 @@ public sealed class BuscoParejaRepositoryTests(BaseDatosPruebas bd)
         var configuracion = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:FEP"] = bd.CadenaConexion })
             .Build();
-        await using var servicios = new ServiceCollection().AddLogging().AddFepInfrastructure(configuracion).BuildServiceProvider();
+        await using var servicios = new ServiceCollection().AddFepInfrastructure(configuracion).BuildServiceProvider();
         await using var ambito = servicios.CreateAsyncScope();
         return await accion(ambito.ServiceProvider.GetRequiredService<IBuscoParejaRepository>());
     }

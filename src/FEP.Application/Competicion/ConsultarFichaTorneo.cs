@@ -8,7 +8,7 @@ namespace FEP.Application.Competicion;
 /// Ficha de un torneo para la cara nueva. Origen: Datos_Torneo de la API antigua, pero solo de torneos visibles, con los
 /// textos sin alterar, coordenadas y cuotas numéricas, fechas ISO y los jueces SIN datos de contacto.
 /// </summary>
-public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository repositorio)
+public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository repositorio, TimeProvider? reloj = null)
 {
     private const string UrlArchivos = "https://www.padelfederacion.es/Paginas/Torneos/";
 
@@ -33,6 +33,13 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
 
     private static DateOnly? Dia(DateTime? fecha) => fecha is { } f ? DateOnly.FromDateTime(f) : null;
 
+    private static DateOnly HoyMadrid(TimeProvider reloj)
+    {
+        var zona = TimeZoneInfo.TryFindSystemTimeZoneById("Europe/Madrid", out var z) ? z
+            : TimeZoneInfo.TryFindSystemTimeZoneById("Romance Standard Time", out var w) ? w : TimeZoneInfo.Utc;
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(reloj.GetUtcNow(), zona).DateTime);
+    }
+
     private static decimal? Coordenada(string? texto) =>
         decimal.TryParse(TextoONulo(texto), NumberStyles.Float, CultureInfo.InvariantCulture, out var valor) && valor != 0 ? valor : null;
 
@@ -52,7 +59,18 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             : await repositorio.CategoriasDesgloseAsync(idTorneo, ct).ConfigureAwait(false);
         var jueces = await repositorio.JuecesAsync(idTorneo, ct).ConfigureAwait(false);
         var documentos = await repositorio.DocumentosAsync(idTorneo, ct).ConfigureAwait(false);
-        var directo = await repositorio.DirectoAsync(idTorneo, ct).ConfigureAwait(false);
+        DirectoTorneoFila? directo;
+        try
+        {
+            directo = await repositorio.DirectoAsync(idTorneo, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            directo = null;   // el directo es un extra: sin él, la ficha sale igual
+        }
+
+        var hoy = HoyMadrid(reloj ?? TimeProvider.System);
+        var enCurso = Dia(t.FechaFin) is not { } fin || fin >= hoy;
 
         var equipos = t.TipoTorneo?.Trim() == "EQUIPOS";
         var anio = t.Anio?.ToString(CultureInfo.InvariantCulture);
@@ -80,7 +98,12 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             [.. documentos.Where(d => !string.IsNullOrWhiteSpace(d.Archivo) && anio is not null).Select(d => new DocumentoTorneoDto(
                 TextoONulo(d.Link) ?? d.Archivo!.Trim(), UrlArchivos + anio + "/" + Uri.EscapeDataString(d.Archivo!.Trim())))],
             TextoONulo(directo?.VisibleVideo) == "S" ? VideoYoutube(directo!.Youtube) : null,
-            [.. (directo?.Marcadores ?? []).Where(m => !string.IsNullOrWhiteSpace(m.Aleatorio))
-                .Select(m => new MarcadorTorneoDto(m.IdPartido is > 0 ? m.IdPartido : null, UrlMarcador + Uri.EscapeDataString(m.Aleatorio!.Trim())))]);
+            [.. (directo?.Marcadores ?? []).Where(m => m.Visible && !string.IsNullOrWhiteSpace(m.Aleatorio))
+                .Select(m => new MarcadorTorneoDto(m.IdPartido is > 0 ? m.IdPartido : null, UrlMarcador + Uri.EscapeDataString(m.Aleatorio!.Trim()),
+                    enCurso && (m.Horario is { } h ? DateOnly.FromDateTime(h) == hoy : Dia(t.FechaInicio) is not { } ini || ini <= hoy)))],
+            [.. (directo?.Marcadores ?? []).Where(m => m.IdPartido is > 0)
+                .Select(m => (m.IdPartido, Url: VideoYoutube(m.Video))).Where(v => v.Url is not null)
+                .DistinctBy(v => v.IdPartido).Select(v => new VideoPartidoDto(v.IdPartido!.Value, v.Url!))],
+            [.. (directo?.Marcadores ?? []).Select(m => m.IdPartido).OfType<int>().Where(id => id > 0).Distinct().Order()]);
     }
 }

@@ -12481,6 +12481,11 @@
           "url": {
             "type": "string",
             "description": "Página del marcador en directo (para un iframe)."
+          },
+          "enJuego": {
+            "type": "boolean",
+            "description": "El partido se está jugando: el marcador está publicado, el torneo no ha terminado y el partido es de hoy (la gestión\nno marca el final del partido; la web lo da por terminado en cuanto tiene resultado).",
+            "default": false
           }
         },
         "description": "Marcador on-line de un partido del torneo."
@@ -15723,6 +15728,31 @@
               "$ref": "#/components/schemas/MarcadorTorneoDto"
             },
             "description": "Marcadores on-line activos (los partidos que se están arbitrando en directo), por partido."
+          },
+          "videos": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/VideoPartidoDto"
+            },
+            "description": "Retransmisión en YouTube de cada partido (la que se guarda en el arbitraje activo), por partido del cuadro."
+          },
+          "retransmitidos": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "description": "Partidos del cuadro (`idPartido`) con marcador en el arbitraje activo, publicado o no: todos se retransmiten en directo."
           }
         },
         "description": "Ficha de un torneo (sin cuadros: están en los endpoints de cuadros)."
@@ -16028,6 +16058,29 @@
             }
           }
         }
+      },
+      "VideoPartidoDto": {
+        "required": [
+          "idPartido",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "idPartido": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Partido del cuadro (el `idPartido` de los cuadros y horarios).",
+            "format": "int32"
+          },
+          "url": {
+            "type": "string",
+            "description": "Vídeo de YouTube (`https://www.youtube.com/watch?v=…`)."
+          }
+        },
+        "description": "Retransmisión en YouTube de un partido del torneo."
       }
     }
   },

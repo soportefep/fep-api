@@ -39,8 +39,12 @@ public sealed record CuadroTorneoFila(
     string? Genero, string? Cat, int? Nivel, string? Cuadro, bool TieneNombre, string? Nombre, bool FinalTieneNombre,
     int NumParejas, int? Tamano, bool HayInscripciones, int? CatLigaInscripcion, string? CategoriaInscripcion, string? CategoriaLiga);
 
-/// <summary>Marcador on-line de un partido: <c>Aleatorio</c> es la clave pública del marcador (ArbitrajeCtoFep.asp?Id=…).</summary>
-public sealed record MarcadorFila(int? IdPartido, string? Aleatorio);
+/// <summary>Partido con arbitraje activo: <c>Aleatorio</c> es la clave pública del marcador (ArbitrajeCtoFep.asp?Id=…).</summary>
+/// <param name="IdPartido">Partido del cuadro (el <c>IdPartido</c> de los horarios), si se encuentra.</param>
+/// <param name="Visible">El marcador está publicado.</param>
+/// <param name="Video">Texto con el enlace de YouTube de la retransmisión del partido, si lo tiene.</param>
+/// <param name="Horario">Día y hora del partido que guardó la gestión al crear el marcador.</param>
+public sealed record MarcadorFila(int? IdPartido, string? Aleatorio, bool Visible = true, string? Video = null, DateTime? Horario = null);
 
 /// <summary>Marcadores activos de un torneo y su vídeo (texto libre de la gestión: un enlace o el código de un iframe).</summary>
 public sealed record DirectoTorneoFila(IReadOnlyList<MarcadorFila> Marcadores, string? VisibleVideo, string? Youtube);
