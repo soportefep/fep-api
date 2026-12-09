@@ -3101,6 +3101,145 @@
         }
       }
     },
+    "/api/v1/competicion/certificados/equipos/{id}": {
+      "post": {
+        "tags": [
+          "Certificados"
+        ],
+        "summary": "Datos del certificado de participación de un jugador inscrito en un torneo por equipos (nombre, DNI, licencia,\ntorneo, temporada, lugar y fechas). Solo con la clave personal de su licencia, cuando ha cerrado la inscripción y\nel jugador ha firmado la aceptación.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Jugador inscrito (`IdTJ`, el `?Id=` de la web antigua).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaveCertificadoDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaveCertificadoDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoParticipacionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoParticipacionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoParticipacionDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La clave no es la de su licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ese jugador inscrito.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Aún no se puede: la inscripción sigue abierta o faltan las autorizaciones (`motivo`: `inscripcion-abierta` o `sin-firmar`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/torneos": {
       "get": {
         "tags": [
@@ -8119,6 +8258,99 @@
         },
         "description": "`/API/Produccion/Cat_Visibles` con el estado 100 (sin `data`: un array por género)."
       },
+      "CertificadoParticipacionDto": {
+        "required": [
+          "id",
+          "jugador",
+          "dni",
+          "licencia",
+          "idTorneo",
+          "torneo",
+          "temporada",
+          "lugar",
+          "fechaInicio",
+          "fechaFin"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Jugador inscrito (`IdTJ` de SFEP_Inscripciones_Equipos_Jugadores).",
+            "format": "int32"
+          },
+          "jugador": {
+            "type": "string",
+            "description": "Nombre y apellidos tal como se inscribió."
+          },
+          "dni": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "DNI con el que se inscribió."
+          },
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia.",
+            "format": "int32"
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (IdPrueba).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "temporada": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Año de la temporada.",
+            "format": "int32"
+          },
+          "lugar": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Club organizador y su localidad («Club X (Ciudad)»), si se sabe."
+          },
+          "fechaInicio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Primer día del torneo.",
+            "format": "date"
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Último día del torneo.",
+            "format": "date"
+          }
+        },
+        "description": "Datos del certificado de participación de un jugador inscrito en un torneo por equipos (antes\nCamp_Equipos_Certificado_Acceso.asp y gestion/Certificado_Torneo_Equipos_PDF.asp). Lleva el DNI: solo se da con la\nclave personal de la licencia del jugador."
+      },
       "CircularDto": {
         "required": [
           "id",
@@ -8316,6 +8548,21 @@
           }
         },
         "description": "Clave personal de la licencia de un alta, para ver sus datos o darla de baja."
+      },
+      "ClaveCertificadoDto": {
+        "required": [
+          "clave"
+        ],
+        "type": "object",
+        "properties": {
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Clave personal de la licencia (la de «Solicita tu clave») para descargar un certificado."
       },
       "ClubCercanoDto": {
         "required": [
@@ -16108,6 +16355,9 @@
     },
     {
       "name": "Calendario"
+    },
+    {
+      "name": "Certificados"
     },
     {
       "name": "Torneos"

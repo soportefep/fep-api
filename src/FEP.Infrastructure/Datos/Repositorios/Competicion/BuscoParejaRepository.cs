@@ -86,17 +86,8 @@ internal sealed class BuscoParejaRepository(IDbConnectionFactory conexiones) : I
     public async Task<bool> ClaveCorrectaAsync(int licencia, string clave, CancellationToken ct)
     {
         // Solo dice sí o no: la clave nunca sale de la BD.
-        const string sql = """
-            SELECT CASE WHEN EXISTS (
-                SELECT 1 FROM SFEP_Fichas AS f
-                WHERE f.LicenciaJugador = @Licencia AND f.ClaveMod IS NOT NULL
-                  AND LTRIM(RTRIM(CAST(f.ClaveMod AS nvarchar(100)))) <> N''
-                  AND LTRIM(RTRIM(CAST(f.ClaveMod AS nvarchar(100)))) COLLATE Latin1_General_BIN = @Clave COLLATE Latin1_General_BIN
-            ) THEN 1 ELSE 0 END;
-            """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
-        var parametros = new { Licencia = licencia, Clave = new DbString { Value = clave, IsAnsi = false, Length = 100 } };
-        return await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql, parametros, cancellationToken: ct)).ConfigureAwait(false) == 1;
+        return await ClavePersonal.CorrectaAsync(conexion, licencia, clave, ct).ConfigureAwait(false);
     }
 
     public async Task<int> CrearAsync(NuevaAltaBuscoPareja alta, CancellationToken ct)

@@ -1,0 +1,25 @@
+namespace FEP.Application.Competicion;
+
+/// <summary>
+/// Jugador inscrito en un torneo por equipos con lo que lleva su certificado de participación (de
+/// <c>SFEP_Inscripciones_Equipos_Jugadores</c>, su equipo, el torneo y el club organizador).
+/// </summary>
+/// <param name="Aceptado">Ha firmado la aceptación de la inscripción (<c>FechaAceptacion</c> no vacía).</param>
+/// <param name="FinInscripcion">Fin del plazo de inscripción del torneo (hora de Madrid).</param>
+public sealed record JugadorCertificadoFila(
+    int Id, int? Licencia, string? Nombre, string? Apellido1, string? Apellido2, string? Dni, bool Aceptado,
+    int IdTorneo, string? Torneo, int? Anio, DateTime? FechaInicio, DateTime? FechaFin, DateTime? FinInscripcion,
+    string? Club, string? Localidad);
+
+/// <summary>Certificados de participación de los torneos por equipos.</summary>
+public interface ICertificadosRepository
+{
+    /// <summary>Jugador inscrito (no borrado, de un equipo y un torneo no borrados); <c>null</c> si no existe.</summary>
+    Task<JugadorCertificadoFila?> JugadorAsync(int id, CancellationToken ct);
+
+    /// <summary>
+    /// Si la clave personal (<c>SFEP_Fichas.ClaveMod</c>) de esa licencia es esa. Se compara en la BD: la clave nunca sale
+    /// de ella. Falso si la ficha no tiene clave.
+    /// </summary>
+    Task<bool> ClaveCorrectaAsync(int licencia, string clave, CancellationToken ct);
+}
