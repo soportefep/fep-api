@@ -25,7 +25,7 @@ public enum EstadoCertificado
 /// <summary>Resultado de pedir un certificado: el estado y, si es <see cref="EstadoCertificado.Ok"/>, los datos.</summary>
 /// <param name="Motivo">
 /// Si no está disponible, por qué: <c>inscripcion-abierta</c>, <c>sin-firmar</c> (faltan las autorizaciones y aún se
-/// pueden firmar) o <c>plazo-firma-cerrado</c> (no las firmó y ya pasó el plazo).
+/// pueden firmar) <c>plazo-firma-cerrado</c> (no las firmó y ya pasó el plazo) o <c>sin-sorteo</c> (la FEP aún no ha hecho el sorteo).
 /// </param>
 public sealed record RespuestaCertificado(
     EstadoCertificado Estado, CertificadoParticipacionDto? Valor = null, string? Mensaje = null, string? Motivo = null);
@@ -114,6 +114,14 @@ public sealed class CertificadoParticipacion(ICertificadosRepository repositorio
                     Mensaje: "No firmaste las autorizaciones de la inscripción y el plazo para firmarlas terminó 24 horas antes del inicio " +
                              "del torneo, así que no se puede descargar el certificado de participación.",
                     Motivo: "plazo-firma-cerrado");
+        }
+
+        // El certificado sale después del sorteo (24 o 48 h después del cierre, o el día que se indique; lo hace la FEP en SFEP).
+        if (!j.Sorteado)
+        {
+            return new(EstadoCertificado.NoDisponible,
+                Mensaje: "El certificado de participación se puede descargar cuando se haya hecho el sorteo del torneo.",
+                Motivo: "sin-sorteo");
         }
 
         if (j.Licencia is not { } licencia)

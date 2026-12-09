@@ -3198,7 +3198,7 @@
             }
           },
           "409": {
-            "description": "Aún no se puede (`motivo`: `inscripcion-abierta`, `sin-firmar` o `plazo-firma-cerrado`).",
+            "description": "Aún no se puede (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado` o `sin-sorteo`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -3337,7 +3337,7 @@
             }
           },
           "409": {
-            "description": "Aún no se puede (`motivo`: `inscripcion-abierta`, `sin-firmar` o `plazo-firma-cerrado`).",
+            "description": "Aún no se puede (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado` o `sin-sorteo`).",
             "content": {
               "text/plain": {
                 "schema": {

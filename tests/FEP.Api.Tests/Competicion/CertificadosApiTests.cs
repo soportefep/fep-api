@@ -31,9 +31,12 @@ public sealed class CertificadosApiTests(FabricaApi fabrica) : IClassFixture<Fab
             // Sin firmar y el torneo empieza mañana: ya no puede firmar (hasta 24 h antes de las 00:00 del día que empieza).
             [104] = new(104, 990204, "TARDE", "SINFIRMA", null, "00000004G", false, 7203, "Torneo de mañana", 2031,
                 new DateTime(2031, 5, 2), new DateTime(2031, 5, 3), Ahora.AddDays(-10), null, null),
+            // Firmado y con la inscripción cerrada, pero la FEP aún no ha hecho el sorteo.
+            [105] = new(105, 990205, "SIN", "SORTEO", null, "00000005M", true, 7204, "Torneo sin sortear", 2031,
+                new DateTime(2031, 5, 20), new DateTime(2031, 5, 22), Ahora.AddDays(-1), null, null, Sorteado: false),
         };
 
-        public Dictionary<int, string> Claves { get; } = new() { [990201] = "ClaveR1", [990202] = "ClaveT2", [990203] = "ClaveA3" };
+        public Dictionary<int, string> Claves { get; } = new() { [990201] = "ClaveR1", [990202] = "ClaveT2", [990203] = "ClaveA3", [990205] = "ClaveS5" };
 
         public Task<JugadorCertificadoFila?> JugadorAsync(int id, CancellationToken ct) => Task.FromResult(Jugadores.GetValueOrDefault(id));
 
@@ -141,6 +144,18 @@ public sealed class CertificadosApiTests(FabricaApi fabrica) : IClassFixture<Fab
         Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
         Assert.Equal("plazo-firma-cerrado", json.GetProperty("motivo").GetString());
         Assert.Contains("24 horas antes del inicio", json.GetProperty("detail").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Hasta_que_la_FEP_hace_el_sorteo_no_esta_disponible()
+    {
+        var respuesta = await Pedir(Cliente(new Falso()), 105, "ClaveS5");
+        var json = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
+        Assert.Equal("sin-sorteo", json.GetProperty("motivo").GetString());
+        Assert.Contains("sorteo del torneo", json.GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("00000005M", json.GetRawText(), StringComparison.Ordinal);
     }
 
     [Theory]

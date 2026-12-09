@@ -17,6 +17,14 @@ internal sealed class CertificadosRepository(IDbConnectionFactory conexiones) : 
     private static string Fecha(string columna) =>
         $"(CASE WHEN ISDATE(CAST({columna} AS nvarchar(60))) = 1 THEN CONVERT(datetime, {columna}, 103) END)";
 
+    /// <summary>
+    /// El torneo <c>t</c> ya está sorteado: tiene cuadros (SFEP_Torneos_Cuadros por IdTorneo + IdFederacion, como
+    /// Camp_Parejas_Inscritos.asp) o liguillas (SFEP_Torneos_Liguilla por IdPrueba). El sorteo lo hace la FEP en SFEP.
+    /// </summary>
+    private const string Sorteado =
+        "CAST(CASE WHEN EXISTS (SELECT 1 FROM SFEP_Torneos_Cuadros AS q WHERE q.IdTorneo = t.IdTorneo AND q.IdFederacion = t.IdFederacion) " +
+        "OR EXISTS (SELECT 1 FROM SFEP_Torneos_Liguilla AS lg WHERE lg.IdPrueba = t.IdPrueba) THEN 1 ELSE 0 END AS bit)";
+
     public async Task<JugadorCertificadoFila?> JugadorAsync(int id, CancellationToken ct)
     {
         var sql = $"""
@@ -26,7 +34,7 @@ internal sealed class CertificadosRepository(IDbConnectionFactory conexiones) : 
                    CAST(CASE WHEN j.FechaAceptacion IS NULL OR LTRIM(RTRIM(CAST(j.FechaAceptacion AS nvarchar(60)))) = N'' THEN 0 ELSE 1 END AS bit) AS Aceptado,
                    {Entero("t.IdPrueba")} AS IdTorneo, CAST(t.Torneo AS nvarchar(400)) AS Torneo, {Entero("t.[Año]")} AS Anio,
                    {Fecha("t.FechaInicio")} AS FechaInicio, {Fecha("t.FechaFin")} AS FechaFin, {Fecha("t.FechaInscripcion")} AS FinInscripcion,
-                   c.Club, c.Localidad
+                   c.Club, c.Localidad, {Sorteado} AS Sorteado
             FROM SFEP_Inscripciones_Equipos_Jugadores AS j
             INNER JOIN SFEP_Inscripciones_Equipos AS e ON e.IdEquipo = j.IdEquipo
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = e.IdPrueba
@@ -38,7 +46,7 @@ internal sealed class CertificadosRepository(IDbConnectionFactory conexiones) : 
         var f = await conexion.QueryFirstOrDefaultAsync<Fila>(new CommandDefinition(sql, new { Id = id }, cancellationToken: ct)).ConfigureAwait(false);
         return f is not { Id: { } idTj, IdTorneo: { } idTorneo } ? null : new JugadorCertificadoFila(
             idTj, f.Licencia, f.Nombre, f.Apellido1, f.Apellido2, f.Dni, f.Aceptado, idTorneo, f.Torneo, f.Anio,
-            f.FechaInicio, f.FechaFin, f.FinInscripcion, f.Club, f.Localidad);
+            f.FechaInicio, f.FechaFin, f.FinInscripcion, f.Club, f.Localidad, f.Sorteado);
     }
 
     public async Task<IReadOnlyList<JugadorCertificadoFila>> ParejaAsync(int idInscripcion, CancellationToken ct)
@@ -55,7 +63,7 @@ internal sealed class CertificadosRepository(IDbConnectionFactory conexiones) : 
             SELECT {Entero("i.IdInsc")} AS Id, x.Licencia, x.Nombre, x.Apellido1, x.Apellido2, x.Dni, x.Aceptado,
                    {Entero("t.IdPrueba")} AS IdTorneo, CAST(t.Torneo AS nvarchar(400)) AS Torneo, {Entero("t.[Año]")} AS Anio,
                    {Fecha("t.FechaInicio")} AS FechaInicio, {Fecha("t.FechaFin")} AS FechaFin, {Fecha("t.FechaInscripcion")} AS FinInscripcion,
-                   c.Club, c.Localidad
+                   c.Club, c.Localidad, {Sorteado} AS Sorteado
             FROM SFEP_Inscripciones AS i
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = i.IdPrueba
             CROSS APPLY ({Jugador(1)} UNION ALL {Jugador(2)}) AS x
@@ -68,7 +76,7 @@ internal sealed class CertificadosRepository(IDbConnectionFactory conexiones) : 
         var filas = await conexion.QueryAsync<Fila>(new CommandDefinition(sql, new { Id = idInscripcion }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. filas.Where(f => f.Id is not null && f.IdTorneo is not null).Select(f => new JugadorCertificadoFila(
             f.Id!.Value, f.Licencia, f.Nombre, f.Apellido1, f.Apellido2, f.Dni, f.Aceptado, f.IdTorneo!.Value, f.Torneo, f.Anio,
-            f.FechaInicio, f.FechaFin, f.FinInscripcion, f.Club, f.Localidad))];
+            f.FechaInicio, f.FechaFin, f.FinInscripcion, f.Club, f.Localidad, f.Sorteado))];
     }
 
     public async Task<bool> ClaveCorrectaAsync(int licencia, string clave, CancellationToken ct)
@@ -94,5 +102,6 @@ internal sealed class CertificadosRepository(IDbConnectionFactory conexiones) : 
         public DateTime? FinInscripcion { get; set; }
         public string? Club { get; set; }
         public string? Localidad { get; set; }
+        public bool Sorteado { get; set; }
     }
 }

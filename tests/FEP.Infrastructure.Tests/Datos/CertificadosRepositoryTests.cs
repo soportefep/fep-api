@@ -36,6 +36,7 @@ public sealed class CertificadosRepositoryTests(BaseDatosPruebas bd)
 
         Assert.NotNull(j);
         Assert.Equal((990201, "Rosa", "Firmada", "00000001R", true), (j.Licencia, j.Nombre, j.Apellido1, j.Dni, j.Aceptado));
+        Assert.True(j.Sorteado);   // tiene cuadro (datos-prueba/110)
         Assert.Equal((7201, "Cto. Equipos Certificado Prueba", 2031), (j.IdTorneo, j.Torneo, j.Anio));
         Assert.Equal((new DateTime(2031, 5, 8), new DateTime(2031, 5, 10), new DateTime(2031, 4, 20, 12, 0, 0)), (j.FechaInicio, j.FechaFin, j.FinInscripcion));
         Assert.Equal(("Club de Pádel Ejemplo", "Madrid"), (j.Club, j.Localidad));

@@ -28,7 +28,7 @@ public sealed class CertificadosController(CertificadoParticipacion casoDeUso) :
     /// <param name="ct">Cancelación de la petición.</param>
     /// <response code="403">La clave no es la de su licencia.</response>
     /// <response code="404">No existe ese jugador inscrito.</response>
-    /// <response code="409">Aún no se puede (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c> o <c>plazo-firma-cerrado</c>).</response>
+    /// <response code="409">Aún no se puede (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c>, <c>plazo-firma-cerrado</c> o <c>sin-sorteo</c>).</response>
     /// <response code="429">Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.</response>
     [HttpPost("equipos/{id:int}")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
@@ -51,7 +51,7 @@ public sealed class CertificadosController(CertificadoParticipacion casoDeUso) :
     /// <param name="ct">Cancelación de la petición.</param>
     /// <response code="403">La licencia no es de esa pareja o la clave no es la suya.</response>
     /// <response code="404">No existe esa pareja inscrita.</response>
-    /// <response code="409">Aún no se puede (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c> o <c>plazo-firma-cerrado</c>).</response>
+    /// <response code="409">Aún no se puede (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c>, <c>plazo-firma-cerrado</c> o <c>sin-sorteo</c>).</response>
     /// <response code="429">Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.</response>
     [HttpPost("parejas/{id:int}")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]

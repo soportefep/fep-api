@@ -35,3 +35,9 @@ INSERT INTO dbo.SFEP_Inscripciones (IdPrueba, Jug1_Licencia, Jug2_Licencia, Borr
     (7211, 990201, 990202, 'N', 'X', 'ABSOLUTO', 'Rosa', 'Firmada', 'Prueba', '00000001R', 'S', 'Tomas', 'Sinfirma', 'Prueba', '00000002W', NULL),
     (7211, 990201, 990202, 'S', 'X', 'ABSOLUTO', 'Rosa', 'Firmada', 'Prueba', '00000001R', 'S', 'Tomas', 'Sinfirma', 'Prueba', '00000002W', 'S');
 GO
+
+-- Sorteo hecho (el certificado sale después del sorteo): una línea de cuadro en cada torneo (IdTorneo + IdFederacion).
+INSERT INTO dbo.SFEP_Torneos_Cuadros (IdTorneo, IdFederacion, Categoria, Genero, Cuadro, Nivel) VALUES
+    (721, 0, 'CAT35', 'M', 'Final', 1),
+    (731, 0, 'ABSOLUTO', 'X', 'Final', 1);
+GO
