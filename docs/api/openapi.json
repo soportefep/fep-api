@@ -12359,6 +12359,23 @@
               "string"
             ],
             "description": "Categoría por edad con la que se inscribió (ABSOLUTO, JUNIOR, CAT35…; en los equipos)."
+          },
+          "idInscripcion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Número del jugador inscrito en el equipo (`IdTJ`), el de los enlaces para firmar las autorizaciones y descargar el\ncertificado de participación (en los equipos; en las parejas, `null`).",
+            "format": "int32"
+          },
+          "firmado": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Si ya ha firmado las autorizaciones de la inscripción (en los equipos; en las parejas, `null`)."
           }
         },
         "description": "Jugador en un listado público (solo el nombre y datos deportivos: nunca DNI, teléfono, email ni nacimiento)."

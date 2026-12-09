@@ -130,7 +130,7 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
                 new(14, "M", null, "Club Dos", 10m, NumEquipo: 2)];
             IReadOnlyList<JugadorEquipoPublicoFila> jugadores = [
                 new(11, "Luis", "Ejemplo", null, "MAD", 50m),
-                new(11, "Ana ", "Prueba", "Ensayo", "-", 100m, 123456, "CAT35 "),
+                new(11, "Ana ", "Prueba", "Ensayo", "-", 100m, 123456, "CAT35 ", IdTJ: 2295043, Firmado: true),
                 new(12, "Óscar", "Canario", null, null, null)];
             return Task.FromResult<EquiposTorneoDatos?>(new(Torneo(idPrueba), equipos, jugadores));
         }
@@ -163,6 +163,11 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
         Assert.Equal(123456, jugadores[0].GetProperty("licencia").GetInt32());
         Assert.Equal("CAT35", jugadores[0].GetProperty("categoria").GetString());
         Assert.False(jugadores[1].TryGetProperty("licencia", out _));   // sin licencia, ni el campo
+        // Para los enlaces de firmar las autorizaciones y del certificado: su número de inscripción y si ha firmado.
+        Assert.Equal(2295043, jugadores[0].GetProperty("idInscripcion").GetInt32());
+        Assert.True(jugadores[0].GetProperty("firmado").GetBoolean());
+        Assert.False(jugadores[1].TryGetProperty("idInscripcion", out _));
+        Assert.False(jugadores[1].TryGetProperty("firmado", out _));
         Assert.Equal("CAPITANA DE PRUEBA", masculinos[0].GetProperty("capitan").GetString());
         // Nada de contacto.
         foreach (var prohibido in new[] { "telefono", "email", "dni", "fechaNac", "clave" })

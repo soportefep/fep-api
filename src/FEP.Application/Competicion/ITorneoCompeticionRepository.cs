@@ -81,9 +81,11 @@ public sealed record EquipoInscritoFila(
 /// Jugador de un equipo inscrito (<c>SFEP_Inscripciones_Equipos_Jugadores</c>) con la federación de su licencia más
 /// reciente, su licencia y su categoría por edad. Sin DNI, teléfono, email ni nacimiento.
 /// </summary>
+/// <param name="IdTJ">Número del jugador inscrito (el de Camp_Equipos_Firmar_Acceso.asp y Camp_Equipos_Certificado_Acceso.asp).</param>
+/// <param name="Firmado">Si tiene <c>FechaAceptacion</c>: ya ha firmado las autorizaciones.</param>
 public sealed record JugadorEquipoPublicoFila(
     int IdEquipo, string? Nombre, string? Apellido1, string? Apellido2, string? Federacion, decimal? Puntos, int? Licencia = null,
-    string? Categoria = null);
+    string? Categoria = null, int? IdTJ = null, bool Firmado = false);
 
 /// <summary>Torneo no borrado con sus equipos inscritos y sus jugadores.</summary>
 /// <param name="ClaseEquipos">Clase de la competición por equipos (<c>AUTONOMICA</c>, <c>PROVINCIAL</c>…).</param>

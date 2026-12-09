@@ -144,7 +144,8 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             SELECT {Entero("j.IdEquipo")} AS IdEquipo, CAST(j.Nombre AS nvarchar(200)) AS Nombre,
                    CAST(j.Apellido1 AS nvarchar(200)) AS Apellido1, CAST(j.Apellido2 AS nvarchar(200)) AS Apellido2,
                    {Federacion("j.NumLicencia")} AS Federacion, {Decimal("j.Puntos")} AS Puntos,
-                   {Entero("j.NumLicencia")} AS Licencia, CAST(j.Categoria AS nvarchar(50)) AS Categoria
+                   {Entero("j.NumLicencia")} AS Licencia, CAST(j.Categoria AS nvarchar(50)) AS Categoria, {Entero("j.IdTJ")} AS IdTJ,
+                   CAST(CASE WHEN j.FechaAceptacion IS NULL OR LTRIM(RTRIM(CAST(j.FechaAceptacion AS nvarchar(60)))) = N'' THEN 0 ELSE 1 END AS bit) AS Firmado
             FROM SFEP_Inscripciones_Equipos_Jugadores AS j
             INNER JOIN SFEP_Inscripciones_Equipos AS e ON j.IdEquipo = e.IdEquipo
             WHERE e.IdPrueba = @Id AND e.Borrado = 'N' AND j.Borrado = 'N'
@@ -161,7 +162,7 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
                 e.Comunidad, e.Federacion, e.Capitan)).ToList();
         var jugadores = (await lector.ReadAsync<FilaJugadorEquipo>().ConfigureAwait(false))
             .Where(j => j.IdEquipo is not null)
-            .Select(j => new JugadorEquipoPublicoFila(j.IdEquipo!.Value, j.Nombre, j.Apellido1, j.Apellido2, j.Federacion, j.Puntos, j.Licencia, j.Categoria)).ToList();
+            .Select(j => new JugadorEquipoPublicoFila(j.IdEquipo!.Value, j.Nombre, j.Apellido1, j.Apellido2, j.Federacion, j.Puntos, j.Licencia, j.Categoria, j.IdTJ, j.Firmado)).ToList();
         return torneo is null ? null : new EquiposTorneoDatos(torneo.ARecord(), equipos, jugadores, clase);
     }
 
@@ -192,6 +193,8 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         public decimal? Puntos { get; set; }
         public int? Licencia { get; set; }
         public string? Categoria { get; set; }
+        public int? IdTJ { get; set; }
+        public bool Firmado { get; set; }
     }
 
     public async Task<CuadrosTorneoDatos?> CuadrosAsync(int idPrueba, CancellationToken ct)

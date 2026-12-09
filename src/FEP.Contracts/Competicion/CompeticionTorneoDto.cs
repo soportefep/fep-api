@@ -56,10 +56,17 @@ public sealed record EquipoInscritoDto(
 /// <param name="Puntos">Puntos del jugador con los que se inscribió.</param>
 /// <param name="Licencia">Número de licencia (en los equipos; en las parejas, <c>null</c>).</param>
 /// <param name="Categoria">Categoría por edad con la que se inscribió (ABSOLUTO, JUNIOR, CAT35…; en los equipos).</param>
+/// <param name="IdInscripcion">
+/// Número del jugador inscrito en el equipo (<c>IdTJ</c>), el de los enlaces para firmar las autorizaciones y descargar el
+/// certificado de participación (en los equipos; en las parejas, <c>null</c>).
+/// </param>
+/// <param name="Firmado">Si ya ha firmado las autorizaciones de la inscripción (en los equipos; en las parejas, <c>null</c>).</param>
 public sealed record JugadorPublicoDto(
     string Nombre, string? Federacion, int? Ranking, decimal? Puntos,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Licencia = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Categoria = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Categoria = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? IdInscripcion = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Firmado = null);
 
 /// <summary>Cuadro de un torneo (eliminatoria, consolación, previa o grupo de liguilla).</summary>
 /// <param name="Categoria">Categoría tal como está guardada.</param>
