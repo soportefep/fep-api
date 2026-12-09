@@ -24,3 +24,7 @@ GO
 -- «Solicita tu clave» (Licencias_SolicitaClave.asp) busca la ficha por la licencia de jugador, técnico o árbitro.
 ALTER TABLE dbo.SFEP_Fichas ADD LicenciaTecnico int NULL;
 GO
+
+-- Eliminar la inscripción de una pareja desde la web (Camp_Parejas_ModInscripcionOK.asp escribía ModQuien = 48).
+ALTER TABLE dbo.SFEP_Inscripciones ADD ModQuien int NULL;
+GO

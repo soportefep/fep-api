@@ -3965,6 +3965,211 @@
         }
       }
     },
+    "/api/v1/competicion/inscripciones/parejas/{id}": {
+      "get": {
+        "tags": [
+          "InscripcionesParejas"
+        ],
+        "summary": "Una pareja inscrita: torneo, sus dos jugadores y si aún se puede eliminar.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Pareja inscrita (`IdInsc`, el `?id=` de Camp_Parejas_ModInscripcion.asp).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionParejaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionParejaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionParejaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa pareja inscrita o ya se eliminó.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/inscripciones/parejas/{id}/eliminar": {
+      "post": {
+        "tags": [
+          "InscripcionesParejas"
+        ],
+        "summary": "Elimina la inscripción de la pareja con su código de inscripción. En SFEP pasa a las parejas eliminadas, para la\ndevolución. Para cambiar de pareja, se elimina y se vuelve a inscribir.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Pareja inscrita (`IdInsc`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EliminarInscripcionDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/EliminarInscripcionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Eliminada."
+          },
+          "400": {
+            "description": "Falta el código.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El código no es el de esta pareja.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa pareja inscrita o ya se eliminó.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya ha cerrado la inscripción (`motivo`: `inscripcion-cerrada`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiados códigos equivocados para esta pareja.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/torneos": {
       "get": {
         "tags": [
@@ -11031,6 +11236,21 @@
         },
         "description": "`/API/Produccion/Listado_Eliminados` (estados en texto)."
       },
+      "EliminarInscripcionDto": {
+        "required": [
+          "codigo"
+        ],
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Para eliminar la inscripción de una pareja: el código de inscripción que se le mandó por email."
+      },
       "EliminatoriaActaLegacy": {
         "required": [
           "EquipoLocal",
@@ -12492,6 +12712,70 @@
           }
         },
         "description": "`/API/Produccion/Ligas_Info`."
+      },
+      "InscripcionParejaDto": {
+        "required": [
+          "id",
+          "idTorneo",
+          "torneo",
+          "fechaInicio",
+          "finInscripcion",
+          "abierta",
+          "jugadores"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "La inscripción (`IdInsc`).",
+            "format": "int32"
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "El torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "fechaInicio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Día que empieza el torneo.",
+            "format": "date"
+          },
+          "finInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cierre de la inscripción (hora de Madrid): hasta entonces la pareja se puede eliminar.",
+            "format": "date-time"
+          },
+          "abierta": {
+            "type": "boolean",
+            "description": "La inscripción sigue abierta y la pareja se puede eliminar."
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Nombre y apellidos de los dos jugadores."
+          }
+        },
+        "description": "Pareja inscrita en un torneo, para eliminar la inscripción (antes Camp_Parejas_ModInscripcion.asp). Sin datos\npersonales ni el código de inscripción: solo lo que ya enseña la lista pública de inscritos."
       },
       "InscritoLegacy": {
         "required": [
@@ -17337,6 +17621,9 @@
     },
     {
       "name": "Certificados"
+    },
+    {
+      "name": "InscripcionesParejas"
     },
     {
       "name": "Torneos"
