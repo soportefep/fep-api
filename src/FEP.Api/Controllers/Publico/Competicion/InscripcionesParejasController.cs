@@ -1,3 +1,4 @@
+using FEP.Api.Infraestructura.Cache;
 using FEP.Api.Infraestructura.Limites;
 using FEP.Application.Competicion;
 using FEP.Contracts.Competicion;
@@ -14,7 +15,7 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 [Route(RutasApi.Publico + "/competicion/inscripciones/parejas")]
 [OutputCache(NoStore = true)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class InscripcionesParejasController(EliminacionInscripcion casoDeUso) : PublicoControllerBase
+public sealed class InscripcionesParejasController(EliminacionInscripcion casoDeUso, IOutputCacheStore cache) : PublicoControllerBase
 {
     /// <summary>Una pareja inscrita: torneo, sus dos jugadores y si aún se puede eliminar.</summary>
     /// <param name="id">Pareja inscrita (<c>IdInsc</c>, el <c>?id=</c> de Camp_Parejas_ModInscripcion.asp).</param>
@@ -53,6 +54,8 @@ public sealed class InscripcionesParejasController(EliminacionInscripcion casoDe
         var r = await casoDeUso.EliminarAsync(id, peticion, ct);
         if (r.Estado == EstadoEliminacion.Eliminada)
         {
+            // Que la lista de inscritos deje de enseñarla ya, no dentro de unos minutos.
+            await cache.EvictByTagAsync(PoliticasCache.Inscritos, ct);
             return NoContent();
         }
 

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FEP.Application.Comun;
 using FEP.Application.Competicion;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,6 +30,8 @@ public sealed class InscripcionesParejasApiTests(FabricaApi fabrica) : IClassFix
 
         public List<string> Eliminadas { get; } = [];
 
+        public CacheQueApunta Cache { get; } = new();
+
         public Task<InscripcionParejaFila?> ParejaAsync(int id, CancellationToken ct) => Task.FromResult(Parejas.GetValueOrDefault(id));
 
         public Task<bool> EliminarAsync(int id, DateTime ahora, CancellationToken ct)
@@ -42,11 +45,29 @@ public sealed class InscripcionesParejasApiTests(FabricaApi fabrica) : IClassFix
         public DateOnly HoyMadrid => DateOnly.FromDateTime(Ahora);
     }
 
+    /// <summary>Caché de salida que no guarda nada y apunta qué etiquetas se borran.</summary>
+    private sealed class CacheQueApunta : IOutputCacheStore
+    {
+        public List<string> Etiquetas { get; } = [];
+
+        public ValueTask EvictByTagAsync(string tag, CancellationToken cancellationToken)
+        {
+            Etiquetas.Add(tag);
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask<byte[]?> GetAsync(string key, CancellationToken cancellationToken) => ValueTask.FromResult<byte[]?>(null);
+
+        public ValueTask SetAsync(string key, byte[] value, string[]? tags, TimeSpan validFor, CancellationToken cancellationToken) =>
+            ValueTask.CompletedTask;
+    }
+
     private HttpClient Cliente(Falso falso) => fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
     {
         s.AddSingleton<IInscripcionesParejasRepository>(falso);
         s.AddSingleton<IReloj>(falso);
         s.AddSingleton(new IntentosCodigoInscripcion(falso));
+        s.AddSingleton<IOutputCacheStore>(falso.Cache);
     })).CreateClient();
 
     private static Task<HttpResponseMessage> Eliminar(HttpClient cliente, int id, string? codigo) =>
@@ -77,9 +98,11 @@ public sealed class InscripcionesParejasApiTests(FabricaApi fabrica) : IClassFix
         var falso = new Falso();
         var cliente = Cliente(falso);
 
+        Assert.Empty(falso.Cache.Etiquetas);
         var r = await Eliminar(cliente, 401, "  abc-1234 ");
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         Assert.Equal("401:2031-05-01 11:00", Assert.Single(falso.Eliminadas));
+        Assert.Equal("inscritos", Assert.Single(falso.Cache.Etiquetas));   // la lista de inscritos deja de estar en caché
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri(Base + "401", UriKind.Relative))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Eliminar(cliente, 401, "ABC-1234")).StatusCode);
     }

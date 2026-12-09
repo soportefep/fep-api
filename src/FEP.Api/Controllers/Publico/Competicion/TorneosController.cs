@@ -2,7 +2,9 @@ using FEP.Application.Comun;
 using FEP.Application.Competicion;
 using FEP.Contracts.Comun;
 using FEP.Contracts.Competicion;
+using FEP.Api.Infraestructura.Cache;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 
 namespace FEP.Api.Controllers.Publico.Competicion;
 
@@ -70,6 +72,7 @@ public sealed class TorneosController(ConsultarTorneos casoDeUso, ConsultarFicha
     /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>
     /// <param name="ct">Cancelación de la petición.</param>
     [HttpGet("{id:int}/inscritos")]
+    [OutputCache(PolicyName = PoliticasCache.Publico, Tags = [PoliticasCache.Inscritos])]
     [ProducesResponseType(typeof(InscritosTorneoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<ActionResult<InscritosTorneoDto>> Inscritos(int id, CancellationToken ct) =>
