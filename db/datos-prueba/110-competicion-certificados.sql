@@ -41,3 +41,11 @@ INSERT INTO dbo.SFEP_Torneos_Cuadros (IdTorneo, IdFederacion, Categoria, Genero,
     (721, 0, 'CAT35', 'M', 'Final', 1),
     (731, 0, 'ABSOLUTO', 'X', 'Final', 1);
 GO
+
+-- «Solicita tu clave»: DNI, fecha de nacimiento y email (inventados) de las fichas; una sin clave todavía y otra sin email.
+UPDATE dbo.SFEP_Fichas SET DNI = '00000001R', Email = 'rosa.prueba@example.test' WHERE LicenciaJugador = 990201;
+GO
+INSERT INTO dbo.SFEP_Fichas (LicenciaJugador, Nombre, Apellido1, Apellido2, Genero, FechaNac, DNI, Email, ClaveMod) VALUES
+    (990205, 'Sara',  'Sinclave', 'Prueba', 'F', '15/03/1990', '00000005M', 'sara.prueba@example.test', NULL),
+    (990206, 'Pablo', 'Sinemail', 'Prueba', 'M', '20/06/1992', '00000006Y', NULL, NULL);
+GO

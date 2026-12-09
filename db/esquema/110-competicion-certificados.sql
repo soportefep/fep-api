@@ -14,3 +14,13 @@ ALTER TABLE dbo.SFEP_Inscripciones ADD
     AceptaLOPDJug1 char(1) NULL, AceptaFotosJug1 char(1) NULL,
     AceptaLOPDJug2 char(1) NULL, AceptaFotosJug2 char(1) NULL;
 GO
+
+-- Firma de las autorizaciones de los equipos (Camp_Equipos_Firmar.asp): LOPD («S»), cesión de imágenes (S/N) y, en
+-- menores, nombre y DNI del padre, la madre o el tutor. SUPUESTO: tipos como los maxlength del formulario del ASP.
+ALTER TABLE dbo.SFEP_Inscripciones_Equipos_Jugadores ADD
+    AceptaLOPDJug char(1) NULL, AceptaFotosJug char(1) NULL, AceptaTutor varchar(50) NULL, AceptaDNITutor varchar(20) NULL;
+GO
+
+-- «Solicita tu clave» (Licencias_SolicitaClave.asp) busca la ficha por la licencia de jugador, técnico o árbitro.
+ALTER TABLE dbo.SFEP_Fichas ADD LicenciaTecnico int NULL;
+GO

@@ -41,6 +41,9 @@ public static class DependencyInjection
         services.AddScoped<ConsultarCalendario>();
         services.AddScoped<BuscoPareja>();
         services.AddScoped<CertificadoParticipacion>();
+        services.AddScoped<AutorizacionesInscripcion>();
+        services.AddScoped<FEP.Application.Licencias.SolicitudClave>();
+        services.AddSingleton<FEP.Application.Licencias.LimiteEnviosClave>();
         services.AddSingleton<IntentosClave>();
 
         // Fachada Legacy (API antigua)

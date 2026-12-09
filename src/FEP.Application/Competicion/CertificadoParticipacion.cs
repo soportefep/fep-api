@@ -136,7 +136,7 @@ public sealed class CertificadoParticipacion(ICertificadosRepository repositorio
         }
 
         var valida = !string.IsNullOrWhiteSpace(clave) && clave.Trim().Length <= MaximoClave
-            && await repositorio.ClaveCorrectaAsync(licencia, clave.Trim(), ct).ConfigureAwait(false);
+            && await repositorio.ClaveCorrectaAsync(licencia, clave.Trim(), ct, j.Silla).ConfigureAwait(false);
         if (!valida)
         {
             intentos.Fallo(licencia);
@@ -144,7 +144,7 @@ public sealed class CertificadoParticipacion(ICertificadosRepository repositorio
         }
 
         intentos.Acierto(licencia);
-        var nombre = string.Join(' ', new[] { j.Nombre, j.Apellido1, j.Apellido2 }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!.Trim()));
+        var nombre = j.NombreCompleto;
         var lugar = string.IsNullOrWhiteSpace(j.Club) ? null
             : string.IsNullOrWhiteSpace(j.Localidad) ? j.Club.Trim() : $"{j.Club.Trim()} ({j.Localidad.Trim()})";
         return new(EstadoCertificado.Ok, new CertificadoParticipacionDto(

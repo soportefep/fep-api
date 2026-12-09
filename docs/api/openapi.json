@@ -568,6 +568,152 @@
         }
       }
     },
+    "/api/v1/licencias/clave-personal": {
+      "post": {
+        "tags": [
+          "ClavePersonal"
+        ],
+        "summary": "Manda la clave personal de la licencia a su email (y la crea si la ficha aún no tiene).",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudClaveDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudClaveDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Enviada: a qué email, oculto en parte.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaveEnviadaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaveEnviadaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaveEnviadaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Los datos no coinciden con los de esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La licencia no tiene email (`motivo`: `sin-email`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, intentos fallidos o envíos para esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No se ha podido mandar el correo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/licencias": {
       "get": {
         "tags": [
@@ -2047,6 +2193,446 @@
                   "items": {
                     "$ref": "#/components/schemas/RedSocialDto"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/autorizaciones/equipos/{id}": {
+      "get": {
+        "tags": [
+          "Autorizaciones"
+        ],
+        "summary": "Un jugador de un equipo inscrito: torneo, equipo, si ha firmado y si aún se puede firmar.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Jugador inscrito (`IdTJ`, el `?Id=` de Camp_Equipos_Firmar_Acceso.asp).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesInscripcionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesInscripcionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesInscripcionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ese jugador inscrito.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Autorizaciones"
+        ],
+        "summary": "Firma las autorizaciones de un jugador de un equipo con la clave personal de su licencia. En los torneos de\nmenores, con el nombre y el DNI del padre, la madre o el tutor legal.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Jugador inscrito (`IdTJ`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmaAutorizacionesDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmaAutorizacionesDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesInscripcionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesInscripcionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesInscripcionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta aceptar la protección de datos, responder a la cesión de imágenes o el tutor.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La clave no es la de su licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ese jugador inscrito.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fuera de plazo (`motivo`: `inscripcion-abierta` o `plazo-cerrado`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/autorizaciones/parejas/{id}": {
+      "get": {
+        "tags": [
+          "Autorizaciones"
+        ],
+        "summary": "Una pareja inscrita: torneo, sus dos jugadores, si han firmado y si aún se puede firmar.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Pareja inscrita (`IdInsc`, el `?idinscripcion=` de Camp_Parejas_AccesoClausulas.asp).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesInscripcionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesInscripcionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesInscripcionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa pareja inscrita.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Autorizaciones"
+        ],
+        "summary": "Firma las cláusulas de uno de los dos jugadores de una pareja: el de la licencia que se indica, con su clave\npersonal.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Pareja inscrita (`IdInsc`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmaAutorizacionesDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmaAutorizacionesDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesInscripcionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesInscripcionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesInscripcionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta aceptar la protección de datos o responder a la cesión de imágenes.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La licencia no es de la pareja o la clave no es la suya.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa pareja inscrita.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fuera de plazo (`motivo`: `plazo-cerrado`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -7514,6 +8100,79 @@
         },
         "description": "Archivo de una publicación de micrositio."
       },
+      "AutorizacionesInscripcionDto": {
+        "required": [
+          "id",
+          "tipo",
+          "idTorneo",
+          "torneo",
+          "equipo",
+          "fechaInicio",
+          "menores",
+          "estado",
+          "jugadores"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Jugador del equipo (`IdTJ`) o pareja (`IdInsc`).",
+            "format": "int32"
+          },
+          "tipo": {
+            "type": "string",
+            "description": "`equipos` o `parejas`."
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (IdPrueba).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "equipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre del equipo (solo en los equipos)."
+          },
+          "fechaInicio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Primer día del torneo.",
+            "format": "date"
+          },
+          "menores": {
+            "type": "boolean",
+            "description": "Torneo de menores: firma el padre, la madre o el tutor (en los equipos, con su nombre y DNI)."
+          },
+          "estado": {
+            "type": "string",
+            "description": "`abierta` (se puede firmar), `inscripcion-abierta` (equipos: se firma cuando cierra la inscripción) o\n        `plazo-cerrado` (se firma hasta 24 horas antes del inicio del torneo)."
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JugadorAutorizacionesDto"
+            },
+            "description": "El jugador (equipos) o los dos (parejas), con si ya han firmado."
+          }
+        },
+        "description": "Inscripción cuyas autorizaciones (LOPD y cesión de imágenes) hay que firmar para poder descargar el certificado de\nparticipación: un jugador de un equipo o los dos jugadores de una pareja. Sin datos personales: los nombres son los\nque ya salen en los inscritos del torneo."
+      },
       "AvisoDto": {
         "required": [
           "fecha",
@@ -8729,6 +9388,18 @@
           }
         },
         "description": "Petición del certificado de un jugador de una pareja: su número de licencia y su clave personal."
+      },
+      "ClaveEnviadaDto": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "description": "Clave enviada: a qué email (oculto en parte, como lo enseñaba la web antigua)."
       },
       "ClubCercanoDto": {
         "required": [
@@ -11346,6 +12017,65 @@
         },
         "description": "Ficha de un torneo en `Datos_Torneo`, con los campos en el MISMO orden que la API antigua. `FechaFinJugadores`\nsolo sale en torneos por equipos e `InfoAdicional` solo si hay texto y las credenciales no son de la federación 14.\n`CategoriasCuadro` es `null` si el torneo no tiene cuadros."
       },
+      "FirmaAutorizacionesDto": {
+        "required": [
+          "licencia",
+          "clave",
+          "aceptaLopd",
+          "aceptaImagenes",
+          "tutor",
+          "dniTutor"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "En las parejas, el número de licencia del jugador que firma (uno de los dos).",
+            "format": "int32"
+          },
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Clave personal de la licencia."
+          },
+          "aceptaLopd": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Acepta la cláusula de protección de datos (obligatorio para participar)."
+          },
+          "aceptaImagenes": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Autoriza (o no) la cesión de imágenes."
+          },
+          "tutor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Menores (equipos): nombre y apellidos del padre, la madre o el tutor legal que firma."
+          },
+          "dniTutor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Menores (equipos): su DNI."
+          }
+        },
+        "description": "Firma de las autorizaciones de la inscripción con la clave personal de la licencia."
+      },
       "FotoDto": {
         "required": [
           "idGaleria",
@@ -12079,6 +12809,22 @@
           }
         },
         "description": "Juez de un torneo."
+      },
+      "JugadorAutorizacionesDto": {
+        "required": [
+          "nombre",
+          "firmado"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "firmado": {
+            "type": "boolean"
+          }
+        },
+        "description": "Jugador de la inscripción y si ya ha firmado sus autorizaciones."
       },
       "JugadorBuscoParejaDto": {
         "required": [
@@ -15826,6 +16572,50 @@
         },
         "description": "Servicios que ofrece el club."
       },
+      "SolicitudClaveDto": {
+        "required": [
+          "licencia",
+          "tipo",
+          "dni",
+          "fechaNacimiento"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia.",
+            "format": "int32"
+          },
+          "tipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tipo de licencia: `J` jugador (por defecto), `S` jugador en silla, `T` técnico o `A` juez-árbitro."
+          },
+          "dni": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "DNI o NIE del titular, con la letra."
+          },
+          "fechaNacimiento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de nacimiento del titular.",
+            "format": "date"
+          }
+        },
+        "description": "Petición de la clave personal de una licencia (antes Licencias_SolicitaClave.asp): la licencia y, para comprobar que\nes su titular, su DNI y su fecha de nacimiento. La clave se manda al email de la licencia, nunca en la respuesta."
+      },
       "TarifaImporteLegacy": {
         "required": [
           "Descripcion",
@@ -16522,6 +17312,9 @@
       "name": "Rankings"
     },
     {
+      "name": "ClavePersonal"
+    },
+    {
       "name": "Licencias"
     },
     {
@@ -16532,6 +17325,9 @@
     },
     {
       "name": "Contenidos"
+    },
+    {
+      "name": "Autorizaciones"
     },
     {
       "name": "BuscoPareja"

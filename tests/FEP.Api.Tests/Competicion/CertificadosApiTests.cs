@@ -45,8 +45,13 @@ public sealed class CertificadosApiTests(FabricaApi fabrica) : IClassFixture<Fab
             Task.FromResult<IReadOnlyList<JugadorCertificadoFila>>(idInscripcion != 301 ? [] :
                 [Jugadores[101] with { Id = 301 }, Jugadores[102] with { Id = 301 }]);
 
-        public Task<bool> ClaveCorrectaAsync(int licencia, string clave, CancellationToken ct) =>
+        public Task<bool> ClaveCorrectaAsync(int licencia, string clave, CancellationToken ct, bool silla = false) =>
             Task.FromResult(Claves.TryGetValue(licencia, out var c) && c == clave);
+
+        public Task FirmarEquipoAsync(int id, bool aceptaImagenes, string? tutor, string? dniTutor, DateTime ahora, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task FirmarParejaAsync(int idInscripcion, int num, bool aceptaImagenes, CancellationToken ct) => throw new NotSupportedException();
 
         public DateTimeOffset AhoraUtc => new DateTimeOffset(Ahora, TimeSpan.FromHours(2)).ToUniversalTime();
         public DateTimeOffset AhoraMadrid => new(Ahora, TimeSpan.FromHours(2));

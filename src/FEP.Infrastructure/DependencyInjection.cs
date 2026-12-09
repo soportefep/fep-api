@@ -77,6 +77,7 @@ public static class DependencyInjection
         // «Busco pareja» de menores y correo saliente (relé SMTP de la sección Correo; las credenciales, solo en el servidor).
         services.AddScoped<IBuscoParejaRepository, BuscoParejaRepository>();
         services.AddScoped<ICertificadosRepository, CertificadosRepository>();
+        services.AddScoped<FEP.Application.Licencias.ISolicitudClaveRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.SolicitudClaveRepository>();
         services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(FEP.Infrastructure.Correo.OpcionesCorreo.Seccion)
             .Get<FEP.Infrastructure.Correo.OpcionesCorreo>() ?? new FEP.Infrastructure.Correo.OpcionesCorreo());
         services.AddSingleton<IEnvioCorreo, FEP.Infrastructure.Correo.CorreoSmtp>();
