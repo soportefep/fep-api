@@ -28,6 +28,9 @@ public sealed class CertificadosApiTests(FabricaApi fabrica) : IClassFixture<Fab
                 new DateTime(2031, 5, 8), new DateTime(2031, 5, 10), Ahora.AddDays(-10), null, null),
             [103] = new(103, 990203, "ABIERTA", "PRUEBA", null, "00000003A", true, 7202, "Torneo Abierto", 2031,
                 new DateTime(2031, 6, 8), new DateTime(2031, 6, 10), Ahora.AddDays(5), null, null),
+            // Sin firmar y el torneo empieza mañana: ya no puede firmar (hasta 24 h antes de las 00:00 del día que empieza).
+            [104] = new(104, 990204, "TARDE", "SINFIRMA", null, "00000004G", false, 7203, "Torneo de mañana", 2031,
+                new DateTime(2031, 5, 2), new DateTime(2031, 5, 3), Ahora.AddDays(-10), null, null),
         };
 
         public Dictionary<int, string> Claves { get; } = new() { [990201] = "ClaveR1", [990202] = "ClaveT2", [990203] = "ClaveA3" };
@@ -94,6 +97,25 @@ public sealed class CertificadosApiTests(FabricaApi fabrica) : IClassFixture<Fab
 
         Assert.Equal(HttpStatusCode.NotFound, (await Pedir(cliente, 999, "ClaveR1")).StatusCode);
     }
+
+    [Fact]
+    public async Task Sin_firmar_y_fuera_del_plazo_de_firma_no_le_manda_a_firmar()
+    {
+        var respuesta = await Pedir(Cliente(new Falso()), 104, "x");
+        var json = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.Conflict, respuesta.StatusCode);
+        Assert.Equal("plazo-firma-cerrado", json.GetProperty("motivo").GetString());
+        Assert.Contains("24 horas antes del inicio", json.GetProperty("detail").GetString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("2031-05-06T23:59:59", true)]    // el torneo empieza el 8: se firma hasta el 6 a las 23:59
+    [InlineData("2031-05-07T00:00:00", false)]
+    [InlineData("2031-05-07T12:00:00", false)]
+    public void El_plazo_de_firma_acaba_24_horas_antes_del_dia_de_inicio(string ahora, bool abierta) =>
+        Assert.Equal(abierta, CertificadoParticipacion.FirmaAbierta(new DateTime(2031, 5, 8),
+            DateTime.Parse(ahora, System.Globalization.CultureInfo.InvariantCulture)));
 
     [Fact]
     public async Task Tras_cinco_claves_equivocadas_la_licencia_se_bloquea_aunque_luego_acierte()

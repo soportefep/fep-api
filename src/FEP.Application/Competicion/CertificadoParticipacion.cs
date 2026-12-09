@@ -23,7 +23,10 @@ public enum EstadoCertificado
 }
 
 /// <summary>Resultado de pedir un certificado: el estado y, si es <see cref="EstadoCertificado.Ok"/>, los datos.</summary>
-/// <param name="Motivo">Si no está disponible, por qué: <c>inscripcion-abierta</c> o <c>sin-firmar</c> (faltan las autorizaciones).</param>
+/// <param name="Motivo">
+/// Si no está disponible, por qué: <c>inscripcion-abierta</c>, <c>sin-firmar</c> (faltan las autorizaciones y aún se
+/// pueden firmar) o <c>plazo-firma-cerrado</c> (no las firmó y ya pasó el plazo).
+/// </param>
 public sealed record RespuestaCertificado(
     EstadoCertificado Estado, CertificadoParticipacionDto? Valor = null, string? Mensaje = null, string? Motivo = null);
 
@@ -40,6 +43,17 @@ public sealed class CertificadoParticipacion(ICertificadosRepository repositorio
 {
     /// <summary>Longitud máxima de la clave personal (como en «Busco pareja»).</summary>
     public const int MaximoClave = BuscoPareja.MaximoClave;
+
+    /// <summary>Las autorizaciones se firman como mucho estas horas antes del inicio del torneo (decisión del 09/12/2026).</summary>
+    public const int HorasFirmaAntesDelInicio = 24;
+
+    /// <summary>
+    /// Si aún se pueden firmar las autorizaciones: hasta <see cref="HorasFirmaAntesDelInicio"/> horas antes del inicio del
+    /// torneo. El torneo solo guarda el día, así que se cuenta desde las 00:00 (hora de Madrid) del día que empieza. Sin
+    /// fecha de inicio, no se cierra.
+    /// </summary>
+    public static bool FirmaAbierta(DateTime? inicio, DateTime ahoraMadrid) =>
+        inicio is not { } i || ahoraMadrid < i.Date.AddHours(-HorasFirmaAntesDelInicio);
 
     /// <param name="id">Jugador inscrito (<c>IdTJ</c>).</param>
     /// <param name="clave">Clave personal de su licencia.</param>
@@ -60,9 +74,14 @@ public sealed class CertificadoParticipacion(ICertificadosRepository repositorio
 
         if (!j.Aceptado)
         {
-            return new(EstadoCertificado.NoDisponible,
-                Mensaje: "Antes de descargar el certificado de participación tienes que firmar las autorizaciones de la inscripción.",
-                Motivo: "sin-firmar");
+            return FirmaAbierta(j.FechaInicio, reloj.AhoraMadrid.DateTime)
+                ? new(EstadoCertificado.NoDisponible,
+                    Mensaje: "Antes de descargar el certificado de participación tienes que firmar las autorizaciones de la inscripción.",
+                    Motivo: "sin-firmar")
+                : new(EstadoCertificado.NoDisponible,
+                    Mensaje: "No firmaste las autorizaciones de la inscripción y el plazo para firmarlas terminó 24 horas antes del inicio " +
+                             "del torneo, así que no se puede descargar el certificado de participación.",
+                    Motivo: "plazo-firma-cerrado");
         }
 
         if (j.Licencia is not { } licencia)
