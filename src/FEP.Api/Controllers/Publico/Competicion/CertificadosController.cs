@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace FEP.Api.Controllers.Publico.Competicion;
 
 /// <summary>
-/// Certificados de participación de los torneos por equipos (antes Camp_Equipos_Certificado_Acceso.asp y
+/// Certificados de participación de los torneos por equipos y por parejas (antes Camp_Equipos_Certificado_Acceso.asp y
 /// gestion/Certificado_Torneo_Equipos_PDF.asp). Devuelven datos personales (DNI): solo con la clave personal de la
 /// licencia, por POST (la clave nunca en la dirección), sin caché y con el límite de búsquedas sensibles por IP más un
 /// máximo de claves equivocadas por licencia.
@@ -28,7 +28,7 @@ public sealed class CertificadosController(CertificadoParticipacion casoDeUso) :
     /// <param name="ct">Cancelación de la petición.</param>
     /// <response code="403">La clave no es la de su licencia.</response>
     /// <response code="404">No existe ese jugador inscrito.</response>
-    /// <response code="409">Aún no se puede: la inscripción sigue abierta o faltan las autorizaciones (<c>motivo</c>: <c>inscripcion-abierta</c> o <c>sin-firmar</c>).</response>
+    /// <response code="409">Aún no se puede (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c> o <c>plazo-firma-cerrado</c>).</response>
     /// <response code="429">Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.</response>
     [HttpPost("equipos/{id:int}")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
@@ -38,9 +38,34 @@ public sealed class CertificadosController(CertificadoParticipacion casoDeUso) :
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
-    public async Task<ActionResult<CertificadoParticipacionDto>> Equipos(int id, [FromBody] ClaveCertificadoDto peticion, CancellationToken ct)
+    public async Task<ActionResult<CertificadoParticipacionDto>> Equipos(int id, [FromBody] ClaveCertificadoDto peticion, CancellationToken ct) =>
+        Respuesta(await casoDeUso.ObtenerAsync(id, peticion?.Clave, ct));
+
+    /// <summary>
+    /// Datos del certificado de participación de uno de los dos jugadores de una pareja inscrita (antes
+    /// Camp_Parejas_DescargarCertificado.asp). El jugador da su número de licencia y su clave personal; las mismas reglas
+    /// que en equipos (inscripción cerrada y cláusulas de la inscripción firmadas a tiempo).
+    /// </summary>
+    /// <param name="id">Pareja inscrita (<c>IdInsc</c>, el <c>?idinscripcion=</c> de la web antigua).</param>
+    /// <param name="peticion">Licencia y clave personal del jugador.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="403">La licencia no es de esa pareja o la clave no es la suya.</response>
+    /// <response code="404">No existe esa pareja inscrita.</response>
+    /// <response code="409">Aún no se puede (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c> o <c>plazo-firma-cerrado</c>).</response>
+    /// <response code="429">Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.</response>
+    [HttpPost("parejas/{id:int}")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(CertificadoParticipacionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<CertificadoParticipacionDto>> Parejas(int id, [FromBody] ClaveCertificadoParejaDto peticion, CancellationToken ct) =>
+        Respuesta(await casoDeUso.ObtenerParejaAsync(id, peticion?.Licencia, peticion?.Clave, ct));
+
+    private ActionResult<CertificadoParticipacionDto> Respuesta(RespuestaCertificado r)
     {
-        var r = await casoDeUso.ObtenerAsync(id, peticion?.Clave, ct);
         if (r.Estado == EstadoCertificado.Ok)
         {
             return Ok(r.Valor);

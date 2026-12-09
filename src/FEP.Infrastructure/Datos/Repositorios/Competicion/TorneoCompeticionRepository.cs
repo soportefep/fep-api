@@ -87,7 +87,9 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
                    (CASE WHEN LTRIM(RTRIM(CAST(i.Jug2_Licencia AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(i.Jug2_Licencia AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST(i.Jug2_Licencia AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST(i.Jug2_Licencia AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST(i.Jug2_Licencia AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST(i.Jug2_Licencia AS nvarchar(60))))) END) AS Jug2Licencia,
                    CAST(i.Jug2_Nombre AS nvarchar(200)) AS Jug2Nombre, CAST(i.Jug2_Apellido1 AS nvarchar(200)) AS Jug2Apellido1,
                    CAST(i.Jug2_Apellido2 AS nvarchar(200)) AS Jug2Apellido2, {Federacion("i.Jug2_Licencia")} AS Jug2Fed,
-                   {Decimal("i.PtJug2")} AS PtJug2
+                   {Decimal("i.PtJug2")} AS PtJug2,
+                   CAST(CASE WHEN UPPER(LTRIM(RTRIM(CAST(i.AceptaLOPDJug1 AS nvarchar(10))))) = N'S' THEN 1 ELSE 0 END AS bit) AS Jug1Firmado,
+                   CAST(CASE WHEN UPPER(LTRIM(RTRIM(CAST(i.AceptaLOPDJug2 AS nvarchar(10))))) = N'S' THEN 1 ELSE 0 END AS bit) AS Jug2Firmado
             FROM SFEP_Inscripciones AS i
             WHERE i.IdPrueba = @Id AND i.Borrado = 'N'
             ORDER BY i.IdInsc;
@@ -99,7 +101,7 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         var inscritos = (await lector.ReadAsync<FilaInscrito>().ConfigureAwait(false)).Select(f => new InscritoPublicoFila(
             f.IdInsc, f.Genero, f.Categoria, f.CatLiga, f.CategoriaLiga, f.PtPareja, f.FechaInscripcion,
             f.Jug1Nombre, f.Jug1Apellido1, f.Jug1Apellido2, f.Jug1Fed, f.PtJug1,
-            f.Jug2Licencia, f.Jug2Nombre, f.Jug2Apellido1, f.Jug2Apellido2, f.Jug2Fed, f.PtJug2)).ToList();
+            f.Jug2Licencia, f.Jug2Nombre, f.Jug2Apellido1, f.Jug2Apellido2, f.Jug2Fed, f.PtJug2, f.Jug1Firmado, f.Jug2Firmado)).ToList();
         return torneo is null ? null : new InscritosTorneoDatos(torneo.ARecord(), desgloses, inscritos);
     }
 
@@ -339,6 +341,8 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         public string? Jug2Apellido2 { get; set; }
         public string? Jug2Fed { get; set; }
         public decimal? PtJug2 { get; set; }
+        public bool Jug1Firmado { get; set; }
+        public bool Jug2Firmado { get; set; }
     }
 
     private sealed class FilaClave

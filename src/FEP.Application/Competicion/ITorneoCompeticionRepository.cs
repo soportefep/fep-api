@@ -25,10 +25,13 @@ public sealed record DesgloseFila(IReadOnlyDictionary<string, object?> Columnas)
 /// </summary>
 /// <param name="CategoriaLiga">Nombre de la categoría de liga (<c>SFEP_Torneos_Ligas</c>) si la inscripción tiene <c>CatLiga</c>.</param>
 /// <param name="Jug2Licencia">Licencia del jugador 2 (0 o NULL = busca pareja).</param>
+/// <param name="Jug1Firmado">El jugador 1 ha firmado las cláusulas de la inscripción (<c>AceptaLOPDJug1</c> = «S»).</param>
+/// <param name="Jug2Firmado">El jugador 2 ha firmado las cláusulas de la inscripción (<c>AceptaLOPDJug2</c> = «S»).</param>
 public sealed record InscritoPublicoFila(
     int IdInsc, string? Genero, string? Categoria, int? CatLiga, string? CategoriaLiga, decimal? PtPareja, DateTime? FechaInscripcion,
     string? Jug1Nombre, string? Jug1Apellido1, string? Jug1Apellido2, string? Jug1Fed, decimal? PtJug1,
-    int? Jug2Licencia, string? Jug2Nombre, string? Jug2Apellido1, string? Jug2Apellido2, string? Jug2Fed, decimal? PtJug2);
+    int? Jug2Licencia, string? Jug2Nombre, string? Jug2Apellido1, string? Jug2Apellido2, string? Jug2Fed, decimal? PtJug2,
+    bool Jug1Firmado = false, bool Jug2Firmado = false);
 
 /// <summary>Torneo, desglose e inscripciones (una ida a la BD).</summary>
 public sealed record InscritosTorneoDatos(TorneoCompeticionFila Torneo, IReadOnlyList<DesgloseFila> Desgloses, IReadOnlyList<InscritoPublicoFila> Inscritos);

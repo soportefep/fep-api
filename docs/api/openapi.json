@@ -3198,7 +3198,146 @@
             }
           },
           "409": {
-            "description": "Aún no se puede: la inscripción sigue abierta o faltan las autorizaciones (`motivo`: `inscripcion-abierta` o `sin-firmar`).",
+            "description": "Aún no se puede (`motivo`: `inscripcion-abierta`, `sin-firmar` o `plazo-firma-cerrado`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/certificados/parejas/{id}": {
+      "post": {
+        "tags": [
+          "Certificados"
+        ],
+        "summary": "Datos del certificado de participación de uno de los dos jugadores de una pareja inscrita (antes\nCamp_Parejas_DescargarCertificado.asp). El jugador da su número de licencia y su clave personal; las mismas reglas\nque en equipos (inscripción cerrada y cláusulas de la inscripción firmadas a tiempo).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Pareja inscrita (`IdInsc`, el `?idinscripcion=` de la web antigua).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaveCertificadoParejaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaveCertificadoParejaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoParticipacionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoParticipacionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoParticipacionDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La licencia no es de esa pareja o la clave no es la suya.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa pareja inscrita.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Aún no se puede (`motivo`: `inscripcion-abierta`, `sin-firmar` o `plazo-firma-cerrado`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -8564,6 +8703,33 @@
         },
         "description": "Clave personal de la licencia (la de «Solicita tu clave») para descargar un certificado."
       },
+      "ClaveCertificadoParejaDto": {
+        "required": [
+          "licencia",
+          "clave"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia del jugador (uno de los dos de la pareja).",
+            "format": "int32"
+          },
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Clave personal de esa licencia."
+          }
+        },
+        "description": "Petición del certificado de un jugador de una pareja: su número de licencia y su clave personal."
+      },
       "ClubCercanoDto": {
         "required": [
           "club",
@@ -12375,7 +12541,7 @@
               "null",
               "boolean"
             ],
-            "description": "Si ya ha firmado las autorizaciones de la inscripción (en los equipos; en las parejas, `null`)."
+            "description": "Si ya ha firmado las autorizaciones de la inscripción (en los equipos, `FechaAceptacion`; en las parejas, las\ncláusulas de Aceptar_Clausulas.asp)."
           }
         },
         "description": "Jugador en un listado público (solo el nombre y datos deportivos: nunca DNI, teléfono, email ni nacimiento)."

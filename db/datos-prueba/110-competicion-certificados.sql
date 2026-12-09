@@ -23,3 +23,15 @@ INSERT INTO dbo.SFEP_Fichas (LicenciaJugador, Nombre, Apellido1, Apellido2, Gene
     (990201, 'Rosa',  'Firmada',  'Prueba', 'F', '01/01/1985', 'ClaveR1'),
     (990202, 'Tomas', 'Sinfirma', 'Prueba', 'M', '01/01/1984', 'ClaveT2');
 GO
+
+-- Parejas: un torneo (7211) del mismo club con una pareja (jugador 1 con las cláusulas firmadas, jugador 2 sin firmar) y
+-- una pareja borrada. Los jugadores son los de las fichas de arriba (las mismas claves).
+INSERT INTO dbo.SFEP_Torneos (IdPrueba, IdTorneo, IdFederacion, Torneo, FechaInicio, FechaFin, FechaInscripcion, ModalidadTorneo, TipoTorneo, Liga, Borrado, Visible, [Año], Club) VALUES
+    (7211, 731, 0, 'Cto. Parejas Certificado Prueba', '2031-05-08', '2031-05-10', '2031-04-20T12:00:00', 'ABSOLUTO', 'PAREJAS', 'N', 'N', 'S', 2031, '0280001');
+GO
+
+INSERT INTO dbo.SFEP_Inscripciones (IdPrueba, Jug1_Licencia, Jug2_Licencia, Borrado, Genero, Categoria,
+    Jug1_Nombre, Jug1_Apellido1, Jug1_Apellido2, Jug1_DNI, AceptaLOPDJug1, Jug2_Nombre, Jug2_Apellido1, Jug2_Apellido2, Jug2_DNI, AceptaLOPDJug2) VALUES
+    (7211, 990201, 990202, 'N', 'X', 'ABSOLUTO', 'Rosa', 'Firmada', 'Prueba', '00000001R', 'S', 'Tomas', 'Sinfirma', 'Prueba', '00000002W', NULL),
+    (7211, 990201, 990202, 'S', 'X', 'ABSOLUTO', 'Rosa', 'Firmada', 'Prueba', '00000001R', 'S', 'Tomas', 'Sinfirma', 'Prueba', '00000002W', 'S');
+GO

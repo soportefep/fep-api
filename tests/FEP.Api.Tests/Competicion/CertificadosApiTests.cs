@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace FEP.Api.Tests.Competicion;
 
 /// <summary>
-/// Certificado de participación de los torneos por equipos: solo con la clave personal de la licencia, cuando ha cerrado
+/// Certificado de participación de los torneos por equipos y por parejas: solo con la clave personal de la licencia, cuando ha cerrado
 /// la inscripción y el jugador ha firmado las autorizaciones, y con un máximo de claves equivocadas por licencia.
 /// </summary>
 public sealed class CertificadosApiTests(FabricaApi fabrica) : IClassFixture<FabricaApi>
@@ -36,6 +36,11 @@ public sealed class CertificadosApiTests(FabricaApi fabrica) : IClassFixture<Fab
         public Dictionary<int, string> Claves { get; } = new() { [990201] = "ClaveR1", [990202] = "ClaveT2", [990203] = "ClaveA3" };
 
         public Task<JugadorCertificadoFila?> JugadorAsync(int id, CancellationToken ct) => Task.FromResult(Jugadores.GetValueOrDefault(id));
+
+        // Pareja 301: Rosa (cláusulas firmadas) y Tomás (sin firmar), en el mismo torneo que los equipos.
+        public Task<IReadOnlyList<JugadorCertificadoFila>> ParejaAsync(int idInscripcion, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<JugadorCertificadoFila>>(idInscripcion != 301 ? [] :
+                [Jugadores[101] with { Id = 301 }, Jugadores[102] with { Id = 301 }]);
 
         public Task<bool> ClaveCorrectaAsync(int licencia, string clave, CancellationToken ct) =>
             Task.FromResult(Claves.TryGetValue(licencia, out var c) && c == clave);
@@ -96,6 +101,35 @@ public sealed class CertificadosApiTests(FabricaApi fabrica) : IClassFixture<Fab
         Assert.Equal("inscripcion-abierta", (await abierta.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("motivo").GetString());
 
         Assert.Equal(HttpStatusCode.NotFound, (await Pedir(cliente, 999, "ClaveR1")).StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> PedirPareja(HttpClient cliente, int id, int? licencia, string? clave) =>
+        cliente.PostAsJsonAsync(new Uri("/api/v1/competicion/certificados/parejas/" + id, UriKind.Relative), new { licencia, clave });
+
+    [Fact]
+    public async Task En_parejas_cada_jugador_lo_pide_con_su_licencia_y_su_clave()
+    {
+        var cliente = Cliente(new Falso());
+
+        var bien = await PedirPareja(cliente, 301, 990201, "ClaveR1");
+        var json = await bien.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(HttpStatusCode.OK, bien.StatusCode);
+        Assert.True(bien.Headers.CacheControl?.NoStore);
+        Assert.Equal((301, "ROSA FIRMADA PRUEBA", 990201), (json.GetProperty("id").GetInt32(), json.GetProperty("jugador").GetString(), json.GetProperty("licencia").GetInt32()));
+
+        // La clave de su compañero, una licencia que no es de la pareja o ninguna: nada.
+        Assert.Equal(HttpStatusCode.Forbidden, (await PedirPareja(cliente, 301, 990201, "ClaveT2")).StatusCode);
+        var otra = await PedirPareja(cliente, 301, 990203, "ClaveA3");
+        Assert.Equal(HttpStatusCode.Forbidden, otra.StatusCode);
+        Assert.DoesNotContain("00000001R", await otra.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Forbidden, (await PedirPareja(cliente, 301, null, "ClaveR1")).StatusCode);
+
+        // El compañero no ha firmado las cláusulas: a firmar.
+        var sinFirmar = await PedirPareja(cliente, 301, 990202, "ClaveT2");
+        Assert.Equal(HttpStatusCode.Conflict, sinFirmar.StatusCode);
+        Assert.Equal("sin-firmar", (await sinFirmar.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("motivo").GetString());
+
+        Assert.Equal(HttpStatusCode.NotFound, (await PedirPareja(cliente, 999, 990201, "ClaveR1")).StatusCode);
     }
 
     [Fact]

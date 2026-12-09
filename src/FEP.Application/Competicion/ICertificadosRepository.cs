@@ -11,11 +11,18 @@ public sealed record JugadorCertificadoFila(
     int IdTorneo, string? Torneo, int? Anio, DateTime? FechaInicio, DateTime? FechaFin, DateTime? FinInscripcion,
     string? Club, string? Localidad);
 
-/// <summary>Certificados de participación de los torneos por equipos.</summary>
+/// <summary>Certificados de participación de los torneos por equipos y por parejas.</summary>
 public interface ICertificadosRepository
 {
     /// <summary>Jugador inscrito (no borrado, de un equipo y un torneo no borrados); <c>null</c> si no existe.</summary>
     Task<JugadorCertificadoFila?> JugadorAsync(int id, CancellationToken ct);
+
+    /// <summary>
+    /// Jugadores (1 y 2, los que tienen licencia) de una pareja inscrita (<c>SFEP_Inscripciones</c> no borrada, de un torneo
+    /// no borrado), con <see cref="JugadorCertificadoFila.Id"/> = <c>IdInsc</c>. Firmado = cláusula LOPD aceptada
+    /// (<c>AceptaLOPDJugN</c> = «S», Aceptar_Clausulas.asp). Vacía si no existe.
+    /// </summary>
+    Task<IReadOnlyList<JugadorCertificadoFila>> ParejaAsync(int idInscripcion, CancellationToken ct);
 
     /// <summary>
     /// Si la clave personal (<c>SFEP_Fichas.ClaveMod</c>) de esa licencia es esa. Se compara en la BD: la clave nunca sale

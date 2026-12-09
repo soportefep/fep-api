@@ -41,6 +41,36 @@ internal sealed class CertificadosRepository(IDbConnectionFactory conexiones) : 
             f.FechaInicio, f.FechaFin, f.FinInscripcion, f.Club, f.Localidad);
     }
 
+    public async Task<IReadOnlyList<JugadorCertificadoFila>> ParejaAsync(int idInscripcion, CancellationToken ct)
+    {
+        // Los dos jugadores de la inscripción en filas (CROSS APPLY … UNION ALL, válido en compatibilidad 100); sin licencia
+        // (o 0, «Busca pareja») no hay jugador.
+        static string Jugador(int n) => $"""
+            SELECT {n} AS Num, {Entero($"i.Jug{n}_Licencia")} AS Licencia, CAST(i.Jug{n}_Nombre AS nvarchar(200)) AS Nombre,
+                   CAST(i.Jug{n}_Apellido1 AS nvarchar(200)) AS Apellido1, CAST(i.Jug{n}_Apellido2 AS nvarchar(200)) AS Apellido2,
+                   CAST(i.Jug{n}_DNI AS nvarchar(40)) AS Dni,
+                   CAST(CASE WHEN UPPER(LTRIM(RTRIM(CAST(i.AceptaLOPDJug{n} AS nvarchar(10))))) = N'S' THEN 1 ELSE 0 END AS bit) AS Aceptado
+            """;
+        var sql = $"""
+            SELECT {Entero("i.IdInsc")} AS Id, x.Licencia, x.Nombre, x.Apellido1, x.Apellido2, x.Dni, x.Aceptado,
+                   {Entero("t.IdPrueba")} AS IdTorneo, CAST(t.Torneo AS nvarchar(400)) AS Torneo, {Entero("t.[Año]")} AS Anio,
+                   {Fecha("t.FechaInicio")} AS FechaInicio, {Fecha("t.FechaFin")} AS FechaFin, {Fecha("t.FechaInscripcion")} AS FinInscripcion,
+                   c.Club, c.Localidad
+            FROM SFEP_Inscripciones AS i
+            INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = i.IdPrueba
+            CROSS APPLY ({Jugador(1)} UNION ALL {Jugador(2)}) AS x
+            OUTER APPLY (SELECT TOP (1) CAST(cl.Club AS nvarchar(400)) AS Club, CAST(cl.Localidad AS nvarchar(200)) AS Localidad
+                         FROM SFEP_Clubes AS cl WHERE cl.IdClub = t.Club) AS c
+            WHERE i.IdInsc = @Id AND i.Borrado = 'N' AND t.Borrado = 'N' AND x.Licencia IS NOT NULL AND x.Licencia <> 0
+            ORDER BY x.Num;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var filas = await conexion.QueryAsync<Fila>(new CommandDefinition(sql, new { Id = idInscripcion }, cancellationToken: ct)).ConfigureAwait(false);
+        return [.. filas.Where(f => f.Id is not null && f.IdTorneo is not null).Select(f => new JugadorCertificadoFila(
+            f.Id!.Value, f.Licencia, f.Nombre, f.Apellido1, f.Apellido2, f.Dni, f.Aceptado, f.IdTorneo!.Value, f.Torneo, f.Anio,
+            f.FechaInicio, f.FechaFin, f.FinInscripcion, f.Club, f.Localidad))];
+    }
+
     public async Task<bool> ClaveCorrectaAsync(int licencia, string clave, CancellationToken ct)
     {
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);

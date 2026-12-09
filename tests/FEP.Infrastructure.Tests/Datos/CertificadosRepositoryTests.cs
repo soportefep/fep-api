@@ -54,6 +54,27 @@ public sealed class CertificadosRepositoryTests(BaseDatosPruebas bd)
         Assert.Null(await Repo(r => r.JugadorAsync(-1, default)));
     }
 
+    private static async Task<int> IdInsc(BaseDatosPruebas bd, string borrado)
+    {
+        await using var conexion = new Microsoft.Data.SqlClient.SqlConnection(bd.CadenaConexion);
+        await conexion.OpenAsync();
+        await using var cmd = new Microsoft.Data.SqlClient.SqlCommand("SELECT IdInsc FROM dbo.SFEP_Inscripciones WHERE IdPrueba = 7211 AND Borrado = @B", conexion);
+        cmd.Parameters.AddWithValue("@B", borrado);
+        return (int)(await cmd.ExecuteScalarAsync())!;
+    }
+
+    [FactConDocker]
+    public async Task La_pareja_trae_sus_dos_jugadores_con_su_dni_y_si_han_firmado_las_clausulas()
+    {
+        var id = await IdInsc(bd, "N");
+        var jugadores = await Repo(r => r.ParejaAsync(id, default));
+
+        Assert.Equal([(990201, "00000001R", true), (990202, "00000002W", false)], jugadores.Select(j => (j.Licencia ?? 0, j.Dni, j.Aceptado)));
+        Assert.All(jugadores, j => Assert.Equal((id, 7211, "Cto. Parejas Certificado Prueba", "Club de Pádel Ejemplo"), (j.Id, j.IdTorneo, j.Torneo, j.Club)));
+        var borrada = await IdInsc(bd, "S");
+        Assert.Empty(await Repo(r => r.ParejaAsync(borrada, default)));
+    }
+
     [FactConDocker]
     public async Task La_clave_es_la_de_la_ficha_de_su_licencia()
     {

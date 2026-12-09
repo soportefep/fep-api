@@ -60,7 +60,10 @@ public sealed record EquipoInscritoDto(
 /// Número del jugador inscrito en el equipo (<c>IdTJ</c>), el de los enlaces para firmar las autorizaciones y descargar el
 /// certificado de participación (en los equipos; en las parejas, <c>null</c>).
 /// </param>
-/// <param name="Firmado">Si ya ha firmado las autorizaciones de la inscripción (en los equipos; en las parejas, <c>null</c>).</param>
+/// <param name="Firmado">
+/// Si ya ha firmado las autorizaciones de la inscripción (en los equipos, <c>FechaAceptacion</c>; en las parejas, las
+/// cláusulas de Aceptar_Clausulas.asp).
+/// </param>
 public sealed record JugadorPublicoDto(
     string Nombre, string? Federacion, int? Ranking, decimal? Puntos,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Licencia = null,

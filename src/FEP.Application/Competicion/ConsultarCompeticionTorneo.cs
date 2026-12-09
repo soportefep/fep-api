@@ -108,10 +108,13 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
 
     private static ParejaInscritaDto Pareja(InscritoPublicoFila f)
     {
-        List<JugadorPublicoDto> jugadores = [new(NombreCompleto(f.Jug1Nombre, f.Jug1Apellido1, f.Jug1Apellido2), Fed(f.Jug1Fed), null, f.PtJug1)];
+        // Si ha firmado las cláusulas de la inscripción: para los enlaces de firmar y del certificado de participación.
+        List<JugadorPublicoDto> jugadores = [new(NombreCompleto(f.Jug1Nombre, f.Jug1Apellido1, f.Jug1Apellido2), Fed(f.Jug1Fed), null, f.PtJug1,
+            Firmado: f.Jug1Firmado)];
         if (f.Jug2Licencia is { } licencia && licencia != 0)   // licencia 0 o NULL: «Busca Pareja» (solo un jugador)
         {
-            jugadores.Add(new(NombreCompleto(f.Jug2Nombre, f.Jug2Apellido1, f.Jug2Apellido2), Fed(f.Jug2Fed), null, f.PtJug2));
+            jugadores.Add(new(NombreCompleto(f.Jug2Nombre, f.Jug2Apellido1, f.Jug2Apellido2), Fed(f.Jug2Fed), null, f.PtJug2,
+                Firmado: f.Jug2Firmado));
         }
 
         return new ParejaInscritaDto(f.IdInsc, jugadores, f.PtPareja);

@@ -44,7 +44,7 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
                 new(11, "M", "ABSOLUTO", null, null, 90m, new DateTime(2026, 11, 2), "Solo ", "Prueba", null, "-", null,
                     0, null, null, null, null, null),
                 new(12, "M", "ABSOLUTO", null, null, 150.5m, new DateTime(2026, 11, 3), "Ana", "Ejemplo ", "Prueba", "MAD", 80m,
-                    900005, "Óscar", "Ejemplo", null, "AND", 70.5m),
+                    900005, "Óscar", "Ejemplo", null, "AND", 70.5m, Jug1Firmado: true),
                 new(13, "F", "ABSOLUTO", null, null, 200m, null, "Eva", "Oculta", null, null, null, 1, "Lía", "Oculta", null, null, null),
                 new(14, "M", "Cat40", null, null, null, null, "Veterano", "Uno", null, null, null, 2, "Veterano", "Dos", null, null, null),
                 new(15, "M", "SUB23", null, null, 5m, null, "Sin", "Desglose", null, null, null, 3, "Otra", "Cat", null, null, null),
@@ -246,6 +246,9 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
         Assert.Equal("MAD", jugador.GetProperty("federacion").GetString());
         Assert.Equal(80m, jugador.GetProperty("puntos").GetDecimal());
         Assert.Equal(JsonValueKind.Null, jugador.GetProperty("ranking").ValueKind);
+        // Quién ha firmado las cláusulas de la inscripción (para los enlaces de firmar y del certificado de participación).
+        Assert.True(jugador.GetProperty("firmado").GetBoolean());
+        Assert.False(primera.GetProperty("jugadores")[1].GetProperty("firmado").GetBoolean());
         // Busca pareja: un solo jugador; federación «-» → null.
         var sola = parejas[1].GetProperty("jugadores");
         Assert.Equal(1, sola.GetArrayLength());

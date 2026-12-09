@@ -66,6 +66,38 @@ public sealed class CertificadoParticipacion(ICertificadosRepository repositorio
             return new(EstadoCertificado.NoExiste, Mensaje: "No hay ningún jugador inscrito con ese número.");
         }
 
+        return await ComprobarAsync(j, clave, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Certificado de uno de los dos jugadores de una pareja inscrita (antes Camp_Parejas_DescargarCertificado.asp, que lo
+    /// daba con solo el DNI, y gestion/Certificado_Torneo_PDF.asp). Como la inscripción es de los dos, el jugador dice su
+    /// número de licencia y su clave personal. Las mismas reglas que en equipos: inscripción cerrada, autorizaciones
+    /// (cláusulas de Aceptar_Clausulas.asp) firmadas a tiempo y la clave buena.
+    /// </summary>
+    /// <param name="idInscripcion">Pareja inscrita (<c>IdInsc</c>).</param>
+    /// <param name="licencia">Número de licencia del jugador que pide su certificado.</param>
+    /// <param name="clave">Clave personal de esa licencia.</param>
+    /// <param name="ct">Cancelación.</param>
+    public async Task<RespuestaCertificado> ObtenerParejaAsync(int idInscripcion, int? licencia, string? clave, CancellationToken ct)
+    {
+        var jugadores = idInscripcion > 0 ? await repositorio.ParejaAsync(idInscripcion, ct).ConfigureAwait(false) : [];
+        if (jugadores.Count == 0)
+        {
+            return new(EstadoCertificado.NoExiste, Mensaje: "No hay ninguna pareja inscrita con ese número.");
+        }
+
+        if (licencia is not > 0 || jugadores.FirstOrDefault(x => x.Licencia == licencia) is not { } j)
+        {
+            return new(EstadoCertificado.ClaveIncorrecta, Mensaje: "Esa licencia no es la de ninguno de los dos jugadores de esta pareja.");
+        }
+
+        return await ComprobarAsync(j, clave, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Reglas comunes: inscripción cerrada, autorizaciones firmadas (o plazo cerrado), bloqueo y clave.</summary>
+    private async Task<RespuestaCertificado> ComprobarAsync(JugadorCertificadoFila j, string? clave, CancellationToken ct)
+    {
         if (j.FinInscripcion is not { } fin || fin > reloj.AhoraMadrid.DateTime)
         {
             return new(EstadoCertificado.NoDisponible, Mensaje: "El certificado se puede descargar cuando se cierre la inscripción del torneo.",
