@@ -25,7 +25,11 @@ public sealed record ParejaInscritaDto(int? IdPareja, IReadOnlyList<JugadorPubli
 /// <param name="Grupos">
 /// Una lista por género (masculino, femenino y mixto, en ese orden) y, dentro, por categoría; solo las que tienen equipos.
 /// </param>
-public sealed record EquiposInscritosDto(int IdTorneo, IReadOnlyList<GrupoEquiposDto> Grupos);
+/// <param name="Publicado">
+/// Si el listado ya es público: solo cuando ha cerrado la inscripción de equipos o ha empezado el torneo. Mientras tanto,
+/// <c>false</c> y sin equipos; cada club ve los suyos con la clave de su preinscripción.
+/// </param>
+public sealed record EquiposInscritosDto(int IdTorneo, IReadOnlyList<GrupoEquiposDto> Grupos, bool Publicado = true);
 
 /// <summary>Equipos inscritos de un género y una categoría.</summary>
 /// <param name="Genero">Género tal como está guardado (M, F o X).</param>

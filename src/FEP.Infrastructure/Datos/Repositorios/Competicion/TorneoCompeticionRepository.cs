@@ -14,9 +14,12 @@ namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
 internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexiones) : ITorneoCompeticionRepository
 {
     private const string Torneo = """
+        SET DATEFORMAT dmy;
         SELECT TOP (1) (CASE WHEN LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60))))) END) AS IdPrueba, CAST(t.Visible AS nvarchar(10)) AS Visible,
                CAST(t.VerCuadros AS nvarchar(10)) AS VerCuadros, CAST(t.TipoTorneo AS nvarchar(100)) AS TipoTorneo,
-               CAST(t.ModalidadTorneo AS nvarchar(100)) AS ModalidadTorneo
+               CAST(t.ModalidadTorneo AS nvarchar(100)) AS ModalidadTorneo,
+               (CASE WHEN ISDATE(CAST(t.FechaInicio AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaInicio, 103) END) AS FechaInicio,
+               (CASE WHEN ISDATE(CAST(t.FechaInscripcion AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaInscripcion, 103) END) AS FinInscripcion
         FROM SFEP_Torneos AS t
         WHERE t.IdPrueba = @Id AND t.Borrado = 'N';
         """;
@@ -332,8 +335,10 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         public string? VerCuadros { get; set; }
         public string? TipoTorneo { get; set; }
         public string? ModalidadTorneo { get; set; }
+        public DateTime? FechaInicio { get; set; }
+        public DateTime? FinInscripcion { get; set; }
 
-        public TorneoCompeticionFila ARecord() => new(IdPrueba, Visible, VerCuadros, TipoTorneo, ModalidadTorneo);
+        public TorneoCompeticionFila ARecord() => new(IdPrueba, Visible, VerCuadros, TipoTorneo, ModalidadTorneo, FechaInicio, FinInscripcion);
     }
 
     private sealed class FilaInscrito

@@ -79,6 +79,7 @@ public static class DependencyInjection
         services.AddScoped<ICertificadosRepository, CertificadosRepository>();
         services.AddScoped<IInscripcionesParejasRepository, InscripcionesParejasRepository>();
         services.AddScoped<IInscripcionesEquiposRepository, InscripcionesEquiposRepository>();
+        services.AddScoped<IAccesoClubRepository, AccesoClubRepository>();
         services.AddScoped<IModificacionEquiposRepository, ModificacionEquiposRepository>();
         services.AddScoped<FEP.Application.Licencias.ISolicitudClaveRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.SolicitudClaveRepository>();
         services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(FEP.Infrastructure.Correo.OpcionesCorreo.Seccion)

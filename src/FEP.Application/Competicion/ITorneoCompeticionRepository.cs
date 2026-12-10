@@ -2,7 +2,11 @@ namespace FEP.Application.Competicion;
 
 /// <summary>Torneo no borrado con lo que decide qué se publica de él.</summary>
 /// <param name="VerCuadros">Flag del torneo: «N» oculta todos sus cuadros (NULL los deja ver, como Cat_Visibles).</param>
-public sealed record TorneoCompeticionFila(int IdPrueba, string? Visible, string? VerCuadros, string? TipoTorneo, string? ModalidadTorneo);
+/// <param name="FechaInicio">Inicio del torneo.</param>
+/// <param name="FinInscripcion"><c>FechaInscripcion</c>: en equipos, el cierre de inscribir equipos y jugadores.</param>
+public sealed record TorneoCompeticionFila(
+    int IdPrueba, string? Visible, string? VerCuadros, string? TipoTorneo, string? ModalidadTorneo,
+    DateTime? FechaInicio = null, DateTime? FinInscripcion = null);
 
 /// <summary>
 /// Fila del desglose de un torneo (<c>SFEP_Torneos_Desglose</c>) con TODAS sus columnas (los flags <c>Ver…</c>,
