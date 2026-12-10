@@ -13,7 +13,7 @@ namespace FEP.Infrastructure.Datos.Repositorios.Rankings;
 /// </summary>
 /// <remarks>
 /// Los datos que añadió la cara nueva (fecha, jugadores, pruebas, PDF y torneos del average del ranking; sube, jornadas y
-/// foto del puesto) se leen como texto antes de convertirlos, para que no fallen si en la BD real son text/ntext. Si aun así
+/// foto del puesto) se leen con <see cref="SqlTolerante"/> (la BD real está en compatibilidad 100: sin TRY_CONVERT). Si aun así
 /// la consulta falla, se repite sin ellos y se avisa en el log: los rankings salen como antes, sin esos datos.
 /// </remarks>
 internal sealed class RankingsRepository(IDbConnectionFactory conexiones, ILogger<RankingsRepository>? log = null) : IRankingsRepository
@@ -23,16 +23,16 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones, ILogge
         t.Ranking, t.Modalidad, t.Genero, t.Categoria
         """;
 
-    private const string ColumnasTipoExtra = """
-        , COALESCE(TRY_CONVERT(datetime, CAST(t.FechaAct AS nvarchar(30)), 103), TRY_CONVERT(datetime, CAST(t.FechaAct AS nvarchar(30)))) AS FechaAct,
-        TRY_CONVERT(int, TRY_CONVERT(float, CAST(t.Jugadores AS nvarchar(100)))) AS Jugadores,
-        TRY_CONVERT(int, TRY_CONVERT(float, CAST(t.Pruebas AS nvarchar(100)))) AS Pruebas, CAST(t.ArchivoPDF AS nvarchar(400)) AS ArchivoPdf,
-        TRY_CONVERT(int, TRY_CONVERT(float, CAST(t.TorneosAverage AS nvarchar(100)))) AS TorneosAverage
+    private static readonly string ColumnasTipoExtra = $"""
+        , {SqlTolerante.Fecha("t.FechaAct")} AS FechaAct,
+        {SqlTolerante.Entero("t.Jugadores")} AS Jugadores,
+        {SqlTolerante.Entero("t.Pruebas")} AS Pruebas, CAST(t.ArchivoPDF AS nvarchar(400)) AS ArchivoPdf,
+        {SqlTolerante.Entero("t.TorneosAverage")} AS TorneosAverage
         """;
 
-    private const string ColumnasPuestoExtra = """
-        TRY_CONVERT(int, TRY_CONVERT(float, CAST(rf.Sube AS nvarchar(100)))) AS Sube,
-        TRY_CONVERT(int, TRY_CONVERT(float, CAST(rf.JornadasPuesto AS nvarchar(100)))) AS JornadasPuesto,
+    private static readonly string ColumnasPuestoExtra = $"""
+        {SqlTolerante.Entero("rf.Sube")} AS Sube,
+        {SqlTolerante.Entero("rf.JornadasPuesto")} AS JornadasPuesto,
         CAST(fi.Foto AS nvarchar(5)) AS Foto,
         """;
 
