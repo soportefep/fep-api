@@ -3965,6 +3965,211 @@
         }
       }
     },
+    "/api/v1/competicion/inscripciones/equipos/{id}": {
+      "get": {
+        "tags": [
+          "InscripcionesEquipos"
+        ],
+        "summary": "Un equipo inscrito: torneo, nombre, capitán/a, jugadores y si aún se puede eliminar.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Equipo inscrito (`IdEquipo`, el `?Idequipo=` de Camp_Equipos_ModificarEquipo.asp).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionEquipoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionEquipoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionEquipoDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ese equipo inscrito o ya se eliminó.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/inscripciones/equipos/{id}/eliminar": {
+      "post": {
+        "tags": [
+          "InscripcionesEquipos"
+        ],
+        "summary": "Elimina el equipo y sus jugadores con el código del equipo. En SFEP pasa a los equipos eliminados. En la Copa no se\npuede (409, `motivo` `copa`).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Equipo inscrito (`IdEquipo`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EliminarInscripcionDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/EliminarInscripcionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Eliminado."
+          },
+          "400": {
+            "description": "Falta el código.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El código no es el de este equipo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ese equipo inscrito o ya se eliminó.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya ha cerrado la inscripción (`motivo`: `inscripcion-cerrada`) o es de la Copa (`copa`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiados códigos equivocados para este equipo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/inscripciones/parejas/{id}": {
       "get": {
         "tags": [
@@ -4388,6 +4593,59 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EquiposInscritosDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/torneos/{id}/clubes-preinscritos": {
+      "get": {
+        "tags": [
+          "Torneos"
+        ],
+        "summary": "Clubes (o federaciones) preinscritos en un torneo por equipos, por comunidad (antes Camp_Equipos_Clubes.asp): nombre,\nfecha, número de equipos y si la FEP ya les ha mandado el código para crear los equipos. Nunca los datos del\nresponsable, el pago ni los documentos. Lista vacía si no hay ninguno.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesPreinscritosDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesPreinscritosDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubesPreinscritosDto"
                 }
               }
             }
@@ -9886,6 +10144,50 @@
         },
         "description": "`/API/Produccion/Clubes_Listado` (con éxito, `resultado` va vacío, como hoy)."
       },
+      "ClubesPreinscritosDto": {
+        "required": [
+          "idTorneo",
+          "torneo",
+          "modalidad",
+          "porFederacion",
+          "clubes"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "modalidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Modalidad del torneo (ABSOLUTO, MENORES, VETERANOS…)."
+          },
+          "porFederacion": {
+            "type": "boolean",
+            "description": "Si los preinscritos son federaciones autonómicas y no clubes."
+          },
+          "clubes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubPreinscritoDto"
+            },
+            "description": "Preinscritos, por comunidad y nombre."
+          }
+        },
+        "description": "Clubes (o federaciones) preinscritos en un torneo por equipos (antes Camp_Equipos_Clubes.asp)."
+      },
       "ClubFedLegacy": {
         "required": [
           "Idclub",
@@ -9989,6 +10291,71 @@
           }
         },
         "description": "Club en `Clubes_Listado` (`Provincia` es el número de provincia, en texto)."
+      },
+      "ClubPreinscritoDto": {
+        "required": [
+          "nombre",
+          "comunidad",
+          "fecha",
+          "equiposMasculinos",
+          "equiposFemeninos",
+          "equiposMixtos",
+          "codigoEnviado"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "description": "Club o federación."
+          },
+          "comunidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Comunidad autónoma del club (o la federación)."
+          },
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de la preinscripción.",
+            "format": "date"
+          },
+          "equiposMasculinos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Equipos de la primera columna (masculinos; en menores, según la categoría).",
+            "format": "int32"
+          },
+          "equiposFemeninos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Equipos de la segunda columna (femeninos; en menores, según la categoría).",
+            "format": "int32"
+          },
+          "equiposMixtos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Equipos de la tercera columna (mixtos; en menores, según la categoría).",
+            "format": "int32"
+          },
+          "codigoEnviado": {
+            "type": "boolean",
+            "description": "Si la FEP ya le ha mandado por email el código para crear los equipos."
+          }
+        },
+        "description": "Un club (o federación) preinscrito: solo nombre, comunidad, fecha, número de equipos y si la FEP ya le ha mandado el\ncódigo para crear los equipos. Nunca los datos del responsable, el pago ni los documentos."
       },
       "ClubResumenDto": {
         "required": [
@@ -12712,6 +13079,96 @@
           }
         },
         "description": "`/API/Produccion/Ligas_Info`."
+      },
+      "InscripcionEquipoDto": {
+        "required": [
+          "id",
+          "idTorneo",
+          "torneo",
+          "fechaInicio",
+          "finInscripcion",
+          "abierta",
+          "nombre",
+          "genero",
+          "capitan",
+          "jugadores",
+          "sePuedeEliminar"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Equipo inscrito (`IdEquipo`).",
+            "format": "int32"
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "fechaInicio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Primer día del torneo.",
+            "format": "date"
+          },
+          "finInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cierre de la inscripción (hora de Madrid).",
+            "format": "date-time"
+          },
+          "abierta": {
+            "type": "boolean",
+            "description": "Si aún se puede eliminar (antes del cierre de la inscripción)."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del equipo, como en el listado de inscritos (club o federación y «Equipo N»)."
+          },
+          "genero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Masculino, Femenino o Mixto."
+          },
+          "capitan": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre del capitán/a."
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Nombre de cada jugador/a."
+          },
+          "sePuedeEliminar": {
+            "type": "boolean",
+            "description": "`false` en la Copa, que tiene su propio proceso (en la web actual tampoco se elimina desde la web)."
+          }
+        },
+        "description": "Equipo inscrito en un torneo por equipos, para eliminarlo con su código (antes Camp_Equipos_ModificarEquipo.asp). Nunca\nlleva el código, ni el teléfono o el email del capitán/a."
       },
       "InscripcionParejaDto": {
         "required": [
@@ -17621,6 +18078,9 @@
     },
     {
       "name": "Certificados"
+    },
+    {
+      "name": "InscripcionesEquipos"
     },
     {
       "name": "InscripcionesParejas"

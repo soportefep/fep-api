@@ -59,10 +59,26 @@ public sealed class TorneosController(ConsultarTorneos casoDeUso, ConsultarFicha
     /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>
     /// <param name="ct">Cancelación de la petición.</param>
     [HttpGet("{id:int}/equipos")]
+    [OutputCache(PolicyName = PoliticasCache.Publico, Tags = [PoliticasCache.Inscritos])]
     [ProducesResponseType(typeof(EquiposInscritosDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<ActionResult<EquiposInscritosDto>> Equipos(int id, CancellationToken ct) =>
         await competicion.EquiposAsync(id, ct) is { } equipos ? Ok(equipos) : NotFound();
+
+    /// <summary>
+    /// Clubes (o federaciones) preinscritos en un torneo por equipos, por comunidad (antes Camp_Equipos_Clubes.asp): nombre,
+    /// fecha, número de equipos y si la FEP ya les ha mandado el código para crear los equipos. Nunca los datos del
+    /// responsable, el pago ni los documentos. Lista vacía si no hay ninguno.
+    /// </summary>
+    /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>
+    /// <param name="equipos">Caso de uso de las inscripciones de equipos.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("{id:int}/clubes-preinscritos")]
+    [OutputCache(PolicyName = PoliticasCache.Publico)]
+    [ProducesResponseType(typeof(ClubesPreinscritosDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<ClubesPreinscritosDto>> ClubesPreinscritos(int id, [FromServices] EliminacionEquipo equipos, CancellationToken ct) =>
+        await equipos.ClubesPreinscritosAsync(id, ct) is { } clubes ? Ok(clubes) : NotFound();
 
     /// <summary>
     /// Parejas inscritas (inscripciones no borradas) de un torneo visible, por categoría y género, de más a menos puntos.
