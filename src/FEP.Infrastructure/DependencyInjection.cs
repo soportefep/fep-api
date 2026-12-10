@@ -43,14 +43,17 @@ public static class DependencyInjection
         services.AddScoped<IClubesRepository, ClubesRepository>();
         services.AddScoped<IRankingsRepository, RankingsRepository>();
         services.AddScoped<ICompeticionRepository, CompeticionRepository>();
+        services.AddScoped<ICalendarioRepository, CalendarioRepository>();
         services.AddScoped<ICuadrosJugadorRepository, CuadrosJugadorRepository>();
         services.AddScoped<IDatosTorneoRepository, DatosTorneoRepository>();
+        services.AddScoped<ITorneoCompeticionRepository, TorneoCompeticionRepository>();
         services.AddScoped<IInscritosRepository, InscritosRepository>();
         services.AddScoped<ICuadrosRepository, CuadrosRepository>();
         services.AddScoped<IPartidosJugadorRepository, PartidosJugadorRepository>();
         services.AddScoped<ILigasRepository, LigasRepository>();
         services.AddScoped<IEliminatoriasLigaRepository, EliminatoriasLigaRepository>();
         services.AddScoped<FEP.Application.Licencias.ILicenciasRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.LicenciasRepository>();
+        services.AddScoped<FEP.Application.Licencias.IBuscadorLicenciasRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.BuscadorLicenciasRepository>();
         services.AddScoped<FEP.Application.Contenidos.IContenidosRepository, FEP.Infrastructure.Datos.Repositorios.Contenidos.ContenidosRepository>();
         services.AddScoped<FEP.Application.Contenidos.IDocumentosWebRepository, FEP.Infrastructure.Datos.Repositorios.Contenidos.DocumentosWebRepository>();
         services.AddScoped<FEP.Application.Contenidos.INoticiasRepository, FEP.Infrastructure.Datos.Repositorios.Contenidos.NoticiasRepository>();
@@ -70,6 +73,15 @@ public static class DependencyInjection
         });
         services.AddSingleton<FEP.Infrastructure.Asistente.ClienteClaude>();
         services.AddScoped<FEP.Application.Asistente.IAsistente, FEP.Infrastructure.Asistente.AsistenteClaude>();
+
+        // «Busco pareja» de menores y correo saliente (relé SMTP de la sección Correo; las credenciales, solo en el servidor).
+        services.AddScoped<IBuscoParejaRepository, BuscoParejaRepository>();
+        services.AddScoped<ICertificadosRepository, CertificadosRepository>();
+        services.AddScoped<IInscripcionesParejasRepository, InscripcionesParejasRepository>();
+        services.AddScoped<FEP.Application.Licencias.ISolicitudClaveRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.SolicitudClaveRepository>();
+        services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(FEP.Infrastructure.Correo.OpcionesCorreo.Seccion)
+            .Get<FEP.Infrastructure.Correo.OpcionesCorreo>() ?? new FEP.Infrastructure.Correo.OpcionesCorreo());
+        services.AddSingleton<IEnvioCorreo, FEP.Infrastructure.Correo.CorreoSmtp>();
 
         return services;
     }

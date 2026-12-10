@@ -38,14 +38,16 @@ public sealed class RankingsController(ConsultarRankings casoDeUso) : PublicoCon
     /// <param name="provincia">Provincia (1–99): la del club del jugador (en Canarias, la de su ficha).</param>
     /// <param name="pagina">Página (desde 1).</param>
     /// <param name="limite">Puestos por página (1–200).</param>
+    /// <param name="texto">Buscar jugador: solo los que tienen en el nombre todas estas palabras (3 letras o más, sin distinguir mayúsculas ni tildes). Cada uno conserva su puesto.</param>
+    /// <param name="licencia">Buscar por número de licencia: solo ese jugador, con su puesto.</param>
     /// <param name="ct">Cancelación de la petición.</param>
     [HttpGet("{federacion:int}/{tipo:int}")]
     [ProducesResponseType(typeof(PaginaDto<PuestoRankingDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<ActionResult<PaginaDto<PuestoRankingDto>>> Clasificacion(
         int federacion, int tipo, [FromQuery] int? provincia, [FromQuery] int pagina = 1, [FromQuery] int limite = 100,
-        CancellationToken ct = default) =>
-        Responder(await casoDeUso.ClasificacionAsync(federacion, tipo, provincia, pagina, limite, ct));
+        [FromQuery] string? texto = null, [FromQuery] int? licencia = null, CancellationToken ct = default) =>
+        Responder(await casoDeUso.ClasificacionAsync(federacion, tipo, provincia, pagina, limite, ct, texto, licencia));
 
     /// <summary>Puntos que dio un torneo en un ranking, de más a menos.</summary>
     /// <param name="federacion">Federación (0 = FEP, 1–22 autonómicas).</param>

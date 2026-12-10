@@ -55,6 +55,12 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
         public Task<IReadOnlyList<JuezFila>> JuecesAsync(int idPrueba, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<JuezFila>>(idPrueba == 4001 ? [new("Marta Ñúñez", "600 000 000", "juez árbitro")] : []);
 
+        public Task<DirectoTorneoFila> DirectoAsync(int idPrueba, CancellationToken ct) => Task.FromResult(idPrueba == 4001
+            ? new DirectoTorneoFila([new MarcadorFila(12, "AbC123 ", true, "https://www.youtube.com/live/AbCdEfGhIj1?si=x"), new MarcadorFila(null, "x y", true, "https://youtu.be/ZyXwVuTsRq2"),
+                new MarcadorFila(13, "  "), new MarcadorFila(14, "OCULTO", false, "<iframe src=\"https://www.youtube.com/embed/ZyXwVuTsRq3\">"), new MarcadorFila(15, "Z", true, "sin enlace youtu")], "S ",
+                "<iframe width=\"560\" src=\"https://www.youtube.com/embed/LC3hm8qtWRQ?si=w6Vw26JaGa1e-bEr\"></iframe>")
+            : new DirectoTorneoFila([], "N", "https://youtu.be/LC3hm8qtWRQ"));
+
         public Task<IReadOnlyList<DocumentoTorneoFila>> DocumentosAsync(int idPrueba, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<DocumentoTorneoFila>>(idPrueba == 4001 ? [new("reglamento.pdf", "Reglamento ")] : []);
 
@@ -188,6 +194,20 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
         Assert.Equal("Marta Ñúñez", juez.GetProperty("nombre").GetString());
         Assert.False(juez.TryGetProperty("telefono", out _));
         Assert.False(juez.TryGetProperty("movil", out _));
+        // Vídeo de la gestión (iframe → enlace watch) y marcadores visibles con su partido (sin clave u ocultos, fuera).
+        Assert.Equal("https://www.youtube.com/watch?v=LC3hm8qtWRQ", ficha.GetProperty("videoUrl").GetString());
+        var marcadores = ficha.GetProperty("marcadores");
+        Assert.Equal(3, marcadores.GetArrayLength());
+        Assert.Equal((12, "https://www.padelfederacion.es/ArbitrajeCtoFep.asp?Id=AbC123"), (marcadores[0].GetProperty("idPartido").GetInt32(), marcadores[0].GetProperty("url").GetString()));
+        Assert.Equal(JsonValueKind.Null, marcadores[1].GetProperty("idPartido").ValueKind);
+        Assert.False(marcadores[0].GetProperty("enJuego").GetBoolean());   // el torneo aún no ha empezado
+        Assert.Equal("https://www.padelfederacion.es/ArbitrajeCtoFep.asp?Id=x%20y", marcadores[1].GetProperty("url").GetString());
+        // Retransmisión de cada partido (del arbitraje activo, aunque su marcador esté oculto); sin partido o sin enlace, fuera.
+        var videos = ficha.GetProperty("videos").EnumerateArray()
+            .Select(v => (v.GetProperty("idPartido").GetInt32(), v.GetProperty("url").GetString())).ToList();
+        Assert.Equal([(12, "https://www.youtube.com/watch?v=AbCdEfGhIj1"), (14, "https://www.youtube.com/watch?v=ZyXwVuTsRq3")], videos);
+        // Todos los partidos con marcador (publicado o no, con clave o no) se retransmiten.
+        Assert.Equal([12, 13, 14, 15], ficha.GetProperty("retransmitidos").EnumerateArray().Select(v => v.GetInt32()));
     }
 
     [Theory]

@@ -1,0 +1,77 @@
+using FEP.Application.Competicion;
+using FEP.Infrastructure.Tests.Soporte;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FEP.Infrastructure.Tests.Datos;
+
+/// <summary>
+/// SQL de los inscritos y cuadros públicos de un torneo contra el SQL Server temporal (055, 060 y
+/// 099-competicion-torneo-publico.sql), y el caso de uso completo encima.
+/// </summary>
+[Collection(ColeccionBaseDatos.Nombre)]
+public sealed class TorneoCompeticionRepositoryTests(BaseDatosPruebas bd)
+{
+    private async Task<T> Repo<T>(Func<ITorneoCompeticionRepository, Task<T>> accion)
+    {
+        var configuracion = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:FEP"] = bd.CadenaConexion })
+            .Build();
+        await using var servicios = new ServiceCollection().AddFepInfrastructure(configuracion).BuildServiceProvider();
+        await using var ambito = servicios.CreateAsyncScope();
+        return await accion(ambito.ServiceProvider.GetRequiredService<ITorneoCompeticionRepository>());
+    }
+
+    [FactConDocker]
+    public async Task Los_inscritos_son_los_no_borrados_con_su_federacion_y_sin_datos_personales()
+    {
+        var d = await Repo(r => r.InscritosAsync(5001, default));
+
+        Assert.NotNull(d);
+        Assert.Equal("S", d.Torneo.Visible?.Trim());
+        Assert.Equal(2, d.Desgloses.Count);
+        Assert.Equal([9001, 9002, 9003, 9004], d.Inscritos.Select(i => i.IdInsc));   // 9005 está borrada
+        var primera = d.Inscritos[0];
+        Assert.Equal(("Ana", "Ejemplo", "Prueba", "MAD"), (primera.Jug1Nombre, primera.Jug1Apellido1, primera.Jug1Apellido2, primera.Jug1Fed));
+        Assert.Equal((150.5m, 80m, 900005), (primera.PtPareja, primera.PtJug1, primera.Jug2Licencia));
+        Assert.Equal(0, d.Inscritos[1].Jug2Licencia);   // busca pareja
+        Assert.Null(await Repo(r => r.InscritosAsync(99999, default)));
+    }
+
+    [FactConDocker]
+    public async Task Los_cuadros_traen_todas_las_lineas_jugadores_y_solo_los_horarios_visibles()
+    {
+        var d = await Repo(r => r.CuadrosAsync(6001, default));
+
+        Assert.NotNull(d);
+        // Orden de presentación: los de SFEP_Torneos_OrdenCuadros y después el resto (la previa, nivel 21).
+        Assert.Equal([("Final", 1), ("Consola", 1), ("GrupoA", 1), ("Final", 21)], d.Cuadros.Select(c => (c.Cuadro?.Trim(), c.Nivel ?? 0)));
+        Assert.Equal(14, d.Lineas.Count);
+        Assert.Equal(6, d.Jugadores.Count);
+        var horario = Assert.Single(d.Horarios);   // la semifinal (78) está oculta
+        Assert.Equal((77, new DateTime(2027, 1, 12, 18, 30, 0), "S"), (horario.IdPartido, horario.Dia, horario.Vs?.Trim()));
+        Assert.Equal(2, d.Resultados.Count);
+        Assert.Equal("N", Assert.Single(d.Desgloses).Texto("VerSegunda"));
+    }
+
+    [FactConDocker]
+    public async Task El_caso_de_uso_arma_el_cuadro_final_con_rondas_partidos_y_campeon()
+    {
+        var cuadros = await Repo(r => new ConsultarCompeticionTorneo(r).CuadrosAsync(6001, default));
+
+        Assert.NotNull(cuadros);
+        var final = cuadros[0];
+        Assert.Equal(("ABSOLUTO", "M", 1, "Final", "ABSOLUTO - MASCULINO - Cuadro Final"), (final.Categoria, final.Genero, final.Nivel, final.Fase, final.Titulo));
+        Assert.Equal(["Semifinales", "Final"], final.Rondas.Select(r => r.Nombre));
+        var semis = final.Rondas[0].Partidos;
+        Assert.Equal(["Ana A", "Bea B"], semis[0].Pareja1!.Jugadores);
+        Assert.Equal(["BYE"], semis[0].Pareja2!.Jugadores);
+        Assert.Equal((78, 1, "6/4 y lesión", "lesión"), (semis[0].IdPartido, semis[0].Ganador, semis[0].Resultado, semis[0].Incidencia));
+        Assert.Null(semis[0].Horario);   // horario oculto
+        var partidoFinal = Assert.Single(final.Rondas[1].Partidos);
+        Assert.Equal(new DateTimeOffset(2027, 1, 12, 18, 30, 0, TimeSpan.FromHours(1)), partidoFinal.Horario);
+        Assert.Equal((77, "Pista central", "1", true), (partidoFinal.IdPartido, partidoFinal.Lugar, partidoFinal.Pista, partidoFinal.Streaming));
+        Assert.Equal((1, 3), (final.Campeon?.IdPareja, final.Finalista?.IdPareja));
+        Assert.Null(await Repo(r => new ConsultarCompeticionTorneo(r).CuadrosAsync(6002, default)));   // no visible
+    }
+}

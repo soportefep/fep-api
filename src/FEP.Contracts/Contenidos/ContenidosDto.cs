@@ -37,7 +37,8 @@ public sealed record AvisoDto(DateTime? Fecha, string? TextoHtml, string? Enlace
 /// <param name="LogoUrl">Logo.</param>
 /// <param name="Enlace">Su web.</param>
 /// <param name="Orden">Orden.</param>
-public sealed record PatrocinadorDto(string Nombre, string Tipo, string? LogoUrl, string? Enlace, int? Orden);
+/// <param name="Nivel">Franja de la portada: <c>principal</c>, <c>patrocinador</c> u <c>homologado</c>; <c>null</c> si no se ha indicado.</param>
+public sealed record PatrocinadorDto(string Nombre, string Tipo, string? LogoUrl, string? Enlace, int? Orden, string? Nivel);
 
 /// <summary>Foto de una galería.</summary>
 /// <param name="IdGaleria">Galería a la que pertenece.</param>

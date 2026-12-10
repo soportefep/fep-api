@@ -74,8 +74,9 @@ internal sealed class ClubesRepository(IDbConnectionFactory conexiones) : IClube
     public async Task<IReadOnlyList<ClubCercanoFila>> CercanosAsync(
         double latitud, double longitud, double radioKm, bool soloActivos, CancellationToken ct)
     {
-        // Misma fórmula que Clubes_Cercanos (coseno esférico, radio 6371 km). TRY_CAST: una coordenada mal escrita
-        // excluye el club en vez de romper la consulta; el coseno se acota a [-1, 1] para que ACOS no falle por redondeo.
+        // Misma fórmula que Clubes_Cercanos (coseno esférico, radio 6371 km). Una coordenada mal escrita excluye el club
+        // en vez de romper la consulta (sin TRY_CAST: la BD real está en compatibilidad 100, SQL 2008); el coseno se acota
+        // a [-1, 1] para que ACOS no falle por redondeo.
         var sql = $"""
             SELECT x.*
             FROM (
@@ -83,7 +84,12 @@ internal sealed class ClubesRepository(IDbConnectionFactory conexiones) : IClube
                        6371 * ACOS(CASE WHEN k.Coseno > 1 THEN 1 WHEN k.Coseno < -1 THEN -1 ELSE k.Coseno END) AS Distancia
                 FROM SFEP_Clubes AS c
                 INNER JOIN SFEP_Provincias AS p ON c.Provincia = p.IdProvincia
-                CROSS APPLY (SELECT TRY_CAST(c.Latitud AS float) AS Lat, TRY_CAST(c.Longitud AS float) AS Lon) AS g
+                CROSS APPLY (SELECT REPLACE(LTRIM(RTRIM(CAST(c.Latitud AS nvarchar(40)))), ',', '.') AS TLat,
+                                    REPLACE(LTRIM(RTRIM(CAST(c.Longitud AS nvarchar(40)))), ',', '.') AS TLon) AS t
+                CROSS APPLY (SELECT CASE WHEN t.TLat LIKE '%[0-9]%' AND t.TLat NOT LIKE '%[^0-9.-]%' AND t.TLat NOT LIKE '%.%.%' AND t.TLat NOT LIKE '_%-%'
+                                         THEN CAST(t.TLat AS float) END AS Lat,
+                                    CASE WHEN t.TLon LIKE '%[0-9]%' AND t.TLon NOT LIKE '%[^0-9.-]%' AND t.TLon NOT LIKE '%.%.%' AND t.TLon NOT LIKE '_%-%'
+                                         THEN CAST(t.TLon AS float) END AS Lon) AS g
                 CROSS APPLY (SELECT COS(RADIANS(@Latitud)) * COS(RADIANS(g.Lat)) * COS(RADIANS(g.Lon) - RADIANS(@Longitud))
                                     + SIN(RADIANS(@Latitud)) * SIN(RADIANS(g.Lat)) AS Coseno) AS k
                 WHERE g.Lat IS NOT NULL AND g.Lon IS NOT NULL

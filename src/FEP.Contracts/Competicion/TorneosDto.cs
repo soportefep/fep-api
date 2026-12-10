@@ -11,9 +11,12 @@ namespace FEP.Contracts.Competicion;
 /// <param name="Ciudad">Ciudad.</param>
 /// <param name="Modalidad">Modalidad.</param>
 /// <param name="Tipo">Tipo de torneo (PAREJAS, EQUIPOS…).</param>
+/// <param name="CartelUrl">Cartel del torneo, si lo tiene.</param>
+/// <param name="Grupos">Grupos de competición (<c>absoluto</c>, <c>menores</c>, <c>veteranos</c>, <c>silla</c>) según la
+/// categoría de su prueba en el calendario. Vacía si el torneo no está en el calendario o su categoría no es de ningún grupo.</param>
 public sealed record TorneoResumenDto(
     int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
-    string? Club, string? Ciudad, string? Modalidad, string? Tipo);
+    string? Club, string? Ciudad, string? Modalidad, string? Tipo, string? CartelUrl, IReadOnlyList<string> Grupos);
 
 /// <summary>Ficha de un torneo (sin cuadros: están en los endpoints de cuadros).</summary>
 /// <param name="Id">Identificador público del torneo (<c>IdPrueba</c>).</param>
@@ -40,12 +43,32 @@ public sealed record TorneoResumenDto(
 /// <param name="Categorias">Categorías en las que se puede inscribir.</param>
 /// <param name="Jueces">Jueces del torneo (sin datos de contacto).</param>
 /// <param name="Documentos">Documentos de interés.</param>
+/// <param name="VideoUrl">
+/// Vídeo del torneo en YouTube (<c>https://www.youtube.com/watch?v=…</c>) que se guarda en la gestión (Torneos_Video.asp),
+/// si está marcado como visible; <c>null</c> si no hay.
+/// </param>
+/// <param name="Marcadores">Marcadores on-line activos (los partidos que se están arbitrando en directo), por partido.</param>
+/// <param name="Videos">Retransmisión en YouTube de cada partido (la que se guarda en el arbitraje activo), por partido del cuadro.</param>
+/// <param name="Retransmitidos">
+/// Partidos del cuadro (<c>idPartido</c>) con marcador en el arbitraje activo, publicado o no: todos se retransmiten en directo.
+/// </param>
 public sealed record TorneoDetalleDto(
     int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
     DateTime? FinInscripcionJugadores, string? Tipo, string? Modalidad, string? Ciudad, int? Provincia, ClubTorneoDto? Club,
     string? CartelUrl, bool PagoTpv, bool Wildcard, int Entrenadores, string? InfoAdicional, string? InfoInscripcion,
     string? Observaciones, string? InfoImagen, string? InfoSeguridad, IReadOnlyList<CategoriaInscripcionDto> Categorias,
-    IReadOnlyList<JuezTorneoDto> Jueces, IReadOnlyList<DocumentoTorneoDto> Documentos);
+    IReadOnlyList<JuezTorneoDto> Jueces, IReadOnlyList<DocumentoTorneoDto> Documentos,
+    string? VideoUrl = null, IReadOnlyList<MarcadorTorneoDto>? Marcadores = null, IReadOnlyList<VideoPartidoDto>? Videos = null,
+    IReadOnlyList<int>? Retransmitidos = null);
+
+/// <summary>Marcador on-line de un partido del torneo.</summary>
+/// <param name="IdPartido">Partido del cuadro (el <c>idPartido</c> de los cuadros y horarios), si se sabe.</param>
+/// <param name="Url">Página del marcador en directo (para un iframe).</param>
+/// <param name="EnJuego">
+/// El partido se está jugando: el marcador está publicado, el torneo no ha terminado y el partido es de hoy (la gestión
+/// no marca el final del partido; la web lo da por terminado en cuanto tiene resultado).
+/// </param>
+public sealed record MarcadorTorneoDto(int? IdPartido, string Url, bool EnJuego = false);
 
 /// <summary>Club sede de un torneo.</summary>
 /// <param name="Id">Código del club.</param>
@@ -90,3 +113,8 @@ public sealed record JuezTorneoDto(string Nombre, string? Tipo);
 /// <param name="Nombre">Nombre del documento.</param>
 /// <param name="Url">Dirección del fichero.</param>
 public sealed record DocumentoTorneoDto(string Nombre, string Url);
+
+/// <summary>Retransmisión en YouTube de un partido del torneo.</summary>
+/// <param name="IdPartido">Partido del cuadro (el <c>idPartido</c> de los cuadros y horarios).</param>
+/// <param name="Url">Vídeo de YouTube (<c>https://www.youtube.com/watch?v=…</c>).</param>
+public sealed record VideoPartidoDto(int IdPartido, string Url);

@@ -11,12 +11,12 @@ namespace FEP.Infrastructure.Datos.Repositorios.Licencias;
 /// <c>UPDATE</c> de <c>ClubLicenciaOriginal</c> que hacía Ficha.asp al consultar no se reproduce (decisión del 30/11/2026).
 /// </summary>
 /// <remarks>
-/// <c>FechaNac</c> se lee con <c>TRY_CONVERT(datetime, …, 103)</c>: vale tanto si la columna es fecha como si es texto
+/// <c>FechaNac</c> se lee con una conversión tolerante (estilo 103): vale tanto si la columna es fecha como si es texto
 /// dd/mm/aaaa; una fecha imposible queda en <c>NULL</c>.
 /// </remarks>
 internal sealed class LicenciasRepository(IDbConnectionFactory conexiones) : ILicenciasRepository
 {
-    private const string FechaNac = "TRY_CONVERT(datetime, f.FechaNac, 103)";
+    private const string FechaNac = "(CASE WHEN ISDATE(CAST(f.FechaNac AS nvarchar(60))) = 1 THEN CONVERT(datetime, f.FechaNac, 103) END)";
 
     public async Task<(FichaCompletaFila? Ficha, LicenciaAnioFila? Licencia, IReadOnlyList<RankingFichaFila> Rankings)> FichaAsync(
         int licencia, int anio, CancellationToken ct)

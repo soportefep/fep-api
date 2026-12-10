@@ -31,9 +31,22 @@ public static class DependencyInjection
         // Rankings
         services.AddScoped<ConsultarRankings>();
 
+        // Licencias (buscador público)
+        services.AddScoped<FEP.Application.Licencias.BuscarLicencias>();
+
         // Competición
         services.AddScoped<ConsultarTorneos>();
         services.AddScoped<ConsultarFichaTorneo>();
+        services.AddScoped<ConsultarCompeticionTorneo>();
+        services.AddScoped<ConsultarCalendario>();
+        services.AddScoped<BuscoPareja>();
+        services.AddScoped<CertificadoParticipacion>();
+        services.AddScoped<AutorizacionesInscripcion>();
+        services.AddScoped<EliminacionInscripcion>();
+        services.AddSingleton<IntentosCodigoInscripcion>();
+        services.AddScoped<FEP.Application.Licencias.SolicitudClave>();
+        services.AddSingleton<FEP.Application.Licencias.LimiteEnviosClave>();
+        services.AddSingleton<IntentosClave>();
 
         // Fachada Legacy (API antigua)
         services.AddScoped<TerritoriosLegacy>();

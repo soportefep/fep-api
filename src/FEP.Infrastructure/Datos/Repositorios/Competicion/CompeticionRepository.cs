@@ -40,11 +40,33 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
 
     public async Task<IReadOnlyList<TorneoFila>> TorneosAsync(FiltroTorneos filtro, CancellationToken ct)
     {
+        // Para la agenda de eventos:
+        // - cal: categoría de la prueba del calendario que enlaza al torneo (en la BD real casi ninguna lo enlaza).
+        // - ban: cartel. En la BD real los torneos casi nunca tienen FotoCartel; comunicación sube el cartel como banner de
+        //   eventos de la portada (SFEP_Banners, Tipo Evento) con un enlace que acaba en IdTorneo=<id> (Camp_Equipos.asp,
+        //   Camp_Silla.asp, circuitomenores…). Se toma el más reciente, esté visible o no (los pasados se ocultan).
+        //   El id tiene que acabar ahí o ir seguido de algo que no sea un dígito (que 2867 no coja 28677).
         var sql = $"""
-            SELECT {ColumnasTorneo}
+            SELECT {ColumnasTorneo}, t.Circuito, t.FotoCartel, cal.Categoria AS CategoriaCalendario, cal.TextoCategoria AS TextoCategoriaCalendario,
+                   ban.Imagen AS CartelBanner
             FROM SFEP_Torneos AS t
             LEFT JOIN SFEP_Clubes AS c ON t.Club = c.IdClub
+            OUTER APPLY (
+                SELECT TOP (1) cc.Categoria, cc.TextoCategoria
+                FROM SFEP_Calendario AS ca
+                INNER JOIN SFEP_Calendario_Categorias AS cc ON ca.Categoria = cc.Idcategoria
+                WHERE ca.IdPrueba = t.IdPrueba
+                ORDER BY ca.IdCalendario) AS cal
+            OUTER APPLY (
+                SELECT TOP (1) b.Imagen
+                FROM SFEP_Banners AS b
+                WHERE b.Borrado = 'N' AND RTRIM(b.Tipo) = 'Evento' AND b.Portal = 'FEP' AND NULLIF(LTRIM(RTRIM(b.Imagen)), '') IS NOT NULL
+                  AND (b.Link LIKE '%IdTorneo=' + CAST(t.IdPrueba AS varchar(12))
+                       OR b.Link LIKE '%IdTorneo=' + CAST(t.IdPrueba AS varchar(12)) + '[^0-9]%')
+                ORDER BY b.IdBanner DESC) AS ban
             WHERE t.Borrado = 'N' AND t.Visible = 'S' AND t.IdFederacion = @Federacion AND t.[Año] = @Anio AND t.Liga = @Liga
+              -- Como Campeonatos.asp: fuera los torneos de empresas, del programa Impulso y los ligados al FIP (19721).
+              AND ISNULL(t.Empresas, 'N') = 'N' AND ISNULL(t.ProgramaImpulso, 'N') = 'N' AND ISNULL(t.TorneoLigadoFEP, 0) <> 19721
               AND (@Modalidad IS NULL OR t.ModalidadTorneo = @Modalidad)
               AND (@Tipo IS NULL OR t.TipoTorneo = @Tipo)
             ORDER BY t.FechaInscripcion DESC, t.IdPrueba DESC;
@@ -92,11 +114,11 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
     public async Task<NacimientoFila?> NacimientoAsync(int licencia, CancellationToken ct)
     {
         // La fecha se lee como texto (en la BD real puede ser fecha o texto dd/mm/aaaa: SUPUESTO) y se convierte con
-        // TRY_CONVERT; si no se entiende, el año queda NULL (en el ASP, error).
+        // conversión tolerante; si no se entiende, el año queda NULL (en el ASP, error).
         const string sql = """
             SELECT TOP (1)
                    CAST(CASE WHEN CAST(fi.FechaNac AS nvarchar(30)) = '' THEN 1 ELSE 0 END AS bit) AS Vacia,
-                   YEAR(TRY_CONVERT(date, fi.FechaNac, 103)) AS Anio
+                   YEAR((CASE WHEN ISDATE(CAST(fi.FechaNac AS nvarchar(60))) = 1 THEN CONVERT(date, fi.FechaNac, 103) END)) AS Anio
             FROM SFEP_Fichas AS fi
             WHERE fi.LicenciaJugador = @Licencia
             ORDER BY fi.IdFicha;
@@ -158,9 +180,15 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
         public string? TipoTorneo { get; set; }
         public string? ModalidadTorneo { get; set; }
         public string? Ciudad { get; set; }
+        public string? FotoCartel { get; set; }
+        public string? CategoriaCalendario { get; set; }
+        public string? TextoCategoriaCalendario { get; set; }
+        public string? CartelBanner { get; set; }
+        public string? Circuito { get; set; }
 
         public TorneoFila ARecord() =>
-            new(IdPrueba, IdFederacion, Torneo, Club, FechaInicio, FechaFin, FechaInscripcion, TipoTorneo, ModalidadTorneo, Ciudad);
+            new(IdPrueba, IdFederacion, Torneo, Club, FechaInicio, FechaFin, FechaInscripcion, TipoTorneo, ModalidadTorneo, Ciudad,
+                FotoCartel, CategoriaCalendario, TextoCategoriaCalendario, CartelBanner, Circuito);
     }
 
     private sealed class FilaNacimiento

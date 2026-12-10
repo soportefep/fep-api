@@ -89,7 +89,7 @@ internal sealed class CuadrosJugadorRepository(IDbConnectionFactory conexiones) 
         // Licencia J más reciente unida a su club (INNER: sin club no hay fila) y a la ficha, como TorneosJugador.asp.
         const string sql = """
             SELECT TOP (1) CAST(l.Federacion AS int) AS Federacion, CAST(c.Provincia AS int) AS ProvinciaClub,
-                   YEAR(TRY_CONVERT(date, fi.FechaNac, 103)) AS AnioNacimiento, fi.Genero
+                   YEAR((CASE WHEN ISDATE(CAST(fi.FechaNac AS nvarchar(60))) = 1 THEN CONVERT(date, fi.FechaNac, 103) END)) AS AnioNacimiento, fi.Genero
             FROM SFEP_Licencia AS l
             INNER JOIN SFEP_Clubes AS c ON l.ClubLicencia = c.IdClub
             INNER JOIN SFEP_Fichas AS fi ON l.IdLicencia = fi.LicenciaJugador

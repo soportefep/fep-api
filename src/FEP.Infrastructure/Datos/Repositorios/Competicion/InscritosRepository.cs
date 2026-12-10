@@ -6,7 +6,7 @@ namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
 /// <summary>
 /// Origen: Inscritos, Listado_Inscritos (Listado_Insc), Listado_Eliminados y Coach_Autorizados de la API antigua (ver
 /// docs/api-antigua/competicion-cuadros.md). Mismos filtros y orden con parámetros; la federación de cada jugador, que el
-/// ASP consultaba por fila, con OUTER APPLY. Puntos y Sunpad se leen tolerando texto (TRY_CONVERT / nvarchar).
+/// ASP consultaba por fila, con OUTER APPLY. Puntos y Sunpad se leen tolerando texto (conversión tolerante / nvarchar).
 /// </summary>
 internal sealed class InscritosRepository(IDbConnectionFactory conexiones) : IInscritosRepository
 {
@@ -22,8 +22,8 @@ internal sealed class InscritosRepository(IDbConnectionFactory conexiones) : IIn
     private static readonly string Columnas = $"""
         CAST(i.IdInsc AS int) AS IdInsc, i.FechaInscripcion, i.ModFecha, i.Genero, i.Categoria, i.Aleatorio,
         i.Wilcard_CS AS Wildcard,
-        TRY_CONVERT(decimal(18, 4), i.PtPareja) AS PtPareja, TRY_CONVERT(decimal(18, 4), i.PtJug1) AS PtJug1,
-        TRY_CONVERT(decimal(18, 4), i.PtJug2) AS PtJug2,
+        (CASE WHEN REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') LIKE '%[0-9]%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') NOT LIKE '%[^0-9.-]%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') NOT LIKE '%.%.%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') NOT LIKE '_%-%' AND LEN(REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.')) <= 18 THEN CONVERT(decimal(18, 4), REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.')) END) AS PtPareja, (CASE WHEN REPLACE(LTRIM(RTRIM(CAST(i.PtJug1 AS nvarchar(60)))), ',', '.') LIKE '%[0-9]%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtJug1 AS nvarchar(60)))), ',', '.') NOT LIKE '%[^0-9.-]%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtJug1 AS nvarchar(60)))), ',', '.') NOT LIKE '%.%.%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtJug1 AS nvarchar(60)))), ',', '.') NOT LIKE '_%-%' AND LEN(REPLACE(LTRIM(RTRIM(CAST(i.PtJug1 AS nvarchar(60)))), ',', '.')) <= 18 THEN CONVERT(decimal(18, 4), REPLACE(LTRIM(RTRIM(CAST(i.PtJug1 AS nvarchar(60)))), ',', '.')) END) AS PtJug1,
+        (CASE WHEN REPLACE(LTRIM(RTRIM(CAST(i.PtJug2 AS nvarchar(60)))), ',', '.') LIKE '%[0-9]%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtJug2 AS nvarchar(60)))), ',', '.') NOT LIKE '%[^0-9.-]%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtJug2 AS nvarchar(60)))), ',', '.') NOT LIKE '%.%.%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtJug2 AS nvarchar(60)))), ',', '.') NOT LIKE '_%-%' AND LEN(REPLACE(LTRIM(RTRIM(CAST(i.PtJug2 AS nvarchar(60)))), ',', '.')) <= 18 THEN CONVERT(decimal(18, 4), REPLACE(LTRIM(RTRIM(CAST(i.PtJug2 AS nvarchar(60)))), ',', '.')) END) AS PtJug2,
         CAST(i.Jug1_Licencia AS int) AS Jug1Licencia, i.Jug1_Nombre AS Jug1Nombre, i.Jug1_Apellido1 AS Jug1Apellido1,
         i.Jug1_DNI AS Jug1Dni, i.Jug1_Telf AS Jug1Telf, i.Jug1_Email AS Jug1Email, CAST(i.Jug1_FechaNac AS nvarchar(30)) AS Jug1FechaNac,
         {Federacion("i.Jug1_Licencia")} AS Jug1Fed,
@@ -49,7 +49,7 @@ internal sealed class InscritosRepository(IDbConnectionFactory conexiones) : IIn
             FROM SFEP_Inscripciones AS i
             WHERE i.IdPrueba = @Id AND i.Borrado = 'N'
               AND ((@CatLiga IS NULL AND i.Genero = @Genero AND i.Categoria = @Categoria) OR i.CatLiga = @CatLiga)
-            ORDER BY TRY_CONVERT(decimal(18, 4), i.PtPareja) DESC, i.IdInsc;
+            ORDER BY (CASE WHEN REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') LIKE '%[0-9]%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') NOT LIKE '%[^0-9.-]%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') NOT LIKE '%.%.%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') NOT LIKE '_%-%' AND LEN(REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.')) <= 18 THEN CONVERT(decimal(18, 4), REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.')) END) DESC, i.IdInsc;
             """, new { Id = idPrueba, Genero = genero, Categoria = categoria, CatLiga = catLiga }, ct);
 
     public Task<IReadOnlyList<InscripcionFila>> ListadoAsync(int idPrueba, string? categoria, string? genero, OrdenListadoInscritos orden, CancellationToken ct)
@@ -57,8 +57,8 @@ internal sealed class InscritosRepository(IDbConnectionFactory conexiones) : IIn
         var sinFiltros = orden == OrdenListadoInscritos.SinFiltros;
         var ordenSql = orden switch
         {
-            OrdenListadoInscritos.CategoriaGeneroPuntos => "i.Categoria, i.Genero, TRY_CONVERT(decimal(18, 4), i.PtPareja) DESC, i.IdInsc",
-            OrdenListadoInscritos.Puntos => "TRY_CONVERT(decimal(18, 4), i.PtPareja) DESC, i.IdInsc",
+            OrdenListadoInscritos.CategoriaGeneroPuntos => "i.Categoria, i.Genero, (CASE WHEN REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') LIKE '%[0-9]%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') NOT LIKE '%[^0-9.-]%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') NOT LIKE '%.%.%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') NOT LIKE '_%-%' AND LEN(REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.')) <= 18 THEN CONVERT(decimal(18, 4), REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.')) END) DESC, i.IdInsc",
+            OrdenListadoInscritos.Puntos => "(CASE WHEN REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') LIKE '%[0-9]%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') NOT LIKE '%[^0-9.-]%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') NOT LIKE '%.%.%' AND REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.') NOT LIKE '_%-%' AND LEN(REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.')) <= 18 THEN CONVERT(decimal(18, 4), REPLACE(LTRIM(RTRIM(CAST(i.PtPareja AS nvarchar(60)))), ',', '.')) END) DESC, i.IdInsc",
             _ => "i.IdInsc",
         };
         return ConsultaAsync($"""

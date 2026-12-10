@@ -67,15 +67,26 @@ internal sealed class ContenidosRepository(IDbConnectionFactory conexiones) : IC
 
     public async Task<IReadOnlyList<PatrocinadorFila>> PatrocinadoresAsync(CancellationToken ct)
     {
+        // Nivel (1 principal, 2 patrocinador, 3 producto homologado) es una columna nueva (docs/sql/patrocinadores-nivel.sql).
+        // Mientras sistemas no la cree, la consulta sigue funcionando y el nivel sale vacío: la parte que la nombra va en
+        // sp_executesql, porque SQL Server rechaza el lote entero si una columna no existe, aunque esté en la rama que no se ejecuta.
         const string sql = """
-            SELECT CAST(p.IdPatrocinador AS int) AS IdPatrocinador, p.Patrocinador AS Nombre, p.Logo, p.Link, CAST(p.Orden AS int) AS Orden,
-                   CAST(p.Tipo AS nvarchar(10)) AS Tipo
-            FROM SFEP_Patrocinadores AS p
-            WHERE p.Borrado = 'N' AND p.Ver = 'S' AND p.Federacion = 0
-            ORDER BY p.Orden, p.IdPatrocinador;
+            IF COL_LENGTH('dbo.SFEP_Patrocinadores', 'Nivel') IS NOT NULL
+                EXEC sp_executesql N'
+                    SELECT CAST(p.IdPatrocinador AS int) AS IdPatrocinador, p.Patrocinador AS Nombre, p.Logo, p.Link,
+                           CAST(p.Orden AS int) AS Orden, CAST(p.Tipo AS nvarchar(10)) AS Tipo, CAST(p.Nivel AS int) AS Nivel
+                    FROM SFEP_Patrocinadores AS p
+                    WHERE p.Borrado = ''N'' AND p.Ver = ''S'' AND p.Federacion = 0
+                    ORDER BY p.Orden, p.IdPatrocinador;';
+            ELSE
+                SELECT CAST(p.IdPatrocinador AS int) AS IdPatrocinador, p.Patrocinador AS Nombre, p.Logo, p.Link,
+                       CAST(p.Orden AS int) AS Orden, CAST(p.Tipo AS nvarchar(10)) AS Tipo, CAST(NULL AS int) AS Nivel
+                FROM SFEP_Patrocinadores AS p
+                WHERE p.Borrado = 'N' AND p.Ver = 'S' AND p.Federacion = 0
+                ORDER BY p.Orden, p.IdPatrocinador;
             """;
         var filas = await ListaAsync<FilaPatrocinador>(sql, null, ct).ConfigureAwait(false);
-        return [.. filas.Select(f => new PatrocinadorFila(f.IdPatrocinador, f.Nombre, f.Logo, f.Link, f.Orden, f.Tipo))];
+        return [.. filas.Select(f => new PatrocinadorFila(f.IdPatrocinador, f.Nombre, f.Logo, f.Link, f.Orden, f.Tipo, f.Nivel))];
     }
 
     public async Task<IReadOnlyList<FotoGaleriaFila>> UltimasFotosAsync(int limite, CancellationToken ct)
@@ -163,6 +174,7 @@ internal sealed class ContenidosRepository(IDbConnectionFactory conexiones) : IC
         public string? Link { get; set; }
         public int? Orden { get; set; }
         public string? Tipo { get; set; }
+        public int? Nivel { get; set; }
     }
 
     private sealed class FilaFoto
