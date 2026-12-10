@@ -10,12 +10,15 @@ GO
 INSERT INTO dbo.SFEP_Inscripciones_Equipos (IdEquipo, IdPrueba, Equipo, NombreEquipo, Aceptado, Borrado, Genero, Capitan, Aleatorio, NumEquipo, Grupo2) VALUES
     (74011, 7401, '0280001', NULL, 'S', 'N', 'M', 'Capitan Prueba', '74011-M-1234', 2, NULL),
     (74012, 7401, '0280001', NULL, 'S', 'S', 'F', 'Borrada Prueba', '74012-F-5678', 1, NULL),
-    (74013, 7401, '0280001', NULL, 'S', 'N', 'M', 'Copa Prueba',    '74013-M-0000', NULL, '13');
+    (74013, 7401, '0280001', NULL, 'S', 'N', 'M', 'Copa Prueba',    '74013-M-0000', NULL, '13'),
+    (74014, 7401, '0280001', NULL, 'S', 'N', 'F', 'Para Eliminar',  '74014-F-4321', 3, NULL);   -- solo para el test de eliminar
 GO
 
 INSERT INTO dbo.SFEP_Inscripciones_Equipos_Jugadores (IdEquipo, NumLicencia, Nombre, Apellido1, Apellido2, Categoria, Puntos, Borrado) VALUES
     (74011, 990401, 'Rosa', 'Eliminar', 'Prueba', 'ABS', 10, 'N'),
-    (74011, 990402, 'Luis', 'Eliminar', 'Prueba', 'ABS', 5,  'N');
+    (74011, 990402, 'Luis', 'Eliminar', 'Prueba', 'ABS', 5,  'N'),
+    (74014, 990403, 'Ana',  'Borrar',   'Prueba', 'ABS', 8,  'N'),
+    (74014, 990404, 'Eva',  'Borrar',   'Prueba', 'ABS', 4,  'N');
 GO
 
 INSERT INTO dbo.SFEP_TorneosEquipos_Acesso (IdPrueba, IdClub, NombreClub, IdFederacion, DNI, Responsable, Email, Telefono, CodigoAcceso, EquiposMasc, EquiposFem, EquiposMix, MandadoMail, FechaMod, Borrado) VALUES
