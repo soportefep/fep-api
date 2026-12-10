@@ -154,7 +154,7 @@ internal sealed class LigasRepository(IDbConnectionFactory conexiones) : ILigasR
 
     public async Task<IReadOnlyList<DocumentoLigaFila>> DocumentosAsync(int idPrueba, CancellationToken ct)
     {
-        const string sql = "SELECT a.Icono, a.Archivo, a.Link FROM SFEP_Torneos_Adjuntos AS a WHERE a.IdTorneo = @Id ORDER BY a.Id;";
+        const string sql = "SELECT a.Icono, a.Archivo, a.Link FROM SFEP_Torneos_Adjuntos AS a WHERE a.IdTorneo = @Id ORDER BY a.IdArchivo;";
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var filas = await conexion.QueryAsync<FilaDocumento>(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. filas.Select(f => new DocumentoLigaFila(f.Icono, f.Archivo, f.Link))];

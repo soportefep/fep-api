@@ -4,9 +4,18 @@ namespace FEP.Application.Competicion;
 public sealed record CalendarioFila(DateTime FechaIni, DateTime? FechaFin, string? Campeonato, string? Sede, string? Categoria);
 
 /// <summary>Torneo en un listado (<c>SFEP_Torneos</c> con el nombre de su club).</summary>
+/// <param name="FotoCartel">Fichero del cartel (en <c>Paginas/Torneos/&lt;año&gt;/</c>). Solo en <c>TorneosAsync</c>.</param>
+/// <param name="CategoriaCalendario">Categoría (clave) de la prueba del calendario enlazada al torneo
+/// (<c>SFEP_Calendario.IdPrueba</c>), si la hay. Solo en <c>TorneosAsync</c>.</param>
+/// <param name="TextoCategoriaCalendario">Texto largo de esa categoría.</param>
+/// <param name="CartelBanner">Imagen del banner de eventos de la portada que enlaza a este torneo (<c>SFEP_Banners</c>,
+/// tipo Evento, <c>Link</c> con <c>IdTorneo=&lt;id&gt;</c>): ahí es donde comunicación sube los carteles. Solo en <c>TorneosAsync</c>.</param>
+/// <param name="Circuito">Circuito del torneo (<c>SILLA</c> en los de silla de ruedas). Solo en <c>TorneosAsync</c>.</param>
 public sealed record TorneoFila(
     int IdPrueba, int IdFederacion, string? Torneo, string? Club, DateTime? FechaInicio, DateTime? FechaFin,
-    DateTime? FechaInscripcion, string? TipoTorneo, string? ModalidadTorneo, string? Ciudad);
+    DateTime? FechaInscripcion, string? TipoTorneo, string? ModalidadTorneo, string? Ciudad,
+    string? FotoCartel = null, string? CategoriaCalendario = null, string? TextoCategoriaCalendario = null,
+    string? CartelBanner = null, string? Circuito = null);
 
 /// <summary>Filtro del listado de torneos visibles y no borrados (como Listado_Torneos).</summary>
 /// <param name="Liga">«S» solo ligas por equipos; «N» el resto.</param>

@@ -1,0 +1,44 @@
+namespace FEP.Contracts.Competicion;
+
+/// <summary>
+/// Equipo inscrito en un torneo por equipos, para eliminarlo con su código (antes Camp_Equipos_ModificarEquipo.asp). Nunca
+/// lleva el código, ni el teléfono o el email del capitán/a.
+/// </summary>
+/// <param name="Id">Equipo inscrito (<c>IdEquipo</c>).</param>
+/// <param name="IdTorneo">Torneo (<c>IdPrueba</c>).</param>
+/// <param name="Torneo">Nombre del torneo.</param>
+/// <param name="FechaInicio">Primer día del torneo.</param>
+/// <param name="FinInscripcion">Cierre de la inscripción (hora de Madrid).</param>
+/// <param name="Abierta">Si aún se puede eliminar (antes del cierre de la inscripción).</param>
+/// <param name="Nombre">Nombre del equipo, como en el listado de inscritos (club o federación y «Equipo N»).</param>
+/// <param name="Genero">Masculino, Femenino o Mixto.</param>
+/// <param name="Capitan">Nombre del capitán/a.</param>
+/// <param name="Jugadores">Nombre de cada jugador/a.</param>
+/// <param name="SePuedeEliminar">
+/// <c>false</c> en la Copa, que tiene su propio proceso (en la web actual tampoco se elimina desde la web).
+/// </param>
+public sealed record InscripcionEquipoDto(
+    int Id, int IdTorneo, string Torneo, DateOnly? FechaInicio, DateTime? FinInscripcion, bool Abierta, string Nombre,
+    string? Genero, string? Capitan, IReadOnlyList<string> Jugadores, bool SePuedeEliminar);
+
+/// <summary>Clubes (o federaciones) preinscritos en un torneo por equipos (antes Camp_Equipos_Clubes.asp).</summary>
+/// <param name="IdTorneo">Torneo (<c>IdPrueba</c>).</param>
+/// <param name="Torneo">Nombre del torneo.</param>
+/// <param name="Modalidad">Modalidad del torneo (ABSOLUTO, MENORES, VETERANOS…).</param>
+/// <param name="PorFederacion">Si los preinscritos son federaciones autonómicas y no clubes.</param>
+/// <param name="Clubes">Preinscritos, por comunidad y nombre.</param>
+public sealed record ClubesPreinscritosDto(int IdTorneo, string Torneo, string? Modalidad, bool PorFederacion, IReadOnlyList<ClubPreinscritoDto> Clubes);
+
+/// <summary>
+/// Un club (o federación) preinscrito: solo nombre, comunidad, fecha, número de equipos y si la FEP ya le ha mandado el
+/// código para crear los equipos. Nunca los datos del responsable, el pago ni los documentos.
+/// </summary>
+/// <param name="Nombre">Club o federación.</param>
+/// <param name="Comunidad">Comunidad autónoma del club (o la federación).</param>
+/// <param name="Fecha">Fecha de la preinscripción.</param>
+/// <param name="EquiposMasculinos">Equipos de la primera columna (masculinos; en menores, según la categoría).</param>
+/// <param name="EquiposFemeninos">Equipos de la segunda columna (femeninos; en menores, según la categoría).</param>
+/// <param name="EquiposMixtos">Equipos de la tercera columna (mixtos; en menores, según la categoría).</param>
+/// <param name="CodigoEnviado">Si la FEP ya le ha mandado por email el código para crear los equipos.</param>
+public sealed record ClubPreinscritoDto(
+    string Nombre, string? Comunidad, DateOnly? Fecha, int EquiposMasculinos, int EquiposFemeninos, int EquiposMixtos, bool CodigoEnviado);

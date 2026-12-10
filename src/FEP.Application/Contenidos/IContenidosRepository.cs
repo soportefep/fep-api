@@ -13,7 +13,9 @@ public sealed record BannerFila(int IdBanner, string? Titulo, string? Texto, str
 public sealed record AvisoFila(int IdAviso, DateTime? Fecha, string? Texto, string? Link, string? Ventana);
 
 /// <summary>Patrocinador o colaborador de la FEP.</summary>
-public sealed record PatrocinadorFila(int IdPatrocinador, string? Nombre, string? Logo, string? Link, int? Orden, string? Tipo);
+/// <param name="Nivel">1 principal, 2 patrocinador, 3 producto homologado; <c>null</c> si no se ha indicado (o la columna
+/// <c>Nivel</c> aún no existe).</param>
+public sealed record PatrocinadorFila(int IdPatrocinador, string? Nombre, string? Logo, string? Link, int? Orden, string? Tipo, int? Nivel = null);
 
 /// <summary>Foto de una galería con la fecha de su evento.</summary>
 public sealed record FotoGaleriaFila(int IdGaleria, string? Archivo, string? Subtitulo, DateTime? FechaEvento, DateTime? FechaModificacion);

@@ -8,6 +8,9 @@ public static class PoliticasCache
 
     /// <summary>Duración de la caché del contenido público, en segundos.</summary>
     public const int SegundosPublico = 300;
+
+    /// <summary>Etiqueta de los inscritos de los torneos: al eliminar una inscripción se borran de la caché.</summary>
+    public const string Inscritos = "inscritos";
 }
 
 /// <summary>

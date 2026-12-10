@@ -1,3 +1,4 @@
+using FEP.Application.Contenidos;
 using FEP.Application.Federacion;
 using FEP.Application.Integraciones;
 using FEP.Application.Territorios;
@@ -48,7 +49,7 @@ public sealed class TerritoriosTests
 
         Assert.Equal("España", (await casoDeUso.PaisesAsync(default))[0].Nombre);
         Assert.Equal("Madrid", (await casoDeUso.ProvinciasAsync(null, default)).Valor![0].Nombre);
-        Assert.Equal("FEP", (await new ConsultarFederaciones(repo).FederacionesAsync(default))[0].Abreviatura);
+        Assert.Equal("FEP", (await new ConsultarFederaciones(repo, new OpcionesContenidos()).FederacionesAsync(default))[0].Abreviatura);
     }
 
     [Theory]

@@ -71,7 +71,8 @@ public sealed class ConsultarContenidos(IContenidosRepository repositorio, IHtml
             p.Tipo?.Trim() == "C" ? "colaborador" : "patrocinador",
             Fichero(opciones.CarpetaPatrocinadores, p.Logo),
             EnlaceSinEsquema(p.Link),
-            p.Orden))];
+            p.Orden,
+            p.Nivel switch { 1 => "principal", 2 => "patrocinador", 3 => "homologado", _ => null }))];
     }
 
     public async Task<Resultado<IReadOnlyList<FotoDto>>> UltimasFotosAsync(int? limite, CancellationToken ct)

@@ -32,6 +32,18 @@ public sealed class DatosTorneoRepositoryTests(BaseDatosPruebas bd)
     }
 
     [FactConDocker]
+    public async Task El_directo_trae_los_marcadores_activos_y_el_video_de_la_gestion()
+    {
+        var d = await Repo(r => r.DirectoAsync(4001, default));
+
+        Assert.Equal(   // el borrado no; el oculto sí (no se publica su marcador, pero su vídeo cuenta)
+            [new MarcadorFila(71, "ABC123", true, "https://www.youtube.com/live/AbCdEfGhIj1?si=x"), new MarcadorFila(72, "OCULTO", false, "https://youtu.be/ZyXwVuTsRq2")],
+            d.Marcadores);
+        Assert.Equal(("S", "https://youtu.be/L34o95OpQMo"), (d.VisibleVideo?.Trim(), d.Youtube));
+        Assert.Empty((await Repo(r => r.DirectoAsync(2001, default))).Marcadores);
+    }
+
+    [FactConDocker]
     public async Task Las_categorias_del_desglose_son_las_visibles_con_sus_territorios()
     {
         var categorias = await Repo(r => r.CategoriasDesgloseAsync(4001, default));

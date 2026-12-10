@@ -87,8 +87,9 @@ CREATE TABLE dbo.SFEP_Torneos_JuecesTipos (
 );
 GO
 
+-- La clave es IdJuez (así la ordena la gestión: ORDER BY SFEP_Torneos_Jueces.Idjuez); la tabla real NO tiene «Id».
 CREATE TABLE dbo.SFEP_Torneos_Jueces (
-    Id          int         NOT NULL IDENTITY(1, 1) CONSTRAINT PK_SFEP_Torneos_Jueces PRIMARY KEY,
+    IdJuez      int         NOT NULL IDENTITY(1, 1) CONSTRAINT PK_SFEP_Torneos_Jueces PRIMARY KEY,
     IdPrueba    int         NOT NULL,
     Tipo        varchar(50) NULL,
     IdLicencia  int         NULL,
@@ -96,9 +97,10 @@ CREATE TABLE dbo.SFEP_Torneos_Jueces (
 );
 GO
 
--- Documentos de un torneo. OJO: IdTorneo guarda el IdPrueba (así lo consulta el ASP).
+-- Documentos de un torneo. OJO: IdTorneo guarda el IdPrueba (así lo consulta el ASP). La clave es IdArchivo (la
+-- tabla real NO tiene «Id»; Camp_Parejas.asp ordena por SFEP_Torneos_Adjuntos.IdArchivo).
 CREATE TABLE dbo.SFEP_Torneos_Adjuntos (
-    Id        int          NOT NULL IDENTITY(1, 1) CONSTRAINT PK_SFEP_Torneos_Adjuntos PRIMARY KEY,
+    IdArchivo int          NOT NULL IDENTITY(1, 1) CONSTRAINT PK_SFEP_Torneos_Adjuntos PRIMARY KEY,
     IdTorneo  int          NOT NULL,
     Archivo   varchar(200) NULL,
     Link      varchar(200) NULL

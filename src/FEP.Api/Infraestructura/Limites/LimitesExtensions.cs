@@ -14,6 +14,12 @@ public static class PoliticasLimite
 
     /// <summary>Chat del asistente: preguntas por minuto y por hora y por IP (<c>Asistente:PreguntasPor*</c>).</summary>
     public const string Asistente = "asistente";
+
+    /// <summary>
+    /// Altas, cambios, bajas y contactos de «Busco pareja» (escriben en la BD, mandan correos o prueban claves):
+    /// <c>Limites:BuscoParejaPorMinuto</c> por IP. Los contactos tienen además su propio límite por licencia y email.
+    /// </summary>
+    public const string BuscoPareja = "busco-pareja";
 }
 
 /// <summary>
@@ -41,6 +47,7 @@ internal static class LimitesExtensions
                     : PorMinuto(Ip(http), l.PeticionesPorMinuto));
 
             o.AddPolicy(PoliticasLimite.BusquedaSensible, http => PorMinuto(Ip(http), l.BusquedasSensiblesPorMinuto));
+            o.AddPolicy(PoliticasLimite.BuscoPareja, http => PorMinuto(Ip(http), l.BuscoParejaPorMinuto));
             o.AddPolicy(PoliticasLimite.Asistente, http =>
             {
                 var a = http.RequestServices.GetRequiredService<OpcionesAsistente>();

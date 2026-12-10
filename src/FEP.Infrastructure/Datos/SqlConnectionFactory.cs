@@ -27,6 +27,14 @@ internal sealed class SqlConnectionFactory(IConfiguration configuracion) : IDbCo
         try
         {
             await conexion.OpenAsync(ct).ConfigureAwait(false);
+            // Las fechas en texto de la BD van como dd/mm/aaaa (estilo 103): ISDATE las valida igual que CONVERT las lee,
+            // sea cual sea el idioma del inicio de sesión. La BD real está en compatibilidad 100 (SQL 2008), sin las
+            // funciones TRY_*: ver docs/api-antigua/competicion-cuadros.md.
+            await using (var formato = conexion.CreateCommand())
+            {
+                formato.CommandText = "SET DATEFORMAT dmy;";
+                await formato.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
             return conexion;
         }
         catch

@@ -39,7 +39,7 @@ CREATE TABLE dbo.SFEP_Calendario_Categorias (
 GO
 
 CREATE TABLE dbo.SFEP_Calendario (
-    Id          int          NOT NULL IDENTITY(1, 1) CONSTRAINT PK_SFEP_Calendario PRIMARY KEY,
+    IdCalendario int         NOT NULL IDENTITY(1, 1) CONSTRAINT PK_SFEP_Calendario PRIMARY KEY,
     [Año]       int          NOT NULL,
     Federacion  int          NOT NULL,
     Categoria   int          NULL,

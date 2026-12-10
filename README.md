@@ -57,7 +57,7 @@ como referencia. Las rutas publicadas **se mantienen** aunque el módulo interno
 | Territorios | API antigua | ✅ |
 | Clubes | API antigua | ✅ Lectura · `Club_Modificar` con las escrituras |
 | Rankings | API antigua | ✅ Lectura · normativa y estadísticas de la web, pendientes |
-| Competición | API antigua + web | ✅ API antigua (las 14 operaciones de lectura) · pendientes las páginas de la web (calendarios, campeonatos, organización de torneos…) y las escrituras |
+| Competición | API antigua + web | ✅ API antigua (las 14 operaciones de lectura) · web: **calendario hecho** (`/api/v1/competicion/calendario`), **inscritos y cuadros hechos** (`/api/v1/competicion/torneos/{id}/inscritos` y `…/cuadros`); pendientes campeonatos y marcadores ([competicion.md](docs/web-antigua/competicion.md)) · escrituras con el login |
 | Licencias | API antigua + web | **Lectura hecha** (7 operaciones) · altas y renovaciones con las escrituras |
 | Contenidos | Web (noticias, documentos, multimedia, banners, portada…) + `Documentos` de la API antigua | ✅ **Hecho** (4 lotes): portada, documentos por categoría, circulares, noticias, galerías, micrositios y fachada `Documentos` ([contenidos.md](docs/web-antigua/contenidos.md)) |
 | Federación | Web (ficha y estadísticas de cada federación, órganos de gobierno, equipo, transparencia, Asamblea) · el listado ya está en Territorios | **Ficha y estadísticas hechas** (`/api/v1/federacion/federaciones/{id}` y `…/estadisticas`) · las páginas de HTML fijo se quedan en el front · Asamblea, censo electoral y contacto con el login y las escrituras ([federacion.md](docs/web-antigua/federacion.md)) |
@@ -75,13 +75,17 @@ actual). Por cada grupo: análisis del comportamiento real en `docs/api-antigua/
 | Territorios | `provincias`, `comunidades`, `paises`, `federaciones`, `Historico` | `/api/v1/territorios/{paises,comunidades,provincias}`, `/api/v1/federacion/federaciones` | Las 5 | ✅ |
 | Clubes | `Clubes_Fed`, `Clubes_Cercanos`, `Clubes_Localidades`, `Clubes_Listado`, `Datos_Club` | `/api/v1/clubes`, `/clubes/cercanos`, `/clubes/localidades`, `/clubes/{id}` | Las 5 | ✅ (`Club_Modificar`, con las escrituras) |
 | Rankings | `RankingFed`, `CategoriasRanking`, `RankingFinal`, `RankingTorneo`, `RankingHistorial`, `Ranking_FEP`, `FCP_Rnk_FEP` | `/api/v1/competicion/rankings/tipos`, `/{federacion}/{tipo}`, `…/torneos/{idTorneo}`, `…/jugadores/{licencia}`, `/jugadores/{licencia}` | Las 7 | ✅ (DNI de `RankingFinal`: decisión pendiente) |
-| Competición (torneos) | `Calendario`, `Listado_Torneos`, `Datos_Torneo`, `Categorias_Torneo`, `Cat_Visibles`, `TorneosFinalizadosJugador`, `CampeonatosJugador` | `/api/v1/competicion/torneos`, `/torneos/{id}` | Las 7 | ✅ (móvil de jueces y código de inscripción: decisión pendiente) |
-| Competición (inscritos) | `Inscritos`, `Listado_Insc`, `Listado_Eliminados`, `Coach_Autorizados` | — (con la web y en `/gestion`) | Las 4 | ✅ (datos personales de `Listado_Insc`: decisión pendiente) |
-| Competición (cuadros) | `Cuadro`, `Enfrentamientos`, `ProximosPartidos` | — (con la web y en `/me`) | Las 3 | ✅ |
+| Competición (torneos) | `Calendario`, `Listado_Torneos`, `Datos_Torneo`, `Categorias_Torneo`, `Cat_Visibles`, `TorneosFinalizadosJugador`, `CampeonatosJugador` | `/api/v1/competicion/torneos`, `/torneos/{id}` | Las 7 | ✅ (móvil de jueces y código de inscripción: decisión pendiente; `/torneos/{id}` corregido el 04/12/2026: daba 500 por ordenar por columnas `Id` que la BD real no tiene) |
+| Competición (inscritos) | `Inscritos`, `Listado_Insc`, `Listado_Eliminados`, `Coach_Autorizados` | `/api/v1/competicion/torneos/{id}/inscritos` (pública, sin datos personales); el resto, en `/gestion` | Las 4 | ✅ (datos personales de `Listado_Insc`: decisión pendiente) |
+| Competición (cuadros) | `Cuadro`, `Enfrentamientos`, `ProximosPartidos` | `/api/v1/competicion/torneos/{id}/cuadros` (todos los cuadros visibles con horarios y resultados); `ProximosPartidos`, en `/me` | Las 3 | ✅ |
 | Licencias (lectura) | `Datos_Ficha`, `Info_Jugador`, `Jugadores`, `Precios_Licencias`, `Tarifas`, `API_NumFEP_Cat`, `usuarioRegistrado` | — | 7 de 7 | Hecho ([licencias.md](docs/api-antigua/licencias.md); `Datos_Ficha` sin escribir ni llamar a Sunpad, `Jugadores` sin inyección, por decisión) |
 | Contenidos (API antigua) | `Documentos` | `/api/v1/contenidos/…` (portada, noticias destacadas, banners, avisos, patrocinadores, fotos, menú, redes) | 1 de 1 | Hecho ([contenidos.md](docs/web-antigua/contenidos.md)) |
 | Ligas (lectura) | `Ligas_Listado`, `Ligas_Info`, `Ligas_Categorias`, `Ligas_Clasificacion`, `Ligas_DatosEquipo`, `Ligas_DetalleEquipo`, `Ligas_Documentos`, `Equipos_Listado`, `Ligas_Calendario`, `Ligas_DetalleEliminatoria`, `Ligas_EquiposEliminatoria`, `Ligas_ActaEliminatoria`, `Ligas_AccesoActa` | — (con la web) | 13 de 13 | Hecho ([ligas.md](docs/api-antigua/ligas.md); `Ligas_DatosEquipo` mantiene la clave del equipo por decisión; `Ligas_ControlAcceso`: no se reproduce) |
 | Escrituras | Licencias, inscripciones, actas, arbitraje, login y registro | — | — | Tras el login (paso 15) |
+
+**Conexión de la web nueva** (`padelfederacion-web`, ASP.NET Core, paso 13): la web llama a la API desde su servidor.
+Ya están conectadas las noticias y las federaciones. Qué endpoint alimenta cada bloque, qué falta en la API y las
+decisiones pendientes, en [`docs/web-nueva.md`](docs/web-nueva.md).
 
 **Cómo se pasa a producción** (sin corte y operación a operación): ver [`docs/migracion-produccion.md`](docs/migracion-produccion.md).
 Antes de desviar un grupo, `tools/comparar-api.ps1` compara las respuestas de la API antigua y de la fachada en

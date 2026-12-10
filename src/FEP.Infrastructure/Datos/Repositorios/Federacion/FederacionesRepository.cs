@@ -12,7 +12,7 @@ internal sealed class FederacionesRepository(IDbConnectionFactory conexiones) : 
     public async Task<IReadOnlyList<FederacionFila>> ObtenerFederacionesAsync(CancellationToken ct)
     {
         const string sql = """
-            SELECT f.IdFederacion AS Id, f.Federacion AS Nombre, f.Abreviatura, f.Comunidad AS IdComunidad
+            SELECT f.IdFederacion AS Id, f.Federacion AS Nombre, f.Abreviatura, f.Comunidad AS IdComunidad, f.Web
             FROM SFEP_Federaciones AS f
             WHERE f.IdFederacion < 100
             ORDER BY f.IdFederacion;

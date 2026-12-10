@@ -48,13 +48,30 @@ public sealed class ConsultarRankings(IRankingsRepository repositorio)
         return Resultado<IReadOnlyList<RankingDto>>.Ok([.. tipos.Select(Ranking)]);
     }
 
-    /// <summary>Clasificación paginada, opcionalmente de una provincia (con la posición dentro de la provincia).</summary>
+    /// <summary>
+    /// Clasificación paginada, opcionalmente de una provincia (con la posición dentro de la provincia).
+    /// Buscador del ranking (CargarRnkAbsNombre y CargarRnkAbs?id= de la web actual): con <paramref name="texto"/>, solo los
+    /// jugadores cuyo nombre contiene todas sus palabras (sin distinguir mayúsculas ni tildes); con
+    /// <paramref name="licencia"/>, solo ese jugador. Cada uno conserva su puesto real.
+    /// </summary>
     public async Task<Resultado<PaginaDto<PuestoRankingDto>>> ClasificacionAsync(
-        int federacion, int tipo, int? provincia, int pagina, int limite, CancellationToken ct)
+        int federacion, int tipo, int? provincia, int pagina, int limite, CancellationToken ct, string? texto = null, int? licencia = null)
     {
         if (Validar(federacion, tipo) is { } error)
         {
             return Error<PaginaDto<PuestoRankingDto>>(error);
+        }
+
+        var palabras = (texto ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(TextoBusqueda.Normalizar).ToList();
+        if (texto is not null && (palabras.Sum(p => p.Length) < 3 || palabras.Count > 5))
+        {
+            return Resultado<PaginaDto<PuestoRankingDto>>.Invalido(nameof(texto), "Escribe entre 3 letras y 5 palabras del nombre.");
+        }
+
+        if (licencia is < 1)
+        {
+            return Resultado<PaginaDto<PuestoRankingDto>>.Invalido(nameof(licencia), "La licencia debe ser mayor que 0.");
         }
 
         if (provincia is < 1 or > 99)
@@ -77,13 +94,14 @@ public sealed class ConsultarRankings(IRankingsRepository repositorio)
             .ConfigureAwait(false);
         var posiciones = provincia is not null ? ReglasRankings.PosicionesProvinciales(puestos) : [.. puestos.Select(p => p.Posicion)];
 
-        var items = puestos
+        var todos = puestos
             .Select((p, i) => new PuestoRankingDto(
                 posiciones[i], p.NumLicencia, Texto(p.NombreCompleto), p.TorneosJugador, p.PuntosTotal, p.Torneos, p.Puntos))
-            .Skip((pagina - 1) * limite)
-            .Take(limite)
+            .Where(p => licencia is null || p.Licencia == licencia)
+            .Where(p => palabras.Count == 0 || palabras.TrueForAll(TextoBusqueda.Normalizar(p.Jugador).Contains))
             .ToList();
-        return Resultado<PaginaDto<PuestoRankingDto>>.Ok(new PaginaDto<PuestoRankingDto>(puestos.Count, pagina, limite, items));
+        var items = todos.Skip((pagina - 1) * limite).Take(limite).ToList();
+        return Resultado<PaginaDto<PuestoRankingDto>>.Ok(new PaginaDto<PuestoRankingDto>(todos.Count, pagina, limite, items));
     }
 
     /// <summary>Puesto de un jugador en una clasificación completa; <c>null</c> si no aparece (lo usa el asistente).</summary>
