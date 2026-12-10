@@ -63,9 +63,9 @@ Rutas sin el prefijo `/api/v1`.
 | Zona federado · Tu licencia | `/me/licencia` | 🔒 | Hasta el inicio de sesión, enlaces a la web antigua |
 | Zona federado · Buscar licencia | `/licencias?tipo=jugador\|tecnico\|arbitro\|silla&federacion=&texto=&nacimiento=` | 🔗 | Página `buscar-licencia` de la web. Reglas de Licencias_Buscar (federación obligatoria en jugador y silla; texto o fecha). Solo número y nombre, como mucho 50, sin caché y con límite de 30/min (también en la web, por visitante) |
 | Zona federado · Próximas pruebas | `/competicion/calendario?federacion=0&anio=…` | 🔗 | La misma llamada sirve para el ticker y el calendario por meses |
-| Zona federado · Rankings (pestañas) | `/competicion/rankings/tipos?federacion=0` → `/competicion/rankings/0/{tipo}` | ✅ | Hoy las pestañas solo enlazan a la web antigua. Se conecta cuando exista la página de ranking en la web nueva |
+| Zona federado · Rankings (pestañas) | `/competicion/rankings/tipos?federacion=0` → `/competicion/rankings/0/{tipo}` | 🔗 | Página `rankings` de la web (10/12/2026). Los tipos traen `fechaActualizacion`, `jugadores`, `pruebas`, `pdfUrl` y `mejoresResultados`; cada puesto, `sube`, `jornadasPuesto` y `fotoUrl` (si la ficha tiene foto, también de menores: decisión de la FEP, 10/12/2026). Sin puestos calculados en la BD, se ordena por puntos |
 | Zona federado · Buscar jugador en el ranking | `/competicion/rankings/0/{tipo}?texto=` o `?licencia=` (en cada ranking de `/tipos`) | 🔗 | Página `buscar-ranking` de la web: busca en todos los rankings de la FEP a la vez y enseña el puesto real en cada uno |
-| Zona federado · Estadísticas de jugador | ❌ | ❌ | Pendiente en Rankings |
+| Zona federado · Estadísticas de jugador | `/competicion/rankings/jugadores/{licencia}/estadisticas` + rankings e historial del jugador (`enPeriodo`) | 🔗 | Página `estadisticas` de la web (10/12/2026). Nuevo endpoint con la lógica de `Estadisticas.asp`, sin escribir en la BD y sin DNI ni fecha de nacimiento; además `torneosJugados`, `palmares`, `companeros` y `mejorPuesto` (histórico); la foto, si la ficha la tiene (también de menores) |
 | **Tu federación** (selector) | `/federacion/federaciones` | 🔗 | Lista las federaciones de la API (sin la FEP). Falta la página a la que lleva: `…/{id}`, `/competicion/calendario?federacion={id}`, `/competicion/torneos?federacion={id}` |
 | Eventos (carteles) | `/competicion/torneos?federacion=0&temporada=…&liga=false` y `liga=true` (año actual y siguiente) → `cartelUrl`, `grupos` | 🔗 | Todos los torneos de la FEP de la temporada: los próximos y los 4 últimos terminados. Sin cartel, el logo; sin grupo, solo en «Todos». Las ligas enlazan a `Camp_Equipos.asp` |
 | Selección Española | `/contenidos/noticias?etiqueta=…` | 🟡 | Las noticias, sí; los logros (medallas) son editoriales |
@@ -112,7 +112,7 @@ compatibles en v1.
    del servidor de la web; antes de publicar hay que subir ese límite para la web o leer `X-Forwarded-For` solo de ella.
 5. **Búsqueda global** (`/busqueda?texto=`): noticias, documentos, clubes y torneos.
 6. **Ranking:** ~~buscar jugador por nombre o licencia~~ (hecho, 02/12/2026: `texto` y `licencia` en la clasificación);
-   falta estadísticas de jugador.
+   ~~estadísticas de jugador~~ (hecho, 10/12/2026: `…/jugadores/{licencia}/estadisticas`).
 7. **Newsletter:** el primer `POST` público.
 8. *(Opcional)* Antetítulo e imagen grande en los banners de portada, si el hero se va a gestionar desde la BD.
 

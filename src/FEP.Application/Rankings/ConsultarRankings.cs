@@ -22,7 +22,16 @@ public sealed class ConsultarRankings(IRankingsRepository repositorio)
     private static string? TextoONulo(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
 
     private static RankingDto Ranking(RankingTipoFila t) =>
-        new(t.IdFederacion, t.TipoRanking, Texto(t.Ranking), TextoONulo(t.Modalidad), TextoONulo(t.Genero), TextoONulo(t.Categoria));
+        new(t.IdFederacion, t.TipoRanking, Texto(t.Ranking), TextoONulo(t.Modalidad), TextoONulo(t.Genero), TextoONulo(t.Categoria),
+            t.FechaAct is { } f ? DateOnly.FromDateTime(f) : null, t.Jugadores, t.Pruebas, UrlPdf(t.ArchivoPdf), t.TorneosAverage is > 0 ? t.TorneosAverage : null);
+
+    /// <summary>Carpeta de los PDF de los rankings en la web actual (<c>refs/docs/</c>, como Ranking_Absoluto.asp).</summary>
+    internal const string UrlDocumentos = "https://www.padelfederacion.es/refs/docs/";
+
+    private static string? UrlPdf(string? archivo) =>
+        TextoONulo(archivo) is not { } a ? null
+        : a.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || a.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? a
+        : UrlDocumentos + string.Join('/', a.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.EscapeDataString));
 
     /// <summary>Rankings visibles de una federación.</summary>
     public async Task<Resultado<IReadOnlyList<RankingDto>>> RankingsAsync(int federacion, CancellationToken ct)
@@ -92,11 +101,12 @@ public sealed class ConsultarRankings(IRankingsRepository repositorio)
         var (club, ficha) = ReglasRankings.FiltroProvincia(federacion, provincia);
         var puestos = await repositorio.ClasificacionAsync(federacion, ReglasRankings.Tipos(federacion, tipo), club, ficha, ct)
             .ConfigureAwait(false);
-        var posiciones = provincia is not null ? ReglasRankings.PosicionesProvinciales(puestos) : [.. puestos.Select(p => p.Posicion)];
+        var (ordenados, posiciones) = ReglasRankings.Ordenar(puestos, provincial: provincia is not null);
 
-        var todos = puestos
+        var todos = ordenados
             .Select((p, i) => new PuestoRankingDto(
-                posiciones[i], p.NumLicencia, Texto(p.NombreCompleto), p.TorneosJugador, p.PuntosTotal, p.Torneos, p.Puntos))
+                posiciones[i], p.NumLicencia, Texto(p.NombreCompleto), p.TorneosJugador, p.PuntosTotal, p.Torneos, p.Puntos, p.Sube, p.JornadasPuesto,
+                FotosJugador.De(p.NumLicencia, p.Foto)))
             .Where(p => licencia is null || p.Licencia == licencia)
             .Where(p => palabras.Count == 0 || palabras.TrueForAll(TextoBusqueda.Normalizar(p.Jugador).Contains))
             .ToList();
@@ -120,8 +130,11 @@ public sealed class ConsultarRankings(IRankingsRepository repositorio)
         var (club, ficha) = ReglasRankings.FiltroProvincia(federacion, null);
         var puestos = await repositorio.ClasificacionAsync(federacion, ReglasRankings.Tipos(federacion, tipo), club, ficha, ct)
             .ConfigureAwait(false);
-        return Resultado<PuestoRankingDto?>.Ok(puestos.FirstOrDefault(p => p.NumLicencia == licencia) is { } p
-            ? new PuestoRankingDto(p.Posicion, p.NumLicencia, Texto(p.NombreCompleto), p.TorneosJugador, p.PuntosTotal, p.Torneos, p.Puntos)
+        var (ordenados, posiciones) = ReglasRankings.Ordenar(puestos, provincial: false);
+        var i = ordenados.ToList().FindIndex(p => p.NumLicencia == licencia);
+        return Resultado<PuestoRankingDto?>.Ok(i < 0 ? null : ordenados[i] is var p
+            ? new PuestoRankingDto(posiciones[i], p.NumLicencia, Texto(p.NombreCompleto), p.TorneosJugador, p.PuntosTotal, p.Torneos, p.Puntos, p.Sube, p.JornadasPuesto,
+                FotosJugador.De(p.NumLicencia, p.Foto))
             : null);
     }
 
@@ -158,10 +171,15 @@ public sealed class ConsultarRankings(IRankingsRepository repositorio)
 
         var (filas, torneosAverage) = await repositorio.HistorialAsync(licencia, tipo, federacion, ct).ConfigureAwait(false);
         var suman = ReglasRankings.TorneosQueSuman(filas, torneosAverage);
+        // Como CargarPruebas.asp: puntúan los torneos terminados en los 12 meses anteriores a la actualización del ranking.
+        var actualizado = (await repositorio.TiposAsync(federacion, ct).ConfigureAwait(false))
+            .FirstOrDefault(t => t.TipoRanking == tipo)?.FechaAct;
+        var desde = actualizado?.Date.AddYears(-1);
         return Resultado<IReadOnlyList<ResultadoRankingDto>>.Ok([.. filas
             .OrderByDescending(f => f.FechaFin.HasValue).ThenByDescending(f => f.FechaFin)
             .Select(f => new ResultadoRankingDto(
                 f.IdPrueba, f.Anio, TextoONulo(f.Torneo), f.FechaFin is { } d ? DateOnly.FromDateTime(d) : null,
-                TextoONulo(f.Ronda), TextoONulo(f.Extra), f.Puntos, TextoONulo(f.Obs), suman.Contains(f.IdPrueba)))]);
+                TextoONulo(f.Ronda), TextoONulo(f.Extra), f.Puntos, TextoONulo(f.Obs), suman.Contains(f.IdPrueba),
+                desde is { } inicio ? f.FechaFin > inicio : null))]);
     }
 }

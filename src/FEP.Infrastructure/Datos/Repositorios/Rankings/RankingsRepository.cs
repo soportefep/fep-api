@@ -13,7 +13,8 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRan
 {
     private const string ColumnasTipo = """
         CAST(t.TipoRanking AS int) AS TipoRanking, CAST(t.IdFederacion AS int) AS IdFederacion,
-        t.Ranking, t.Modalidad, t.Genero, t.Categoria
+        t.Ranking, t.Modalidad, t.Genero, t.Categoria, TRY_CONVERT(datetime, t.FechaAct, 103) AS FechaAct, TRY_CONVERT(int, t.Jugadores) AS Jugadores,
+        TRY_CONVERT(int, t.Pruebas) AS Pruebas, CAST(t.ArchivoPDF AS nvarchar(400)) AS ArchivoPdf, TRY_CONVERT(int, t.TorneosAverage) AS TorneosAverage
         """;
 
     private const string FiltroTipoVisible = "t.Visible = 'S' AND t.Borrado = 'N' AND t.SumaDeRankings = 'N'";
@@ -54,6 +55,8 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRan
         var sql = $"""
             SELECT CAST(rf.TipoRanking AS int) AS TipoRanking, CAST(rf.NumLicencia AS int) AS NumLicencia,
                    CAST(rf.Posicion AS int) AS Posicion, fi.NombreCompleto, CAST(fi.DNI AS nvarchar(30)) AS Dni,
+                   TRY_CONVERT(int, rf.Sube) AS Sube, TRY_CONVERT(int, rf.JornadasPuesto) AS JornadasPuesto,
+                   CAST(fi.Foto AS nvarchar(5)) AS Foto,
                    {ColumnasPuntos}
             FROM SFEP_RankingFinal AS rf
             INNER JOIN JugadorUltimoAno AS u ON rf.NumLicencia = u.LicenciaJugador
@@ -63,7 +66,7 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRan
             WHERE rf.IdFederacion = @Federacion AND rf.TipoRanking IN @Tipos AND rf.PuntosTotal > 0
               AND (@ProvinciaClub IS NULL OR c.Provincia = @ProvinciaClub)
               AND (@ProvinciaFicha IS NULL OR fi.Provincia = @ProvinciaFicha)
-            ORDER BY rf.Posicion, rf.TipoRanking, rf.NumLicencia;
+            ORDER BY rf.Posicion, rf.Puntos DESC, rf.TipoRanking, rf.NumLicencia;   -- como CargarRnkAbs.asp: con el puesto sin calcular (0), por puntos
             """;
         return await ListaAsync<FilaPuesto, PuestoFila>(
             sql,
@@ -188,7 +191,14 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRan
         public string? Genero { get; set; }
         public string? Categoria { get; set; }
 
-        public RankingTipoFila ARecord() => new(TipoRanking, IdFederacion, Ranking, Modalidad, Genero, Categoria);
+        public DateTime? FechaAct { get; set; }
+        public int? Jugadores { get; set; }
+        public int? Pruebas { get; set; }
+        public string? ArchivoPdf { get; set; }
+        public int? TorneosAverage { get; set; }
+
+        public RankingTipoFila ARecord() =>
+            new(TipoRanking, IdFederacion, Ranking, Modalidad, Genero, Categoria, FechaAct, Jugadores, Pruebas, ArchivoPdf, TorneosAverage);
     }
 
     private sealed class FilaPuesto
@@ -203,7 +213,12 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRan
         public int? Torneos { get; set; }
         public decimal? Puntos { get; set; }
 
-        public PuestoFila ARecord() => new(TipoRanking, NumLicencia, Posicion, NombreCompleto, Dni, TorneosJugador, PuntosTotal, Torneos, Puntos);
+        public int? Sube { get; set; }
+        public int? JornadasPuesto { get; set; }
+        public string? Foto { get; set; }
+
+        public PuestoFila ARecord() =>
+            new(TipoRanking, NumLicencia, Posicion, NombreCompleto, Dni, TorneosJugador, PuntosTotal, Torneos, Puntos, Sube, JornadasPuesto, Foto);
     }
 
     private sealed class FilaPuestoFep
