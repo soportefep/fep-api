@@ -4170,6 +4170,324 @@
         }
       }
     },
+    "/api/v1/competicion/inscripciones/equipos/{id}/edicion": {
+      "post": {
+        "tags": [
+          "InscripcionesEquipos"
+        ],
+        "summary": "Los datos de un equipo para modificarlo (capitán/a, contacto, técnicos/as y jugadores/as), con el código del equipo.\nLleva el teléfono y el email de contacto: por eso solo sale con el código.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Equipo inscrito (`IdEquipo`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EliminarInscripcionDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/EliminarInscripcionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquipoEdicionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquipoEdicionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquipoEdicionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta el código.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El código no es el de este equipo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ese equipo inscrito o ya se eliminó.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya ha cerrado la inscripción (`motivo`: `inscripcion-cerrada`), es de la Copa (`copa`) o de\n    selecciones, que se modifican en la web actual (`otro-proceso`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiados códigos equivocados para este equipo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/inscripciones/equipos/{id}/modificar": {
+      "post": {
+        "tags": [
+          "InscripcionesEquipos"
+        ],
+        "summary": "Comprueba y guarda los cambios de un equipo con su código (con `soloComprobar`, solo los comprueba). Siempre devuelve\n200 con el resultado de cada licencia: `guardado` dice si se ha guardado. Al guardar se manda el resguardo por email\nal equipo, con copia al responsable del club.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Equipo inscrito (`IdEquipo`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModificarEquipoDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModificarEquipoDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoModificacionEquipoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoModificacionEquipoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoModificacionEquipoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta el código.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El código no es el de este equipo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ese equipo inscrito o ya se eliminó.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya ha cerrado la inscripción, es de la Copa o de selecciones (`motivo`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiados códigos equivocados para este equipo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/inscripciones/parejas/{id}": {
       "get": {
         "tags": [
@@ -9043,6 +9361,41 @@
         },
         "description": "`/API/Produccion/CampeonatosJugador` (TorneosJugador.asp)."
       },
+      "CapitanEquipoDto": {
+        "required": [
+          "tipoLicencia",
+          "licencia",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "tipoLicencia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "J (jugador), T (técnico) o A (árbitro)."
+          },
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre."
+          }
+        },
+        "description": "Capitán/a del equipo."
+      },
       "CategoriaCalendarioDto": {
         "required": [
           "id",
@@ -10565,6 +10918,99 @@
         },
         "description": "Técnico acreditado en `Coach_Autorizados`."
       },
+      "ComprobacionJugadorDto": {
+        "required": [
+          "licencia",
+          "nombre",
+          "categoria",
+          "puntos",
+          "error",
+          "nuevo"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre y apellidos, si existe."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Categoría (SEN, CAT35… o la de menores)."
+          },
+          "puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Puntos con los que cuenta para el equipo.",
+            "format": "double"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Por qué no puede jugar en este equipo; `null` si puede."
+          },
+          "nuevo": {
+            "type": "boolean",
+            "description": "Si se da de alta ahora (no estaba en el equipo)."
+          }
+        },
+        "description": "Un jugador/a comprobado."
+      },
+      "ComprobacionPersonaDto": {
+        "required": [
+          "licencia",
+          "nombre",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre, si existe."
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Por qué no vale; `null` si vale."
+          }
+        },
+        "description": "Una licencia comprobada (capitán/a o técnico/a)."
+      },
       "ComunidadDto": {
         "required": [
           "id",
@@ -11657,6 +12103,133 @@
           }
         },
         "description": "Resultado global en el acta. `WOLocal`/`WOVisitante` son siempre «N», como hoy."
+      },
+      "EquipoEdicionDto": {
+        "required": [
+          "id",
+          "idTorneo",
+          "torneo",
+          "nombre",
+          "genero",
+          "finInscripcion",
+          "capitanEsTecnico",
+          "capitan",
+          "telefono",
+          "email",
+          "observaciones",
+          "tecnicos",
+          "jugadores",
+          "minJugadores",
+          "maxJugadores"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Equipo inscrito (`IdEquipo`).",
+            "format": "int32"
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del equipo, como en el listado de inscritos."
+          },
+          "genero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Masculino, Femenino o Mixto."
+          },
+          "finInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hasta cuándo se puede modificar (hora de Madrid).",
+            "format": "date-time"
+          },
+          "capitanEsTecnico": {
+            "type": "boolean",
+            "description": "Si el torneo pide que el capitán/a sea técnico/a (`TecnicoCapitan`): entonces su licencia es de técnico (T) y debe\nestar en el Registro Nacional de Técnicos."
+          },
+          "capitan": {
+            "description": "Capitán/a: tipo de licencia (J jugador, T técnico, A árbitro), licencia y nombre.",
+            "$ref": "#/components/schemas/CapitanEquipoDto"
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Teléfono de contacto del equipo."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email de contacto del equipo (le llega el resguardo)."
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Observaciones del equipo."
+          },
+          "tecnicos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonaEquipoDto"
+            },
+            "description": "Técnicos/as del equipo (hasta 5)."
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JugadorEquipoEdicionDto"
+            },
+            "description": "Jugadores/as del equipo."
+          },
+          "minJugadores": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Mínimo de jugadores para participar (`NumJugMin`), si lo hay. Solo es un aviso.",
+            "format": "int32"
+          },
+          "maxJugadores": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Máximo de jugadores por equipo (`NumJugMax`), si lo hay.",
+            "format": "int32"
+          }
+        },
+        "description": "Equipo inscrito con sus datos para modificarlo (antes Camp_Equipos_Equipo_Modificar.asp). Solo sale con el código del\nequipo, porque lleva el teléfono y el email de contacto. Nunca lleva el código."
       },
       "EquipoGrupoLegacy": {
         "required": [
@@ -13767,6 +14340,48 @@
         },
         "description": "Jugador en `Ligas_DatosEquipo` (con su categoría; `Puntos` es texto)."
       },
+      "JugadorEquipoEdicionDto": {
+        "required": [
+          "licencia",
+          "nombre",
+          "categoria",
+          "puntos"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre y apellidos."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Categoría (SEN, CAT35… o la de menores)."
+          },
+          "puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Puntos con los que cuenta para el equipo.",
+            "format": "double"
+          }
+        },
+        "description": "Jugador/a del equipo."
+      },
       "JugadorEquipoLegacy": {
         "required": [
           "Num",
@@ -14541,6 +15156,102 @@
           }
         },
         "description": "Cambio de los datos de un alta (con la clave personal de esa licencia)."
+      },
+      "ModificarEquipoDto": {
+        "required": [
+          "codigo",
+          "tipoLicenciaCapitan",
+          "licenciaCapitan",
+          "telefono",
+          "email",
+          "observaciones",
+          "tecnicos",
+          "jugadores"
+        ],
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código del equipo que se mandó por email."
+          },
+          "tipoLicenciaCapitan": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "J, T o A (si el torneo pide capitán técnico, siempre T)."
+          },
+          "licenciaCapitan": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Licencia del capitán/a.",
+            "format": "int32"
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Teléfono de contacto."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email de contacto."
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Observaciones."
+          },
+          "tecnicos": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "description": "Licencias de técnico (hasta 5)."
+          },
+          "jugadores": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "description": "Licencias de los jugadores/as, en orden."
+          },
+          "soloComprobar": {
+            "type": "boolean",
+            "description": "Comprueba todo y devuelve el resultado sin guardar.",
+            "default": false
+          }
+        },
+        "description": "Cambios de un equipo inscrito, con su código (antes el formulario de Camp_Equipos_Equipo_Modificar.asp). Se mandan todos\nlos datos: los jugadores que ya no estén se dan de baja y los nuevos se dan de alta; los que siguen no se tocan (conservan\nsus puntos y sus autorizaciones firmadas)."
       },
       "NoticiaDestacadaDto": {
         "required": [
@@ -15817,6 +16528,30 @@
           }
         },
         "description": "Patrocinador o colaborador de la FEP."
+      },
+      "PersonaEquipoDto": {
+        "required": [
+          "licencia",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Persona con licencia del equipo (técnico/a)."
       },
       "PeticionChatDto": {
         "required": [
@@ -17173,6 +17908,66 @@
           }
         },
         "description": "Torneo en `RankingHistorial`; `Ranking` = «S» si suma."
+      },
+      "ResultadoModificacionEquipoDto": {
+        "required": [
+          "guardado",
+          "valido",
+          "capitan",
+          "tecnicos",
+          "jugadores",
+          "errores",
+          "avisos",
+          "correoEnviado"
+        ],
+        "type": "object",
+        "properties": {
+          "guardado": {
+            "type": "boolean",
+            "description": "Si se han guardado los cambios."
+          },
+          "valido": {
+            "type": "boolean",
+            "description": "Si todo está bien (sin ningún error)."
+          },
+          "capitan": {
+            "description": "El capitán/a con su nombre o el error.",
+            "$ref": "#/components/schemas/ComprobacionPersonaDto"
+          },
+          "tecnicos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComprobacionPersonaDto"
+            },
+            "description": "Cada técnico/a con su nombre o el error."
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComprobacionJugadorDto"
+            },
+            "description": "Cada jugador/a con su nombre, categoría, puntos o el error."
+          },
+          "errores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Errores generales (teléfono, email, número de jugadores…)."
+          },
+          "avisos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Avisos que no impiden guardar (p. ej. no llega al mínimo de jugadores)."
+          },
+          "correoEnviado": {
+            "type": "boolean",
+            "description": "Si se ha mandado el resguardo por email."
+          }
+        },
+        "description": "Resultado de comprobar (y, si todo está bien, guardar) los cambios de un equipo."
       },
       "ResultadoRankingDto": {
         "required": [

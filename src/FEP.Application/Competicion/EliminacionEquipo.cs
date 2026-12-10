@@ -133,7 +133,7 @@ public sealed class EliminacionEquipo(IInscripcionesEquiposRepository repositori
 
     private bool Abierta(InscripcionEquipoFila e) => e.FinInscripcion is { } fin && reloj.AhoraMadrid.DateTime < fin;
 
-    private static bool PorFederacion(string? clase) => Texto.Limpio(clase)?.ToUpperInvariant() is "AUTONOMICA" or "PROVINCIAL";
+    internal static bool PorFederacion(string? clase) => Texto.Limpio(clase)?.ToUpperInvariant() is "AUTONOMICA" or "PROVINCIAL";
 
     /// <summary>Mismo código, sin distinguir mayúsculas ni espacios a los lados, en tiempo constante.</summary>
     private static bool Igual(string escrito, string? guardado) =>
@@ -144,18 +144,20 @@ public sealed class EliminacionEquipo(IInscripcionesEquiposRepository repositori
     /// Como Camp_Equipos_ModificarEquipo.asp: el nombre propio del equipo o, si no tiene, el de su club (o federación, en las
     /// ligas autonómicas o provinciales) con « - Equipo N» si tiene número.
     /// </summary>
-    private static string Nombre(InscripcionEquipoFila e)
+    private static string Nombre(InscripcionEquipoFila e) => NombreEquipo(e.Id, e.NombreEquipo, e.ClaseEquipos, e.Club, e.Federacion, e.NumEquipo);
+
+    internal static string NombreEquipo(int id, string? propio, string? clase, string? club, string? federacion, int? numEquipo)
     {
-        if (Texto.Limpio(e.NombreEquipo) is { } propio)
+        if (Texto.Limpio(propio) is { } nombre)
         {
-            return propio;
+            return nombre;
         }
 
-        var baseNombre = Texto.Limpio(PorFederacion(e.ClaseEquipos) ? e.Federacion ?? e.Club : e.Club ?? e.Federacion) ?? $"Equipo {e.Id}";
-        return e.NumEquipo is > 0 ? $"{baseNombre} - Equipo {e.NumEquipo}" : baseNombre;
+        var baseNombre = Texto.Limpio(PorFederacion(clase) ? federacion ?? club : club ?? federacion) ?? $"Equipo {id}";
+        return numEquipo is > 0 ? $"{baseNombre} - Equipo {numEquipo}" : baseNombre;
     }
 
-    private static string? Genero(string? g) => Texto.Limpio(g)?.ToUpperInvariant() switch
+    internal static string? Genero(string? g) => Texto.Limpio(g)?.ToUpperInvariant() switch
     {
         "M" => "Masculino",
         "F" => "Femenino",
