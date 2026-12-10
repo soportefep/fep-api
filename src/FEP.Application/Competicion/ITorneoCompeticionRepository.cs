@@ -92,9 +92,10 @@ public sealed record JugadorEquipoPublicoFila(
 
 /// <summary>Torneo no borrado con sus equipos inscritos y sus jugadores.</summary>
 /// <param name="ClaseEquipos">Clase de la competición por equipos (<c>AUTONOMICA</c>, <c>PROVINCIAL</c>…).</param>
+/// <param name="MaxJugadores">Máximo de jugadores por equipo de cada género (M, F, X), del desglose del torneo.</param>
 public sealed record EquiposTorneoDatos(
     TorneoCompeticionFila Torneo, IReadOnlyList<EquipoInscritoFila> Equipos, IReadOnlyList<JugadorEquipoPublicoFila> Jugadores,
-    string? ClaseEquipos = null);
+    string? ClaseEquipos = null, IReadOnlyDictionary<string, int>? MaxJugadores = null);
 
 /// <summary>
 /// Lectura pública de la competición de un torneo (inscritos y cuadros). Origen: Inscritos, Cuadro y Enfrentamientos de

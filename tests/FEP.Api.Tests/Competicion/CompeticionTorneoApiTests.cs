@@ -132,7 +132,8 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
                 new(11, "Luis", "Ejemplo", null, "MAD", 50m),
                 new(11, "Ana ", "Prueba", "Ensayo", "-", 100m, 123456, "CAT35 ", IdTJ: 2295043, Firmado: true),
                 new(12, "Óscar", "Canario", null, null, null)];
-            return Task.FromResult<EquiposTorneoDatos?>(new(Torneo(idPrueba), equipos, jugadores));
+            // Máximo de jugadores del desglose: solo el masculino (el femenino no lo tiene).
+            return Task.FromResult<EquiposTorneoDatos?>(new(Torneo(idPrueba), equipos, jugadores, MaxJugadores: new Dictionary<string, int> { ["M"] = 20 }));
         }
     }
 
@@ -146,6 +147,8 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
         Assert.Equal(["M", "F"], grupos.EnumerateArray().Select(g => g.GetProperty("genero").GetString()));
         Assert.Equal("Masculino", grupos[0].GetProperty("nombre").GetString());
         Assert.Equal(JsonValueKind.Null, grupos[0].GetProperty("categoria").ValueKind);
+        Assert.Equal(20, grupos[0].GetProperty("maxJugadores").GetInt32());
+        Assert.Equal(JsonValueKind.Null, grupos[1].GetProperty("maxJugadores").ValueKind);
         var masculinos = grupos[0].GetProperty("equipos");
         // Por club (o por nombre, si no tiene) y número de equipo, como la web pública.
         Assert.Equal([11, 14, 13, 12], masculinos.EnumerateArray().Select(e => e.GetProperty("id").GetInt32()));

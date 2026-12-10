@@ -12881,6 +12881,16 @@
               "$ref": "#/components/schemas/EquipoInscritoDto"
             },
             "description": "Equipos por orden de club (o de nombre) y número de equipo, como la web pública."
+          },
+          "maxJugadores": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Máximo de jugadores por equipo de este género: `NumJugMax` de `SFEP_Torneos_Desglose`, el que usa el formulario\nde inscripción de la web (Camp_Equipos_Equipo.asp); `null` si el torneo no lo tiene.",
+            "format": "int32"
           }
         },
         "description": "Equipos inscritos de un género y una categoría."
