@@ -1,5 +1,7 @@
+using System.Data.Common;
 using Dapper;
 using FEP.Application.Rankings;
+using Microsoft.Extensions.Logging;
 
 namespace FEP.Infrastructure.Datos.Repositorios.Rankings;
 
@@ -9,12 +11,29 @@ namespace FEP.Infrastructure.Datos.Repositorios.Rankings;
 /// concatenaba el SQL). Los números se convierten en SQL a int/decimal porque el tipo real de las columnas está por
 /// confirmar (ver db/esquema/030-rankings.sql). Nunca escribe: RankingHistorial se calcula en memoria.
 /// </summary>
-internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRankingsRepository
+/// <remarks>
+/// Los datos que añadió la cara nueva (fecha, jugadores, pruebas, PDF y torneos del average del ranking; sube, jornadas y
+/// foto del puesto) se leen como texto antes de convertirlos, para que no fallen si en la BD real son text/ntext. Si aun así
+/// la consulta falla, se repite sin ellos y se avisa en el log: los rankings salen como antes, sin esos datos.
+/// </remarks>
+internal sealed class RankingsRepository(IDbConnectionFactory conexiones, ILogger<RankingsRepository>? log = null) : IRankingsRepository
 {
-    private const string ColumnasTipo = """
+    private const string ColumnasTipoBasicas = """
         CAST(t.TipoRanking AS int) AS TipoRanking, CAST(t.IdFederacion AS int) AS IdFederacion,
-        t.Ranking, t.Modalidad, t.Genero, t.Categoria, TRY_CONVERT(datetime, t.FechaAct, 103) AS FechaAct, TRY_CONVERT(int, t.Jugadores) AS Jugadores,
-        TRY_CONVERT(int, t.Pruebas) AS Pruebas, CAST(t.ArchivoPDF AS nvarchar(400)) AS ArchivoPdf, TRY_CONVERT(int, t.TorneosAverage) AS TorneosAverage
+        t.Ranking, t.Modalidad, t.Genero, t.Categoria
+        """;
+
+    private const string ColumnasTipoExtra = """
+        , COALESCE(TRY_CONVERT(datetime, CAST(t.FechaAct AS nvarchar(30)), 103), TRY_CONVERT(datetime, CAST(t.FechaAct AS nvarchar(30)))) AS FechaAct,
+        TRY_CONVERT(int, TRY_CONVERT(float, CAST(t.Jugadores AS nvarchar(100)))) AS Jugadores,
+        TRY_CONVERT(int, TRY_CONVERT(float, CAST(t.Pruebas AS nvarchar(100)))) AS Pruebas, CAST(t.ArchivoPDF AS nvarchar(400)) AS ArchivoPdf,
+        TRY_CONVERT(int, TRY_CONVERT(float, CAST(t.TorneosAverage AS nvarchar(100)))) AS TorneosAverage
+        """;
+
+    private const string ColumnasPuestoExtra = """
+        TRY_CONVERT(int, TRY_CONVERT(float, CAST(rf.Sube AS nvarchar(100)))) AS Sube,
+        TRY_CONVERT(int, TRY_CONVERT(float, CAST(rf.JornadasPuesto AS nvarchar(100)))) AS JornadasPuesto,
+        CAST(fi.Foto AS nvarchar(5)) AS Foto,
         """;
 
     private const string FiltroTipoVisible = "t.Visible = 'S' AND t.Borrado = 'N' AND t.SumaDeRankings = 'N'";
@@ -24,39 +43,31 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRan
         CAST(rf.Torneos AS int) AS Torneos, CAST(rf.Puntos AS decimal(18, 4)) AS Puntos
         """;
 
-    public async Task<IReadOnlyList<RankingTipoFila>> TiposAsync(int idFederacion, CancellationToken ct)
-    {
-        var sql = $"""
-            SELECT {ColumnasTipo}
+    public Task<IReadOnlyList<RankingTipoFila>> TiposAsync(int idFederacion, CancellationToken ct) =>
+        ConRespaldoAsync("los rankings", extra => $"""
+            SELECT {ColumnasTipoBasicas}{extra}
             FROM SFEP_Ranking_Tipos AS t
             WHERE t.IdFederacion = @Federacion AND {FiltroTipoVisible}
             ORDER BY t.Modalidad, t.Categoria, t.TipoRanking;
-            """;
-        return await ListaAsync<FilaTipo, RankingTipoFila>(sql, new { Federacion = idFederacion }, f => f.ARecord(), ct).ConfigureAwait(false);
-    }
+            """, ColumnasTipoExtra, new { Federacion = idFederacion }, (FilaTipo f) => f.ARecord(), ct);
 
-    public async Task<IReadOnlyList<RankingTipoFila>> TiposDeJugadorAsync(int licencia, CancellationToken ct)
-    {
-        var sql = $"""
-            SELECT {ColumnasTipo}
+    public Task<IReadOnlyList<RankingTipoFila>> TiposDeJugadorAsync(int licencia, CancellationToken ct) =>
+        ConRespaldoAsync("los rankings de un jugador", extra => $"""
+            SELECT {ColumnasTipoBasicas}{extra}
             FROM SFEP_RankingFinal AS rf
             INNER JOIN SFEP_Ranking_Tipos AS t ON rf.TipoRanking = t.TipoRanking AND rf.IdFederacion = t.IdFederacion
             WHERE rf.NumLicencia = @Licencia AND {FiltroTipoVisible}
             ORDER BY t.TipoRanking, t.IdFederacion;
-            """;
-        return await ListaAsync<FilaTipo, RankingTipoFila>(sql, new { Licencia = licencia }, f => f.ARecord(), ct).ConfigureAwait(false);
-    }
+            """, ColumnasTipoExtra, new { Licencia = licencia }, (FilaTipo f) => f.ARecord(), ct);
 
-    public async Task<IReadOnlyList<PuestoFila>> ClasificacionAsync(
-        int idFederacion, IReadOnlyCollection<int> tipos, int? provinciaClub, int? provinciaFicha, CancellationToken ct)
-    {
+    public Task<IReadOnlyList<PuestoFila>> ClasificacionAsync(
+        int idFederacion, IReadOnlyCollection<int> tipos, int? provinciaClub, int? provinciaFicha, CancellationToken ct) =>
         // Como RankingFinal.asp: la licencia del último año del jugador (vista JugadorUltimoAno) da su club, y el club
         // su provincia. Desempate estable por tipo y licencia (el ASP dejaba el orden de los empates al azar).
-        var sql = $"""
+        ConRespaldoAsync("una clasificación", extra => $"""
             SELECT CAST(rf.TipoRanking AS int) AS TipoRanking, CAST(rf.NumLicencia AS int) AS NumLicencia,
                    CAST(rf.Posicion AS int) AS Posicion, fi.NombreCompleto, CAST(fi.DNI AS nvarchar(30)) AS Dni,
-                   TRY_CONVERT(int, rf.Sube) AS Sube, TRY_CONVERT(int, rf.JornadasPuesto) AS JornadasPuesto,
-                   CAST(fi.Foto AS nvarchar(5)) AS Foto,
+                   {extra}
                    {ColumnasPuntos}
             FROM SFEP_RankingFinal AS rf
             INNER JOIN JugadorUltimoAno AS u ON rf.NumLicencia = u.LicenciaJugador
@@ -67,12 +78,23 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRan
               AND (@ProvinciaClub IS NULL OR c.Provincia = @ProvinciaClub)
               AND (@ProvinciaFicha IS NULL OR fi.Provincia = @ProvinciaFicha)
             ORDER BY rf.Posicion, rf.Puntos DESC, rf.TipoRanking, rf.NumLicencia;   -- como CargarRnkAbs.asp: con el puesto sin calcular (0), por puntos
-            """;
-        return await ListaAsync<FilaPuesto, PuestoFila>(
-            sql,
+            """, ColumnasPuestoExtra,
             new { Federacion = idFederacion, Tipos = tipos, ProvinciaClub = provinciaClub, ProvinciaFicha = provinciaFicha },
-            f => f.ARecord(),
-            ct).ConfigureAwait(false);
+            (FilaPuesto f) => f.ARecord(), ct);
+
+    /// <summary>Lanza la consulta con los datos extra y, si la BD la rechaza, la repite sin ellos.</summary>
+    private async Task<IReadOnlyList<TRecord>> ConRespaldoAsync<TFila, TRecord>(
+        string que, Func<string, string> sql, string extra, object parametros, Func<TFila, TRecord> mapear, CancellationToken ct)
+    {
+        try
+        {
+            return await ListaAsync(sql(extra), parametros, mapear, ct).ConfigureAwait(false);
+        }
+        catch (DbException ex)
+        {
+            log?.LogWarning(ex, "No se pudieron leer los datos nuevos de {Que}: se devuelven sin ellos", que);
+            return await ListaAsync(sql(""), parametros, mapear, ct).ConfigureAwait(false);
+        }
     }
 
     public async Task<IReadOnlyList<PuestoFepFila>> ClasificacionFepAsync(int tipo, CancellationToken ct)

@@ -7,7 +7,7 @@ namespace FEP.Infrastructure.Datos.Repositorios.Rankings;
 /// Origen: <c>Estadisticas.asp</c> de la web actual (ver docs/api-antigua/rankings.md, «Estadísticas de jugador»). Las
 /// mismas tablas, uniones y filtros, con parámetros y en una sola ida a la BD: el ASP hacía 3 consultas por torneo y
 /// borraba y rellenaba <c>SFEP_estadisticasWeb</c> en cada visita; aquí no se escribe nada. Las columnas de tipo dudoso
-/// se leen con <c>TRY_CONVERT</c>.
+/// se leen como texto y después se convierten (<c>TRY_CONVERT</c>): así no fallan aunque sean text/ntext.
 /// </summary>
 internal sealed class EstadisticasJugadorRepository(IDbConnectionFactory conexiones) : IEstadisticasJugadorRepository
 {
@@ -16,31 +16,31 @@ internal sealed class EstadisticasJugadorRepository(IDbConnectionFactory conexio
         // Periodo: los 12 meses anteriores a la última actualización del ranking único (como fechainicio en el ASP).
         const string sql = """
             DECLARE @Desde datetime = DATEADD(year, -1, COALESCE(
-                (SELECT TOP (1) TRY_CONVERT(datetime, t.FechaAct, 103) FROM SFEP_Ranking_Tipos AS t
+                (SELECT TOP (1) COALESCE(TRY_CONVERT(datetime, CAST(t.FechaAct AS nvarchar(30)), 103), TRY_CONVERT(datetime, CAST(t.FechaAct AS nvarchar(30)))) FROM SFEP_Ranking_Tipos AS t
                  WHERE t.IdFederacion = 0 AND t.TipoRanking = 10000),
                 GETDATE()));
 
             DECLARE @Parejas TABLE (IdPrueba int NOT NULL, FechaFin datetime NULL, IdTorneo int NULL, IdFederacion int NULL,
                                     NumPareja int NOT NULL, Genero nvarchar(10) NULL, Categoria nvarchar(60) NULL);
             INSERT INTO @Parejas (IdPrueba, FechaFin, IdTorneo, IdFederacion, NumPareja, Genero, Categoria)
-            SELECT DISTINCT CAST(tor.IdPrueba AS int), tor.FechaFin, TRY_CONVERT(int, tor.IdTorneo), TRY_CONVERT(int, tor.IdFederacion),
-                   TRY_CONVERT(int, tj.NumPareja), CAST(tj.Genero AS nvarchar(10)), CAST(tj.Categoria AS nvarchar(60))
+            SELECT DISTINCT CAST(tor.IdPrueba AS int), tor.FechaFin, TRY_CONVERT(int, TRY_CONVERT(float, CAST(tor.IdTorneo AS nvarchar(100)))), TRY_CONVERT(int, TRY_CONVERT(float, CAST(tor.IdFederacion AS nvarchar(100)))),
+                   TRY_CONVERT(int, TRY_CONVERT(float, CAST(tj.NumPareja AS nvarchar(100)))), CAST(tj.Genero AS nvarchar(10)), CAST(tj.Categoria AS nvarchar(60))
             FROM SFEP_RankingTorneos AS rt
             INNER JOIN SFEP_Torneos AS tor ON rt.IdPrueba = tor.IdPrueba
             INNER JOIN SFEP_Torneos_Jugadores AS tj ON tj.Torneo = tor.IdTorneo AND tj.IdFederacion = tor.IdFederacion
             WHERE rt.Ranking IN (10000, 10001) AND rt.Federacion = 0 AND rt.IdJugador = @Licencia AND tor.FechaFin > @Desde
-              AND tj.IdFicha = @Licencia AND TRY_CONVERT(int, tj.NumPareja) IS NOT NULL;
+              AND tj.IdFicha = @Licencia AND TRY_CONVERT(int, TRY_CONVERT(float, CAST(tj.NumPareja AS nvarchar(100)))) IS NOT NULL;
 
             -- 1. Ficha y clubes de su última licencia de jugador.
             SELECT TOP (1) CAST(fi.LicenciaJugador AS int) AS Licencia, CAST(fi.Nombre AS nvarchar(100)) AS Nombre,
                    CAST(fi.Apellido1 AS nvarchar(100)) AS Apellido1, CAST(fi.Apellido2 AS nvarchar(100)) AS Apellido2,
-                   CAST(fi.NombreCompleto AS nvarchar(300)) AS NombreCompleto, TRY_CONVERT(datetime, fi.FechaNac, 103) AS FechaNac,
+                   CAST(fi.NombreCompleto AS nvarchar(300)) AS NombreCompleto, COALESCE(TRY_CONVERT(datetime, CAST(fi.FechaNac AS nvarchar(30)), 103), TRY_CONVERT(datetime, CAST(fi.FechaNac AS nvarchar(30)))) AS FechaNac,
                    CAST(fi.Foto AS nvarchar(5)) AS Foto, CAST(ca.Club AS nvarchar(200)) AS ClubAutonomico, CAST(cn.Club AS nvarchar(200)) AS ClubNacional
             FROM SFEP_Fichas AS fi
             LEFT JOIN SFEP_Licencia AS l ON l.IdLicencia = fi.LicenciaJugador AND l.Tipo = 'J'
             LEFT JOIN SFEP_Clubes AS ca ON l.ClubLicencia = ca.IdClub
             LEFT JOIN SFEP_Clubes AS cn ON l.ClubNacional = cn.IdClub
-            WHERE fi.LicenciaJugador = @Licencia AND ISNULL(fi.Fallecido, 'N') <> 'S'
+            WHERE fi.LicenciaJugador = @Licencia AND ISNULL(CAST(fi.Fallecido AS nvarchar(5)), N'N') <> N'S'
             ORDER BY l.[Año] DESC;
 
             -- 2. Su pareja en cada torneo (el compañero: misma pareja, género y categoría).
@@ -48,55 +48,55 @@ internal sealed class EstadisticasJugadorRepository(IDbConnectionFactory conexio
                    (SELECT TOP (1) LTRIM(RTRIM(CONCAT(RTRIM(fi.Nombre), ' ', RTRIM(fi.Apellido1), ' ', RTRIM(fi.Apellido2))))
                     FROM SFEP_Torneos_Jugadores AS tj
                     INNER JOIN SFEP_Fichas AS fi ON tj.IdFicha = fi.LicenciaJugador
-                    WHERE tj.Torneo = p.IdTorneo AND tj.IdFederacion = p.IdFederacion AND TRY_CONVERT(int, tj.NumPareja) = p.NumPareja
+                    WHERE tj.Torneo = p.IdTorneo AND tj.IdFederacion = p.IdFederacion AND TRY_CONVERT(int, TRY_CONVERT(float, CAST(tj.NumPareja AS nvarchar(100)))) = p.NumPareja
                       AND tj.IdFicha <> @Licencia AND tj.Genero = p.Genero AND tj.Categoria = p.Categoria) AS Companero
             FROM @Parejas AS p;
 
             -- 3. Partidos de esas parejas.
-            SELECT CAST(r.IdPrueba AS int) AS IdPrueba, TRY_CONVERT(int, r.IdPareja1) AS IdPareja1, TRY_CONVERT(int, r.IdPareja2) AS IdPareja2,
+            SELECT CAST(r.IdPrueba AS int) AS IdPrueba, TRY_CONVERT(int, TRY_CONVERT(float, CAST(r.IdPareja1 AS nvarchar(100)))) AS IdPareja1, TRY_CONVERT(int, TRY_CONVERT(float, CAST(r.IdPareja2 AS nvarchar(100)))) AS IdPareja2,
                    CAST(r.GanaPareja1 AS nvarchar(5)) AS GanaPareja1, CAST(r.GanaPareja2 AS nvarchar(5)) AS GanaPareja2,
-                   TRY_CONVERT(int, r.Set1Jug1) AS Set1Jug1, TRY_CONVERT(int, r.Set1Jug2) AS Set1Jug2,
-                   TRY_CONVERT(int, r.Set2Jug1) AS Set2Jug1, TRY_CONVERT(int, r.Set2Jug2) AS Set2Jug2,
-                   TRY_CONVERT(int, r.Set3Jug1) AS Set3Jug1, TRY_CONVERT(int, r.Set3Jug2) AS Set3Jug2
+                   TRY_CONVERT(int, TRY_CONVERT(float, CAST(r.Set1Jug1 AS nvarchar(100)))) AS Set1Jug1, TRY_CONVERT(int, TRY_CONVERT(float, CAST(r.Set1Jug2 AS nvarchar(100)))) AS Set1Jug2,
+                   TRY_CONVERT(int, TRY_CONVERT(float, CAST(r.Set2Jug1 AS nvarchar(100)))) AS Set2Jug1, TRY_CONVERT(int, TRY_CONVERT(float, CAST(r.Set2Jug2 AS nvarchar(100)))) AS Set2Jug2,
+                   TRY_CONVERT(int, TRY_CONVERT(float, CAST(r.Set3Jug1 AS nvarchar(100)))) AS Set3Jug1, TRY_CONVERT(int, TRY_CONVERT(float, CAST(r.Set3Jug2 AS nvarchar(100)))) AS Set3Jug2
             FROM SFEP_Torneos_Resultados AS r
             INNER JOIN @Parejas AS p ON r.IdPrueba = p.IdPrueba
-                AND (TRY_CONVERT(int, r.IdPareja1) = p.NumPareja OR TRY_CONVERT(int, r.IdPareja2) = p.NumPareja);
+                AND (TRY_CONVERT(int, TRY_CONVERT(float, CAST(r.IdPareja1 AS nvarchar(100)))) = p.NumPareja OR TRY_CONVERT(int, TRY_CONVERT(float, CAST(r.IdPareja2 AS nvarchar(100)))) = p.NumPareja);
 
             -- 4. Nivel y ronda en los cuadros de esos torneos.
-            SELECT TRY_CONVERT(int, c.Nivel) AS Nivel, TRY_CONVERT(int, c.Avance) AS Avance, CAST(tor.IdPrueba AS int) AS IdPrueba
+            SELECT TRY_CONVERT(int, TRY_CONVERT(float, CAST(c.Nivel AS nvarchar(100)))) AS Nivel, TRY_CONVERT(int, TRY_CONVERT(float, CAST(c.Avance AS nvarchar(100)))) AS Avance, CAST(tor.IdPrueba AS int) AS IdPrueba
             FROM SFEP_Torneos AS tor
             INNER JOIN SFEP_RankingTorneos AS rt ON tor.IdPrueba = rt.IdPrueba
             INNER JOIN SFEP_Torneos_Cuadros AS c ON tor.IdFederacion = c.IdFederacion AND tor.IdTorneo = c.IdTorneo
             INNER JOIN SFEP_Torneos_Jugadores AS tj ON c.IdFederacion = tj.IdFederacion AND c.IdTorneo = tj.Torneo
                 AND c.Genero = tj.Genero AND c.Categoria = tj.Categoria AND c.Pareja = tj.NumPareja AND rt.IdJugador = tj.IdFicha
             WHERE rt.Ranking IN (10000, 10001) AND rt.Federacion = 0 AND rt.IdJugador = @Licencia AND tor.FechaFin > @Desde
-              AND TRY_CONVERT(int, c.Nivel) IS NOT NULL AND TRY_CONVERT(int, c.Avance) IS NOT NULL;
+              AND TRY_CONVERT(int, TRY_CONVERT(float, CAST(c.Nivel AS nvarchar(100)))) IS NOT NULL AND TRY_CONVERT(int, TRY_CONVERT(float, CAST(c.Avance AS nvarchar(100)))) IS NOT NULL;
 
             -- 5. Últimas 12 actualizaciones del ranking único.
-            SELECT TOP (12) TRY_CONVERT(datetime, h.Fecha, 103) AS Fecha, TRY_CONVERT(int, h.Posicion) AS Posicion,
-                   TRY_CONVERT(decimal(18, 4), h.Puntos) AS Puntos
+            SELECT TOP (12) COALESCE(TRY_CONVERT(datetime, CAST(h.Fecha AS nvarchar(30)), 103), TRY_CONVERT(datetime, CAST(h.Fecha AS nvarchar(30)))) AS Fecha, TRY_CONVERT(int, TRY_CONVERT(float, CAST(h.Posicion AS nvarchar(100)))) AS Posicion,
+                   TRY_CONVERT(decimal(18, 4), TRY_CONVERT(float, CAST(h.Puntos AS nvarchar(100)))) AS Puntos
             FROM SFEP_Ranking_Historico AS h
             WHERE h.Licencia = @Licencia AND h.Ranking IN (10000, 10001) AND h.Federacion = 0
-              AND TRY_CONVERT(datetime, h.Fecha, 103) IS NOT NULL
-            ORDER BY TRY_CONVERT(datetime, h.Fecha, 103) DESC;
+              AND COALESCE(TRY_CONVERT(datetime, CAST(h.Fecha AS nvarchar(30)), 103), TRY_CONVERT(datetime, CAST(h.Fecha AS nvarchar(30)))) IS NOT NULL
+            ORDER BY COALESCE(TRY_CONVERT(datetime, CAST(h.Fecha AS nvarchar(30)), 103), TRY_CONVERT(datetime, CAST(h.Fecha AS nvarchar(30)))) DESC;
 
             -- 6. Campeonatos por equipos de la FEP (desde 2013) en los que juega o puntúa.
-            SELECT CAST(tor.IdPrueba AS int) AS IdPrueba, TRY_CONVERT(int, tor.[Año]) AS Anio, CAST(tor.Torneo AS nvarchar(300)) AS Torneo,
+            SELECT CAST(tor.IdPrueba AS int) AS IdPrueba, TRY_CONVERT(int, TRY_CONVERT(float, CAST(tor.[Año] AS nvarchar(100)))) AS Anio, CAST(tor.Torneo AS nvarchar(300)) AS Torneo,
                    tor.FechaFin, CAST(j.Juega AS nvarchar(5)) AS Juega, CAST(j.Puntua AS nvarchar(5)) AS Puntua
             FROM SFEP_Inscripciones_Equipos AS e
             INNER JOIN SFEP_Inscripciones_Equipos_Jugadores AS j ON e.IdEquipo = j.IdEquipo
             INNER JOIN SFEP_Torneos AS tor ON e.IdPrueba = tor.IdPrueba
-            WHERE tor.IdFederacion = 0 AND TRY_CONVERT(int, tor.[Año]) > 2012 AND j.NumLicencia = @Licencia
-              AND (j.Juega = 'S' OR j.Puntua = 'S')
-            ORDER BY TRY_CONVERT(int, tor.[Año]) DESC, tor.FechaFin DESC;
+            WHERE tor.IdFederacion = 0 AND TRY_CONVERT(int, TRY_CONVERT(float, CAST(tor.[Año] AS nvarchar(100)))) > 2012 AND j.NumLicencia = @Licencia
+              AND (CAST(j.Juega AS nvarchar(5)) = N'S' OR CAST(j.Puntua AS nvarchar(5)) = N'S')
+            ORDER BY TRY_CONVERT(int, TRY_CONVERT(float, CAST(tor.[Año] AS nvarchar(100)))) DESC, tor.FechaFin DESC;
 
             -- 7. Mejor puesto de todo el histórico del ranking único (el más reciente si lo repite).
-            SELECT TOP (1) TRY_CONVERT(datetime, h.Fecha, 103) AS Fecha, TRY_CONVERT(int, h.Posicion) AS Posicion,
-                   TRY_CONVERT(decimal(18, 4), h.Puntos) AS Puntos
+            SELECT TOP (1) COALESCE(TRY_CONVERT(datetime, CAST(h.Fecha AS nvarchar(30)), 103), TRY_CONVERT(datetime, CAST(h.Fecha AS nvarchar(30)))) AS Fecha, TRY_CONVERT(int, TRY_CONVERT(float, CAST(h.Posicion AS nvarchar(100)))) AS Posicion,
+                   TRY_CONVERT(decimal(18, 4), TRY_CONVERT(float, CAST(h.Puntos AS nvarchar(100)))) AS Puntos
             FROM SFEP_Ranking_Historico AS h
             WHERE h.Licencia = @Licencia AND h.Ranking IN (10000, 10001) AND h.Federacion = 0
-              AND TRY_CONVERT(int, h.Posicion) > 0 AND TRY_CONVERT(datetime, h.Fecha, 103) IS NOT NULL
-            ORDER BY TRY_CONVERT(int, h.Posicion), TRY_CONVERT(datetime, h.Fecha, 103) DESC;
+              AND TRY_CONVERT(int, TRY_CONVERT(float, CAST(h.Posicion AS nvarchar(100)))) > 0 AND COALESCE(TRY_CONVERT(datetime, CAST(h.Fecha AS nvarchar(30)), 103), TRY_CONVERT(datetime, CAST(h.Fecha AS nvarchar(30)))) IS NOT NULL
+            ORDER BY TRY_CONVERT(int, TRY_CONVERT(float, CAST(h.Posicion AS nvarchar(100)))), COALESCE(TRY_CONVERT(datetime, CAST(h.Fecha AS nvarchar(30)), 103), TRY_CONVERT(datetime, CAST(h.Fecha AS nvarchar(30)))) DESC;
             """;
 
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
