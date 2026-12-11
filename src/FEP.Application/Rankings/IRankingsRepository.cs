@@ -1,13 +1,17 @@
 namespace FEP.Application.Rankings;
 
 /// <summary>Un ranking (<c>SFEP_Ranking_Tipos</c>): clave <c>TipoRanking</c> + <c>IdFederacion</c>.</summary>
-public sealed record RankingTipoFila(int TipoRanking, int IdFederacion, string? Ranking, string? Modalidad, string? Genero, string? Categoria);
+/// <remarks>Los datos de la gestión del ranking (fecha, jugadores, pruebas, PDF y torneos del average) solo los usa la cara nueva.</remarks>
+public sealed record RankingTipoFila(
+    int TipoRanking, int IdFederacion, string? Ranking, string? Modalidad, string? Genero, string? Categoria,
+    DateTime? FechaAct = null, int? Jugadores = null, int? Pruebas = null, string? ArchivoPdf = null, int? TorneosAverage = null);
 
 /// <summary>Puesto en una clasificación (<c>SFEP_RankingFinal</c> con la ficha y el club de la licencia del último año).</summary>
 /// <remarks><c>Dni</c> solo lo usa la fachada Legacy (RankingFinal); la cara nueva nunca lo devuelve.</remarks>
 public sealed record PuestoFila(
     int TipoRanking, int NumLicencia, int? Posicion, string? NombreCompleto, string? Dni,
-    int? TorneosJugador, decimal? PuntosTotal, int? Torneos, decimal? Puntos);
+    int? TorneosJugador, decimal? PuntosTotal, int? Torneos, decimal? Puntos, int? Sube = null, int? JornadasPuesto = null,
+    string? Foto = null);
 
 /// <summary>Puesto de un ranking de la FEP tal como lo lee Ranking_FEP (nombre y apellidos guardados en el ranking).</summary>
 public sealed record PuestoFepFila(

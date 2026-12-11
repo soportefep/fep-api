@@ -42,6 +42,38 @@ public sealed class RankingsApiTests(FabricaApi fabrica) : IClassFixture<Fabrica
         Assert.Equal([1002, 1005, 1006], historial.EnumerateArray().Select(r => r.GetProperty("idTorneo").GetInt32()));
         Assert.Equal([true, false, false], historial.EnumerateArray().Select(r => r.GetProperty("suma").GetBoolean()));
         Assert.Equal("2026-03-01", historial[0].GetProperty("fechaFin").GetString());
+        // Actualizado el 02/11/2026: puntúan los torneos terminados desde el 02/11/2025; sin fecha, no.
+        Assert.Equal([true, true, false], historial.EnumerateArray().Select(r => r.GetProperty("enPeriodo").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task Un_ranking_sin_puestos_se_ordena_por_puntos_y_trae_la_foto_de_quien_la_tiene()
+    {
+        var items = (await Get("/0/10100")).GetProperty("items").EnumerateArray().ToList();
+
+        Assert.Equal([196, 264, 254, 119], items.Select(p => p.GetProperty("licencia").GetInt32()));
+        Assert.Equal([1, 2, 2, 4], items.Select(p => p.GetProperty("posicion").GetInt32()));   // empate a 120: mismo puesto
+        Assert.Equal("https://www.padelfederacion.es/gESTION/Fotos/119.jpg", items[3].GetProperty("fotoUrl").GetString());
+        Assert.Equal("https://www.padelfederacion.es/gESTION/Fotos/196.jpg", items[0].GetProperty("fotoUrl").GetString());
+        Assert.Equal(JsonValueKind.Null, items[2].GetProperty("fotoUrl").ValueKind);   // sin foto
+
+        var buscado = (await Get("/0/10100?licencia=254")).GetProperty("items")[0];
+        Assert.Equal(2, buscado.GetProperty("posicion").GetInt32());
+    }
+
+    [Fact]
+    public async Task Los_rankings_traen_su_actualizacion_su_pdf_y_la_evolucion_de_cada_puesto()
+    {
+        var ranking = (await Get("/tipos?federacion=13"))[0];
+        var puesto = (await Get("/13/101")).GetProperty("items")[0];
+
+        Assert.Equal("2026-11-02", ranking.GetProperty("fechaActualizacion").GetString());
+        Assert.Equal(2, ranking.GetProperty("jugadores").GetInt32());
+        Assert.Equal(7, ranking.GetProperty("pruebas").GetInt32());
+        Assert.Equal(13, ranking.GetProperty("mejoresResultados").GetInt32());
+        Assert.Equal("https://www.padelfederacion.es/refs/docs/Ranking%20Abs%20Masc.pdf", ranking.GetProperty("pdfUrl").GetString());
+        Assert.Equal(3, puesto.GetProperty("sube").GetInt32());
+        Assert.Equal(1, puesto.GetProperty("jornadasPuesto").GetInt32());
     }
 
     [Fact]

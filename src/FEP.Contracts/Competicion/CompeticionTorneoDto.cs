@@ -113,9 +113,24 @@ public sealed record RondaDto(int Avance, string Nombre, IReadOnlyList<PartidoDt
 /// <param name="StreamingUrl">Dirección de la retransmisión (hoy la BD solo guarda si se retransmite: siempre <c>null</c>).</param>
 /// <param name="Streaming">Se retransmite.</param>
 /// <param name="Incidencia">Incidencia del partido (lesión, abandono…).</param>
+/// <param name="Enfrentamiento">
+/// En los torneos por equipos, los partidos de la eliminatoria (antes EquiposEnfrentamientos.asp): qué pareja jugó por
+/// cada equipo y su resultado. <c>null</c> en parejas o si aún no hay ningún partido de la eliminatoria.
+/// </param>
 public sealed record PartidoDto(
     int? IdPartido, int Posicion, ParejaCuadroDto? Pareja1, ParejaCuadroDto? Pareja2, int? Ganador, string? Resultado,
-    DateTimeOffset? Horario, string? Lugar, string? Pista, string? StreamingUrl, bool Streaming, string? Incidencia);
+    DateTimeOffset? Horario, string? Lugar, string? Pista, string? StreamingUrl, bool Streaming, string? Incidencia,
+    IReadOnlyList<PartidoEliminatoriaDto>? Enfrentamiento = null);
+
+/// <summary>Partido de una eliminatoria por equipos.</summary>
+/// <param name="Numero">Número del partido dentro de la eliminatoria (1, 2, 3…).</param>
+/// <param name="Jugadores1">Pareja que jugó por el equipo de arriba (nombre de cada jugador; vacía si aún no se sabe).</param>
+/// <param name="Jugadores2">Pareja que jugó por el equipo de abajo.</param>
+/// <param name="Ganador">1 o 2 si ya hay ganador; <c>null</c> si no.</param>
+/// <param name="Resultado">Juegos de cada set del equipo de arriba y del de abajo, «7/6-6/2» (<c>null</c> sin sets).</param>
+/// <param name="Incidencia">Observación del partido («Abandono», «W.O.»…).</param>
+public sealed record PartidoEliminatoriaDto(
+    int Numero, IReadOnlyList<string> Jugadores1, IReadOnlyList<string> Jugadores2, int? Ganador, string? Resultado, string? Incidencia);
 
 /// <summary>Pareja (o equipo) en un cuadro.</summary>
 /// <param name="IdPareja">Número de la pareja en el cuadro (<c>null</c> en un bye o una plaza de previa).</param>

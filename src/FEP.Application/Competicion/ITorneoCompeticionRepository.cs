@@ -60,6 +60,17 @@ public sealed record ResultadoTorneoFila(
     string? Genero, string? Categoria, string? Cuadro, int? Nivel, int? Avance, int? Posicion, int? IdPartido, string? Resultado,
     string? GanaPareja1, string? GanaPareja2, string? ObsEquipo1, string? ObsEquipo2);
 
+/// <summary>
+/// Partido de una eliminatoria por equipos (<c>SFEP_Torneos_ResultadosEquipos</c>), con la misma clave que su resultado
+/// (género, categoría, cuadro, nivel, avance y posición) y el número de partido. Los jugadores, solo con su nombre.
+/// </summary>
+/// <param name="Equipo1">Número del equipo de la columna «Equipo1», para colocar cada pareja en su lado del cruce.</param>
+public sealed record PartidoEquiposFila(
+    string? Genero, string? Categoria, string? Cuadro, int? Nivel, int? Avance, int? Posicion, int? Partido, int? Equipo1, int? Equipo2,
+    string? Jugador1Equipo1, string? Jugador2Equipo1, string? Jugador1Equipo2, string? Jugador2Equipo2,
+    int? Set1Equipo1, int? Set1Equipo2, int? Set2Equipo1, int? Set2Equipo2, int? Set3Equipo1, int? Set3Equipo2,
+    string? ObsEquipo1, string? ObsEquipo2, string? GanaPareja1, string? GanaPareja2);
+
 /// <summary>Cuadro distinto del torneo en su orden de presentación (categoría, género, orden del cuadro, nivel).</summary>
 public sealed record CuadroTorneoClaveFila(string? Genero, string? Categoria, string? Cuadro, int? Nivel);
 
@@ -69,7 +80,8 @@ public sealed record CuadrosTorneoDatos(
     TorneoCompeticionFila Torneo, IReadOnlyList<DesgloseFila> Desgloses, IReadOnlyList<CuadroTorneoClaveFila> Cuadros,
     IReadOnlyList<LineaTorneoFila> Lineas, IReadOnlyList<JugadorCuadroFila> Jugadores, IReadOnlyList<EquipoFila> Equipos,
     IReadOnlyList<NombreCuadroFila> Nombres, IReadOnlyDictionary<int, string> CategoriasLiga,
-    IReadOnlyList<HorarioTorneoFila> Horarios, IReadOnlyList<ResultadoTorneoFila> Resultados);
+    IReadOnlyList<HorarioTorneoFila> Horarios, IReadOnlyList<ResultadoTorneoFila> Resultados,
+    IReadOnlyList<PartidoEquiposFila>? PartidosEquipos = null);
 
 /// <summary>
 /// Equipo inscrito (<c>SFEP_Inscripciones_Equipos</c>) con el nombre de su club o de su federación (en las ligas

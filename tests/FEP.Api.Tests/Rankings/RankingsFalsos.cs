@@ -17,7 +17,8 @@ internal sealed class RankingsFalsos : IRankingsRepository, ICredencialesLegacy
         Task.FromResult<int?>(orgId == "ORG" && secretKey == "CLAVE" ? 1 : null);
 
     public Task<IReadOnlyList<RankingTipoFila>> TiposAsync(int idFederacion, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<RankingTipoFila>>([new(101, 13, "Ranking Absoluto Masculino   ", "PAREJAS ", "M", "ABSOLUTO")]);
+        Task.FromResult<IReadOnlyList<RankingTipoFila>>([new(
+            101, 13, "Ranking Absoluto Masculino   ", "PAREJAS ", "M", "ABSOLUTO", new DateTime(2026, 11, 2), 2, 7, "Ranking Abs Masc.pdf ", 13)]);
 
     public Task<IReadOnlyList<RankingTipoFila>> TiposDeJugadorAsync(int licencia, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<RankingTipoFila>>([
@@ -26,9 +27,17 @@ internal sealed class RankingsFalsos : IRankingsRepository, ICredencialesLegacy
 
     public Task<IReadOnlyList<PuestoFila>> ClasificacionAsync(
         int idFederacion, IReadOnlyCollection<int> tipos, int? provinciaClub, int? provinciaFicha, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<PuestoFila>>([
-            new(101, 900002, 1, "Luis Ejemplo Ensayo", null, 5, 1500, 2, 1200.5m),
-            new(101, 900001, 2, "Ana Peña TOP", " X0000001A ", 3, 900, 3, 900m)]);
+        Task.FromResult<IReadOnlyList<PuestoFila>>(tipos.Contains(10100)
+            // Veteranos: sin puestos calculados (todos a 0), en orden de licencia; dos con foto, uno sin ella y otro sin dato.
+            ? [
+                new(10100, 119, 0, "Ricardo Veterano", null, 1, 57, 1, 57m, Foto: "S"),
+                new(10100, 196, 0, "Jaime Veterano", null, 1, 190, 1, 190m, Foto: "S"),
+                new(10100, 254, 0, "Javier Veterano", null, 1, 120, 1, 120m, Foto: "N"),
+                new(10100, 264, 0, "Camilo Veterano", null, 2, 150, 1, 120m),
+            ]
+            : [
+                new(101, 900002, 1, "Luis Ejemplo Ensayo", null, 5, 1500, 2, 1200.5m, 3, 1),
+                new(101, 900001, 2, "Ana Peña TOP", " X0000001A ", 3, 900, 3, 900m)]);
 
     public Task<IReadOnlyList<PuestoFepFila>> ClasificacionFepAsync(int tipo, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<PuestoFepFila>>(tipo != 10000 ? [] : [

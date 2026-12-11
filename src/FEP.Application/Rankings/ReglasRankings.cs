@@ -24,6 +24,24 @@ public static class ReglasRankings
         : (provincia, null);
 
     /// <summary>
+    /// La clasificación en orden y la posición de cada fila. Si el ranking no tiene puestos calculados (todos a 0 o
+    /// vacíos, como hoy los de veteranos), se ordena por los puntos del average (a igualdad, por los puntos totales) y
+    /// la posición se cuenta como en <see cref="PosicionesProvinciales"/>: los empates la comparten. Si los tiene, manda
+    /// el puesto de la BD (o, con provincia, el puesto dentro de ella).
+    /// </summary>
+    public static (IReadOnlyList<PuestoFila> Puestos, IReadOnlyList<int?> Posiciones) Ordenar(IReadOnlyList<PuestoFila> puestos, bool provincial)
+    {
+        if (puestos.Count > 0 && !puestos.Any(p => p.Posicion > 0))
+        {
+            var porPuntos = puestos.OrderByDescending(p => p.Puntos ?? 0).ThenByDescending(p => p.PuntosTotal ?? 0)
+                .ThenBy(p => p.TipoRanking).ThenBy(p => p.NumLicencia).ToList();
+            return (porPuntos, PosicionesProvinciales(porPuntos));
+        }
+
+        return (puestos, provincial ? PosicionesProvinciales(puestos) : [.. puestos.Select(p => p.Posicion)]);
+    }
+
+    /// <summary>
     /// Posiciones de una clasificación filtrada por provincia: se cuentan las filas y la posición solo cambia cuando
     /// cambian los puntos del average redondeados (<c>CLng</c> de VBScript, redondeo bancario), así que los empates la
     /// comparten. Como en el ASP, si el primero tiene 0 puntos queda sin posición (<c>null</c>).

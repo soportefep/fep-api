@@ -148,6 +148,69 @@
         }
       }
     },
+    "/api/v1/competicion/rankings/jugadores/{licencia}/estadisticas": {
+      "get": {
+        "tags": [
+          "EstadisticasJugador"
+        ],
+        "summary": "Ficha deportiva, partidos, sets y juegos del último año en el ranking único, última pareja, mejor resultado,\nevolución en el ranking único (12 últimas actualizaciones) y campeonatos por equipos de un jugador.",
+        "parameters": [
+          {
+            "name": "licencia",
+            "in": "path",
+            "description": "Nº de licencia del jugador.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadisticasJugadorDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadisticasJugadorDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadisticasJugadorDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/rankings/tipos": {
       "get": {
         "tags": [
@@ -9363,6 +9426,32 @@
         },
         "description": "Aviso de la web."
       },
+      "BalanceDto": {
+        "required": [
+          "ganados",
+          "perdidos"
+        ],
+        "type": "object",
+        "properties": {
+          "ganados": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "perdidos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Ganados y perdidos."
+      },
       "BannerDto": {
         "required": [
           "tipo",
@@ -11347,6 +11436,27 @@
         },
         "description": "Técnico acreditado en `Coach_Autorizados`."
       },
+      "CompaneroDto": {
+        "required": [
+          "jugador",
+          "torneos"
+        ],
+        "type": "object",
+        "properties": {
+          "jugador": {
+            "type": "string"
+          },
+          "torneos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Una pareja habitual y en cuántos torneos han jugado juntos."
+      },
       "ComprobacionJugadorDto": {
         "required": [
           "licencia",
@@ -13133,6 +13243,207 @@
           }
         },
         "description": "Estadísticas del año de una federación (`GET /api/v1/federacion/federaciones/{id}/estadisticas`)."
+      },
+      "EstadisticasJugadorDto": {
+        "required": [
+          "licencia",
+          "jugador",
+          "categoria",
+          "clubAutonomico",
+          "clubNacional",
+          "fotoUrl",
+          "partidos",
+          "sets",
+          "juegos",
+          "ultimaPareja",
+          "mejorResultado",
+          "evolucion",
+          "torneosEquipos"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Nº de licencia.",
+            "format": "int32"
+          },
+          "jugador": {
+            "type": "string",
+            "description": "Nombre completo."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Categoría por edad en el año en curso (BENJAMIN … JUNIOR, SUB-23, SENIOR, CAT-35 … CAT-60)."
+          },
+          "clubAutonomico": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Club de su última licencia de jugador para la competición autonómica."
+          },
+          "clubNacional": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Club de su última licencia de jugador para la competición nacional."
+          },
+          "fotoUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Foto de su ficha, si la tiene."
+          },
+          "partidos": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Partidos ganados y perdidos en los torneos del ranking único del último año.",
+                "$ref": "#/components/schemas/BalanceDto"
+              }
+            ]
+          },
+          "sets": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Sets ganados y perdidos en esos torneos.",
+                "$ref": "#/components/schemas/BalanceDto"
+              }
+            ]
+          },
+          "juegos": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Juegos ganados y perdidos en esos torneos (solo de los sets terminados).",
+                "$ref": "#/components/schemas/BalanceDto"
+              }
+            ]
+          },
+          "ultimaPareja": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Su pareja en el último de esos torneos."
+          },
+          "mejorResultado": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Su mejor resultado en esos torneos.",
+                "$ref": "#/components/schemas/MejorResultadoDto"
+              }
+            ]
+          },
+          "evolucion": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvolucionRankingDto"
+            },
+            "description": "Puesto y puntos en las últimas 12 actualizaciones del ranking único, de la más antigua a la más reciente."
+          },
+          "torneosEquipos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TorneoEquiposDto"
+            },
+            "description": "Campeonatos de España por equipos en los que ha jugado o puntuado (desde 2013), el más reciente primero."
+          },
+          "torneosJugados": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Torneos del ranking único que ha jugado en el último año.",
+            "format": "int32"
+          },
+          "palmares": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PalmaresDto"
+            },
+            "description": "Cuántas veces ha llegado a cada ronda en esos torneos (contando su mejor ronda en cada uno), de campeón hacia abajo."
+          },
+          "companeros": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CompaneroDto"
+            },
+            "description": "Sus parejas más habituales en esos torneos (hasta 3) y con cuántos torneos."
+          },
+          "mejorPuesto": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Su mejor puesto en el ranking único de todo el histórico (el más reciente si lo repite).",
+                "$ref": "#/components/schemas/EvolucionRankingDto"
+              }
+            ]
+          }
+        },
+        "description": "Estadísticas públicas de un jugador (origen: `Estadisticas.asp` de la web actual). Sin DNI, fecha de\nnacimiento ni datos de contacto: la categoría se calcula en la API."
+      },
+      "EvolucionRankingDto": {
+        "required": [
+          "fecha",
+          "posicion",
+          "puntos"
+        ],
+        "type": "object",
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date"
+          },
+          "posicion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "Puesto y puntos en una actualización del ranking único."
       },
       "FederacionDetalleDto": {
         "required": [
@@ -15572,6 +15883,37 @@
         },
         "description": "Marcador on-line de un partido del torneo."
       },
+      "MejorResultadoDto": {
+        "required": [
+          "ronda",
+          "nivel",
+          "veces"
+        ],
+        "type": "object",
+        "properties": {
+          "ronda": {
+            "type": "string",
+            "description": "Campeón, Finalista, Semifinalista, Cuartos, Octavos, 16's, 32's o 64's."
+          },
+          "nivel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "«Primera Categoría» … «Décima Categoría»."
+          },
+          "veces": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Veces que ha alcanzado esa ronda en ese nivel en el periodo.",
+            "format": "int32"
+          }
+        },
+        "description": "Mejor resultado (ronda más alta en el nivel más alto) y cuántas veces lo ha conseguido."
+      },
       "MensajeChatDto": {
         "required": [
           "rol",
@@ -16607,6 +16949,29 @@
         },
         "description": "País en la API antigua (la clave del nombre es «Paises», con mayúscula)."
       },
+      "PalmaresDto": {
+        "required": [
+          "ronda",
+          "veces"
+        ],
+        "type": "object",
+        "properties": {
+          "ronda": {
+            "type": "string",
+            "description": "Campeón, Finalista, Semifinalista, Cuartos, Octavos, 16's, 32's o 64's."
+          },
+          "veces": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneos en los que esa fue su mejor ronda.",
+            "format": "int32"
+          }
+        },
+        "description": "Veces que ha llegado a una ronda (su mejor ronda en cada torneo)."
+      },
       "ParejaCuadroDto": {
         "required": [
           "idPareja",
@@ -16967,9 +17332,80 @@
               "string"
             ],
             "description": "Incidencia del partido (lesión, abandono…)."
+          },
+          "enfrentamiento": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PartidoEliminatoriaDto"
+            },
+            "description": "En los torneos por equipos, los partidos de la eliminatoria (antes EquiposEnfrentamientos.asp): qué pareja jugó por\ncada equipo y su resultado. `null` en parejas o si aún no hay ningún partido de la eliminatoria."
           }
         },
         "description": "Partido de un cuadro, con su horario (si es visible) y su resultado."
+      },
+      "PartidoEliminatoriaDto": {
+        "required": [
+          "numero",
+          "jugadores1",
+          "jugadores2",
+          "ganador",
+          "resultado",
+          "incidencia"
+        ],
+        "type": "object",
+        "properties": {
+          "numero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número del partido dentro de la eliminatoria (1, 2, 3…).",
+            "format": "int32"
+          },
+          "jugadores1": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Pareja que jugó por el equipo de arriba (nombre de cada jugador; vacía si aún no se sabe)."
+          },
+          "jugadores2": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Pareja que jugó por el equipo de abajo."
+          },
+          "ganador": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "1 o 2 si ya hay ganador; `null` si no.",
+            "format": "int32"
+          },
+          "resultado": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Juegos de cada set del equipo de arriba y del de abajo, «7/6-6/2» (`null` sin sets)."
+          },
+          "incidencia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Observación del partido («Abandono», «W.O.»…)."
+          }
+        },
+        "description": "Partido de una eliminatoria por equipos."
       },
       "PartidoLegacy": {
         "required": [
@@ -17838,6 +18274,33 @@
             ],
             "description": "Puntos del average (los que ordenan la clasificación).",
             "format": "double"
+          },
+          "sube": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Puestos que ha subido desde la actualización anterior (negativo: los que ha bajado).",
+            "format": "int32"
+          },
+          "jornadasPuesto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Actualizaciones que lleva en ese puesto.",
+            "format": "int32"
+          },
+          "fotoUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Foto de su ficha, si la tiene."
           }
         },
         "description": "Puesto de un jugador en una clasificación (nunca incluye datos personales como el DNI)."
@@ -18077,6 +18540,51 @@
               "string"
             ],
             "description": "Categoría (p. ej. «ABSOLUTO», «CADETE»)."
+          },
+          "fechaActualizacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de la última actualización del ranking.",
+            "format": "date"
+          },
+          "jugadores": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Jugadores clasificados, según la gestión del ranking.",
+            "format": "int32"
+          },
+          "pruebas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Pruebas que están sumando en el ranking.",
+            "format": "int32"
+          },
+          "pdfUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Ranking completo en PDF, si lo hay."
+          },
+          "mejoresResultados": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Resultados que forman el average de cada jugador.",
+            "format": "int32"
           }
         },
         "description": "Un ranking de una federación."
@@ -18710,6 +19218,13 @@
           "suma": {
             "type": "boolean",
             "description": "Si el torneo entra en el average del jugador."
+          },
+          "enPeriodo": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "El torneo terminó en los 12 meses anteriores a la última actualización del ranking: puede estar sumando (en verde en\nla web actual). `null` si el ranking no tiene fecha de actualización."
           }
         },
         "description": "Resultado de un jugador en un torneo de un ranking."
@@ -19178,9 +19693,63 @@
               "format": "int32"
             },
             "description": "Partidos del cuadro (`idPartido`) con marcador en el arbitraje activo, publicado o no: todos se retransmiten en directo."
+          },
+          "notificaciones": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Notificaciones del torneo que escribe la FEP en la gestión (Torneos_Notificaciones.asp), en HTML saneado (lista blanca:\nsin scripts, eventos ni estilos); `null` si no hay. Los adjuntos van en Documentos."
           }
         },
         "description": "Ficha de un torneo (sin cuadros: están en los endpoints de cuadros)."
+      },
+      "TorneoEquiposDto": {
+        "required": [
+          "idTorneo",
+          "anio",
+          "torneo",
+          "fechaFin",
+          "juega",
+          "puntua"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string"
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "juega": {
+            "type": "boolean"
+          },
+          "puntua": {
+            "type": "boolean"
+          }
+        },
+        "description": "Campeonato por equipos en el que ha estado inscrito."
       },
       "TorneoFinalizadoLegacy": {
         "required": [
@@ -19512,6 +20081,9 @@
   "tags": [
     {
       "name": "Territorios"
+    },
+    {
+      "name": "EstadisticasJugador"
     },
     {
       "name": "Rankings"

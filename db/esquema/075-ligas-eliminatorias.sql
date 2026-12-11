@@ -45,6 +45,12 @@ GO
 CREATE TABLE dbo.SFEP_Torneos_ResultadosEquipos (
     Id            int          NOT NULL IDENTITY(1, 1) CONSTRAINT PK_SFEP_Torneos_ResultadosEquipos PRIMARY KEY,
     IdPrueba      int          NOT NULL,
+    Genero        varchar(5)   NULL,   -- columnas de los campeonatos por equipos (la clave de su resultado)
+    Nivel         int          NULL,
+    Posicion      int          NULL,
+    Equipo1       int          NULL,
+    Equipo2       int          NULL,
+    GanaPareja2   int          NULL,
     Categoria     varchar(50)  NULL,
     Cuadro        varchar(20)  NULL,
     Avance        int          NULL,
