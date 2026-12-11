@@ -14,9 +14,12 @@ namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
 internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexiones) : ITorneoCompeticionRepository
 {
     private const string Torneo = """
+        SET DATEFORMAT dmy;
         SELECT TOP (1) (CASE WHEN LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST(t.IdPrueba AS nvarchar(60))))) END) AS IdPrueba, CAST(t.Visible AS nvarchar(10)) AS Visible,
                CAST(t.VerCuadros AS nvarchar(10)) AS VerCuadros, CAST(t.TipoTorneo AS nvarchar(100)) AS TipoTorneo,
-               CAST(t.ModalidadTorneo AS nvarchar(100)) AS ModalidadTorneo
+               CAST(t.ModalidadTorneo AS nvarchar(100)) AS ModalidadTorneo,
+               (CASE WHEN ISDATE(CAST(t.FechaInicio AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaInicio, 103) END) AS FechaInicio,
+               (CASE WHEN ISDATE(CAST(t.FechaInscripcion AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaInscripcion, 103) END) AS FinInscripcion
         FROM SFEP_Torneos AS t
         WHERE t.IdPrueba = @Id AND t.Borrado = 'N';
         """;
@@ -120,6 +123,10 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             SET NOCOUNT ON;
             {Torneo}
             SELECT TOP (1) CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos FROM SFEP_Torneos AS t WHERE t.IdPrueba = @Id AND t.Borrado = 'N';
+            -- Máximo de jugadores por equipo de cada género: Camp_Equipos_Equipo.asp pinta NumJugMax filas de jugador.
+            SELECT CAST(d.Genero AS nvarchar(10)) AS Genero, {Entero("d.NumJugMax")} AS NumJugMax
+            FROM SFEP_Torneos_Desglose AS d
+            WHERE d.IdPrueba = @Id AND d.Borrado = 'N' AND d.Visible = 'S';
 
             DECLARE @Lic TABLE (Lic int NOT NULL PRIMARY KEY);
             INSERT INTO @Lic (Lic)
@@ -157,6 +164,11 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
         var torneo = (await lector.ReadAsync<FilaTorneo>().ConfigureAwait(false)).FirstOrDefault();
         var clase = (await lector.ReadAsync<string?>().ConfigureAwait(false)).FirstOrDefault();
+        // Si un género tiene varias filas en el desglose (categorías de menores), el mayor máximo.
+        var maximos = (await lector.ReadAsync<FilaMaxJugadores>().ConfigureAwait(false))
+            .Where(m => !string.IsNullOrWhiteSpace(m.Genero) && m.NumJugMax is > 0)
+            .GroupBy(m => m.Genero!.Trim().ToUpperInvariant(), StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Max(m => m.NumJugMax!.Value), StringComparer.Ordinal);
         var equipos = (await lector.ReadAsync<FilaEquipoInscrito>().ConfigureAwait(false))
             .Where(e => e.IdEquipo is not null)
             .Select(e => new EquipoInscritoFila(
@@ -165,7 +177,13 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         var jugadores = (await lector.ReadAsync<FilaJugadorEquipo>().ConfigureAwait(false))
             .Where(j => j.IdEquipo is not null)
             .Select(j => new JugadorEquipoPublicoFila(j.IdEquipo!.Value, j.Nombre, j.Apellido1, j.Apellido2, j.Federacion, j.Puntos, j.Licencia, j.Categoria, j.IdTJ, j.Firmado)).ToList();
-        return torneo is null ? null : new EquiposTorneoDatos(torneo.ARecord(), equipos, jugadores, clase);
+        return torneo is null ? null : new EquiposTorneoDatos(torneo.ARecord(), equipos, jugadores, clase, maximos);
+    }
+
+    private sealed class FilaMaxJugadores
+    {
+        public string? Genero { get; set; }
+        public int? NumJugMax { get; set; }
     }
 
     private sealed class FilaEquipoInscrito
@@ -317,8 +335,10 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         public string? VerCuadros { get; set; }
         public string? TipoTorneo { get; set; }
         public string? ModalidadTorneo { get; set; }
+        public DateTime? FechaInicio { get; set; }
+        public DateTime? FinInscripcion { get; set; }
 
-        public TorneoCompeticionFila ARecord() => new(IdPrueba, Visible, VerCuadros, TipoTorneo, ModalidadTorneo);
+        public TorneoCompeticionFila ARecord() => new(IdPrueba, Visible, VerCuadros, TipoTorneo, ModalidadTorneo, FechaInicio, FinInscripcion);
     }
 
     private sealed class FilaInscrito

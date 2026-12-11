@@ -42,3 +42,27 @@ public sealed record ClubesPreinscritosDto(int IdTorneo, string Torneo, string? 
 /// <param name="CodigoEnviado">Si la FEP ya le ha mandado por email el código para crear los equipos.</param>
 public sealed record ClubPreinscritoDto(
     string Nombre, string? Comunidad, DateOnly? Fecha, int EquiposMasculinos, int EquiposFemeninos, int EquiposMixtos, bool CodigoEnviado);
+
+/// <summary>Para entrar en la zona del club de un torneo por equipos: la clave que se le mandó al preinscribirse.</summary>
+/// <param name="Clave">Clave del club para este torneo (sin distinguir mayúsculas).</param>
+public sealed record AccesoClubDto(string? Clave);
+
+/// <summary>Los equipos inscritos de un club en un torneo por equipos (solo los suyos).</summary>
+/// <param name="IdTorneo">Identificador del torneo (<c>IdPrueba</c>).</param>
+/// <param name="Torneo">Nombre del torneo.</param>
+/// <param name="Club">Nombre del club (o federación) preinscrito.</param>
+/// <param name="FinInscripcion">Fin del plazo para inscribir y cambiar equipos (hora de Madrid).</param>
+/// <param name="Abierta">Si aún se pueden crear, modificar y eliminar equipos.</param>
+/// <param name="Equipos">Sus equipos, por número de equipo.</param>
+public sealed record EquiposClubDto(
+    int IdTorneo, string Torneo, string Club, DateTime? FinInscripcion, bool Abierta, IReadOnlyList<EquipoClubDto> Equipos);
+
+/// <summary>Un equipo del club.</summary>
+/// <param name="Id">Equipo inscrito (<c>IdEquipo</c>).</param>
+/// <param name="Nombre">Nombre del equipo.</param>
+/// <param name="Genero">Masculino, Femenino o Mixto.</param>
+/// <param name="Capitan">Nombre del capitán/a.</param>
+/// <param name="Jugadores">Nombres de sus jugadores/as.</param>
+/// <param name="SePuedeCambiar">Si aún se puede modificar o eliminar (con el código del equipo).</param>
+public sealed record EquipoClubDto(
+    int Id, string Nombre, string? Genero, string? Capitan, IReadOnlyList<string> Jugadores, bool SePuedeCambiar);

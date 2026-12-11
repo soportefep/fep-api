@@ -9,14 +9,15 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace FEP.Api.Controllers.Publico.Competicion;
 
 /// <summary>
-/// Eliminar un equipo inscrito hasta el cierre de la inscripción, con el código del equipo que se mandó por email al
-/// responsable del club y al capitán/a. Antes Camp_Equipos_ModificarEquipo.asp + Camp_Equipos_Equipo_Intro.asp
-/// (<c>accion=eliminar</c>). Sin caché.
+/// Eliminar o modificar un equipo inscrito hasta el cierre de la inscripción, con el código del equipo que se mandó por
+/// email al responsable del club y al capitán/a. Antes Camp_Equipos_ModificarEquipo.asp, Camp_Equipos_Equipo_Modificar.asp y
+/// Camp_Equipos_Equipo_Intro.asp (<c>accion=eliminar</c> y <c>accion=modificar</c>). Sin caché.
 /// </summary>
 [Route(RutasApi.Publico + "/competicion/inscripciones/equipos")]
 [OutputCache(NoStore = true)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class InscripcionesEquiposController(EliminacionEquipo casoDeUso, IOutputCacheStore cache) : PublicoControllerBase
+public sealed class InscripcionesEquiposController(EliminacionEquipo casoDeUso, ModificacionEquipo modificacion, IOutputCacheStore cache)
+    : PublicoControllerBase
 {
     /// <summary>Un equipo inscrito: torneo, nombre, capitán/a, jugadores y si aún se puede eliminar.</summary>
     /// <param name="id">Equipo inscrito (<c>IdEquipo</c>, el <c>?Idequipo=</c> de Camp_Equipos_ModificarEquipo.asp).</param>
@@ -70,6 +71,90 @@ public sealed class InscripcionesEquiposController(EliminacionEquipo casoDeUso, 
         };
         var problema = Problem(detail: r.Mensaje, statusCode: codigo, title: titulo);
         if (r.Motivo is { } motivo && problema is ObjectResult { Value: ProblemDetails pd })
+        {
+            pd.Extensions["motivo"] = motivo;
+        }
+        return problema;
+    }
+
+    /// <summary>
+    /// Los datos de un equipo para modificarlo (capitán/a, contacto, técnicos/as y jugadores/as), con el código del equipo.
+    /// Lleva el teléfono y el email de contacto: por eso solo sale con el código.
+    /// </summary>
+    /// <param name="id">Equipo inscrito (<c>IdEquipo</c>).</param>
+    /// <param name="peticion">El código del equipo.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="400">Falta el código.</response>
+    /// <response code="403">El código no es el de este equipo.</response>
+    /// <response code="404">No existe ese equipo inscrito o ya se eliminó.</response>
+    /// <response code="409">Ya ha cerrado la inscripción (<c>motivo</c>: <c>inscripcion-cerrada</c>), es de la Copa (<c>copa</c>) o de
+    /// selecciones, que se modifican en la web actual (<c>otro-proceso</c>).</response>
+    /// <response code="429">Demasiadas peticiones, o demasiados códigos equivocados para este equipo.</response>
+    [HttpPost("{id:int}/edicion")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(EquipoEdicionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<EquipoEdicionDto>> Edicion(int id, [FromBody] EliminarInscripcionDto peticion, CancellationToken ct)
+    {
+        var r = await modificacion.EdicionAsync(id, peticion?.Codigo, ct);
+        return r is { Estado: EstadoAccesoEquipo.Correcto, Valor: { } dto } ? Ok(dto) : Fallo(r.Estado, r.Mensaje, r.Motivo);
+    }
+
+    /// <summary>
+    /// Comprueba y guarda los cambios de un equipo con su código (con <c>soloComprobar</c>, solo los comprueba). Siempre devuelve
+    /// 200 con el resultado de cada licencia: <c>guardado</c> dice si se ha guardado. Al guardar se manda el resguardo por email
+    /// al equipo, con copia al responsable del club.
+    /// </summary>
+    /// <param name="id">Equipo inscrito (<c>IdEquipo</c>).</param>
+    /// <param name="peticion">El código y los datos del equipo.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="400">Falta el código.</response>
+    /// <response code="403">El código no es el de este equipo.</response>
+    /// <response code="404">No existe ese equipo inscrito o ya se eliminó.</response>
+    /// <response code="409">Ya ha cerrado la inscripción, es de la Copa o de selecciones (<c>motivo</c>).</response>
+    /// <response code="429">Demasiadas peticiones, o demasiados códigos equivocados para este equipo.</response>
+    [HttpPost("{id:int}/modificar")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ResultadoModificacionEquipoDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<ResultadoModificacionEquipoDto>> Modificar(int id, [FromBody] ModificarEquipoDto peticion, CancellationToken ct)
+    {
+        var r = await modificacion.ModificarAsync(id, peticion, ct);
+        if (r is not { Estado: EstadoAccesoEquipo.Correcto, Valor: { } dto })
+        {
+            return Fallo(r.Estado, r.Mensaje, r.Motivo);
+        }
+
+        if (dto.Guardado)
+        {
+            // Que la lista de equipos inscritos enseñe ya los cambios.
+            await cache.EvictByTagAsync(PoliticasCache.Inscritos, ct);
+        }
+        return Ok(dto);
+    }
+
+    private ObjectResult Fallo(EstadoAccesoEquipo estado, string? mensaje, string? motivo)
+    {
+        var (codigo, titulo) = estado switch
+        {
+            EstadoAccesoEquipo.NoExiste => (StatusCodes.Status404NotFound, "No encontrado"),
+            EstadoAccesoEquipo.DatosIncorrectos => (StatusCodes.Status400BadRequest, "Datos incorrectos"),
+            EstadoAccesoEquipo.CodigoIncorrecto => (StatusCodes.Status403Forbidden, "Código incorrecto"),
+            EstadoAccesoEquipo.Bloqueado => (StatusCodes.Status429TooManyRequests, "Demasiados intentos"),
+            _ => (StatusCodes.Status409Conflict, "No disponible"),
+        };
+        var problema = (ObjectResult)Problem(detail: mensaje, statusCode: codigo, title: titulo);
+        if (motivo is not null && problema.Value is ProblemDetails pd)
         {
             pd.Extensions["motivo"] = motivo;
         }

@@ -25,7 +25,11 @@ public sealed record ParejaInscritaDto(int? IdPareja, IReadOnlyList<JugadorPubli
 /// <param name="Grupos">
 /// Una lista por género (masculino, femenino y mixto, en ese orden) y, dentro, por categoría; solo las que tienen equipos.
 /// </param>
-public sealed record EquiposInscritosDto(int IdTorneo, IReadOnlyList<GrupoEquiposDto> Grupos);
+/// <param name="Publicado">
+/// Si el listado ya es público: solo cuando ha cerrado la inscripción de equipos o ha empezado el torneo. Mientras tanto,
+/// <c>false</c> y sin equipos; cada club ve los suyos con la clave de su preinscripción.
+/// </param>
+public sealed record EquiposInscritosDto(int IdTorneo, IReadOnlyList<GrupoEquiposDto> Grupos, bool Publicado = true);
 
 /// <summary>Equipos inscritos de un género y una categoría.</summary>
 /// <param name="Genero">Género tal como está guardado (M, F o X).</param>
@@ -35,7 +39,12 @@ public sealed record EquiposInscritosDto(int IdTorneo, IReadOnlyList<GrupoEquipo
 /// </param>
 /// <param name="Nombre">Nombre para mostrar («Masculino», «Femenino · Primera categoría»…).</param>
 /// <param name="Equipos">Equipos por orden de club (o de nombre) y número de equipo, como la web pública.</param>
-public sealed record GrupoEquiposDto(string Genero, string? Categoria, string Nombre, IReadOnlyList<EquipoInscritoDto> Equipos);
+/// <param name="MaxJugadores">
+/// Máximo de jugadores por equipo de este género: <c>NumJugMax</c> de <c>SFEP_Torneos_Desglose</c>, el que usa el formulario
+/// de inscripción de la web (Camp_Equipos_Equipo.asp); <c>null</c> si el torneo no lo tiene.
+/// </param>
+public sealed record GrupoEquiposDto(
+    string Genero, string? Categoria, string Nombre, IReadOnlyList<EquipoInscritoDto> Equipos, int? MaxJugadores = null);
 
 /// <summary>Equipo inscrito: su capitán/a (solo el nombre, como el listado en Excel de la web: decisión del 04/12/2026), sin contacto.</summary>
 /// <param name="Id">Número del equipo (<c>IdEquipo</c>).</param>

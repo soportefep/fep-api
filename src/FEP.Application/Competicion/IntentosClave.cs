@@ -9,7 +9,7 @@ namespace FEP.Application.Competicion;
 /// jugador aunque lleguen desde muchas IP (o todas desde el servidor de la web). En memoria: la API corre en un solo
 /// servidor; al reiniciarla se olvidan.
 /// </summary>
-public sealed class IntentosClave(IReloj reloj)
+public sealed class IntentosClave(IReloj reloj, int maximo = IntentosClave.Maximo)
 {
     /// <summary>Fallos permitidos por licencia en la ventana.</summary>
     public const int Maximo = 5;
@@ -21,7 +21,7 @@ public sealed class IntentosClave(IReloj reloj)
 
     /// <summary>Si esa licencia está bloqueada ahora.</summary>
     public bool Bloqueada(int licencia) =>
-        fallos.TryGetValue(licencia, out var f) && f.Fallos >= Maximo && reloj.AhoraUtc - f.Desde < Ventana;
+        fallos.TryGetValue(licencia, out var f) && f.Fallos >= maximo && reloj.AhoraUtc - f.Desde < Ventana;
 
     /// <summary>Apunta un fallo de esa licencia.</summary>
     public void Fallo(int licencia)

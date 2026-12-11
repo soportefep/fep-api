@@ -1,7 +1,10 @@
 namespace FEP.Application.Comun;
 
-/// <summary>Correo de texto plano que manda la FEP. <c>ResponderA</c>: a quién va la respuesta (p. ej. quien contacta).</summary>
-public sealed record CorreoSaliente(string Para, string? ResponderA, string Asunto, string Texto);
+/// <summary>
+/// Correo de texto plano que manda la FEP. <c>ResponderA</c>: a quién va la respuesta (p. ej. quien contacta). <c>Copia</c>:
+/// otra dirección que lo recibe a la vista (CC), si la hay.
+/// </summary>
+public sealed record CorreoSaliente(string Para, string? ResponderA, string Asunto, string Texto, string? Copia = null);
 
 /// <summary>
 /// Envío de correos de la FEP (sección <c>Correo</c> de la configuración: relé SMTP, hoy el de Brevo como la web

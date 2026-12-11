@@ -3,6 +3,8 @@ using FEP.Application.Competicion;
 using FEP.Contracts.Comun;
 using FEP.Contracts.Competicion;
 using FEP.Api.Infraestructura.Cache;
+using FEP.Api.Infraestructura.Limites;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
 
@@ -55,6 +57,8 @@ public sealed class TorneosController(ConsultarTorneos casoDeUso, ConsultarFicha
     /// jugadores. Nombre del equipo, club, puntos y nombre del capitán/a, y de cada jugador nombre, licencia, categoría por
     /// edad, federación y puntos (como el listado en Excel de la web): nunca el contacto del capitán ni
     /// DNI, teléfono, email o fecha de nacimiento. Lista vacía si el torneo no tiene equipos (por ejemplo, de parejas).
+    /// Solo se publican cuando ha cerrado la inscripción de equipos o ha empezado el torneo: antes, <c>publicado</c> es
+    /// <c>false</c> y no hay equipos (cada club ve los suyos con su clave en <c>POST {id}/club</c>).
     /// </summary>
     /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>
     /// <param name="ct">Cancelación de la petición.</param>
@@ -64,6 +68,42 @@ public sealed class TorneosController(ConsultarTorneos casoDeUso, ConsultarFicha
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<ActionResult<EquiposInscritosDto>> Equipos(int id, CancellationToken ct) =>
         await competicion.EquiposAsync(id, ct) is { } equipos ? Ok(equipos) : NotFound();
+
+    /// <summary>
+    /// Zona del club: con la clave que se le mandó al preinscribirse (antes Camp_Equipos_Nuevo.asp), los equipos inscritos de
+    /// ese club en el torneo, aunque la inscripción siga abierta y el listado público aún no se vea. Solo los suyos; para
+    /// modificar o eliminar uno sigue haciendo falta el código de ese equipo. Sin caché.
+    /// </summary>
+    /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>
+    /// <param name="peticion">La clave del club.</param>
+    /// <param name="acceso">Caso de uso de la zona del club.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="400">Falta la clave.</response>
+    /// <response code="403">No es la clave de ningún club preinscrito en este torneo.</response>
+    /// <response code="404">No existe el torneo o no es visible.</response>
+    /// <response code="429">Demasiadas peticiones, o demasiadas claves equivocadas en este torneo.</response>
+    [HttpPost("{id:int}/club")]
+    [OutputCache(NoStore = true)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(EquiposClubDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<EquiposClubDto>> Club(int id, [FromBody] AccesoClubDto peticion, [FromServices] AccesoClub acceso, CancellationToken ct)
+    {
+        var r = await acceso.EquiposAsync(id, peticion, ct);
+        return r.Estado switch
+        {
+            EstadoAccesoClub.Correcto => Ok(r.Valor),
+            EstadoAccesoClub.NoExiste => Problem(detail: r.Mensaje, statusCode: StatusCodes.Status404NotFound, title: "No encontrado"),
+            EstadoAccesoClub.DatosIncorrectos => Problem(detail: r.Mensaje, statusCode: StatusCodes.Status400BadRequest, title: "Datos incorrectos"),
+            EstadoAccesoClub.ClaveIncorrecta => Problem(detail: r.Mensaje, statusCode: StatusCodes.Status403Forbidden, title: "Clave incorrecta"),
+            _ => Problem(detail: r.Mensaje, statusCode: StatusCodes.Status429TooManyRequests, title: "Demasiados intentos"),
+        };
+    }
 
     /// <summary>
     /// Clubes (o federaciones) preinscritos en un torneo por equipos, por comunidad (antes Camp_Equipos_Clubes.asp): nombre,
