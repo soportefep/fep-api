@@ -1,5 +1,7 @@
+using System.Data.Common;
 using Dapper;
 using FEP.Application.Rankings;
+using Microsoft.Extensions.Logging;
 
 namespace FEP.Infrastructure.Datos.Repositorios.Rankings;
 
@@ -9,11 +11,29 @@ namespace FEP.Infrastructure.Datos.Repositorios.Rankings;
 /// concatenaba el SQL). Los números se convierten en SQL a int/decimal porque el tipo real de las columnas está por
 /// confirmar (ver db/esquema/030-rankings.sql). Nunca escribe: RankingHistorial se calcula en memoria.
 /// </summary>
-internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRankingsRepository
+/// <remarks>
+/// Los datos que añadió la cara nueva (fecha, jugadores, pruebas, PDF y torneos del average del ranking; sube, jornadas y
+/// foto del puesto) se leen con <see cref="SqlTolerante"/> (la BD real está en compatibilidad 100: sin TRY_CONVERT). Si aun así
+/// la consulta falla, se repite sin ellos y se avisa en el log: los rankings salen como antes, sin esos datos.
+/// </remarks>
+internal sealed class RankingsRepository(IDbConnectionFactory conexiones, ILogger<RankingsRepository>? log = null) : IRankingsRepository
 {
-    private const string ColumnasTipo = """
+    private const string ColumnasTipoBasicas = """
         CAST(t.TipoRanking AS int) AS TipoRanking, CAST(t.IdFederacion AS int) AS IdFederacion,
         t.Ranking, t.Modalidad, t.Genero, t.Categoria
+        """;
+
+    private static readonly string ColumnasTipoExtra = $"""
+        , {SqlTolerante.Fecha("t.FechaAct")} AS FechaAct,
+        {SqlTolerante.Entero("t.Jugadores")} AS Jugadores,
+        {SqlTolerante.Entero("t.Pruebas")} AS Pruebas, CAST(t.ArchivoPDF AS nvarchar(400)) AS ArchivoPdf,
+        {SqlTolerante.Entero("t.TorneosAverage")} AS TorneosAverage
+        """;
+
+    private static readonly string ColumnasPuestoExtra = $"""
+        {SqlTolerante.Entero("rf.Sube")} AS Sube,
+        {SqlTolerante.Entero("rf.JornadasPuesto")} AS JornadasPuesto,
+        CAST(fi.Foto AS nvarchar(5)) AS Foto,
         """;
 
     private const string FiltroTipoVisible = "t.Visible = 'S' AND t.Borrado = 'N' AND t.SumaDeRankings = 'N'";
@@ -23,37 +43,31 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRan
         CAST(rf.Torneos AS int) AS Torneos, CAST(rf.Puntos AS decimal(18, 4)) AS Puntos
         """;
 
-    public async Task<IReadOnlyList<RankingTipoFila>> TiposAsync(int idFederacion, CancellationToken ct)
-    {
-        var sql = $"""
-            SELECT {ColumnasTipo}
+    public Task<IReadOnlyList<RankingTipoFila>> TiposAsync(int idFederacion, CancellationToken ct) =>
+        ConRespaldoAsync("los rankings", extra => $"""
+            SELECT {ColumnasTipoBasicas}{extra}
             FROM SFEP_Ranking_Tipos AS t
             WHERE t.IdFederacion = @Federacion AND {FiltroTipoVisible}
             ORDER BY t.Modalidad, t.Categoria, t.TipoRanking;
-            """;
-        return await ListaAsync<FilaTipo, RankingTipoFila>(sql, new { Federacion = idFederacion }, f => f.ARecord(), ct).ConfigureAwait(false);
-    }
+            """, ColumnasTipoExtra, new { Federacion = idFederacion }, (FilaTipo f) => f.ARecord(), ct);
 
-    public async Task<IReadOnlyList<RankingTipoFila>> TiposDeJugadorAsync(int licencia, CancellationToken ct)
-    {
-        var sql = $"""
-            SELECT {ColumnasTipo}
+    public Task<IReadOnlyList<RankingTipoFila>> TiposDeJugadorAsync(int licencia, CancellationToken ct) =>
+        ConRespaldoAsync("los rankings de un jugador", extra => $"""
+            SELECT {ColumnasTipoBasicas}{extra}
             FROM SFEP_RankingFinal AS rf
             INNER JOIN SFEP_Ranking_Tipos AS t ON rf.TipoRanking = t.TipoRanking AND rf.IdFederacion = t.IdFederacion
             WHERE rf.NumLicencia = @Licencia AND {FiltroTipoVisible}
             ORDER BY t.TipoRanking, t.IdFederacion;
-            """;
-        return await ListaAsync<FilaTipo, RankingTipoFila>(sql, new { Licencia = licencia }, f => f.ARecord(), ct).ConfigureAwait(false);
-    }
+            """, ColumnasTipoExtra, new { Licencia = licencia }, (FilaTipo f) => f.ARecord(), ct);
 
-    public async Task<IReadOnlyList<PuestoFila>> ClasificacionAsync(
-        int idFederacion, IReadOnlyCollection<int> tipos, int? provinciaClub, int? provinciaFicha, CancellationToken ct)
-    {
+    public Task<IReadOnlyList<PuestoFila>> ClasificacionAsync(
+        int idFederacion, IReadOnlyCollection<int> tipos, int? provinciaClub, int? provinciaFicha, CancellationToken ct) =>
         // Como RankingFinal.asp: la licencia del último año del jugador (vista JugadorUltimoAno) da su club, y el club
         // su provincia. Desempate estable por tipo y licencia (el ASP dejaba el orden de los empates al azar).
-        var sql = $"""
+        ConRespaldoAsync("una clasificación", extra => $"""
             SELECT CAST(rf.TipoRanking AS int) AS TipoRanking, CAST(rf.NumLicencia AS int) AS NumLicencia,
                    CAST(rf.Posicion AS int) AS Posicion, fi.NombreCompleto, CAST(fi.DNI AS nvarchar(30)) AS Dni,
+                   {extra}
                    {ColumnasPuntos}
             FROM SFEP_RankingFinal AS rf
             INNER JOIN JugadorUltimoAno AS u ON rf.NumLicencia = u.LicenciaJugador
@@ -63,13 +77,24 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRan
             WHERE rf.IdFederacion = @Federacion AND rf.TipoRanking IN @Tipos AND rf.PuntosTotal > 0
               AND (@ProvinciaClub IS NULL OR c.Provincia = @ProvinciaClub)
               AND (@ProvinciaFicha IS NULL OR fi.Provincia = @ProvinciaFicha)
-            ORDER BY rf.Posicion, rf.TipoRanking, rf.NumLicencia;
-            """;
-        return await ListaAsync<FilaPuesto, PuestoFila>(
-            sql,
+            ORDER BY rf.Posicion, rf.Puntos DESC, rf.TipoRanking, rf.NumLicencia;   -- como CargarRnkAbs.asp: con el puesto sin calcular (0), por puntos
+            """, ColumnasPuestoExtra,
             new { Federacion = idFederacion, Tipos = tipos, ProvinciaClub = provinciaClub, ProvinciaFicha = provinciaFicha },
-            f => f.ARecord(),
-            ct).ConfigureAwait(false);
+            (FilaPuesto f) => f.ARecord(), ct);
+
+    /// <summary>Lanza la consulta con los datos extra y, si la BD la rechaza, la repite sin ellos.</summary>
+    private async Task<IReadOnlyList<TRecord>> ConRespaldoAsync<TFila, TRecord>(
+        string que, Func<string, string> sql, string extra, object parametros, Func<TFila, TRecord> mapear, CancellationToken ct)
+    {
+        try
+        {
+            return await ListaAsync(sql(extra), parametros, mapear, ct).ConfigureAwait(false);
+        }
+        catch (DbException ex)
+        {
+            log?.LogWarning(ex, "No se pudieron leer los datos nuevos de {Que}: se devuelven sin ellos", que);
+            return await ListaAsync(sql(""), parametros, mapear, ct).ConfigureAwait(false);
+        }
     }
 
     public async Task<IReadOnlyList<PuestoFepFila>> ClasificacionFepAsync(int tipo, CancellationToken ct)
@@ -188,7 +213,14 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRan
         public string? Genero { get; set; }
         public string? Categoria { get; set; }
 
-        public RankingTipoFila ARecord() => new(TipoRanking, IdFederacion, Ranking, Modalidad, Genero, Categoria);
+        public DateTime? FechaAct { get; set; }
+        public int? Jugadores { get; set; }
+        public int? Pruebas { get; set; }
+        public string? ArchivoPdf { get; set; }
+        public int? TorneosAverage { get; set; }
+
+        public RankingTipoFila ARecord() =>
+            new(TipoRanking, IdFederacion, Ranking, Modalidad, Genero, Categoria, FechaAct, Jugadores, Pruebas, ArchivoPdf, TorneosAverage);
     }
 
     private sealed class FilaPuesto
@@ -203,7 +235,12 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones) : IRan
         public int? Torneos { get; set; }
         public decimal? Puntos { get; set; }
 
-        public PuestoFila ARecord() => new(TipoRanking, NumLicencia, Posicion, NombreCompleto, Dni, TorneosJugador, PuntosTotal, Torneos, Puntos);
+        public int? Sube { get; set; }
+        public int? JornadasPuesto { get; set; }
+        public string? Foto { get; set; }
+
+        public PuestoFila ARecord() =>
+            new(TipoRanking, NumLicencia, Posicion, NombreCompleto, Dni, TorneosJugador, PuntosTotal, Torneos, Puntos, Sube, JornadasPuesto, Foto);
     }
 
     private sealed class FilaPuestoFep
