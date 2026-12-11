@@ -52,6 +52,10 @@ public sealed record TorneoResumenDto(
 /// <param name="Retransmitidos">
 /// Partidos del cuadro (<c>idPartido</c>) con marcador en el arbitraje activo, publicado o no: todos se retransmiten en directo.
 /// </param>
+/// <param name="Notificaciones">
+/// Notificaciones del torneo que escribe la FEP en la gestión (Torneos_Notificaciones.asp), en HTML saneado (lista blanca:
+/// sin scripts, eventos ni estilos); <c>null</c> si no hay. Los adjuntos van en <paramref name="Documentos"/>.
+/// </param>
 public sealed record TorneoDetalleDto(
     int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
     DateTime? FinInscripcionJugadores, string? Tipo, string? Modalidad, string? Ciudad, int? Provincia, ClubTorneoDto? Club,
@@ -59,7 +63,7 @@ public sealed record TorneoDetalleDto(
     string? Observaciones, string? InfoImagen, string? InfoSeguridad, IReadOnlyList<CategoriaInscripcionDto> Categorias,
     IReadOnlyList<JuezTorneoDto> Jueces, IReadOnlyList<DocumentoTorneoDto> Documentos,
     string? VideoUrl = null, IReadOnlyList<MarcadorTorneoDto>? Marcadores = null, IReadOnlyList<VideoPartidoDto>? Videos = null,
-    IReadOnlyList<int>? Retransmitidos = null);
+    IReadOnlyList<int>? Retransmitidos = null, string? Notificaciones = null);
 
 /// <summary>Marcador on-line de un partido del torneo.</summary>
 /// <param name="IdPartido">Partido del cuadro (el <c>idPartido</c> de los cuadros y horarios), si se sabe.</param>

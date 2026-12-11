@@ -33,7 +33,7 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones, ILo
                    CAST(t.InfoInscripcion AS nvarchar(max)) AS InfoInscripcion,
                    CAST(t.TextoInfoObservaciones AS nvarchar(max)) AS TextoInfoObservaciones,
                    CAST(t.TextoInfoImagen AS nvarchar(max)) AS TextoInfoImagen,
-                   CAST(t.TextoInfoSeguridad AS nvarchar(max)) AS TextoInfoSeguridad, (CASE WHEN LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60))))) END) AS NumCoach
+                   CAST(t.TextoInfoSeguridad AS nvarchar(max)) AS TextoInfoSeguridad, CAST(t.Notificaciones AS nvarchar(max)) AS Notificaciones, (CASE WHEN LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60))))) <= 9 AND (LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60)))) NOT LIKE '%[^0-9]%' OR (LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60)))) LIKE '-_%' AND SUBSTRING(LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60)))), 2, 60) NOT LIKE '%[^0-9]%')) THEN CONVERT(int, LTRIM(RTRIM(CAST(t.NumCoach AS nvarchar(60))))) END) AS NumCoach
             FROM SFEP_Torneos AS t
             OUTER APPLY (SELECT TOP (1) CAST(cl.Club AS nvarchar(400)) AS Club, CAST(cl.Direccion AS nvarchar(400)) AS Direccion,
                                 CAST(cl.IdClub AS nvarchar(20)) AS IdClub, CAST(cl.Latitud AS nvarchar(40)) AS Latitud,
@@ -48,7 +48,7 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones, ILo
             f.IdPrueba, f.IdFederacion, f.Anio, f.Torneo, f.FechaInicio, f.FechaFin, f.Provincia, f.Ciudad, f.Visible, f.TipoTorneo,
             f.ModalidadTorneo, f.InfoAdicional, f.FechaInscripcion, f.FechaPreInscripcion, f.Club, f.Direccion, f.IdClub, f.Latitud,
             f.Longitud, f.Web, f.Liga, f.FotoCartel, f.PagoTpv, f.Wildcard, f.InfoInscripcion, f.TextoInfoObservaciones,
-            f.TextoInfoImagen, f.TextoInfoSeguridad, f.NumCoach);
+            f.TextoInfoImagen, f.TextoInfoSeguridad, f.NumCoach, f.Notificaciones);
     }
 
     public async Task<bool> HayInscripcionesDeLigaAsync(int idPrueba, CancellationToken ct)
@@ -509,6 +509,7 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones, ILo
         public string? TextoInfoImagen { get; set; }
         public string? TextoInfoSeguridad { get; set; }
         public int? NumCoach { get; set; }
+        public string? Notificaciones { get; set; }
     }
 
     private sealed class FilaCategoria

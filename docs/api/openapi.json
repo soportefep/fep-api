@@ -19693,6 +19693,13 @@
               "format": "int32"
             },
             "description": "Partidos del cuadro (`idPartido`) con marcador en el arbitraje activo, publicado o no: todos se retransmiten en directo."
+          },
+          "notificaciones": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Notificaciones del torneo que escribe la FEP en la gestión (Torneos_Notificaciones.asp), en HTML saneado (lista blanca:\nsin scripts, eventos ni estilos); `null` si no hay. Los adjuntos van en Documentos."
           }
         },
         "description": "Ficha de un torneo (sin cuadros: están en los endpoints de cuadros)."
