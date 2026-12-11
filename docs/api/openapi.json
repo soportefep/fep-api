@@ -17332,9 +17332,80 @@
               "string"
             ],
             "description": "Incidencia del partido (lesión, abandono…)."
+          },
+          "enfrentamiento": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PartidoEliminatoriaDto"
+            },
+            "description": "En los torneos por equipos, los partidos de la eliminatoria (antes EquiposEnfrentamientos.asp): qué pareja jugó por\ncada equipo y su resultado. `null` en parejas o si aún no hay ningún partido de la eliminatoria."
           }
         },
         "description": "Partido de un cuadro, con su horario (si es visible) y su resultado."
+      },
+      "PartidoEliminatoriaDto": {
+        "required": [
+          "numero",
+          "jugadores1",
+          "jugadores2",
+          "ganador",
+          "resultado",
+          "incidencia"
+        ],
+        "type": "object",
+        "properties": {
+          "numero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número del partido dentro de la eliminatoria (1, 2, 3…).",
+            "format": "int32"
+          },
+          "jugadores1": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Pareja que jugó por el equipo de arriba (nombre de cada jugador; vacía si aún no se sabe)."
+          },
+          "jugadores2": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Pareja que jugó por el equipo de abajo."
+          },
+          "ganador": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "1 o 2 si ya hay ganador; `null` si no.",
+            "format": "int32"
+          },
+          "resultado": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Juegos de cada set del equipo de arriba y del de abajo, «7/6-6/2» (`null` sin sets)."
+          },
+          "incidencia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Observación del partido («Abandono», «W.O.»…)."
+          }
+        },
+        "description": "Partido de una eliminatoria por equipos."
       },
       "PartidoLegacy": {
         "required": [

@@ -25,6 +25,7 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
             8001 => new(8001, "S", null, "PAREJAS   ", "ABSOLUTO"),
             8002 => new(8002, "N", null, "PAREJAS", "ABSOLUTO"),     // no visible
             8003 => new(8003, "S", "N", "PAREJAS", "PADEL"),         // cuadros ocultos
+            8007 => new(8007, "S", null, "EQUIPOS", "ABSOLUTO"),     // por equipos, con los partidos de cada eliminatoria
             _ => new(id, "S", null, "PAREJAS", "PADEL"),
         };
 
@@ -54,6 +55,26 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
 
         public Task<CuadrosTorneoDatos?> CuadrosAsync(int idPrueba, CancellationToken ct)
         {
+            if (idPrueba == 8007)
+            {
+                // Final entre el equipo 5 (arriba) y el 6 (abajo), 2/1. Partido 2 guardado con el equipo de abajo en Equipo1;
+                // partido 3 aún sin alinear (no sale); el 1 repetido (vale el último).
+                static PartidoEquiposFila P(int partido, int? e1, int? e2, string? a, string? b, string? c, string? d, int s1a, int s1b, int s2a, int s2b,
+                    string? obs1, string gana1) =>
+                    new("M", "ABSOLUTO", "Final", 1, 1, 1, partido, e1, e2, a, b, c, d, s1a, s1b, s2a, s2b, null, null, obs1, null, gana1, null);
+                return Task.FromResult<CuadrosTorneoDatos?>(new(
+                    Torneo(idPrueba), [], [new("M", "ABSOLUTO", "Final", 1)],
+                    [new("M", "ABSOLUTO", "Final", 1, 1, 1, 5, null, null, null), new("M", "ABSOLUTO", "Final", 1, 1, 2, 6, null, null, null)],
+                    [], [new(5, "CLUB ARRIBA"), new(6, "CLUB ABAJO")], [], new Dictionary<int, string>(), [],
+                    [new("M", "ABSOLUTO", "Final", 1, 1, 1, null, "2/1", "S", "N", null, null)],
+                    [
+                        P(1, 5, 6, "Viejo", "Viejo", "Viejo", "Viejo", 1, 6, 1, 6, null, "0"),
+                        P(1, 5, 6, " ANA UNO ", "BEA DOS", "CARLA TRES", "DIANA CUATRO", 7, 6, 6, 2, "--", "1"),
+                        P(2, 6, 5, "EVA CINCO", "FE SEIS", "GEMA SIETE", "HELENA OCHO", 6, 3, 6, 4, "Abandono", "1"),
+                        P(3, 5, 6, null, null, null, null, 0, 0, 0, 0, "--", "0"),
+                    ]));
+            }
+
             if (idPrueba is not (8001 or 8002 or 8003))
             {
                 return Task.FromResult<CuadrosTorneoDatos?>(null);
@@ -345,6 +366,42 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
         Assert.Equal(JsonValueKind.Null, grupo.GetProperty("campeon").ValueKind);
 
         Assert.Equal("Primera Mixta - MIXTO - Cuadro Final", cuadros[2].GetProperty("titulo").GetString());
+    }
+
+    [Fact]
+    public async Task Por_equipos_cada_eliminatoria_lleva_sus_partidos_con_las_parejas_en_el_lado_de_su_equipo()
+    {
+        var cuadros = await Get("/api/v1/competicion/torneos/8007/cuadros");
+        var final = cuadros[0].GetProperty("rondas")[0].GetProperty("partidos")[0];
+        Assert.Equal(["CLUB ARRIBA"], final.GetProperty("pareja1").GetProperty("jugadores").EnumerateArray().Select(j => j.GetString()));
+
+        var partidos = final.GetProperty("enfrentamiento");
+        Assert.Equal(2, partidos.GetArrayLength());   // el 3 aún no se ha alineado
+        static string[] Nombres(JsonElement p, string lado) => [.. p.GetProperty(lado).EnumerateArray().Select(j => j.GetString()!)];
+
+        var p1 = partidos[0];
+        Assert.Equal(1, p1.GetProperty("numero").GetInt32());
+        Assert.Equal(["ANA UNO", "BEA DOS"], Nombres(p1, "jugadores1"));
+        Assert.Equal(["CARLA TRES", "DIANA CUATRO"], Nombres(p1, "jugadores2"));
+        Assert.Equal((1, "7/6-6/2"), (p1.GetProperty("ganador").GetInt32(), p1.GetProperty("resultado").GetString()));
+        Assert.Equal(JsonValueKind.Null, p1.GetProperty("incidencia").ValueKind);
+
+        // Guardado al revés (Equipo1 es el de abajo): parejas, sets y ganador se dan la vuelta.
+        var p2 = partidos[1];
+        Assert.Equal(["GEMA SIETE", "HELENA OCHO"], Nombres(p2, "jugadores1"));
+        Assert.Equal(["EVA CINCO", "FE SEIS"], Nombres(p2, "jugadores2"));
+        Assert.Equal((2, "3/6-4/6", "Abandono"), (p2.GetProperty("ganador").GetInt32(), p2.GetProperty("resultado").GetString(), p2.GetProperty("incidencia").GetString()));
+
+        // Sin licencias: la respuesta solo lleva nombres.
+        Assert.DoesNotContain("lic", partidos.GetRawText(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Por_parejas_los_partidos_no_llevan_enfrentamiento()
+    {
+        var cuadros = await Get("/api/v1/competicion/torneos/8001/cuadros");
+
+        Assert.Equal(JsonValueKind.Null, cuadros[0].GetProperty("rondas")[0].GetProperty("partidos")[0].GetProperty("enfrentamiento").ValueKind);
     }
 
     [Fact]

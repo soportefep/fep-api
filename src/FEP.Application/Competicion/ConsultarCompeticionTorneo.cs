@@ -268,6 +268,10 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         var resultados = datos.Resultados.GroupBy(r => (Clave(r.Genero, r.Categoria, r.Cuadro, r.Nivel), r.Avance, r.Posicion))
             .ToDictionary(g => g.Key, g => g.First());
         var jugadores = datos.Jugadores.ToLookup(j => (Clave(j.Genero, j.Categoria, null, null), j.NumPareja));
+        var partidosEquipos = equipos
+            ? (datos.PartidosEquipos ?? []).Where(p => p.Partido is > 0)
+                .ToLookup(p => (Clave(p.Genero, p.Categoria, p.Cuadro, p.Nivel), p.Avance, p.Posicion))
+            : null;
 
         var cuadros = new List<CuadroDto>();
         foreach (var c in datos.Cuadros)
@@ -301,10 +305,13 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                     horarios.TryGetValue((clave, avance, posicion), out var h);
                     resultados.TryGetValue((clave, avance, posicion), out var r);
                     var idPartido = h?.IdPartido is > 0 ? h.IdPartido : r?.IdPartido is > 0 ? r.IdPartido : null;
+                    var arriba = ParejaDe(enRonda.GetValueOrDefault(2 * posicion - 1));
+                    var abajo = ParejaDe(enRonda.GetValueOrDefault(2 * posicion));
                     partidos.Add(new PartidoDto(
-                        idPartido, posicion, ParejaDe(enRonda.GetValueOrDefault(2 * posicion - 1)), ParejaDe(enRonda.GetValueOrDefault(2 * posicion)),
+                        idPartido, posicion, arriba, abajo,
                         Ganador(r), Texto.Limpio(r?.Resultado), h?.Dia is { } dia ? HoraMadrid.ConDesfase(dia) : null,
-                        Texto.Limpio(h?.Lugar), Texto.Limpio(h?.Pista), null, Texto.Limpio(h?.Vs) == "S", Incidencia(r)));
+                        Texto.Limpio(h?.Lugar), Texto.Limpio(h?.Pista), null, Texto.Limpio(h?.Vs) == "S", Incidencia(r),
+                        partidosEquipos is null ? null : Enfrentamiento(partidosEquipos[(clave, avance, posicion)], abajo?.IdPareja)));
                 }
 
                 rondas.Add(new RondaDto(avance, grupo ? NombreJornada(avance, parejasDistintas) : NombreRonda(avance), partidos));
@@ -428,6 +435,44 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             : jugadores.OrderBy(j => j.OrdenPareja == 1 ? 0 : 1).ThenBy(j => j.OrdenPareja).Select(j => Texto.Limpio(j.Jugador)).OfType<string>().ToList();
         return new ParejaCuadroDto(l.Pareja, nombres, cabeza);
     }
+
+    /// <summary>
+    /// Partidos de una eliminatoria por equipos, por número (si un número está repetido, el último). Si la columna Equipo1
+    /// es el equipo de abajo del cuadro, se dan la vuelta para que la pareja 1 sea siempre la del equipo de arriba.
+    /// </summary>
+    internal static IReadOnlyList<PartidoEliminatoriaDto>? Enfrentamiento(IEnumerable<PartidoEquiposFila> filas, int? equipoDeAbajo)
+    {
+        var lista = new List<PartidoEliminatoriaDto>();
+        foreach (var p in filas.GroupBy(f => f.Partido!.Value).OrderBy(g => g.Key).Select(g => g.Last()))
+        {
+            var alReves = equipoDeAbajo is > 0 && p.Equipo1 == equipoDeAbajo && p.Equipo2 != equipoDeAbajo;
+            IReadOnlyList<string> Nombres(string? a, string? b) => [.. new[] { a, b }.Select(Texto.Limpio).OfType<string>()];
+            var j1 = Nombres(p.Jugador1Equipo1, p.Jugador2Equipo1);
+            var j2 = Nombres(p.Jugador1Equipo2, p.Jugador2Equipo2);
+            var sets = new[] { (p.Set1Equipo1, p.Set1Equipo2), (p.Set2Equipo1, p.Set2Equipo2), (p.Set3Equipo1, p.Set3Equipo2) }
+                .Where(s => s.Item1 is not null && s.Item2 is not null && (s.Item1 > 0 || s.Item2 > 0))
+                .Select(s => alReves ? (s.Item2!.Value, s.Item1!.Value) : (s.Item1!.Value, s.Item2!.Value)).ToList();
+            int? ganador = SiONo(p.GanaPareja1) ? 1 : SiONo(p.GanaPareja2) ? 2 : null;
+            if (alReves && ganador is { } g)
+            {
+                ganador = 3 - g;
+            }
+            static string? Obs(string? valor) => Texto.Limpio(valor?.Replace("--", string.Empty, StringComparison.Ordinal));
+            var obs = Obs(p.ObsEquipo1) ?? Obs(p.ObsEquipo2);
+            if (j1.Count == 0 && j2.Count == 0 && sets.Count == 0 && obs is null)
+            {
+                continue;   // partido aún sin alinear ni jugar
+            }
+            lista.Add(new PartidoEliminatoriaDto(
+                p.Partido!.Value, alReves ? j2 : j1, alReves ? j1 : j2, ganador,
+                sets.Count == 0 ? null : string.Join('-', sets.Select(s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}/{s.Item2}"))),
+                obs));
+        }
+        return lista.Count == 0 ? null : lista;
+    }
+
+    /// <summary>GanaPareja1/2 de ResultadosEquipos: 1 (la gestión) o «S».</summary>
+    private static bool SiONo(string? valor) => Texto.Limpio(valor) is "1" or "S" or "s";
 
     private static int? Ganador(ResultadoTorneoFila? r) =>
         r is null ? null : Texto.Limpio(r.GanaPareja2) == "S" ? 2 : Texto.Limpio(r.GanaPareja1) == "S" ? 1 : null;
