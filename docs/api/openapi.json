@@ -4693,6 +4693,219 @@
         }
       }
     },
+    "/api/v1/competicion/torneos/{id}/preinscripcion": {
+      "get": {
+        "tags": [
+          "Preinscripciones"
+        ],
+        "summary": "El formulario de preinscripción: plazo, clubes que pueden preinscribirse y categorías con su cuota y el máximo de\nequipos por club. Sin los datos de los clubes (solo id y nombre).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreinscripcionTorneoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreinscripcionTorneoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreinscripcionTorneoDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo, no es visible o no es por clubes.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Preinscripciones"
+        ],
+        "summary": "Preinscribe un club (`multipart/form-data`): `datos` con la preinscripción en JSON\n(PreinscribirClubDto) y `autorizacion` con la autorización del club firmada y sellada, en PDF\n(5 MB como mucho). Manda un email al responsable con copia al buzón de competición.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "datos": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "autorizacion": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Hecha: número, importe y dónde pagar.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreinscripcionHechaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreinscripcionHechaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreinscripcionHechaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos o no valen.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo, no es visible o no es por clubes.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Plazo cerrado (`cerrada`), sin preinscripción (`sin-preinscripcion`) o el club ya está preinscrito (`ya-preinscrito`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/torneos": {
       "get": {
         "tags": [
@@ -9902,6 +10115,49 @@
         },
         "description": "Inscritos de una categoría y un género."
       },
+      "CategoriaPreinscripcionDto": {
+        "required": [
+          "clave",
+          "genero",
+          "nombre",
+          "cuota",
+          "maxEquipos"
+        ],
+        "type": "object",
+        "properties": {
+          "clave": {
+            "type": "string",
+            "description": "Género y categoría (`M-ABSOLUTO`, `F-CAT40`…), la que se manda al preinscribirse."
+          },
+          "genero": {
+            "type": "string",
+            "description": "M, F o X."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre para mostrar (Masculino, Femenino +40…)."
+          },
+          "cuota": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Precio de cada equipo, en euros.",
+            "format": "double"
+          },
+          "maxEquipos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Máximo de equipos por club en esta categoría.",
+            "format": "int32"
+          }
+        },
+        "description": "Una categoría del torneo en la que el club inscribe equipos."
+      },
       "CategoriaRankingLegacy": {
         "required": [
           "NumRanking",
@@ -10799,6 +11055,24 @@
           }
         },
         "description": "Club en `Clubes_Listado` (`Provincia` es el número de provincia, en texto)."
+      },
+      "ClubPreinscribibleDto": {
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador del club (`IdClub`)."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del club."
+          }
+        },
+        "description": "Un club que se puede preinscribir."
       },
       "ClubPreinscritoDto": {
         "required": [
@@ -13893,6 +14167,10 @@
         },
         "description": "Horario de un partido en `Enfrentamientos` (con `IdPartido`)."
       },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
       "InfoJugadorLegacy": {
         "required": [
           "result",
@@ -16932,6 +17210,125 @@
         },
         "description": "`/API/Produccion/Precios_Licencias` (clave del importe: «Precio»)."
       },
+      "PreinscripcionHechaDto": {
+        "required": [
+          "id",
+          "club",
+          "equipos",
+          "importe",
+          "urlPago",
+          "emailEnviado"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de la preinscripción (`IdAcceso`).",
+            "format": "int32"
+          },
+          "club": {
+            "type": "string",
+            "description": "Nombre del club."
+          },
+          "equipos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Total de equipos.",
+            "format": "int32"
+          },
+          "importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Importe total, en euros.",
+            "format": "double"
+          },
+          "urlPago": {
+            "type": "string",
+            "description": "Dónde se paga con tarjeta (la pasarela de la web actual)."
+          },
+          "emailEnviado": {
+            "type": "boolean",
+            "description": "Si se ha mandado el email de confirmación al responsable."
+          }
+        },
+        "description": "Preinscripción hecha."
+      },
+      "PreinscripcionTorneoDto": {
+        "required": [
+          "idTorneo",
+          "torneo",
+          "finPreinscripcion",
+          "abierta",
+          "motivo",
+          "clubLibre",
+          "clubes",
+          "categorias"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Identificador del torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "finPreinscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fin del plazo de preinscripción (hora de Madrid).",
+            "format": "date-time"
+          },
+          "abierta": {
+            "type": "boolean",
+            "description": "Si ahora se puede preinscribir un club."
+          },
+          "motivo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Si no está abierta, por qué (`cerrada`, `sin-preinscripcion`)."
+          },
+          "clubLibre": {
+            "type": "boolean",
+            "description": "Torneo abierto («Alta Club AA»): el club se busca entre todos los de la FEP escribiendo su nombre. Si es\n            `false`, cerrado («Alta Club AC»): solo los clubes de la lista del torneo."
+          },
+          "clubes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubPreinscribibleDto"
+            },
+            "description": "Clubes que se pueden preinscribir, por nombre."
+          },
+          "categorias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoriaPreinscripcionDto"
+            },
+            "description": "Categorías en las que se inscriben equipos, con su cuota y el máximo de equipos por club."
+          }
+        },
+        "description": "Lo que hace falta para el formulario de preinscripción de un club en un torneo por equipos."
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -19151,6 +19548,9 @@
     },
     {
       "name": "InscripcionesParejas"
+    },
+    {
+      "name": "Preinscripciones"
     },
     {
       "name": "Torneos"
