@@ -56,9 +56,24 @@ public sealed class AccesoClubApiTests(FabricaApi fabrica) : IClassFixture<Fabri
 
         public Task<PedidoEquiposFila?> PorPedidoAsync(int pedido, CancellationToken ct) => Task.FromResult<PedidoEquiposFila?>(null);
 
-        public Task<bool> MarcarPagadoAsync(string tipo, int id, CancellationToken ct) => Task.FromResult(true);
+        public Task<bool> MarcarPagadoAsync(PedidoEquiposFila p, int pedido, CancellationToken ct) => Task.FromResult(true);
 
-        public Task AnotarRechazoAsync(string tipo, int id, string respuesta, CancellationToken ct) => Task.CompletedTask;
+        public Task AnotarRechazoAsync(PedidoEquiposFila p, int pedido, string respuesta, CancellationToken ct) => Task.CompletedTask;
+
+        public Task<TorneoPagoFila?> TorneoAsync(int idTorneo, CancellationToken ct) =>
+            Task.FromResult(idTorneo == 28854 ? new TorneoPagoFila(28854, "COPA DE ESPAÑA", 0) : null);
+
+        public Task<IReadOnlyList<FederacionCopaFila>> FederacionesCopaAsync(int idTorneo, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FederacionCopaFila>>([new(1, "MAD", "FEDERACIÓN MADRILEÑA DE PÁDEL")]);
+
+        public Task<IReadOnlyList<EquipoCopaFila>> EquiposCopaAsync(int idTorneo, int idFederacion, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<EquipoCopaFila>>([new(801, "MADRID 1", "M", 1, 160m, null, null), new(802, "MADRID 2", "F", 2, 160m, "0000", null)]);
+
+        public Task<int> NuevoPedidoCopaAsync(int idTorneo, IReadOnlyList<(int IdEquipo, decimal Importe)> equipos, CancellationToken ct)
+        {
+            Pedidos.AddRange(equipos.Select(e => "c" + e.IdEquipo));
+            return Task.FromResult(4200);
+        }
     }
 
     private WebApplicationFactory<Program> Api() => fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>

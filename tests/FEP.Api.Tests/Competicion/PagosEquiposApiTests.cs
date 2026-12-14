@@ -55,6 +55,26 @@ public sealed class PagosEquiposApiTests(FabricaApi fabrica) : IClassFixture<Fab
     }
 
     [Fact]
+    public async Task La_Copa_lista_los_equipos_y_cobra_los_marcados()
+    {
+        var falso = new AccesoClubApiTests.PagosFalsos();
+        var cliente = Cliente(falso);
+        var lista = await cliente.GetAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/28854?federacion=1", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, lista.StatusCode);
+        var json = JsonDocument.Parse(await lista.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(2, json.GetProperty("equipos").GetArrayLength());
+        Assert.True(json.GetProperty("equipos")[1].GetProperty("pagado").GetBoolean());
+
+        var pago = await cliente.PostAsJsonAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/28854", UriKind.Relative), new { idFederacion = 1, equipos = new[] { 801 } });
+        Assert.Equal(HttpStatusCode.Created, pago.StatusCode);
+        Assert.Equal(["c801"], falso.Pedidos);
+
+        var vacio = await cliente.PostAsJsonAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/28854", UriKind.Relative), new { idFederacion = 1, equipos = Array.Empty<int>() });
+        Assert.Equal(HttpStatusCode.BadRequest, vacio.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/1", UriKind.Relative))).StatusCode);
+    }
+
+    [Fact]
     public async Task Una_notificacion_sin_firma_del_comercio_se_rechaza()
     {
         var cliente = Cliente(new AccesoClubApiTests.PagosFalsos());

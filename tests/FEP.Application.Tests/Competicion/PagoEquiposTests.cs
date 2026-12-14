@@ -62,19 +62,44 @@ public sealed class PagoEquiposTests
         {
             4100 when Preinscripcion is { } p => new PedidoEquiposFila(PagoEquipos.Preinscripcion, p.IdAcceso, p.IdTorneo, p.Torneo, p.Club, p.Precio, p.CodigoPasarela == "0000"),
             4101 when Equipo is { } e => new PedidoEquiposFila(PagoEquipos.Equipo, e.IdEquipo, e.IdTorneo, e.Torneo, e.NombreEquipo, e.Cuota, e.ResultadoTpv == "0000"),
+            4200 => new PedidoEquiposFila(PagoEquipos.Equipo, 801, 28854, "COPA DE ESPAÑA", "MADRID 1", 320m, false, 2),
             _ => (PedidoEquiposFila?)null,
         });
 
-        public Task<bool> MarcarPagadoAsync(string tipo, int id, CancellationToken ct)
+        public Task<bool> MarcarPagadoAsync(PedidoEquiposFila p, int pedido, CancellationToken ct)
         {
-            Anotados.Add((tipo, id, "0000"));
+            Anotados.Add((p.Tipo, p.Id, "0000"));
             return Task.FromResult(true);
         }
 
-        public Task AnotarRechazoAsync(string tipo, int id, string respuesta, CancellationToken ct)
+        public Task AnotarRechazoAsync(PedidoEquiposFila p, int pedido, string respuesta, CancellationToken ct)
         {
-            Anotados.Add((tipo, id, respuesta));
+            Anotados.Add((p.Tipo, p.Id, respuesta));
             return Task.CompletedTask;
+        }
+
+        public List<EquipoCopaFila> Copa { get; } =
+        [
+            new(801, "MADRID 1", "M", 1, 160m, null, null),
+            new(802, "MADRID 2", "F", 2, 160m, null, null),
+            new(803, "MADRID 3", "M", 3, 160m, "0000", null),
+        ];
+
+        public List<(int, decimal)> PedidoCopa { get; } = [];
+
+        public Task<TorneoPagoFila?> TorneoAsync(int idTorneo, CancellationToken ct) =>
+            Task.FromResult(idTorneo is 28854 or 30153 ? new TorneoPagoFila(idTorneo, "COPA DE ESPAÑA", 0) : null);
+
+        public Task<IReadOnlyList<FederacionCopaFila>> FederacionesCopaAsync(int idTorneo, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FederacionCopaFila>>(idTorneo == 28854 ? [new(1, "MAD", "FEDERACIÓN MADRILEÑA DE PÁDEL"), new(2, "CAT", null)] : []);
+
+        public Task<IReadOnlyList<EquipoCopaFila>> EquiposCopaAsync(int idTorneo, int idFederacion, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<EquipoCopaFila>>(idFederacion == 1 ? Copa : []);
+
+        public Task<int> NuevoPedidoCopaAsync(int idTorneo, IReadOnlyList<(int IdEquipo, decimal Importe)> equipos, CancellationToken ct)
+        {
+            PedidoCopa.AddRange(equipos);
+            return Task.FromResult(4200);
         }
     }
 
@@ -185,6 +210,61 @@ public sealed class PagoEquiposTests
         Assert.Equal(EstadoPagoInscripcion.FirmaIncorrecta, r.Estado);
         Assert.Empty(f.Anotados);
         Assert.Equal(EstadoPagoInscripcion.NoExiste, (await Caso(f).ConfirmarPagoAsync(Respuesta("9999", "6000"), CancellationToken.None)).Estado);
+    }
+
+    [Fact]
+    public async Task La_Copa_da_las_federaciones_y_los_equipos_de_la_elegida()
+    {
+        var sinElegir = await Caso(new Falso()).CopaAsync(28854, null, CancellationToken.None);
+        Assert.Equal(["FEDERACIÓN MADRILEÑA DE PÁDEL", "CAT"], sinElegir!.Federaciones.Select(f => f.Nombre));
+        Assert.Empty(sinElegir.Equipos);
+
+        var madrid = await Caso(new Falso()).CopaAsync(28854, 1, CancellationToken.None);
+        Assert.Equal(1, madrid!.Federacion!.Id);
+        Assert.Equal(("MADRID 1", "Masculino", "Primera categoría", 160m, false, true),
+            (madrid.Equipos[0].Nombre, madrid.Equipos[0].Genero, madrid.Equipos[0].Categoria, madrid.Equipos[0].Cuota, madrid.Equipos[0].Pagado, madrid.Equipos[0].SePuedePagar));
+        Assert.True(madrid.Equipos[2].Pagado);
+        Assert.False(madrid.Equipos[2].SePuedePagar);
+
+        Assert.Null(await Caso(new Falso()).CopaAsync(30153, 1, CancellationToken.None));   // sin equipos de federaciones
+        Assert.Null(await Caso(new Falso()).CopaAsync(1, 1, CancellationToken.None));       // no existe
+    }
+
+    [Fact]
+    public async Task La_Copa_cobra_juntos_los_equipos_marcados_con_un_pedido()
+    {
+        var f = new Falso();
+        var r = await Caso(f).PagarCopaAsync(28854, new PagarCopaDto(1, [801, 802, 801]), CancellationToken.None);
+
+        Assert.Equal(EstadoPagoEquipos.Listo, r.Estado);
+        Assert.Equal([(801, 160m), (802, 160m)], f.PedidoCopa);
+        Assert.Equal(("copa", 320m, "2 equipos de FEDERACIÓN MADRILEÑA DE PÁDEL en la Copa"), (r.Valor!.Tipo, r.Valor.Importe, r.Valor.Concepto));
+        var valores = Parametros(r.Valor.Pago);
+        Assert.Equal("32000", FirmaRedsys.Valor(valores, "DS_MERCHANT_AMOUNT"));
+        Assert.Equal("4200", FirmaRedsys.Valor(valores, "DS_MERCHANT_ORDER"));
+    }
+
+    [Theory]
+    [InlineData(1, new int[0], EstadoPagoEquipos.DatosIncorrectos)]
+    [InlineData(9, new[] { 801 }, EstadoPagoEquipos.DatosIncorrectos)]
+    [InlineData(1, new[] { 999 }, EstadoPagoEquipos.DatosIncorrectos)]
+    [InlineData(1, new[] { 801, 803 }, EstadoPagoEquipos.YaPagado)]
+    public async Task La_Copa_no_cobra_lo_que_no_vale(int federacion, int[] equipos, EstadoPagoEquipos esperado)
+    {
+        var f = new Falso();
+        Assert.Equal(esperado, (await Caso(f).PagarCopaAsync(28854, new PagarCopaDto(federacion, equipos), CancellationToken.None)).Estado);
+        Assert.Empty(f.PedidoCopa);
+    }
+
+    [Fact]
+    public async Task Redsys_confirma_juntos_los_equipos_de_la_Copa()
+    {
+        var f = new Falso();
+        var r = await Caso(f).ConfirmarPagoAsync(Respuesta("4200", "32000"), CancellationToken.None);
+
+        Assert.True(r.Valor!.Pagado);
+        Assert.Equal(("copa", "2 equipos de la Copa", 320m), (r.Valor.Tipo, r.Valor.Concepto, r.Valor.Importe));
+        Assert.Equal([("equipo", 801, "0000")], f.Anotados);
     }
 
     [Fact]

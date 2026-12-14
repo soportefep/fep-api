@@ -5669,6 +5669,199 @@
         }
       }
     },
+    "/api/v1/competicion/equipos/pagos/copa/{idTorneo}": {
+      "get": {
+        "tags": [
+          "PagosEquipos"
+        ],
+        "summary": "Pago de varios equipos de una federación en la Copa (antes Copa_AbonoFed.asp): las federaciones con equipos aceptados\ny, con federacion, sus equipos con la cuota y si ya están pagados.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "federacion",
+            "in": "query",
+            "description": "Federación elegida (`IdFederacion`), opcional.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoCopaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoCopaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoCopaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo o no tiene equipos de federaciones (no es de la Copa).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "PagosEquipos"
+        ],
+        "summary": "Prepara con un pedido nuevo el pago con tarjeta de los equipos marcados de una federación en la Copa (la suma de sus\ncuotas), como Copa_AbonoFed_TPV.asp.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PagarCopaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PagarCopaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoEquiposDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoEquiposDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoEquiposDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sin federación o sin equipos, o equipos que no son de esa federación.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo o no es de la Copa.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Alguno ya está pagado (`motivo` `ya-pagado`) o no se puede pagar con tarjeta (`no-disponible`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/equipos/pagos/confirmacion": {
       "post": {
         "tags": [
@@ -13936,6 +14129,63 @@
         },
         "description": "Un equipo del club."
       },
+      "EquipoCopaDto": {
+        "required": [
+          "id",
+          "nombre",
+          "genero",
+          "categoria",
+          "cuota",
+          "pagado",
+          "sePuedePagar"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Equipo (`IdEquipo`).",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del equipo."
+          },
+          "genero": {
+            "type": "string",
+            "description": "Masculino, Femenino o Mixto."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Categoría de la Copa (Primera…Sexta); `null` si no tiene."
+          },
+          "cuota": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Cuota del equipo en euros; `null` si no tiene.",
+            "format": "double"
+          },
+          "pagado": {
+            "type": "boolean",
+            "description": "Pagado con tarjeta o con justificante de transferencia."
+          },
+          "sePuedePagar": {
+            "type": "boolean",
+            "description": "Si se puede marcar para pagarlo con tarjeta."
+          }
+        },
+        "description": "Equipo de una federación en la Copa."
+      },
       "EquipoEdicionDto": {
         "required": [
           "id",
@@ -14696,6 +14946,29 @@
           }
         },
         "description": "Puesto y puntos en una actualización del ranking único."
+      },
+      "FederacionCopaDto": {
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Federación (`IdFederacion`, el `Grupo2` de sus equipos).",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre (o abreviatura) de la federación."
+          }
+        },
+        "description": "Federación autonómica en la Copa."
       },
       "FederacionDetalleDto": {
         "required": [
@@ -18224,6 +18497,40 @@
         },
         "description": "Opción del menú de un micrositio."
       },
+      "PagarCopaDto": {
+        "required": [
+          "idFederacion",
+          "equipos"
+        ],
+        "type": "object",
+        "properties": {
+          "idFederacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Federación.",
+            "format": "int32"
+          },
+          "equipos": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "description": "Equipos marcados (`IdEquipo`)."
+          }
+        },
+        "description": "Los equipos de una federación que se pagan juntos con tarjeta en la Copa."
+      },
       "PaginaDtoOfCircularDto": {
         "required": [
           "total",
@@ -18543,6 +18850,62 @@
         },
         "description": "Resultado del pago de una solicitud de certificado."
       },
+      "PagoCopaDto": {
+        "required": [
+          "idTorneo",
+          "torneo",
+          "federaciones",
+          "federacion",
+          "equipos",
+          "disponible"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "federaciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FederacionCopaDto"
+            },
+            "description": "Federaciones con equipos aceptados, por abreviatura."
+          },
+          "federacion": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "La elegida (`null` si no se ha elegido ninguna o no es de la lista).",
+                "$ref": "#/components/schemas/FederacionCopaDto"
+              }
+            ]
+          },
+          "equipos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EquipoCopaDto"
+            },
+            "description": "Los equipos aceptados de la federación elegida, por género y categoría."
+          },
+          "disponible": {
+            "type": "boolean",
+            "description": "Si se puede pagar con tarjeta desde la web (pasarela configurada y torneo de la FEP)."
+          }
+        },
+        "description": "Pago de varios equipos de una federación en la Copa (antes Copa_AbonoFed.asp): federaciones con equipos aceptados y, si se\nha elegido una, sus equipos."
+      },
       "PagoEquiposDto": {
         "required": [
           "tipo",
@@ -18557,7 +18920,7 @@
         "properties": {
           "tipo": {
             "type": "string",
-            "description": "`preinscripcion` o `equipo`."
+            "description": "`preinscripcion`, `equipo` o `copa` (varios equipos de una federación)."
           },
           "id": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -18615,7 +18978,7 @@
         "properties": {
           "tipo": {
             "type": "string",
-            "description": "`preinscripcion` o `equipo`."
+            "description": "`preinscripcion`, `equipo` o `copa` (varios equipos de una federación)."
           },
           "id": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",

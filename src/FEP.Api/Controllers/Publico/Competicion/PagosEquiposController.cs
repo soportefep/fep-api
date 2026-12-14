@@ -9,7 +9,8 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 
 /// <summary>
 /// Pago con tarjeta (Redsys) de los torneos por equipos: la preinscripción del club (antes Camp_Equipos_TPV.asp, _Pago y
-/// _Ok) y la cuota de cada equipo (antes Camp_Liga_TPV.asp, Camp_Liga_TPV_Pago.asp y Camp_Copa_TPV_Pago.asp / _OK). Solo
+/// _Ok) y la cuota de cada equipo (antes Camp_Liga_TPV.asp, Camp_Liga_TPV_Pago.asp y Camp_Copa_TPV_Pago.asp / _OK) y varios equipos de
+/// una federación en la Copa con un solo pedido (antes Copa_AbonoFed.asp y Copa_AbonoFed_TPV.asp). Solo
 /// cuenta como pagado lo que Redsys confirma con la firma del comercio y por el importe pedido. Sin caché.
 /// </summary>
 [Route(RutasApi.Publico + "/competicion/equipos/pagos")]
@@ -46,6 +47,42 @@ public sealed class PagosEquiposController(PagoEquipos casoDeUso) : PublicoContr
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<PagoEquiposDto>> PagarEquipo(int id, CancellationToken ct) =>
         Resultado(await casoDeUso.PagarEquipoAsync(id, ct));
+
+    /// <summary>
+    /// Pago de varios equipos de una federación en la Copa (antes Copa_AbonoFed.asp): las federaciones con equipos aceptados
+    /// y, con <paramref name="federacion"/>, sus equipos con la cuota y si ya están pagados.
+    /// </summary>
+    /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
+    /// <param name="federacion">Federación elegida (<c>IdFederacion</c>), opcional.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="404">No existe el torneo o no tiene equipos de federaciones (no es de la Copa).</response>
+    [HttpGet("copa/{idTorneo:int}")]
+    [ProducesResponseType(typeof(PagoCopaDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagoCopaDto>> Copa(int idTorneo, [FromQuery] int? federacion, CancellationToken ct) =>
+        await casoDeUso.CopaAsync(idTorneo, federacion, ct) is { } dto
+            ? Ok(dto)
+            : Problem(detail: "Este torneo no tiene pago de equipos por federación.", statusCode: StatusCodes.Status404NotFound, title: "No encontrado");
+
+    /// <summary>
+    /// Prepara con un pedido nuevo el pago con tarjeta de los equipos marcados de una federación en la Copa (la suma de sus
+    /// cuotas), como Copa_AbonoFed_TPV.asp.
+    /// </summary>
+    /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
+    /// <param name="peticion">La federación y los equipos marcados.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="400">Sin federación o sin equipos, o equipos que no son de esa federación.</response>
+    /// <response code="404">No existe el torneo o no es de la Copa.</response>
+    /// <response code="409">Alguno ya está pagado (<c>motivo</c> <c>ya-pagado</c>) o no se puede pagar con tarjeta (<c>no-disponible</c>).</response>
+    [HttpPost("copa/{idTorneo:int}")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(PagoEquiposDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PagoEquiposDto>> PagarCopa(int idTorneo, [FromBody] PagarCopaDto peticion, CancellationToken ct) =>
+        Resultado(await casoDeUso.PagarCopaAsync(idTorneo, peticion, ct));
 
     /// <summary>
     /// Vuelta del pago: la web manda la respuesta firmada que Redsys añade a la dirección de vuelta. Si el pago está
@@ -101,6 +138,8 @@ public sealed class PagosEquiposController(PagoEquipos casoDeUso) : PublicoContr
                 return StatusCode(StatusCodes.Status201Created, r.Valor);
             case EstadoPagoEquipos.NoExiste:
                 return Problem(detail: r.Mensaje, statusCode: StatusCodes.Status404NotFound, title: "No encontrado");
+            case EstadoPagoEquipos.DatosIncorrectos:
+                return Problem(detail: r.Mensaje, statusCode: StatusCodes.Status400BadRequest, title: "Datos incorrectos");
             default:
                 var problema = Problem(detail: r.Mensaje, statusCode: StatusCodes.Status409Conflict, title: "No se puede pagar");
                 if (problema is ObjectResult { Value: ProblemDetails pd })
