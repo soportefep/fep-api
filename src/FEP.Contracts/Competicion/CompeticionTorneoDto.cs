@@ -63,9 +63,20 @@ public sealed record GrupoEquiposDto(
 /// <param name="Puntos">Puntos del equipo con los que se inscribió.</param>
 /// <param name="Jugadores">Jugadores del equipo (no borrados), de más a menos puntos.</param>
 /// <param name="Capitan">Nombre del capitán/a del equipo, si lo tiene (sin teléfono ni email).</param>
+/// <param name="Coaches">Coach del equipo (hasta 5), en su orden, con sus comprobaciones; sin licencia ni contacto.</param>
 public sealed record EquipoInscritoDto(
     int Id, string Nombre, string? Club, string? Comunidad, decimal? Puntos, IReadOnlyList<JugadorPublicoDto> Jugadores,
-    string? Capitan = null);
+    string? Capitan = null, IReadOnlyList<CoachEquipoDto>? Coaches = null);
+
+/// <summary>
+/// Coach de un equipo, como lo enseñaba Camp_Equipos_Integrantes.asp. Para ejercer de coach tiene que tener la licencia
+/// de técnico al día y estar en el Registro Nacional de Técnicos.
+/// </summary>
+/// <param name="Nombre">Nombre completo, de su ficha de técnico.</param>
+/// <param name="LicenciaAlDia">Licencia de técnico tramitada del año del torneo.</param>
+/// <param name="RegistroTecnicos">Inscrito en el Registro Nacional de Técnicos.</param>
+/// <param name="Firmado">Ha firmado las autorizaciones del equipo.</param>
+public sealed record CoachEquipoDto(string Nombre, bool LicenciaAlDia, bool RegistroTecnicos, bool Firmado);
 
 /// <summary>Jugador en un listado público (solo el nombre y datos deportivos: nunca DNI, teléfono, email ni nacimiento).</summary>
 /// <param name="Nombre">Nombre y apellidos.</param>

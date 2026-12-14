@@ -180,6 +180,28 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             INNER JOIN SFEP_Inscripciones_Equipos AS e ON j.IdEquipo = e.IdEquipo
             WHERE e.IdPrueba = @Id AND e.Borrado = 'N' AND j.Borrado = 'N'
             ORDER BY j.IdEquipo, j.IdTj;
+
+            -- Coach de cada equipo (Coach a Coach5), como Camp_Equipos_Integrantes.asp: nombre de la ficha de técnico,
+            -- licencia de técnico tramitada del año del torneo, Registro Nacional de Técnicos y si ha firmado.
+            SELECT {Entero("e.IdEquipo")} AS IdEquipo, x.Orden,
+                   (SELECT TOP (1) CAST(f.NombreCompleto AS nvarchar(300)) FROM SFEP_Fichas AS f WHERE f.LicenciaTecnico = x.Lic) AS Nombre,
+                   CAST(CASE WHEN EXISTS (SELECT 1 FROM SFEP_Licencia AS l
+                                          WHERE l.IdLicencia = x.Lic AND l.Tipo = 'T' AND l.Tramitado = 'S'
+                                            AND l.[Año] = (SELECT TOP (1) t.[Año] FROM SFEP_Torneos AS t WHERE t.IdPrueba = @Id))
+                             THEN 1 ELSE 0 END AS bit) AS LicenciaAlDia,
+                   CAST(CASE WHEN EXISTS (SELECT 1 FROM SFEP_Fichas AS f
+                                          WHERE f.LicenciaTecnico = x.Lic AND UPPER(LTRIM(RTRIM(CAST(f.AutorizacionLOPDTecnico AS nvarchar(10))))) = N'S')
+                             THEN 1 ELSE 0 END AS bit) AS RegistroTecnicos,
+                   CAST(CASE WHEN x.Firma IS NULL OR LTRIM(RTRIM(x.Firma)) = N'' THEN 0 ELSE 1 END AS bit) AS Firmado
+            FROM SFEP_Inscripciones_Equipos AS e
+            CROSS APPLY (VALUES
+                (1, {Entero("e.Coach")}, CAST(e.FechaAceptacionCoach AS nvarchar(60))),
+                (2, {Entero("e.Coach2")}, CAST(e.FechaAceptacionCoach2 AS nvarchar(60))),
+                (3, {Entero("e.Coach3")}, CAST(e.FechaAceptacionCoach3 AS nvarchar(60))),
+                (4, {Entero("e.Coach4")}, CAST(e.FechaAceptacionCoach4 AS nvarchar(60))),
+                (5, {Entero("e.Coach5")}, CAST(e.FechaAceptacionCoach5 AS nvarchar(60)))) AS x (Orden, Lic, Firma)
+            WHERE e.IdPrueba = @Id AND e.Borrado = 'N' AND x.Lic > 0
+            ORDER BY e.IdEquipo, x.Orden;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
@@ -198,7 +220,20 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         var jugadores = (await lector.ReadAsync<FilaJugadorEquipo>().ConfigureAwait(false))
             .Where(j => j.IdEquipo is not null)
             .Select(j => new JugadorEquipoPublicoFila(j.IdEquipo!.Value, j.Nombre, j.Apellido1, j.Apellido2, j.Federacion, j.Puntos, j.Licencia, j.Categoria, j.IdTJ, j.Firmado)).ToList();
-        return torneo is null ? null : new EquiposTorneoDatos(torneo.ARecord(), equipos, jugadores, clase, maximos);
+        var coaches = (await lector.ReadAsync<FilaCoachEquipo>().ConfigureAwait(false))
+            .Where(c => c.IdEquipo is not null)
+            .Select(c => new CoachEquipoFila(c.IdEquipo!.Value, c.Orden, c.Nombre, c.LicenciaAlDia, c.RegistroTecnicos, c.Firmado)).ToList();
+        return torneo is null ? null : new EquiposTorneoDatos(torneo.ARecord(), equipos, jugadores, clase, maximos, coaches);
+    }
+
+    private sealed class FilaCoachEquipo
+    {
+        public int? IdEquipo { get; set; }
+        public int Orden { get; set; }
+        public string? Nombre { get; set; }
+        public bool LicenciaAlDia { get; set; }
+        public bool RegistroTecnicos { get; set; }
+        public bool Firmado { get; set; }
     }
 
     private sealed class FilaMaxJugadores

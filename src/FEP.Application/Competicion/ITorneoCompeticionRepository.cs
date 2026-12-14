@@ -116,12 +116,23 @@ public sealed record JugadorEquipoPublicoFila(
     int IdEquipo, string? Nombre, string? Apellido1, string? Apellido2, string? Federacion, decimal? Puntos, int? Licencia = null,
     string? Categoria = null, int? IdTJ = null, bool Firmado = false);
 
+/// <summary>
+/// Coach de un equipo inscrito (<c>Coach</c> a <c>Coach5</c> de <c>SFEP_Inscripciones_Equipos</c>), como lo enseñaba
+/// Camp_Equipos_Integrantes.asp: el nombre de su ficha de técnico y las tres comprobaciones. Sin el número de licencia.
+/// </summary>
+/// <param name="Orden">De 1 a 5: la columna en la que está (Coach, Coach2…).</param>
+/// <param name="LicenciaAlDia">Tiene licencia de técnico (tipo T) tramitada del año del torneo.</param>
+/// <param name="RegistroTecnicos">Está en el Registro Nacional de Técnicos (<c>AutorizacionLOPDTecnico</c> de su ficha).</param>
+/// <param name="Firmado">Ha firmado las autorizaciones del equipo (<c>FechaAceptacionCoach</c>, <c>FechaAceptacionCoach2</c>…).</param>
+public sealed record CoachEquipoFila(int IdEquipo, int Orden, string? Nombre, bool LicenciaAlDia, bool RegistroTecnicos, bool Firmado);
+
 /// <summary>Torneo no borrado con sus equipos inscritos y sus jugadores.</summary>
 /// <param name="ClaseEquipos">Clase de la competición por equipos (<c>AUTONOMICA</c>, <c>PROVINCIAL</c>…).</param>
 /// <param name="MaxJugadores">Máximo de jugadores por equipo de cada género (M, F, X), del desglose del torneo.</param>
+/// <param name="Coaches">Coach de los equipos, por equipo y en su orden.</param>
 public sealed record EquiposTorneoDatos(
     TorneoCompeticionFila Torneo, IReadOnlyList<EquipoInscritoFila> Equipos, IReadOnlyList<JugadorEquipoPublicoFila> Jugadores,
-    string? ClaseEquipos = null, IReadOnlyDictionary<string, int>? MaxJugadores = null);
+    string? ClaseEquipos = null, IReadOnlyDictionary<string, int>? MaxJugadores = null, IReadOnlyList<CoachEquipoFila>? Coaches = null);
 
 /// <summary>
 /// Lectura pública de la competición de un torneo (inscritos y cuadros). Origen: Inscritos, Cuadro y Enfrentamientos de

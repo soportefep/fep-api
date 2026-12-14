@@ -28,7 +28,9 @@ public sealed class PublicacionEquiposTests
         public Task<EquiposTorneoDatos?> EquiposAsync(int idPrueba, CancellationToken ct) => Task.FromResult<EquiposTorneoDatos?>(new(
             new(idPrueba, "S", null, "EQUIPOS", "VETERANOS", inicio, cierre),
             [new(1, "M", null, "Club Uno", 10m)],
-            [new(1, "Ana", "Prueba", null, "MAD", 5m)]));
+            [new(1, "Ana", "Prueba", null, "MAD", 5m)],
+            Coaches: [new(1, 2, "PEPE COACH", true, false, true), new(1, 1, "LUISA COACH", true, true, false), new(1, 3, "  ", false, false, false),
+                new(99, 1, "DE OTRO EQUIPO", true, true, true)]));
     }
 
     private sealed class Preinscripciones : IAccesoClubRepository
@@ -92,6 +94,18 @@ public sealed class PublicacionEquiposTests
         Assert.NotNull(dto);
         Assert.True(dto.Publicado);
         Assert.Single(dto.Grupos);
+    }
+
+    [Fact]
+    public async Task Cada_equipo_lleva_sus_coach_en_su_orden_y_sin_los_que_no_tienen_nombre()
+    {
+        var consulta = new ConsultarCompeticionTorneo(new Torneos(new DateTime(2026, 12, 1), new DateTime(2027, 1, 10)), new RelojFijo(Ahora));
+
+        var equipo = Assert.Single(Assert.Single((await consulta.EquiposAsync(30153, default))!.Grupos).Equipos);
+
+        Assert.Equal(
+            [new CoachEquipoDto("LUISA COACH", true, true, false), new CoachEquipoDto("PEPE COACH", true, false, true)],
+            equipo.Coaches);
     }
 
     [Fact]

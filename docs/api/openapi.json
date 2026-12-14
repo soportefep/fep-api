@@ -12751,6 +12751,34 @@
         },
         "description": "`/API/Produccion/Coach_Autorizados` (estados en texto)."
       },
+      "CoachEquipoDto": {
+        "required": [
+          "nombre",
+          "licenciaAlDia",
+          "registroTecnicos",
+          "firmado"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "description": "Nombre completo, de su ficha de técnico."
+          },
+          "licenciaAlDia": {
+            "type": "boolean",
+            "description": "Licencia de técnico tramitada del año del torneo."
+          },
+          "registroTecnicos": {
+            "type": "boolean",
+            "description": "Inscrito en el Registro Nacional de Técnicos."
+          },
+          "firmado": {
+            "type": "boolean",
+            "description": "Ha firmado las autorizaciones del equipo."
+          }
+        },
+        "description": "Coach de un equipo, como lo enseñaba Camp_Equipos_Integrantes.asp. Para ejercer de coach tiene que tener la licencia\nde técnico al día y estar en el Registro Nacional de Técnicos."
+      },
       "CoachInscritoDto": {
         "required": [
           "nombre",
@@ -14403,6 +14431,16 @@
               "string"
             ],
             "description": "Nombre del capitán/a del equipo, si lo tiene (sin teléfono ni email)."
+          },
+          "coaches": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CoachEquipoDto"
+            },
+            "description": "Coach del equipo (hasta 5), en su orden, con sus comprobaciones; sin licencia ni contacto."
           }
         },
         "description": "Equipo inscrito: su capitán/a (solo el nombre, como el listado en Excel de la web: decisión del 04/12/2026), sin contacto."

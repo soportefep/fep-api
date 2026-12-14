@@ -173,6 +173,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         var equipos = copa && datos.Equipos.Any(Aceptado) ? datos.Equipos.Where(Aceptado).ToList() : datos.Equipos;
         var porFederacion = Texto.Limpio(datos.ClaseEquipos)?.ToUpperInvariant() is "AUTONOMICA" or "PROVINCIAL" && !copa;
         var porEquipo = datos.Jugadores.ToLookup(j => j.IdEquipo);
+        var coachesDe = (datos.Coaches ?? []).Where(c => Texto.Limpio(c.Nombre) is not null).ToLookup(c => c.IdEquipo);
         var grupos = equipos
             .Select(e => (Fila: e, Genero: Texto.Requerido(e.Genero).ToUpperInvariant(), Categoria: CategoriaEquipo(e, copa)))
             .GroupBy(x => (x.Genero, x.Categoria.Orden, x.Categoria.Nombre))
@@ -195,7 +196,9 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                                 NombreCompleto(j.Nombre, j.Apellido1, j.Apellido2), Fed(j.Federacion), null, j.Puntos, j.Licencia is > 0 ? j.Licencia : null,
                                 Texto.Limpio(j.Categoria), j.IdTJ is > 0 ? j.IdTJ : null, j.IdTJ is > 0 ? j.Firmado : null))
                             .OrderByDescending(j => j.Puntos ?? decimal.MinValue).ThenBy(j => j.Nombre, StringComparer.CurrentCulture)],
-                        Texto.Limpio(e.Capitan)))],
+                        Texto.Limpio(e.Capitan),
+                        [.. coachesDe[e.IdEquipo].OrderBy(c => c.Orden)
+                            .Select(c => new CoachEquipoDto(Texto.Requerido(c.Nombre), c.LicenciaAlDia, c.RegistroTecnicos, c.Firmado))]))],
                 datos.MaxJugadores?.GetValueOrDefault(g.Key.Genero) is > 0 and var max ? max : null))
             .ToList();
         return new EquiposInscritosDto(idTorneo, grupos);

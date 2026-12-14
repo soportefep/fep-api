@@ -157,7 +157,8 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
                 new(11, "Ana ", "Prueba", "Ensayo", "-", 100m, 123456, "CAT35 ", IdTJ: 2295043, Firmado: true),
                 new(12, "Óscar", "Canario", null, null, null)];
             // Máximo de jugadores del desglose: solo el masculino (el femenino no lo tiene).
-            return Task.FromResult<EquiposTorneoDatos?>(new(Torneo(idPrueba), equipos, jugadores, MaxJugadores: new Dictionary<string, int> { ["M"] = 20 }));
+            return Task.FromResult<EquiposTorneoDatos?>(new(Torneo(idPrueba), equipos, jugadores, MaxJugadores: new Dictionary<string, int> { ["M"] = 20 },
+                Coaches: [new(11, 1, " COACH DE PRUEBA ", true, true, false)]));
         }
     }
 
@@ -196,6 +197,14 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
         Assert.False(jugadores[1].TryGetProperty("idInscripcion", out _));
         Assert.False(jugadores[1].TryGetProperty("firmado", out _));
         Assert.Equal("CAPITANA DE PRUEBA", masculinos[0].GetProperty("capitan").GetString());
+        // Su coach (Coach a Coach5), con las tres comprobaciones de la web actual y sin el número de licencia.
+        var coach = Assert.Single(masculinos[0].GetProperty("coaches").EnumerateArray());
+        Assert.Equal("COACH DE PRUEBA", coach.GetProperty("nombre").GetString());
+        Assert.True(coach.GetProperty("licenciaAlDia").GetBoolean());
+        Assert.True(coach.GetProperty("registroTecnicos").GetBoolean());
+        Assert.False(coach.GetProperty("firmado").GetBoolean());
+        Assert.Equal(1, coach.EnumerateObject().Count(p => p.Name != "nombre" && p.Name.Contains("licencia", StringComparison.OrdinalIgnoreCase)));
+        Assert.Equal(0, masculinos[1].GetProperty("coaches").GetArrayLength());
         // Nada de contacto.
         foreach (var prohibido in new[] { "telefono", "email", "dni", "fechaNac", "clave" })
         {
