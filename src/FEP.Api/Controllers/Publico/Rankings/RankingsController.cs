@@ -32,6 +32,20 @@ public sealed class RankingsController(ConsultarRankings casoDeUso) : PublicoCon
     public async Task<ActionResult<IReadOnlyList<RankingDto>>> DeJugador(int licencia, CancellationToken ct) =>
         Responder(await casoDeUso.RankingsDeJugadorAsync(licencia, ct));
 
+    /// <summary>Buscar jugador en todos los rankings de una federación a la vez, con su puesto en cada uno.</summary>
+    /// <param name="federacion">Federación (0 = FEP, 1–22 autonómicas).</param>
+    /// <param name="texto">Palabras del nombre (3 letras o más, hasta 5 palabras, sin distinguir mayúsculas ni tildes).</param>
+    /// <param name="licencia">Nº de licencia (en lugar del nombre).</param>
+    /// <param name="limite">Jugadores como máximo por ranking (1–200).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("{federacion:int}/buscar")]
+    [ProducesResponseType(typeof(IReadOnlyList<BusquedaRankingDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<ActionResult<IReadOnlyList<BusquedaRankingDto>>> Buscar(
+        int federacion, [FromQuery] string? texto = null, [FromQuery] int? licencia = null, [FromQuery] int limite = 50,
+        CancellationToken ct = default) =>
+        Responder(await casoDeUso.BuscarAsync(federacion, texto, licencia, limite, ct));
+
     /// <summary>Clasificación de un ranking (paginada), opcionalmente de una provincia.</summary>
     /// <param name="federacion">Federación (0 = FEP, 1–22 autonómicas).</param>
     /// <param name="tipo">Número del ranking.</param>

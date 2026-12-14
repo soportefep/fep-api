@@ -337,6 +337,103 @@
         }
       }
     },
+    "/api/v1/competicion/rankings/{federacion}/buscar": {
+      "get": {
+        "tags": [
+          "Rankings"
+        ],
+        "summary": "Buscar jugador en todos los rankings de una federación a la vez, con su puesto en cada uno.",
+        "parameters": [
+          {
+            "name": "federacion",
+            "in": "path",
+            "description": "Federación (0 = FEP, 1–22 autonómicas).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "texto",
+            "in": "query",
+            "description": "Palabras del nombre (3 letras o más, hasta 5 palabras, sin distinguir mayúsculas ni tildes).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "licencia",
+            "in": "query",
+            "description": "Nº de licencia (en lugar del nombre).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "description": "Jugadores como máximo por ranking (1–200).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusquedaRankingDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusquedaRankingDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusquedaRankingDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/rankings/{federacion}/{tipo}": {
       "get": {
         "tags": [
@@ -10243,6 +10340,37 @@
           }
         },
         "description": "Resultado del buscador de licencias."
+      },
+      "BusquedaRankingDto": {
+        "required": [
+          "ranking",
+          "total",
+          "puestos"
+        ],
+        "type": "object",
+        "properties": {
+          "ranking": {
+            "description": "El ranking.",
+            "$ref": "#/components/schemas/RankingDto"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Jugadores encontrados en ese ranking (puede haber más que en Puestos).",
+            "format": "int32"
+          },
+          "puestos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PuestoRankingDto"
+            },
+            "description": "Los primeros encontrados, en orden de clasificación (hasta el límite pedido)."
+          }
+        },
+        "description": "Jugadores encontrados en un ranking de una federación, con su puesto real."
       },
       "CabezaSerieLegacy": {
         "required": [

@@ -108,3 +108,9 @@ public sealed record PalmaresDto(string Ronda, int Veces);
 
 /// <summary>Una pareja habitual y en cuántos torneos han jugado juntos.</summary>
 public sealed record CompaneroDto(string Jugador, int Torneos);
+
+/// <summary>Jugadores encontrados en un ranking de una federación, con su puesto real.</summary>
+/// <param name="Ranking">El ranking.</param>
+/// <param name="Total">Jugadores encontrados en ese ranking (puede haber más que en <paramref name="Puestos"/>).</param>
+/// <param name="Puestos">Los primeros encontrados, en orden de clasificación (hasta el límite pedido).</param>
+public sealed record BusquedaRankingDto(RankingDto Ranking, int Total, IReadOnlyList<PuestoRankingDto> Puestos);
