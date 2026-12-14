@@ -84,7 +84,9 @@ internal sealed class NoticiasRepository(IDbConnectionFactory conexiones) : INot
     public async Task<(NoticiaDetalleFila? Noticia, IReadOnlyList<AdjuntoNoticiaFila> Adjuntos, IReadOnlyList<NoticiaFila> Relacionadas)> NoticiaAsync(
         int id, int relacionadas, CancellationToken ct)
     {
-        // Relacionadas, como Noticia.asp: las del primer hashtag de la noticia o, si no tiene, las del hashtag «1».
+        // Relacionadas, como Noticia.asp: las del primer hashtag de la noticia o, si no tiene, las del hashtag «1». Sin ORDER BY,
+        // como el ASP: en la BD real SFEP_Noticias_Hastag no tiene la columna «id» (solo IdNoticia y Hastag), y ordenar por
+        // ella daba un 500 en todas las noticias.
         const string sql = $"""
             SELECT CAST(n.IdNoticia AS int) AS IdNoticia, CAST(n.Fecha AS datetime) AS Fecha, CAST(n.FechaMod AS datetime) AS FechaMod,
                    n.Titulo, n.DescriCorta AS Resumen, n.Noticia AS Cuerpo, n.Foto, n.Foto1, CAST(n.Plantilla AS int) AS Plantilla,
@@ -98,7 +100,7 @@ internal sealed class NoticiasRepository(IDbConnectionFactory conexiones) : INot
             ORDER BY a.IdArchivo DESC;
 
             DECLARE @Hastag varchar(200) = ISNULL(
-                (SELECT TOP (1) h.Hastag FROM SFEP_Noticias_Hastag AS h WHERE h.IdNoticia = @Id ORDER BY h.id), '1');
+                (SELECT TOP (1) h.Hastag FROM SFEP_Noticias_Hastag AS h WHERE h.IdNoticia = @Id), '1');
 
             SELECT TOP (@Relacionadas) {ColumnasResumen}
             FROM SFEP_Noticias AS n

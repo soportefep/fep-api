@@ -631,6 +631,298 @@
         }
       }
     },
+    "/api/v1/licencias/certificados/formulario": {
+      "get": {
+        "tags": [
+          "CertificadosLicencia"
+        ],
+        "summary": "Tipos de certificado y de solicitante, años que se pueden pedir, precios y si se puede pedir aquí.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioCertificadosDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioCertificadosDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioCertificadosDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licencias/certificados": {
+      "post": {
+        "tags": [
+          "CertificadosLicencia"
+        ],
+        "summary": "Comprueba la solicitud (tipo, persona por su licencia o club, tutor/a si es menor, contacto), calcula el precio\n(federado o no este año) y la guarda pendiente de pago. Devuelve el nombre de quien lo pide y lo que hay que mandar a Redsys.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitarCertificadoDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitarCertificadoDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Guardada, pendiente de pago.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoSolicitadoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoSolicitadoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoSolicitadoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos o no son válidos (el detalle dice qué).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No se puede pedir aquí ahora (pasarela sin configurar).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licencias/certificados/pago/confirmacion": {
+      "post": {
+        "tags": [
+          "CertificadosLicencia"
+        ],
+        "summary": "Vuelta del pago: la web manda la respuesta firmada que Redsys añade a la dirección de vuelta. Si el pago está\nautorizado, la solicitud queda pagada y (la primera vez) se avisa por email. Se puede repetir.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmarPagoInscripcionDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmarPagoInscripcionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoCertificadoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoCertificadoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoCertificadoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sin firma de Redsys o con una firma que no es la del comercio.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay ninguna solicitud con ese pedido.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licencias/certificados/pago/notificacion": {
+      "post": {
+        "tags": [
+          "CertificadosLicencia"
+        ],
+        "summary": "Notificación de Redsys (servidor a servidor, formulario). Solo da por pagada la solicitud si la firma es la del\ncomercio y el pago está autorizado por su importe.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "Ds_SignatureVersion": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "Ds_MerchantParameters": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "Ds_Signature": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Recibida."
+          },
+          "400": {
+            "description": "Sin firma de Redsys o con una firma que no es la del comercio.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/licencias/clave-personal": {
       "post": {
         "tags": [
@@ -10823,6 +11115,49 @@
         },
         "description": "Datos del certificado de participación de un jugador inscrito en un torneo por equipos (antes\nCamp_Equipos_Certificado_Acceso.asp y gestion/Certificado_Torneo_Equipos_PDF.asp). Lleva el DNI: solo se da con la\nclave personal de la licencia del jugador."
       },
+      "CertificadoSolicitadoDto": {
+        "required": [
+          "id",
+          "solicitante",
+          "importe",
+          "federado",
+          "pago"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Solicitud (SFEP_Certificados.Id).",
+            "format": "int32"
+          },
+          "solicitante": {
+            "type": "string",
+            "description": "Nombre de la persona o del club, para que se compruebe antes de pagar."
+          },
+          "importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Euros.",
+            "format": "double"
+          },
+          "federado": {
+            "type": "boolean",
+            "description": "Si se cobra el precio de federado."
+          },
+          "pago": {
+            "description": "Formulario de Redsys.",
+            "$ref": "#/components/schemas/PagoRedsysDto"
+          }
+        },
+        "description": "Solicitud guardada, pendiente de pago, con lo que hay que mandar a Redsys."
+      },
       "CircularDto": {
         "required": [
           "id",
@@ -14519,6 +14854,68 @@
         },
         "description": "Firma de las autorizaciones de la inscripción con la clave personal de la licencia."
       },
+      "FormularioCertificadosDto": {
+        "required": [
+          "tipos",
+          "solicitantes",
+          "anios",
+          "importeFederado",
+          "importeNoFederado",
+          "disponible"
+        ],
+        "type": "object",
+        "properties": {
+          "tipos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpcionCertificadoDto"
+            },
+            "description": "Licencia, Resultados, Ranking, Sancion u Otros."
+          },
+          "solicitantes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpcionCertificadoDto"
+            },
+            "description": "Federado (jugador/a), Silla, Tecnico o Club."
+          },
+          "anios": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "description": "Años sueltos que se pueden marcar en el de resultados (del actual hacia atrás)."
+          },
+          "importeFederado": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Con licencia (o club renovado) de este año.",
+            "format": "double"
+          },
+          "importeNoFederado": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Sin licencia de este año.",
+            "format": "double"
+          },
+          "disponible": {
+            "type": "boolean",
+            "description": "Si se puede pedir y pagar aquí (pasarela configurada)."
+          }
+        },
+        "description": "Formulario de solicitud de certificados (antes Certificados.asp): tipos de certificado y de solicitante, años que se\npueden pedir y precios (`GET /api/v1/licencias/certificados/formulario`)."
+      },
       "FormularioInscripcionParejaDto": {
         "required": [
           "idTorneo",
@@ -17156,6 +17553,24 @@
         },
         "description": "Elemento del array (sin estado) de `API_NumFEP_Cat`."
       },
+      "OpcionCertificadoDto": {
+        "required": [
+          "clave",
+          "texto"
+        ],
+        "type": "object",
+        "properties": {
+          "clave": {
+            "type": "string",
+            "description": "Valor que se manda (el que guardaba la web antigua en SFEP_Certificados)."
+          },
+          "texto": {
+            "type": "string",
+            "description": "Texto para la persona."
+          }
+        },
+        "description": "Opción de una lista del formulario de certificados."
+      },
       "OpcionMenuDto": {
         "required": [
           "id",
@@ -17603,6 +18018,49 @@
           }
         },
         "description": "Respuesta paginada común a los listados nuevos."
+      },
+      "PagoCertificadoDto": {
+        "required": [
+          "id",
+          "pagado",
+          "tipoCertificado",
+          "solicitante",
+          "importe"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Solicitud.",
+            "format": "int32"
+          },
+          "pagado": {
+            "type": "boolean",
+            "description": "Pago autorizado por su importe."
+          },
+          "tipoCertificado": {
+            "type": "string",
+            "description": "Texto del tipo de certificado."
+          },
+          "solicitante": {
+            "type": "string",
+            "description": "Nombre de la persona o del club."
+          },
+          "importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Euros.",
+            "format": "double"
+          }
+        },
+        "description": "Resultado del pago de una solicitud de certificado."
       },
       "PagoInscripcionParejaDto": {
         "required": [
@@ -20114,6 +20572,119 @@
         },
         "description": "Servicios que ofrece el club."
       },
+      "SolicitarCertificadoDto": {
+        "required": [
+          "tipoCertificado",
+          "anios",
+          "historialCompleto",
+          "fechaRanking",
+          "detalles",
+          "tipoSolicitante",
+          "licencia",
+          "idClub",
+          "dniTutor",
+          "tutor",
+          "movil",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "tipoCertificado": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Clave de IReadOnlyList&lt;OpcionCertificadoDto&gt; FormularioCertificadosDto.Tipos."
+          },
+          "anios": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "description": "Años del certificado de resultados."
+          },
+          "historialCompleto": {
+            "type": "boolean",
+            "description": "Todo el historial (certificado de resultados)."
+          },
+          "fechaRanking": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha del ranking (certificado de ranking; si falta, hoy).",
+            "format": "date"
+          },
+          "detalles": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Descripción detallada de lo que se pide."
+          },
+          "tipoSolicitante": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Clave de IReadOnlyList&lt;OpcionCertificadoDto&gt; FormularioCertificadosDto.Solicitantes."
+          },
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia (jugador/a, silla o técnico/a).",
+            "format": "int32"
+          },
+          "idClub": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código del club (solicitante club)."
+          },
+          "dniTutor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "DNI del padre, madre o tutor/a (obligatorio si la persona es menor)."
+          },
+          "tutor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre del padre, madre o tutor/a (obligatorio si la persona es menor)."
+          },
+          "movil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Móvil de contacto."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email al que se manda el justificante."
+          }
+        },
+        "description": "Solicitud de un certificado (`POST /api/v1/licencias/certificados`)."
+      },
       "SolicitudClaveDto": {
         "required": [
           "licencia",
@@ -20914,6 +21485,9 @@
     },
     {
       "name": "Rankings"
+    },
+    {
+      "name": "CertificadosLicencia"
     },
     {
       "name": "ClavePersonal"
