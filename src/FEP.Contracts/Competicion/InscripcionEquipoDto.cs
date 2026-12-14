@@ -54,8 +54,10 @@ public sealed record AccesoClubDto(string? Clave);
 /// <param name="FinInscripcion">Fin del plazo para inscribir y cambiar equipos (hora de Madrid).</param>
 /// <param name="Abierta">Si aún se pueden crear, modificar y eliminar equipos.</param>
 /// <param name="Equipos">Sus equipos, por número de equipo.</param>
+/// <param name="Preinscripcion">Lo que costó la preinscripción y si está pagada (<c>null</c> si no se sabe).</param>
 public sealed record EquiposClubDto(
-    int IdTorneo, string Torneo, string Club, DateTime? FinInscripcion, bool Abierta, IReadOnlyList<EquipoClubDto> Equipos);
+    int IdTorneo, string Torneo, string Club, DateTime? FinInscripcion, bool Abierta, IReadOnlyList<EquipoClubDto> Equipos,
+    PreinscripcionPagoDto? Preinscripcion = null);
 
 /// <summary>Un equipo del club.</summary>
 /// <param name="Id">Equipo inscrito (<c>IdEquipo</c>).</param>
@@ -64,5 +66,9 @@ public sealed record EquiposClubDto(
 /// <param name="Capitan">Nombre del capitán/a.</param>
 /// <param name="Jugadores">Nombres de sus jugadores/as.</param>
 /// <param name="SePuedeCambiar">Si aún se puede modificar o eliminar (con el código del equipo).</param>
+/// <param name="Cuota">Cuota del equipo (la de su categoría), en euros; <c>null</c> si no tiene.</param>
+/// <param name="Pagado">Cuota pagada con tarjeta o con justificante de transferencia.</param>
+/// <param name="SePuedePagar">Si se puede pagar la cuota con tarjeta desde la web.</param>
 public sealed record EquipoClubDto(
-    int Id, string Nombre, string? Genero, string? Capitan, IReadOnlyList<string> Jugadores, bool SePuedeCambiar);
+    int Id, string Nombre, string? Genero, string? Capitan, IReadOnlyList<string> Jugadores, bool SePuedeCambiar,
+    decimal? Cuota = null, bool Pagado = false, bool SePuedePagar = false);

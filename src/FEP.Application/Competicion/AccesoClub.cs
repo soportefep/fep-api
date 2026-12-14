@@ -62,7 +62,7 @@ public sealed record RespuestaAccesoClub(EstadoAccesoClub Estado, EquiposClubDto
 /// no se vea. Solo los suyos. Para modificar o eliminar uno sigue haciendo falta el código de ese equipo.
 /// </summary>
 public sealed class AccesoClub(
-    IAccesoClubRepository repositorio, IntentosClaveClub intentos, IReloj reloj)
+    IAccesoClubRepository repositorio, IntentosClaveClub intentos, IReloj reloj, PagoEquipos? pagos = null)
 {
     /// <summary>Longitud máxima de la clave.</summary>
     public const int MaximoClave = 50;
@@ -107,13 +107,24 @@ public sealed class AccesoClub(
         var cierre = torneo.FinInscripcion;
         var abierta = cierre is { } c && reloj.AhoraMadrid.DateTime < c;
         var equipos = await repositorio.EquiposAsync(idTorneo, club.IdAcceso, ct).ConfigureAwait(false);
+        PreinscripcionPagoDto? preinscripcion = null;
+        IReadOnlyDictionary<int, EquipoPagoFila> cuotas = new Dictionary<int, EquipoPagoFila>();
+        if (pagos is not null)
+        {
+            (preinscripcion, cuotas) = await pagos.ClubAsync(club.IdAcceso, [.. equipos.Select(e => e.Id)], ct).ConfigureAwait(false);
+        }
+
         return new(EstadoAccesoClub.Correcto, new EquiposClubDto(
             idTorneo, Texto.Limpio(torneo.Torneo) ?? "Torneo", Texto.Limpio(club.Club) ?? "Club", cierre, abierta,
             [.. equipos.Select(e => new EquipoClubDto(
                 e.Id,
                 EliminacionEquipo.NombreEquipo(e.Id, e.NombreEquipo, e.ClaseEquipos, e.Club, e.Federacion, e.NumEquipo),
                 EliminacionEquipo.Genero(e.Genero), Texto.Limpio(e.Capitan),
-                [.. e.Jugadores.Select(Texto.Limpio).OfType<string>()], abierta && !e.Copa))]));
+                [.. e.Jugadores.Select(Texto.Limpio).OfType<string>()], abierta && !e.Copa,
+                cuotas.GetValueOrDefault(e.Id)?.Cuota is > 0 and var cuota ? cuota : null,
+                cuotas.GetValueOrDefault(e.Id) is { } f && PagoEquipos.EquipoPagado(f.ResultadoTpv, f.Transferencia),
+                cuotas.GetValueOrDefault(e.Id) is { } g && pagos!.SePuedePagar(g)))],
+            preinscripcion));
     }
 
     /// <summary>Misma clave, sin distinguir mayúsculas ni espacios a los lados, en tiempo constante.</summary>

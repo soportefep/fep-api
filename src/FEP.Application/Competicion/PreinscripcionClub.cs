@@ -78,8 +78,11 @@ public sealed class OpcionesPreinscripcion
     /// <summary>Buzón de competición de la FEP, que recibe en copia cada preinscripción. Vacío: no se manda copia.</summary>
     public string? EmailCompeticion { get; set; }
 
-    /// <summary>Pasarela de pago de la web actual (Camp_Equipos_TPV.asp), con el <c>IdAcceso</c> al final.</summary>
-    public string UrlPago { get; set; } = "https://www.padelfederacion.es/Camp_Equipos_TPV.asp?Id=";
+    /// <summary>
+    /// Dirección del pago con el <c>IdAcceso</c> al final. Vacía: la página <c>pago-equipos</c> de la web nueva si la pasarela
+    /// está configurada (<c>PagoInscripciones:UrlWeb</c>) y, si no, la de la web antigua (Camp_Equipos_TPV.asp).
+    /// </summary>
+    public string? UrlPago { get; set; }
 }
 
 /// <summary>Qué ha pasado al preinscribirse.</summary>
@@ -108,15 +111,18 @@ public sealed record RespuestaPreinscripcion(
 /// <summary>
 /// Preinscripción de un club en un torneo por equipos: sustituye a Camp_Equipos_InscPrevia.asp, Camp_Equipos_AltaClubAA.asp,
 /// Camp_Equipos_AltaClubAC.asp y Camp_Equipos_AltaSubir2.asp. Guarda la preinscripción, la autorización del club en PDF y
-/// avisa por email al responsable (con copia a competición). El pago se hace en la pasarela de la web actual con el número
+/// avisa por email al responsable (con copia a competición). El pago se hace con tarjeta en la página pago-equipos de la web nueva (o en la antigua si no hay pasarela) con el número
 /// de pedido que se guarda aquí, y la FEP manda la clave del club a mano tras revisar la autorización y el pago, como
 /// hasta ahora. A diferencia del ASP: se mira el plazo, que el club pueda participar, que no esté ya preinscrito, el máximo
 /// de equipos por categoría, el tipo y tamaño del PDF, y el importe es la suma de la cuota de cada categoría.
 /// </summary>
 public sealed class PreinscripcionClub(
     IPreinscripcionesRepository repositorio, IDocumentosPreinscripcion documentos, IEnvioCorreo correo,
-    OpcionesPreinscripcion opciones, IReloj reloj)
+    OpcionesPreinscripcion opciones, IReloj reloj, OpcionesPagoInscripcion? pago = null)
 {
+    /// <summary>Pago de la web antigua, si no hay pasarela en la nueva.</summary>
+    public const string UrlPagoAntigua = "https://www.padelfederacion.es/Camp_Equipos_TPV.asp?Id=";
+
     /// <summary>Club que no está en la lista (el «NO LO ENCUENTRO» del ASP).</summary>
     public const string ClubNoEsta = "0099999";
 
@@ -282,11 +288,16 @@ public sealed class PreinscripcionClub(
             return archivo;
         }, ct).ConfigureAwait(false);
 
-        var urlPago = opciones.UrlPago + id.ToString(CultureInfo.InvariantCulture);
+        var urlPago = BaseUrlPago() + id.ToString(CultureInfo.InvariantCulture);
         var enviado = correo.Configurado && await correo.EnviarAsync(
             Aviso(Texto.Limpio(t.Torneo) ?? "el torneo", nueva, lineas.Where(l => l.N > 0).Select(l => (l.Categoria, l.N)), urlPago), ct).ConfigureAwait(false);
         return new(EstadoPreinscripcion.Hecha, new PreinscripcionHechaDto(id, nombreClub, total, precio, urlPago, enviado));
     }
+
+    private string BaseUrlPago() =>
+        !string.IsNullOrWhiteSpace(opciones.UrlPago) ? opciones.UrlPago
+        : pago is { Configurado: true } p ? (p.UrlWeb!.EndsWith('/') ? p.UrlWeb : p.UrlWeb + "/") + "pago-equipos?preinscripcion="
+        : UrlPagoAntigua;
 
     private static RespuestaPreinscripcion Mal(string mensaje) => new(EstadoPreinscripcion.DatosIncorrectos, Mensaje: mensaje);
 

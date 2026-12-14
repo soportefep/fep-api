@@ -88,6 +88,9 @@ public static class DependencyInjection
         services.AddSingleton(configuracion.GetSection(OpcionesPreinscripcion.Seccion).Get<OpcionesPreinscripcion>() ?? new OpcionesPreinscripcion());
         services.AddSingleton<IDocumentosPreinscripcion, FEP.Infrastructure.Documentos.DocumentosPreinscripcionDisco>();
         services.AddScoped<IModificacionEquiposRepository, ModificacionEquiposRepository>();
+        // Pago con tarjeta de la preinscripción y de la cuota de los equipos: misma pasarela que las inscripciones; su notificación, en PagoEquipos.
+        services.AddScoped<IPagosEquiposRepository, PagosEquiposRepository>();
+        services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(OpcionesPagoEquipos.Seccion).Get<OpcionesPagoEquipos>() ?? new OpcionesPagoEquipos());
         services.AddScoped<FEP.Application.Licencias.ISolicitudClaveRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.SolicitudClaveRepository>();
         // Certificados (Certificados.asp): misma pasarela que las inscripciones; su notificación y su aviso, en PagoCertificados.
         services.AddScoped<FEP.Application.Licencias.ICertificadosLicenciaRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.CertificadosLicenciaRepository>();
