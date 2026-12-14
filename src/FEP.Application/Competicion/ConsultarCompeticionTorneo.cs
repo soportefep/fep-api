@@ -75,7 +75,12 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             .OrderBy(g => g.Orden).ThenBy(g => g.Categoria, Igual).ThenBy(g => OrdenGenero(g.Genero))
             .Select(g => new CategoriaInscritosDto(g.Categoria, g.Genero, g.Nombre, [.. g.Filas
                 .OrderByDescending(f => f.PtPareja ?? decimal.MinValue).ThenBy(f => f.FechaInscripcion ?? DateTime.MaxValue).ThenBy(f => f.IdInsc)
-                .Select(Pareja)]))]);
+                .Select(Pareja)]))],
+            [.. (datos.Coaches ?? [])
+                .Select(c => (Nombre: Texto.Limpio(c.Nombre), c.IdLicencia, c.AceptaClausulas)).Where(c => c.Nombre is not null)
+                .DistinctBy(c => c.IdLicencia)
+                .OrderBy(c => c.Nombre, StringComparer.Create(CultureInfo.GetCultureInfo("es-ES"), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))
+                .Select(c => new CoachInscritoDto(c.Nombre!, c.AceptaClausulas))]);
     }
 
     private static int OrdenGenero(string genero) => genero.ToUpperInvariant() switch { "M" => 0, "F" => 1, "X" => 2, _ => 3 };

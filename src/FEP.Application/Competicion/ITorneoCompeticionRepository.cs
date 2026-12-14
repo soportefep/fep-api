@@ -37,8 +37,18 @@ public sealed record InscritoPublicoFila(
     int? Jug2Licencia, string? Jug2Nombre, string? Jug2Apellido1, string? Jug2Apellido2, string? Jug2Fed, decimal? PtJug2,
     bool Jug1Firmado = false, bool Jug2Firmado = false);
 
-/// <summary>Torneo, desglose e inscripciones (una ida a la BD).</summary>
-public sealed record InscritosTorneoDatos(TorneoCompeticionFila Torneo, IReadOnlyList<DesgloseFila> Desgloses, IReadOnlyList<InscritoPublicoFila> Inscritos);
+/// <summary>
+/// Coach (técnico/a) que una inscripción no borrada ha pedido acreditar (<c>SFEP_Inscripciones.Coach</c>), con licencia de
+/// técnico (tipo T) tramitada en el año del torneo, como el listado «Coach» de Camp_Parejas_Inscritos.asp. Solo el nombre:
+/// la licencia sirve para no repetirlo y no sale de la API.
+/// </summary>
+/// <param name="AceptaClausulas">Ha aceptado las cláusulas (Aceptar_Coach_Clausulas.asp: <c>AceptaLOPDCoach</c> o <c>AceptaCOVIDCoach</c>).</param>
+public sealed record CoachInscritoFila(int IdLicencia, string? Nombre, bool AceptaClausulas);
+
+/// <summary>Torneo, desglose, inscripciones y sus coach (una ida a la BD).</summary>
+public sealed record InscritosTorneoDatos(
+    TorneoCompeticionFila Torneo, IReadOnlyList<DesgloseFila> Desgloses, IReadOnlyList<InscritoPublicoFila> Inscritos,
+    IReadOnlyList<CoachInscritoFila>? Coaches = null);
 
 /// <summary>Línea de cualquier cuadro del torneo (<c>SFEP_Torneos_Cuadros</c>).</summary>
 public sealed record LineaTorneoFila(

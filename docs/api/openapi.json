@@ -11415,6 +11415,24 @@
         },
         "description": "`/API/Produccion/Coach_Autorizados` (estados en texto)."
       },
+      "CoachInscritoDto": {
+        "required": [
+          "nombre",
+          "aceptaClausulas"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "description": "Nombre y apellidos."
+          },
+          "aceptaClausulas": {
+            "type": "boolean",
+            "description": "Ha aceptado las cláusulas del torneo."
+          }
+        },
+        "description": "Coach inscrito en un torneo."
+      },
       "CoachLegacy": {
         "required": [
           "numlicencia",
@@ -14899,6 +14917,16 @@
               "$ref": "#/components/schemas/CategoriaInscritosDto"
             },
             "description": "Listas de inscritos visibles, una por categoría y género."
+          },
+          "coaches": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CoachInscritoDto"
+            },
+            "description": "Coach (técnicos/as) que las parejas han pedido acreditar, con licencia de técnico tramitada en el año del torneo; por\nnombre. Sin número de licencia."
           }
         },
         "description": "Parejas inscritas en un torneo, por categoría y género (solo inscripciones no borradas)."

@@ -5,7 +5,16 @@ namespace FEP.Contracts.Competicion;
 /// <summary>Parejas inscritas en un torneo, por categoría y género (solo inscripciones no borradas).</summary>
 /// <param name="IdTorneo">Identificador público del torneo (<c>IdPrueba</c>).</param>
 /// <param name="Categorias">Listas de inscritos visibles, una por categoría y género.</param>
-public sealed record InscritosTorneoDto(int IdTorneo, IReadOnlyList<CategoriaInscritosDto> Categorias);
+/// <param name="Coaches">
+/// Coach (técnicos/as) que las parejas han pedido acreditar, con licencia de técnico tramitada en el año del torneo; por
+/// nombre. Sin número de licencia.
+/// </param>
+public sealed record InscritosTorneoDto(int IdTorneo, IReadOnlyList<CategoriaInscritosDto> Categorias, IReadOnlyList<CoachInscritoDto>? Coaches = null);
+
+/// <summary>Coach inscrito en un torneo.</summary>
+/// <param name="Nombre">Nombre y apellidos.</param>
+/// <param name="AceptaClausulas">Ha aceptado las cláusulas del torneo.</param>
+public sealed record CoachInscritoDto(string Nombre, bool AceptaClausulas);
 
 /// <summary>Inscritos de una categoría y un género.</summary>
 /// <param name="Categoria">Categoría tal como está guardada (<c>ABSOLUTO</c>, <c>Cat40</c>…, o la categoría de liga).</param>

@@ -22,7 +22,9 @@ ALTER TABLE dbo.SFEP_Inscripciones ADD
     SunpadJug2    varchar(20) NULL,
     IDTPV         varchar(50) NULL,
     PagoTPV       varchar(10) NULL,
-    Coach         int         NULL;
+    Coach         int         NULL,
+    AceptaLOPDCoach  varchar(10) NULL,
+    AceptaCOVIDCoach varchar(50) NULL;
 GO
 
 -- Ficha de cada licencia (Coach_Autorizados une licencia y ficha por IdFicha).

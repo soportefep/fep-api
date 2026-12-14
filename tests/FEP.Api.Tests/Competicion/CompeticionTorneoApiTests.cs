@@ -50,7 +50,10 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
                 new(14, "M", "Cat40", null, null, null, null, "Veterano", "Uno", null, null, null, 2, "Veterano", "Dos", null, null, null),
                 new(15, "M", "SUB23", null, null, 5m, null, "Sin", "Desglose", null, null, null, 3, "Otra", "Cat", null, null, null),
                 new(16, "X", "Primera", 7, "Primera Mixta ", 10m, null, "Liga", "Uno", null, null, 5m, 4, "Liga", "Dos", null, null, 5m)];
-            return Task.FromResult<InscritosTorneoDatos?>(new(Torneo(idPrueba), desgloses, inscritos));
+            // Coach: desordenados, uno con espacios y otro sin nombre (no sale); la licencia 777001 nunca sale.
+            IReadOnlyList<CoachInscritoFila> coaches = [
+                new(777002, " Zoe Técnica Prueba ", false), new(777001, "Álvaro Coach Prueba", true), new(777003, "  ", true)];
+            return Task.FromResult<InscritosTorneoDatos?>(new(Torneo(idPrueba), desgloses, inscritos, coaches));
         }
 
         public Task<CuadrosTorneoDatos?> CuadrosAsync(int idPrueba, CancellationToken ct)
@@ -284,10 +287,20 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
     {
         var json = await Api().CreateClient().GetStringAsync(new Uri("/api/v1/competicion/torneos/8001/inscritos", UriKind.Relative));
 
-        foreach (var campo in new[] { "dni", "telefono", "telf", "email", "fechaNac", "nacimiento", "licencia", "idFicha" })
+        foreach (var campo in new[] { "dni", "telefono", "telf", "email", "fechaNac", "nacimiento", "licencia", "idFicha", "777001" })
         {
             Assert.DoesNotContain(campo, json, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    [Fact]
+    public async Task Los_coach_inscritos_salen_por_nombre_con_si_han_aceptado_las_clausulas()
+    {
+        var inscritos = await Get("/api/v1/competicion/torneos/8001/inscritos");
+
+        var coaches = inscritos.GetProperty("coaches").EnumerateArray()
+            .Select(c => (c.GetProperty("nombre").GetString(), c.GetProperty("aceptaClausulas").GetBoolean())).ToList();
+        Assert.Equal([("Álvaro Coach Prueba", true), ("Zoe Técnica Prueba", false)], coaches);
     }
 
     [Fact]
