@@ -23,7 +23,7 @@ public sealed class ConsultarNoticias(INoticiasRepository repositorio, IHtmlSegu
     };
 
     public async Task<Resultado<PaginaDto<NoticiaResumenDto>>> NoticiasAsync(
-        string? seccion, int? anio, int? mes, string? etiqueta, int pagina, int limite, CancellationToken ct)
+        string? seccion, int? anio, int? mes, string? etiqueta, int pagina, int limite, CancellationToken ct, string? texto = null)
     {
         var s = SeccionNoticias.General;
         if (seccion is not null && !Secciones.TryGetValue(seccion, out s))
@@ -41,10 +41,26 @@ public sealed class ConsultarNoticias(INoticiasRepository repositorio, IHtmlSegu
             return Resultado<PaginaDto<NoticiaResumenDto>>.Invalido(nameof(mes), "El año debe estar entre 1900 y 2100 y el mes (1–12) va con un año.");
         }
 
-        var filtro = new FiltroNoticias(s, anio, mes, string.IsNullOrWhiteSpace(etiqueta) ? null : etiqueta.Trim(), pagina, limite);
+        var palabras = Palabras(texto);
+        if (!string.IsNullOrWhiteSpace(texto) && (texto.Trim().Length is < 2 or > 100 || palabras.Count == 0))
+        {
+            return Resultado<PaginaDto<NoticiaResumenDto>>.Invalido("q", "El texto a buscar debe tener entre 2 y 100 caracteres.");
+        }
+
+        var filtro = new FiltroNoticias(s, anio, mes, string.IsNullOrWhiteSpace(etiqueta) ? null : etiqueta.Trim(), pagina, limite, palabras.Count == 0 ? null : palabras);
         var (total, filas) = await repositorio.NoticiasAsync(filtro, ct).ConfigureAwait(false);
         return Resultado<PaginaDto<NoticiaResumenDto>>.Ok(new(total, pagina, limite, [.. filas.Select(Resumen)]));
     }
+
+    /// <summary>Palabras del texto a buscar: hasta <see cref="MaxPalabras"/>, sin repetir y de al menos 2 letras.</summary>
+    public static IReadOnlyList<string> Palabras(string? texto) =>
+        string.IsNullOrWhiteSpace(texto)
+            ? []
+            : [.. texto.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(p => p.Length >= 2).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxPalabras)];
+
+    /// <summary>Palabras que se buscan como mucho.</summary>
+    public const int MaxPalabras = 5;
 
     public Task<IReadOnlyList<int>> AniosAsync(CancellationToken ct) => repositorio.AniosAsync(ct);
 

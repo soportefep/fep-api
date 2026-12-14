@@ -1889,6 +1889,14 @@
               "format": "int32",
               "default": 20
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Texto a buscar (2–100 caracteres): cada palabra (hasta 5) tiene que estar en el titular, la entradilla, el cuerpo o las temáticas, sin distinguir mayúsculas ni tildes.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {

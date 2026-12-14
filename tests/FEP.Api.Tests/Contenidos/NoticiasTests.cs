@@ -75,9 +75,26 @@ public sealed class NoticiasTests(FabricaApi fabrica) : IClassFixture<FabricaApi
     [InlineData("/api/v1/contenidos/noticias?mes=3")]   // el mes va con un año
     [InlineData("/api/v1/contenidos/noticias?anio=2030&mes=0")]
     [InlineData("/api/v1/contenidos/noticias?limite=101")]
+    [InlineData("/api/v1/contenidos/noticias?q=a")]   // texto de menos de 2 caracteres
+    [InlineData("/api/v1/contenidos/noticias?q=a%20b%20c")]   // sin ninguna palabra de 2 letras
     public async Task Parametros_no_validos_son_400(string ruta)
     {
         Assert.Equal(HttpStatusCode.BadRequest, (await Respuesta(ruta)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Busca_por_texto_cada_palabra_una_vez_y_como_mucho_cinco()
+    {
+        await Get("/api/v1/contenidos/noticias?q=%20Campeonato%20de%20ESPAÑA%20campeonato%20a%20menores%20veteranos%20silla%20extra%20&anio=2030");
+
+        var filtro = falso.UltimoFiltro!;
+        Assert.Equal(2030, filtro.Anio);
+        Assert.Equal(["Campeonato", "de", "ESPAÑA", "menores", "veteranos"], filtro.Palabras);
+
+        // Sin texto (o solo espacios), sin búsqueda.
+        await Get("/api/v1/contenidos/noticias?q=%20%20");
+        Assert.Null(falso.UltimoFiltro!.Palabras);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Respuesta("/api/v1/contenidos/noticias?q=" + new string('x', 101))).StatusCode);
     }
 
     [Fact]

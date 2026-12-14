@@ -1,3 +1,4 @@
+using System.Data;
 using Dapper;
 using FEP.Application.Contenidos;
 
@@ -32,32 +33,73 @@ internal sealed class NoticiasRepository(IDbConnectionFactory conexiones) : INot
               AND (@Anio IS NULL OR YEAR(n.Fecha) = @Anio)
               AND (@Mes IS NULL OR MONTH(n.Fecha) = @Mes)
               AND (@Etiqueta IS NULL OR ',' + REPLACE(REPLACE(LTRIM(RTRIM(n.Etiquetas)), ' ,', ','), ', ', ',') + ',' LIKE '%,' + @Etiqueta + ',%' ESCAPE '\')
+            {Busqueda(filtro.Palabras)}
             """;
-        var sql = $"""
-            SELECT COUNT(*) FROM SFEP_Noticias AS n
-            {donde};
+        // Con texto, buscar en el cuerpo de todas las noticias es lo caro: se hace una sola vez (a una tabla temporal) y de
+        // ahí salen el total y la página.
+        var sql = filtro.Palabras is { Count: > 0 }
+            ? $"""
+                SELECT n.IdNoticia INTO #Encontradas FROM SFEP_Noticias AS n
+                {donde};
 
-            SELECT {ColumnasResumen}
-            FROM SFEP_Noticias AS n
-            {donde}
-            ORDER BY n.Fecha DESC, n.IdNoticia DESC
-            OFFSET @Saltar ROWS FETCH NEXT @Tomar ROWS ONLY;
-            """;
-        var etiqueta = filtro.Etiqueta?.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal)
-            .Replace("_", "\\_", StringComparison.Ordinal).Replace("[", "\\[", StringComparison.Ordinal);
+                SELECT COUNT(*) FROM #Encontradas;
+
+                SELECT {ColumnasResumen}
+                FROM SFEP_Noticias AS n
+                WHERE n.IdNoticia IN (SELECT e.IdNoticia FROM #Encontradas AS e)
+                ORDER BY n.Fecha DESC, n.IdNoticia DESC
+                OFFSET @Saltar ROWS FETCH NEXT @Tomar ROWS ONLY;
+
+                DROP TABLE #Encontradas;
+                """
+            : $"""
+                SELECT COUNT(*) FROM SFEP_Noticias AS n
+                {donde};
+
+                SELECT {ColumnasResumen}
+                FROM SFEP_Noticias AS n
+                {donde}
+                ORDER BY n.Fecha DESC, n.IdNoticia DESC
+                OFFSET @Saltar ROWS FETCH NEXT @Tomar ROWS ONLY;
+                """;
+        var etiqueta = filtro.Etiqueta is null ? null : EscaparLike(filtro.Etiqueta);
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
-        await using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new
+        var parametros = new DynamicParameters(new
         {
             filtro.Anio,
             filtro.Mes,
             Etiqueta = etiqueta,
             Saltar = (filtro.Pagina - 1) * filtro.Limite,
             Tomar = filtro.Limite,
-        }, cancellationToken: ct)).ConfigureAwait(false);
+        });
+        for (var i = 0; i < (filtro.Palabras?.Count ?? 0); i++)
+        {
+            parametros.Add($"Palabra{i}", "%" + EscaparLike(filtro.Palabras![i]) + "%", DbType.String, size: 210);
+        }
+
+        await using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, parametros, cancellationToken: ct)).ConfigureAwait(false);
         var total = await lector.ReadSingleAsync<int>().ConfigureAwait(false);
         var filas = await lector.ReadAsync<FilaNoticia>().ConfigureAwait(false);
         return (total, [.. filas.Select(f => f.AFila())]);
     }
+
+    /// <summary>
+    /// Una condición por palabra: tiene que estar en el titular, la entradilla, el cuerpo o las temáticas, sin distinguir
+    /// mayúsculas ni tildes (intercalación CI_AI, válida en compatibilidad 100). Solo nombres de parámetro, nunca el texto.
+    /// </summary>
+    private static string Busqueda(IReadOnlyList<string>? palabras) =>
+        string.Concat(Enumerable.Range(0, palabras?.Count ?? 0).Select(i => string.Join(
+            "\n",
+            $"  AND (CAST(n.Titulo AS nvarchar(max)) COLLATE Latin1_General_CI_AI LIKE @Palabra{i} ESCAPE '\\'",
+            $"    OR CAST(n.DescriCorta AS nvarchar(max)) COLLATE Latin1_General_CI_AI LIKE @Palabra{i} ESCAPE '\\'",
+            $"    OR CAST(n.Etiquetas AS nvarchar(max)) COLLATE Latin1_General_CI_AI LIKE @Palabra{i} ESCAPE '\\'",
+            $"    OR CAST(n.Noticia AS nvarchar(max)) COLLATE Latin1_General_CI_AI LIKE @Palabra{i} ESCAPE '\\')",
+            "")));
+
+    /// <summary>Escapa los comodines de LIKE (con <c>ESCAPE '\'</c>).</summary>
+    private static string EscaparLike(string texto) =>
+        texto.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal).Replace("[", "\\[", StringComparison.Ordinal);
 
     public async Task<IReadOnlyList<int>> AniosAsync(CancellationToken ct)
     {

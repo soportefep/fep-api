@@ -122,7 +122,8 @@ public enum SeccionNoticias
 }
 
 /// <summary>Filtros del listado de noticias (ya comprobados).</summary>
-public sealed record FiltroNoticias(SeccionNoticias Seccion, int? Anio, int? Mes, string? Etiqueta, int Pagina, int Limite);
+/// <param name="Palabras">Palabras a buscar: todas tienen que estar en el titular, la entradilla, el cuerpo o las temáticas.</param>
+public sealed record FiltroNoticias(SeccionNoticias Seccion, int? Anio, int? Mes, string? Etiqueta, int Pagina, int Limite, IReadOnlyList<string>? Palabras = null);
 
 /// <summary>Lote 3: noticias de la web de la FEP (News.asp, Noticia.asp, MyP_Noticias.asp).</summary>
 public interface INoticiasRepository

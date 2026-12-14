@@ -70,6 +70,7 @@ public sealed class ContenidosController(
     /// <param name="anio">Año de la noticia.</param>
     /// <param name="mes">Mes (1–12; con un año).</param>
     /// <param name="etiqueta">Temática (ver <c>noticias/etiquetas</c>).</param>
+    /// <param name="q">Texto a buscar (2–100 caracteres): cada palabra (hasta 5) tiene que estar en el titular, la entradilla, el cuerpo o las temáticas, sin distinguir mayúsculas ni tildes.</param>
     /// <param name="pagina">Página (desde 1).</param>
     /// <param name="limite">Noticias por página (1–100).</param>
     /// <param name="ct">Cancelación de la petición.</param>
@@ -78,8 +79,8 @@ public sealed class ContenidosController(
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<ActionResult<PaginaDto<NoticiaResumenDto>>> Noticias(
         [FromQuery] string? seccion, [FromQuery] int? anio, [FromQuery] int? mes, [FromQuery] string? etiqueta,
-        [FromQuery] int pagina = 1, [FromQuery] int limite = 20, CancellationToken ct = default) =>
-        Responder(await noticias.NoticiasAsync(seccion, anio, mes, etiqueta, pagina, limite, ct));
+        [FromQuery] int pagina = 1, [FromQuery] int limite = 20, [FromQuery] string? q = null, CancellationToken ct = default) =>
+        Responder(await noticias.NoticiasAsync(seccion, anio, mes, etiqueta, pagina, limite, ct, q));
 
     /// <summary>Años con noticias del listado general, del más reciente al más antiguo.</summary>
     /// <param name="ct">Cancelación de la petición.</param>
