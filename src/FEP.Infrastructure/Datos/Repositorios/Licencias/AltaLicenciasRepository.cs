@@ -63,7 +63,7 @@ internal sealed class AltaLicenciasRepository(IDbConnectionFactory conexiones, I
             FROM SFEP_TarifasLicencia AS t
             WHERE t.IdFederacion = @Federacion AND t.Tipo = @Tipo
               AND {Entero("t.AnoInicial")} <= @Nacimiento AND {Entero("t.AnoFinal")} >= @Nacimiento
-              AND (@Anio IS NULL OR {Txt("t.Ano", 10)} = @Anio)
+              AND (@Anio IS NULL OR {Entero("t.Ano")} <= @Anio)
             ORDER BY {Entero("t.Ano")} DESC, t.IdTarifa;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
@@ -72,7 +72,7 @@ internal sealed class AltaLicenciasRepository(IDbConnectionFactory conexiones, I
             Federacion = federacion,
             Tipo = Ansi(tipo, 5),
             Nacimiento = anioNacimiento,
-            Anio = anio,
+            Anio = int.TryParse(anio, out var a) ? a : (int?)null,
         }, cancellationToken: ct)).ConfigureAwait(false);
         return t?.Precio is { } p ? new TarifaEncontrada(t.Texto, p) : null;
     }
@@ -83,11 +83,13 @@ internal sealed class AltaLicenciasRepository(IDbConnectionFactory conexiones, I
             SELECT CAST(t.Texto AS nvarchar(200)) AS Texto, CAST(t.Tipo AS nvarchar(10)) AS Tipo, {Entero("t.AnoInicial")} AS AnoInicial,
                    {Entero("t.AnoFinal")} AS AnoFinal, CAST(t.Precio AS decimal(18, 4)) AS Precio
             FROM SFEP_TarifasLicencia AS t
-            WHERE t.IdFederacion = 0 AND t.Tipo = 'S' AND {Txt("t.Ano", 10)} = @Anio
+            WHERE t.IdFederacion = 0 AND t.Tipo = 'S'
+              AND {Entero("t.Ano")} = (SELECT MAX({Entero("u.Ano")}) FROM SFEP_TarifasLicencia AS u
+                                       WHERE u.IdFederacion = 0 AND u.Tipo = 'S' AND {Entero("u.Ano")} <= @Anio)
             ORDER BY t.AnoInicial, t.IdTarifa;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
-        var filas = await conexion.QueryAsync<FilaTarifaCompleta>(new CommandDefinition(sql, new { Anio = anio }, cancellationToken: ct)).ConfigureAwait(false);
+        var filas = await conexion.QueryAsync<FilaTarifaCompleta>(new CommandDefinition(sql, new { Anio = int.TryParse(anio, out var a) ? a : 0 }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. filas.Select(t => new TarifaLicenciaFila(t.Texto, t.Tipo, t.AnoInicial, t.AnoFinal, t.Precio))];
     }
 

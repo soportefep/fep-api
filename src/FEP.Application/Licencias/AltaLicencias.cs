@@ -49,11 +49,11 @@ public interface IAltaLicenciasRepository
 
     /// <summary>
     /// Tarifa de la federación y el tipo para ese año de nacimiento: la de la temporada <paramref name="anio"/> o, sin ella
-    /// (<c>null</c>), la más reciente. <c>null</c> si no hay.
+    /// (<c>null</c>), la más reciente; con temporada, la de esa temporada o la última anterior. <c>null</c> si no hay.
     /// </summary>
     Task<TarifaEncontrada?> TarifaAsync(int federacion, string tipo, int anioNacimiento, string? anio, CancellationToken ct);
 
-    /// <summary>Tarifas de silla de la temporada.</summary>
+    /// <summary>Tarifas de silla de la temporada o, si no hay, de la última temporada que las tenga (los precios no cambian cada año).</summary>
     Task<IReadOnlyList<TarifaLicenciaFila>> TarifasSillaAsync(string anio, CancellationToken ct);
 
     /// <summary>
