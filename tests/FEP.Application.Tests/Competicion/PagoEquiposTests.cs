@@ -63,6 +63,7 @@ public sealed class PagoEquiposTests
             4100 when Preinscripcion is { } p => new PedidoEquiposFila(PagoEquipos.Preinscripcion, p.IdAcceso, p.IdTorneo, p.Torneo, p.Club, p.Precio, p.CodigoPasarela == "0000"),
             4101 when Equipo is { } e => new PedidoEquiposFila(PagoEquipos.Equipo, e.IdEquipo, e.IdTorneo, e.Torneo, e.NombreEquipo, e.Cuota, e.ResultadoTpv == "0000"),
             4200 => new PedidoEquiposFila(PagoEquipos.Equipo, 801, 28854, "COPA DE ESPAÑA", "MADRID 1", 320m, false, 2),
+            4300 => new PedidoEquiposFila(PagoEquipos.Empresa, 7, 40001, "CTO. EMPRESAS", "ACME", 350m, false),
             _ => (PedidoEquiposFila?)null,
         });
 
@@ -210,6 +211,25 @@ public sealed class PagoEquiposTests
         Assert.Equal(EstadoPagoInscripcion.FirmaIncorrecta, r.Estado);
         Assert.Empty(f.Anotados);
         Assert.Equal(EstadoPagoInscripcion.NoExiste, (await Caso(f).ConfirmarPagoAsync(Respuesta("9999", "6000"), CancellationToken.None)).Estado);
+    }
+
+    [Fact]
+    public async Task La_empresa_paga_el_precio_mas_IVA_y_Redsys_lo_confirma()
+    {
+        var f = new Falso { Preinscripcion = new(7, 40001, "CTO. EMPRESAS", "ACME", 350m, null, "P", 0, "S") };
+        Assert.Equal(EstadoPagoEquipos.NoExiste, (await Caso(f).PagarPreinscripcionAsync(7, CancellationToken.None)).Estado);
+
+        var r = await Caso(f).PagarEmpresaAsync(7, CancellationToken.None);
+        Assert.Equal(("empresa", 423.5m), (r.Valor!.Tipo, r.Valor.Importe));
+        Assert.Equal("42350", FirmaRedsys.Valor(Parametros(r.Valor.Pago), "DS_MERCHANT_AMOUNT"));
+
+        var c = await Caso(f).ConfirmarPagoAsync(Respuesta("4300", "42350"), CancellationToken.None);
+        Assert.True(c.Valor!.Pagado);
+        Assert.Equal(("empresa", 423.5m), (c.Valor.Tipo, c.Valor.Importe));
+        Assert.Equal([("empresa", 7, "0000")], f.Anotados);
+
+        var transferencia = new Falso { Preinscripcion = new(7, 40001, "CTO. EMPRESAS", "ACME", 350m, null, "T", 0, "S") };
+        Assert.Equal(EstadoPagoEquipos.NoDisponible, (await Caso(transferencia).PagarEmpresaAsync(7, CancellationToken.None)).Estado);
     }
 
     [Fact]

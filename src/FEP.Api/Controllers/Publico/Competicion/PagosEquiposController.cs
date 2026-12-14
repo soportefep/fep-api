@@ -19,6 +19,22 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 public sealed class PagosEquiposController(PagoEquipos casoDeUso) : PublicoControllerBase
 {
     /// <summary>
+    /// Prepara el pago con tarjeta de la inscripción de una empresa en un torneo de empresas (su precio más el IVA) con un
+    /// pedido nuevo, como Empr_Equipos_Resumen.asp.
+    /// </summary>
+    /// <param name="id">Inscripción de la empresa (<c>IdAcceso</c>).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="404">No existe esa inscripción de empresa.</response>
+    /// <response code="409">Ya está pagada (<c>motivo</c> <c>ya-pagado</c>) o no se puede pagar con tarjeta (<c>no-disponible</c>).</response>
+    [HttpPost("empresas/{id:int}")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [ProducesResponseType(typeof(PagoEquiposDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PagoEquiposDto>> PagarEmpresa(int id, CancellationToken ct) =>
+        Resultado(await casoDeUso.PagarEmpresaAsync(id, ct));
+
+    /// <summary>
     /// Prepara el pago de la preinscripción de un club (su <c>Precio</c>) con un pedido nuevo: lo que hay que mandar a Redsys.
     /// </summary>
     /// <param name="id">Preinscripción (<c>IdAcceso</c>, el <c>?Id=</c> de Camp_Equipos_TPV.asp).</param>

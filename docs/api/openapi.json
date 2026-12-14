@@ -728,6 +728,543 @@
         }
       }
     },
+    "/api/v1/licencias/renovacion/consulta": {
+      "post": {
+        "tags": [
+          "AltaLicencias"
+        ],
+        "summary": "La licencia de jugador y si se puede renovar en la web (con la clave personal).",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccesoLicenciaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccesoLicenciaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenciaRenovableDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenciaRenovableDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenciaRenovableDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan la licencia o la clave.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "La licencia o la clave no son correctas.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licencias/renovacion": {
+      "post": {
+        "tags": [
+          "AltaLicencias"
+        ],
+        "summary": "Renueva la licencia de jugador (`multipart/form-data`): `datos` en JSON (RenovarLicenciaDto) y,\ncon transferencia, `justificante` (PDF, JPG o PNG, 5 MB como mucho). Con tarjeta devuelve el formulario de Redsys.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "datos": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "justificante": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Pedida: importe y, con tarjeta, el formulario de pago.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenciaPedidaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenciaPedidaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenciaPedidaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos o no valen.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "La licencia o la clave no son correctas.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No se puede renovar en la web (ya renovada, la gestiona su federación, sin tarifa o sin pasarela).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licencias/silla/formulario": {
+      "get": {
+        "tags": [
+          "AltaLicencias"
+        ],
+        "summary": "El formulario de la licencia de pádel en silla: temporada y tarifas.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioSillaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioSillaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioSillaDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licencias/silla": {
+      "post": {
+        "tags": [
+          "AltaLicencias"
+        ],
+        "summary": "Alta o renovación de la licencia de pádel en silla; devuelve el formulario de Redsys para pagarla con tarjeta.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenciaSillaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenciaSillaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Pedida: número de licencia, importe y formulario de pago.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenciaPedidaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenciaPedidaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenciaPedidaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos, no valen o no coinciden con los de la federación.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya renovada, sin tarifa o sin pasarela.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licencias/pagos/confirmacion": {
+      "post": {
+        "tags": [
+          "AltaLicencias"
+        ],
+        "summary": "Respuesta de Redsys que trae la web al volver del pago (los `Ds_*` de la URL): si la firma es la del comercio y está\nautorizado por su importe, da la licencia por pagada. Se puede repetir.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmarPagoInscripcionDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmarPagoInscripcionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoLicenciaHechoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoLicenciaHechoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoLicenciaHechoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sin firma de Redsys o con una firma que no es la del comercio.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay ninguna licencia con ese pedido.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licencias/pagos/notificacion": {
+      "post": {
+        "tags": [
+          "AltaLicencias"
+        ],
+        "summary": "Notificación de Redsys (la «URL de notificación» del comercio, servidor a servidor, formulario). Solo da por pagada la\nlicencia si la firma es la del comercio y el pago está autorizado por su importe.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "Ds_SignatureVersion": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "Ds_MerchantParameters": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "Ds_Signature": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Recibida."
+          },
+          "400": {
+            "description": "Sin firma de Redsys o con una firma que no es la del comercio.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/licencias/certificados/formulario": {
       "get": {
         "tags": [
@@ -4783,6 +5320,219 @@
         }
       }
     },
+    "/api/v1/competicion/torneos/{id}/empresas": {
+      "get": {
+        "tags": [
+          "InscripcionesEmpresa"
+        ],
+        "summary": "El formulario de inscripción de empresas: plazo, modalidades, precios y si se puede pagar con tarjeta.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioEmpresaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioEmpresaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioEmpresaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay ningún torneo de empresas con ese número.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "InscripcionesEmpresa"
+        ],
+        "summary": "Inscribe una empresa (`multipart/form-data`): `datos` con la inscripción en JSON\n(InscribirEmpresaDto) y, si paga por transferencia, `justificante` (PDF, JPG o PNG, 5 MB como\nmucho). Manda el resguardo con el número de inscripción al responsable.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador del torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "datos": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "justificante": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Hecha: número de inscripción, importe y dónde pagar.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionEmpresaHechaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionEmpresaHechaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionEmpresaHechaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos o no valen.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay ningún torneo de empresas con ese número.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Inscripción cerrada.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/inscripciones/equipos/{id}": {
       "get": {
         "tags": [
@@ -5490,6 +6240,89 @@
           },
           "429": {
             "description": "Demasiadas peticiones, o demasiados códigos equivocados para esta pareja.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/equipos/pagos/empresas/{id}": {
+      "post": {
+        "tags": [
+          "PagosEquipos"
+        ],
+        "summary": "Prepara el pago con tarjeta de la inscripción de una empresa en un torneo de empresas (su precio más el IVA) con un\npedido nuevo, como Empr_Equipos_Resumen.asp.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Inscripción de la empresa (`IdAcceso`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoEquiposDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoEquiposDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoEquiposDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa inscripción de empresa.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya está pagada (`motivo` `ya-pagado`) o no se puede pagar con tarjeta (`no-disponible`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -10328,6 +11161,33 @@
           }
         },
         "description": "Para entrar en la zona del club de un torneo por equipos: la clave que se le mandó al preinscribirse."
+      },
+      "AccesoLicenciaDto": {
+        "required": [
+          "licencia",
+          "clave"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Licencia de jugador (`LicenciaJugador`).",
+            "format": "int32"
+          },
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Clave personal (`SFEP_Fichas.ClaveMod`); solo se compara en la BD."
+          }
+        },
+        "description": "Acceso a la renovación de la licencia de jugador: número de licencia y clave personal (la de «Solicita tu clave»)."
       },
       "ActaEliminatoriaLegacy": {
         "required": [
@@ -15716,6 +16576,74 @@
         },
         "description": "Formulario de solicitud de certificados (antes Certificados.asp): tipos de certificado y de solicitante, años que se\npueden pedir y precios (`GET /api/v1/licencias/certificados/formulario`)."
       },
+      "FormularioEmpresaDto": {
+        "required": [
+          "idTorneo",
+          "torneo",
+          "cierre",
+          "abierta",
+          "pagoConTarjeta",
+          "iva",
+          "modalidades",
+          "cuenta"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "cierre": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fin de la inscripción (`FechaInscripcion`).",
+            "format": "date-time"
+          },
+          "abierta": {
+            "type": "boolean",
+            "description": "Si se puede inscribir ahora."
+          },
+          "pagoConTarjeta": {
+            "type": "boolean",
+            "description": "Si se puede pagar con tarjeta (si no, solo transferencia con justificante)."
+          },
+          "iva": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "IVA que se suma al precio (0,21).",
+            "format": "double"
+          },
+          "modalidades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModalidadEmpresaDto"
+            },
+            "description": "Masculina (`M`) y femenina (`F`)."
+          },
+          "cuenta": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cuenta de la FEP para la transferencia (texto que se enseña)."
+          }
+        },
+        "description": "Formulario de inscripción de una empresa en un torneo de empresas (antes Empr_Equipos.asp): el torneo, si está abierto y\nlas dos modalidades (masculina por equipos de jugadores sueltos, femenina por parejas) con sus precios."
+      },
       "FormularioInscripcionParejaDto": {
         "required": [
           "idTorneo",
@@ -15821,6 +16749,37 @@
           }
         },
         "description": "Formulario de inscripción de una pareja en un torneo (`GET /api/v1/competicion/inscripciones/parejas/torneos/{id}/formulario`).\nAntes, el formulario de Camp_Parejas.asp."
+      },
+      "FormularioSillaDto": {
+        "required": [
+          "anio",
+          "disponible",
+          "tarifas"
+        ],
+        "type": "object",
+        "properties": {
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Temporada.",
+            "format": "int32"
+          },
+          "disponible": {
+            "type": "boolean",
+            "description": "Se puede pedir aquí (pasarela configurada)."
+          },
+          "tarifas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TarifaSillaDto"
+            },
+            "description": "Tarifas de silla de la temporada."
+          }
+        },
+        "description": "Formulario de la licencia de pádel en silla (antes Licencias_Intro.asp con Tipo S)."
       },
       "FotoDto": {
         "required": [
@@ -16308,6 +17267,92 @@
           }
         },
         "description": "Inscribir una pareja (`POST /api/v1/competicion/inscripciones/parejas/torneos/{id}`)."
+      },
+      "InscripcionEmpresaHechaDto": {
+        "required": [
+          "idEquipo",
+          "idAcceso",
+          "codigo",
+          "empresa",
+          "jugadores",
+          "precio",
+          "importe",
+          "formaPago",
+          "urlPago",
+          "emailEnviado"
+        ],
+        "type": "object",
+        "properties": {
+          "idEquipo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Equipo creado (`SFEP_Inscripciones_Equipos.IdEquipo`).",
+            "format": "int32"
+          },
+          "idAcceso": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Acceso de la empresa (`SFEP_TorneosEquipos_Acesso.IdAcceso`), con el que se paga.",
+            "format": "int32"
+          },
+          "codigo": {
+            "type": "string",
+            "description": "Número de inscripción, para modificar el equipo hasta el cierre."
+          },
+          "empresa": {
+            "type": "string",
+            "description": "Nombre del equipo."
+          },
+          "jugadores": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Cuántos jugadores (o parejas en femenina).",
+            "format": "int32"
+          },
+          "precio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Precio sin IVA.",
+            "format": "double"
+          },
+          "importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Importe con IVA.",
+            "format": "double"
+          },
+          "formaPago": {
+            "type": "string",
+            "description": "`P` o `T`."
+          },
+          "urlPago": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Dónde pagar con tarjeta (si es `P`)."
+          },
+          "emailEnviado": {
+            "type": "boolean",
+            "description": "Si se ha mandado el resguardo por email."
+          }
+        },
+        "description": "Inscripción hecha."
       },
       "InscripcionEquipoDto": {
         "required": [
@@ -17474,6 +18519,170 @@
         },
         "description": "Licencia encontrada por el buscador público (como Licencias_Buscar: número, apellidos y nombre)."
       },
+      "LicenciaPedidaDto": {
+        "required": [
+          "tipo",
+          "licencia",
+          "anio",
+          "nombre",
+          "concepto",
+          "importe",
+          "formaPago",
+          "pago"
+        ],
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "description": "`jugador` o `silla`."
+          },
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia (en silla, sin el «SR»).",
+            "format": "int32"
+          },
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Temporada.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre y apellidos."
+          },
+          "concepto": {
+            "type": "string",
+            "description": "Lo que se paga."
+          },
+          "importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Euros.",
+            "format": "double"
+          },
+          "formaPago": {
+            "type": "string",
+            "description": "`P` o `T`."
+          },
+          "pago": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Formulario de Redsys (solo con tarjeta).",
+                "$ref": "#/components/schemas/PagoRedsysDto"
+              }
+            ]
+          },
+          "nueva": {
+            "type": "boolean",
+            "description": "Licencia nueva (alta), no renovación.",
+            "default": false
+          }
+        },
+        "description": "Licencia pedida (renovación de jugador o licencia de silla), con el formulario de Redsys si se paga con tarjeta."
+      },
+      "LicenciaRenovableDto": {
+        "required": [
+          "licencia",
+          "nombre",
+          "anio",
+          "ultimoAnio",
+          "federacion",
+          "categoria",
+          "precio",
+          "estado",
+          "pagoConTarjeta",
+          "cuenta"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Licencia de jugador.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre y apellidos."
+          },
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Temporada que se renueva.",
+            "format": "int32"
+          },
+          "ultimoAnio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Última temporada con licencia.",
+            "format": "int32"
+          },
+          "federacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Federación de la licencia."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Categoría de la tarifa (`SFEP_TarifasLicencia.Texto`)."
+          },
+          "precio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Euros; `null` si no hay tarifa.",
+            "format": "double"
+          },
+          "estado": {
+            "type": "string",
+            "description": "`renovable`, `renovada` (tramitada o pagada este año), `federacion` (la gestiona su\n        federación territorial) o `sin-tarifa`."
+          },
+          "pagoConTarjeta": {
+            "type": "boolean",
+            "description": "Se puede pagar con tarjeta (pasarela configurada)."
+          },
+          "cuenta": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cuenta de la FEP para la transferencia."
+          }
+        },
+        "description": "La licencia de jugador y si se puede renovar aquí (antes Licencias_TuLicenciaOk.asp)."
+      },
       "LicenciasAnioDto": {
         "required": [
           "anio",
@@ -17501,6 +18710,157 @@
           }
         },
         "description": "Licencias de jugador de un año."
+      },
+      "LicenciaSillaDto": {
+        "required": [
+          "dni",
+          "nombre",
+          "apellido1",
+          "apellido2",
+          "genero",
+          "fechaNacimiento",
+          "nacionalidad",
+          "comunidad",
+          "provincia",
+          "domicilio",
+          "localidad",
+          "cp",
+          "telefono",
+          "email",
+          "funcionalidad",
+          "residente",
+          "aceptaCondiciones"
+        ],
+        "type": "object",
+        "properties": {
+          "dni": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "DNI o NIE."
+          },
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre."
+          },
+          "apellido1": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Primer apellido."
+          },
+          "apellido2": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Segundo apellido."
+          },
+          "genero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`M` o `F`."
+          },
+          "fechaNacimiento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de nacimiento.",
+            "format": "date"
+          },
+          "nacionalidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "País (`SFEP_Paises.IdPais`; 71 es España).",
+            "format": "int32"
+          },
+          "comunidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Comunidad autónoma (`SFEP_Comunidades.IdComunidad`).",
+            "format": "int32"
+          },
+          "provincia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Provincia (`SFEP_Provincias.IdProvincia`).",
+            "format": "int32"
+          },
+          "domicilio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Domicilio."
+          },
+          "localidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Localidad."
+          },
+          "cp": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código postal."
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Teléfono."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email."
+          },
+          "funcionalidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Clase funcional, de 1 a 4.",
+            "format": "int32"
+          },
+          "residente": {
+            "type": "boolean",
+            "description": "Reside en España (para los no comunitarios)."
+          },
+          "aceptaCondiciones": {
+            "type": "boolean",
+            "description": "Acepta las condiciones de la licencia y la política de privacidad."
+          }
+        },
+        "description": "Alta o renovación de la licencia de pádel en silla, pagada con tarjeta."
       },
       "LicenciasPorEdadDto": {
         "required": [
@@ -17906,6 +19266,69 @@
           }
         },
         "description": "Micrositio (una mini web dentro de la de la FEP)."
+      },
+      "ModalidadEmpresaDto": {
+        "required": [
+          "genero",
+          "nombre",
+          "porParejas",
+          "minimo",
+          "maximo",
+          "precioBase",
+          "precioPorUnidad"
+        ],
+        "type": "object",
+        "properties": {
+          "genero": {
+            "type": "string",
+            "description": "`M` (equipo de jugadores) o `F` (parejas)."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "«Masculina (equipos)» o «Femenina (parejas)»."
+          },
+          "porParejas": {
+            "type": "boolean",
+            "description": "Si se inscribe por parejas."
+          },
+          "minimo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Mínimo de jugadores (masculina) o de parejas (femenina).",
+            "format": "int32"
+          },
+          "maximo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Máximo de jugadores (masculina) o de parejas (femenina).",
+            "format": "int32"
+          },
+          "precioBase": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Precio fijo por equipo, sin IVA (150 € en masculina, 0 en femenina).",
+            "format": "double"
+          },
+          "precioPorUnidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Precio por jugador (25 €) o por pareja (100 €), sin IVA.",
+            "format": "double"
+          }
+        },
+        "description": "Modalidad de un torneo de empresas."
       },
       "ModificarBuscoParejaDto": {
         "required": [
@@ -19140,6 +20563,53 @@
           }
         },
         "description": "Estado del pago de una inscripción tras volver de Redsys."
+      },
+      "PagoLicenciaHechoDto": {
+        "required": [
+          "tipo",
+          "licencia",
+          "anio",
+          "concepto",
+          "importe",
+          "pagado"
+        ],
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string"
+          },
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "concepto": {
+            "type": "string"
+          },
+          "importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "pagado": {
+            "type": "boolean"
+          }
+        },
+        "description": "Cómo ha quedado el pago de una licencia tras volver de Redsys."
       },
       "PagoRedsysDto": {
         "required": [
@@ -21866,6 +23336,47 @@
         },
         "description": "Tarifa en `Precios_Licencias`."
       },
+      "TarifaSillaDto": {
+        "required": [
+          "texto",
+          "anoInicial",
+          "anoFinal",
+          "precio"
+        ],
+        "type": "object",
+        "properties": {
+          "texto": {
+            "type": "string"
+          },
+          "anoInicial": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "anoFinal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "precio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "Tarifa de la licencia de silla (`SFEP_TarifasLicencia`, federación 0, tipo S)."
+      },
       "TarifasLicenciaLegacy": {
         "required": [
           "result",
@@ -22142,6 +23653,11 @@
           "inscripcionWeb": {
             "type": "boolean",
             "description": "La pareja se inscribe (y paga) en la web nueva: torneo de parejas de la FEP que antes se inscribía en Camp_Parejas.asp\ny la pasarela de pago está configurada. Si no, «Inscribirme» sigue llevando a la web actual.",
+            "default": false
+          },
+          "empresas": {
+            "type": "boolean",
+            "description": "Torneo de empresas (`Empresas='S'`): las empresas se inscriben en la página inscribir-empresa.",
             "default": false
           }
         },
@@ -22532,6 +24048,9 @@
       "name": "Rankings"
     },
     {
+      "name": "AltaLicencias"
+    },
+    {
       "name": "CertificadosLicencia"
     },
     {
@@ -22563,6 +24082,9 @@
     },
     {
       "name": "Certificados"
+    },
+    {
+      "name": "InscripcionesEmpresa"
     },
     {
       "name": "InscripcionesEquipos"

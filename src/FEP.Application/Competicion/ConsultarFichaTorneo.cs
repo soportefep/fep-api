@@ -108,6 +108,7 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             [.. (directo?.Marcadores ?? []).Select(m => m.IdPartido).OfType<int>().Where(id => id > 0).Distinct().Order()],
             html.Sanear(t.Notificaciones),
             pago is not null && AltaInscripcionPareja.SeInscribeAqui(pago, t.IdFederacion, t.TipoTorneo, t.ModalidadTorneo, t.Circuito, t.Liga)
-                && categorias.Any(c => string.Equals(c.Categoria?.Trim(), "ABSOLUTO", StringComparison.OrdinalIgnoreCase) && c.Cuota is > 0));   // como el formulario: con cuota
+                && categorias.Any(c => string.Equals(c.Categoria?.Trim(), "ABSOLUTO", StringComparison.OrdinalIgnoreCase) && c.Cuota is > 0),   // como el formulario: con cuota
+            TextoONulo(t.Empresas) == "S" && equipos && TextoONulo(t.ModalidadTorneo) != "MENORES");
     }
 }
