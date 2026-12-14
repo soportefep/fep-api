@@ -1,0 +1,613 @@
+using System.Globalization;
+using System.Net.Mail;
+using System.Security.Cryptography;
+using System.Text;
+using FEP.Application.Comun;
+using FEP.Application.Contenidos;
+using FEP.Contracts.Competicion;
+
+namespace FEP.Application.Competicion;
+
+/// <summary>Torneo en el que se inscribe una pareja (<c>SFEP_Torneos</c>).</summary>
+/// <param name="FinInscripcion">Cierre de la inscripción (<c>FechaInscripcion</c>, hora de Madrid).</param>
+/// <param name="InscripcionSolo">«S»: inscripción individual, sin jugador/a 2.</param>
+/// <param name="ObsInscripcion">«S»: el formulario pide observaciones, de hasta <c>NumCaracteresObs</c> caracteres.</param>
+public sealed record TorneoAltaFila(
+    int IdTorneo, string? Torneo, string? Visible, int IdFederacion, int? Anio, string? TipoTorneo, string? ModalidadTorneo,
+    string? Circuito, string? Liga, DateTime? FinInscripcion, string? InscripcionSolo, string? ObsInscripcion, int? NumCaracteresObs,
+    string? InfoInscripcion, string? InfFormulario);
+
+/// <summary>Fila del desglose del torneo (<c>SFEP_Torneos_Desglose</c>) con la cuota y las restricciones de inscripción.</summary>
+/// <param name="Cuota">Por jugador/a.</param>
+/// <param name="RankingSorteo">Tipo de ranking (<c>SFEP_RankingFinal.TipoRanking</c>) con el que se sortea.</param>
+public sealed record DesgloseAltaFila(
+    string? Genero, string? Tipo, decimal? Cuota, int? AnoMin, int? AnoMax, int? ResidenciaAutonomia, int? ResidenciaProvincia,
+    int? ClubAutonomia, int? ClubProvincia, string? Comunitarios, string? Residentes, string? Extranjeros, int? RankingSorteo);
+
+/// <summary>
+/// Jugador/a con licencia de jugador del año del torneo (<c>SFEP_Licencia</c> tipo J + <c>SFEP_Fichas</c>), con la comunidad
+/// y la provincia del club de su licencia.
+/// </summary>
+public sealed record JugadorAltaFila(
+    int Licencia, string? Nombre, string? Apellido1, string? Apellido2, DateTime? FechaNac, string? Dni, string? Genero,
+    int? Comunidad, int? Provincia, string? Tramitado, string? ClubLicencia, int? ClubComunidad, int? ClubProvincia,
+    string? Espanol, string? Comunitario, string? Residente);
+
+/// <summary>Jugador/a que se inscribe: su ficha y el contacto que deja en el formulario.</summary>
+public sealed record JugadorNuevo(JugadorAltaFila Ficha, string? Movil, string? Email, decimal Puntos);
+
+/// <summary>
+/// Lo que se guarda en <c>SFEP_Inscripciones</c>, como Camp_Parejas_intro.asp: pendiente de pago (<c>Borrado = 'S'</c>)
+/// hasta que Redsys lo confirma.
+/// </summary>
+/// <param name="Sufijo">Número aleatorio del final del código de inscripción (<c>{torneo}-{inscripción}-{sufijo}</c>).</param>
+public sealed record NuevaInscripcionPareja(
+    int IdTorneo, JugadorNuevo Jugador1, JugadorNuevo? Jugador2, string Genero, string Categoria, string? Observaciones,
+    int Coach, int Sufijo, DateTime Ahora);
+
+/// <summary>Inscripción guardada: su id, el número de pedido de la pasarela y el código de inscripción.</summary>
+public sealed record InscripcionGuardada(int Id, int Pedido, string Codigo);
+
+/// <summary>Inscripción buscada por su número de pedido de la pasarela, para confirmar el pago.</summary>
+/// <param name="Cuota">Cuota por jugador/a de su género en el torneo.</param>
+/// <param name="Pagada">Ya consta el pago (<c>PagoTPV</c> autorizado).</param>
+public sealed record InscripcionPagoFila(
+    int Id, int IdTorneo, string? Torneo, string? Codigo, string? Genero, string? Categoria, IReadOnlyList<string> Jugadores,
+    IReadOnlyList<string> Emails, decimal? Cuota, bool Pagada);
+
+/// <summary>Alta de inscripciones de parejas y su pago.</summary>
+public interface IAltaInscripcionesRepository
+{
+    /// <summary>El torneo no borrado; <c>null</c> si no existe.</summary>
+    Task<TorneoAltaFila?> TorneoAsync(int idTorneo, CancellationToken ct);
+
+    /// <summary>Filas no borradas del desglose del torneo.</summary>
+    Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct);
+
+    /// <summary>La licencia de jugador/a de ese año; <c>null</c> si no la hay.</summary>
+    Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct);
+
+    /// <summary>Si es una licencia de técnico tramitada de ese año.</summary>
+    Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct);
+
+    /// <summary>Si esa licencia ya está en una inscripción no borrada de ese género en el torneo.</summary>
+    Task<bool> YaInscritoAsync(int idTorneo, int licencia, string genero, CancellationToken ct);
+
+    /// <summary>Si tiene la incidencia que impedía inscribirse en la web antigua.</summary>
+    Task<bool> SancionadoAsync(int licencia, CancellationToken ct);
+
+    /// <summary>Puntos de la licencia en ese ranking (0 si no está).</summary>
+    Task<decimal> PuntosAsync(int licencia, int idFederacion, int tipoRanking, CancellationToken ct);
+
+    /// <summary>Guarda la inscripción pendiente de pago con un número de pedido nuevo del contador de la FEP.</summary>
+    Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct);
+
+    /// <summary>La inscripción con ese número de pedido en un torneo de la FEP; <c>null</c> si no la hay.</summary>
+    Task<InscripcionPagoFila?> PorPedidoAsync(int pedido, CancellationToken ct);
+
+    /// <summary>
+    /// Anota el pago autorizado (<c>PagoTPV</c>) y da de alta la inscripción (<c>Borrado = 'N'</c>). <c>true</c> solo si
+    /// estaba sin pagar: así el resguardo se manda una vez aunque lleguen la notificación y la vuelta del pago.
+    /// </summary>
+    Task<bool> MarcarPagadaAsync(int id, string respuesta, CancellationToken ct);
+
+    /// <summary>Anota el código de un pago no autorizado, si no estaba ya pagada.</summary>
+    Task AnotarRechazoAsync(int id, string respuesta, CancellationToken ct);
+}
+
+/// <summary>
+/// Pasarela de pago Redsys de las inscripciones (sección <c>PagoInscripciones</c>). La clave del comercio solo va en la
+/// configuración del servidor (variables de entorno o user-secrets), nunca en appsettings.json ni en el código. Sin ella, el
+/// formulario dice que la inscripción se hace en la web actual.
+/// </summary>
+public sealed class OpcionesPagoInscripcion
+{
+    public const string Seccion = "PagoInscripciones";
+
+    /// <summary>Página de pago de Redsys (pruebas: https://sis-t.redsys.es:25443/sis/realizarPago).</summary>
+    public string UrlRedsys { get; set; } = "https://sis.redsys.es/sis/realizarPago";
+
+    /// <summary>Código de comercio (FUC).</summary>
+    public string? CodigoComercio { get; set; }
+
+    /// <summary>Terminal del comercio.</summary>
+    public string Terminal { get; set; } = "002";
+
+    /// <summary>Clave secreta del comercio para HMAC_SHA256_V1 (base64).</summary>
+    public string? Clave { get; set; }
+
+    /// <summary>URL pública de la API a la que Redsys manda la notificación del pago.</summary>
+    public string? UrlNotificacion { get; set; }
+
+    /// <summary>Web pública (termina en /): la vuelta del pago es <c>inscripcion-pago</c> y el resguardo enlaza <c>eliminar-inscripcion</c>.</summary>
+    public string? UrlWeb { get; set; }
+
+    /// <summary>Todo lo necesario para cobrar.</summary>
+    public bool Configurado =>
+        !string.IsNullOrWhiteSpace(CodigoComercio) && !string.IsNullOrWhiteSpace(Clave) && !string.IsNullOrWhiteSpace(Terminal)
+        && Uri.TryCreate(UrlRedsys, UriKind.Absolute, out _) && Uri.TryCreate(UrlNotificacion, UriKind.Absolute, out _)
+        && Uri.TryCreate(UrlWeb, UriKind.Absolute, out _);
+}
+
+/// <summary>Qué ha pasado al inscribirse.</summary>
+public enum EstadoAltaInscripcion
+{
+    /// <summary>Guardada, pendiente de pago (201).</summary>
+    Creada,
+
+    /// <summary>No existe el torneo o no es visible (404).</summary>
+    NoExiste,
+
+    /// <summary>No se puede inscribir aquí ahora: plazo cerrado, torneo de la web actual o sin pasarela (409).</summary>
+    NoDisponible,
+
+    /// <summary>Faltan datos o algún jugador/a no cumple (400).</summary>
+    DatosIncorrectos,
+}
+
+/// <summary>Resultado de inscribirse.</summary>
+public sealed record RespuestaAltaInscripcion(
+    EstadoAltaInscripcion Estado, InscripcionParejaCreadaDto? Valor = null, string? Mensaje = null, string? Motivo = null);
+
+/// <summary>Qué ha pasado al confirmar un pago.</summary>
+public enum EstadoPagoInscripcion
+{
+    /// <summary>Respuesta válida de Redsys (autorizada o no).</summary>
+    Valida,
+
+    /// <summary>Sin firma de Redsys o firma que no es la del comercio (400).</summary>
+    FirmaIncorrecta,
+
+    /// <summary>No hay ninguna inscripción con ese pedido (404).</summary>
+    NoExiste,
+}
+
+/// <summary>Resultado de confirmar un pago.</summary>
+public sealed record RespuestaPagoInscripcion(EstadoPagoInscripcion Estado, PagoInscripcionParejaDto? Valor = null);
+
+/// <summary>
+/// Inscripción de una pareja en un torneo con pago por Redsys: sustituye a Camp_Parejas.asp (formulario),
+/// Camp_Parejas_intro.asp (comprobaciones y alta), Camp_Parejas_TPV.asp (pago), Camp_Parejas_TPV_Pago.asp (notificación) y
+/// Camp_Parejas_TPV_OK.asp (vuelta y resguardo). Mismas comprobaciones que el ASP (licencia del año tramitada, DNI y fecha
+/// de nacimiento de la ficha, ya inscrito, incidencia, nacionalidad y comunidad o provincia de residencia o del club) y
+/// además: plazo, años de nacimiento del torneo, la misma licencia dos veces, coach con licencia de técnico renovada y email.
+/// A diferencia del ASP, solo da por pagada una inscripción con una respuesta de Redsys con la firma del comercio (la página
+/// de vuelta del ASP la daba por pagada con solo abrirla) y del importe que tocaba.
+/// </summary>
+public sealed class AltaInscripcionPareja(
+    IAltaInscripcionesRepository repositorio, IEnvioCorreo correo, IHtmlSeguro html, OpcionesPagoInscripcion pago, IReloj reloj)
+{
+    /// <summary>Caracteres de las observaciones si el torneo las pide sin decir cuántos.</summary>
+    public const int ObservacionesPorDefecto = 200;
+
+    /// <summary>Categoría de las inscripciones de este formulario (el de Camp_Parejas.asp no la pide).</summary>
+    public const string Categoria = "ABSOLUTO";
+
+    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-ES");
+
+    /// <summary>Datos del formulario; <c>null</c> si el torneo no existe o no es visible.</summary>
+    public async Task<FormularioInscripcionParejaDto?> FormularioAsync(int idTorneo, CancellationToken ct)
+    {
+        if (idTorneo < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t || !Visible(t))
+        {
+            return null;
+        }
+
+        var desgloses = await DesglosesAsync(idTorneo, ct).ConfigureAwait(false);
+        var motivo = Motivo(t, desgloses);
+        var anios = desgloses.Where(d => d.AnoMin is > 0).Select(d => d.AnoMin!.Value).DefaultIfEmpty().Min();
+        var aniosMax = desgloses.Where(d => d.AnoMax is > 0).Select(d => d.AnoMax!.Value).DefaultIfEmpty().Max();
+        return new(idTorneo, Texto.Limpio(t.Torneo) ?? "Torneo", t.FinInscripcion, motivo is null, motivo, Si(t.InscripcionSolo),
+            MaxObservaciones(t), anios > 0 ? anios : null, aniosMax > 0 ? aniosMax : null,
+            Html(t.InfoInscripcion), Html(t.InfFormulario),
+            [.. desgloses.Where(d => Texto.Limpio(d.Tipo)?.ToUpperInvariant() == Categoria)
+                .Select(d => Texto.Requerido(d.Genero).ToUpperInvariant()).Where(g => g is "M" or "F" or "X").Distinct()
+                .OrderBy(g => g switch { "M" => 0, "F" => 1, _ => 2 })
+                .Select(g => new CuotaInscripcionParejaDto(g, ConsultarCompeticionTorneo.NombreCategoria(Categoria, g), Cuota(desgloses, g)))]);
+    }
+
+    /// <summary>Si en este torneo una pareja se inscribe (y paga) aquí: el «Inscribirme» de la ficha lleva al formulario nuevo.</summary>
+    public static bool SeInscribeAqui(OpcionesPagoInscripcion pago, int idFederacion, string? tipoTorneo, string? modalidad, string? circuito, string? liga) =>
+        pago is { Configurado: true } && TipoAdmitido(idFederacion, tipoTorneo, modalidad, circuito, liga);
+
+    /// <summary>Comprueba la pareja y guarda la inscripción pendiente de pago, con lo que hay que mandar a Redsys.</summary>
+    public async Task<RespuestaAltaInscripcion> InscribirAsync(int idTorneo, InscribirParejaDto? p, CancellationToken ct)
+    {
+        if (idTorneo < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t || !Visible(t))
+        {
+            return new(EstadoAltaInscripcion.NoExiste, Mensaje: "No hay ningún torneo con ese número.");
+        }
+
+        var desgloses = await DesglosesAsync(idTorneo, ct).ConfigureAwait(false);
+        if (Motivo(t, desgloses) is { } motivo)
+        {
+            return new(EstadoAltaInscripcion.NoDisponible, Mensaje: motivo switch
+            {
+                "cerrada" => "La inscripción de este torneo está cerrada.",
+                "sin-pago" => "La inscripción con pago aún no está disponible en esta web. Inscríbete en la web actual de la FEP.",
+                _ => "Este torneo se inscribe en la web actual de la FEP.",
+            }, Motivo: motivo);
+        }
+
+        if (p?.Jugador1 is null)
+        {
+            return Mal("Faltan los datos del jugador/a 1.");
+        }
+
+        var individual = Si(t.InscripcionSolo);
+        if (!individual && p.Jugador2 is null)
+        {
+            return Mal("Faltan los datos del jugador/a 2.");
+        }
+
+        if (!p.AceptaPrivacidad)
+        {
+            return Mal("Tienes que aceptar la política de privacidad.");
+        }
+
+        // Datos del formulario.
+        var formulario = individual ? new[] { (1, p.Jugador1) } : new[] { (1, p.Jugador1), (2, p.Jugador2!) };
+        foreach (var (n, j) in formulario)
+        {
+            if (j.Licencia is not > 0)
+            {
+                return Mal($"Escribe el número de licencia del jugador/a {n}.");
+            }
+
+            if (Dni(j.Dni) is not { Length: >= 5 })
+            {
+                return Mal($"Escribe el DNI o NIE del jugador/a {n}.");
+            }
+
+            if (j.FechaNacimiento is null)
+            {
+                return Mal($"Escribe la fecha de nacimiento del jugador/a {n}.");
+            }
+
+            if (Campo(j.Email, 150) is { } e && !EmailValido(e))
+            {
+                return Mal($"El email del jugador/a {n} no es válido.");
+            }
+        }
+
+        if (Campo(p.Jugador1.Email, 150) is null)
+        {
+            return Mal("Escribe el email del jugador/a 1: ahí os mandamos el resguardo con el código de inscripción.");
+        }
+
+        if (!individual && p.Jugador1.Licencia == p.Jugador2!.Licencia)
+        {
+            return Mal("Los dos jugadores/as no pueden tener la misma licencia.");
+        }
+
+        var anio = t.Anio is > 2000 ? t.Anio.Value : reloj.AhoraMadrid.Year;
+        var fichas = new List<JugadorAltaFila>();
+        var errores = new List<string>();
+        foreach (var (n, j) in formulario)
+        {
+            var f = await repositorio.JugadorAsync(j.Licencia!.Value, anio, ct).ConfigureAwait(false);
+            if (Identidad(f, j) is { } error)
+            {
+                errores.Add($"Jugador/a {n}: {error}");
+            }
+            else
+            {
+                fichas.Add(f!);
+            }
+        }
+
+        if (errores.Count > 0)
+        {
+            return Mal(string.Join(" ", errores));
+        }
+
+        // Género de la inscripción, como el ASP: el de los dos si coincide; si no (o individual), mixta.
+        var g1 = Texto.Limpio(fichas[0].Genero)?.ToUpperInvariant();
+        var genero = fichas.Count == 2 && g1 is ("M" or "F") && g1 == Texto.Limpio(fichas[1].Genero)?.ToUpperInvariant() ? g1 : "X";
+        var desglose = desgloses.FirstOrDefault(d => Texto.Limpio(d.Tipo)?.ToUpperInvariant() == Categoria
+            && Texto.Limpio(d.Genero)?.ToUpperInvariant() == genero);
+        if (desglose is null)
+        {
+            return Mal($"Este torneo no tiene categoría {ConsultarCompeticionTorneo.NombreCategoria(Categoria, genero).ToLower(Es)}.");
+        }
+
+        var cuota = Math.Max(desglose.Cuota ?? 0, 0);
+        if (cuota <= 0)
+        {
+            return new(EstadoAltaInscripcion.NoDisponible, Mensaje: "Este torneo se inscribe en la web actual de la FEP.", Motivo: "web-actual");
+        }
+
+        for (var i = 0; i < fichas.Count; i++)
+        {
+            if (await Restricciones(idTorneo, fichas[i], genero, desglose, ct).ConfigureAwait(false) is { } error)
+            {
+                errores.Add($"Jugador/a {i + 1}: {error}");
+            }
+        }
+
+        if (errores.Count > 0)
+        {
+            return Mal(string.Join(" ", errores));
+        }
+
+        // Coach (opcional): licencia de técnico renovada del año.
+        var coach = 0;
+        if (p.LicenciaCoach is > 0 and var lc)
+        {
+            if (!await repositorio.TecnicoAsync(lc, anio, ct).ConfigureAwait(false))
+            {
+                return Mal($"La licencia {lc.ToString(CultureInfo.InvariantCulture)} no es de un técnico/a con la licencia renovada este año. Déjala en blanco si no lleváis coach.");
+            }
+
+            coach = lc;
+        }
+
+        string? observaciones = null;
+        if (MaxObservaciones(t) is > 0 and var max && Campo(p.Observaciones, max) is { } obs)
+        {
+            observaciones = obs;
+        }
+
+        // Puntos con el ranking con el que se sortea la categoría.
+        async Task<decimal> Puntos(JugadorAltaFila f) => desglose.RankingSorteo is > 0 and var r
+            ? await repositorio.PuntosAsync(f.Licencia, t.IdFederacion, r, ct).ConfigureAwait(false)
+            : 0;
+
+        var j1 = new JugadorNuevo(fichas[0], Campo(p.Jugador1.Movil, 30), Campo(p.Jugador1.Email, 150), await Puntos(fichas[0]).ConfigureAwait(false));
+        var j2 = fichas.Count == 2
+            ? new JugadorNuevo(fichas[1], Campo(p.Jugador2!.Movil, 30), Campo(p.Jugador2.Email, 150), await Puntos(fichas[1]).ConfigureAwait(false))
+            : null;
+        var nueva = new NuevaInscripcionPareja(idTorneo, j1, j2, genero, Categoria, observaciones, coach,
+            RandomNumberGenerator.GetInt32(1000, 10_000), reloj.AhoraMadrid.DateTime);
+        var guardada = await repositorio.GuardarAsync(nueva, ct).ConfigureAwait(false);
+
+        var importe = cuota * fichas.Count;
+        var torneo = Texto.Limpio(t.Torneo) ?? "Torneo";
+        var jugadores = fichas.Select(NombreCompleto).ToList();
+        return new(EstadoAltaInscripcion.Creada, new InscripcionParejaCreadaDto(
+            guardada.Id, idTorneo, torneo, ConsultarCompeticionTorneo.NombreCategoria(Categoria, genero), jugadores, importe,
+            Pago(guardada, importe, $"{torneo}-{guardada.Id.ToString(CultureInfo.InvariantCulture)}")));
+    }
+
+    /// <summary>
+    /// Respuesta de Redsys (la notificación o la vuelta a la web): si la firma es la del comercio y el pago está autorizado
+    /// por el importe que tocaba, da de alta la inscripción y, la primera vez, manda el resguardo con el código.
+    /// </summary>
+    public async Task<RespuestaPagoInscripcion> ConfirmarPagoAsync(ConfirmarPagoInscripcionDto? r, CancellationToken ct)
+    {
+        if (!pago.Configurado || r is null
+            || FirmaRedsys.Verificar(pago.Clave, r.VersionFirma, r.Parametros, r.Firma) is not { } valores
+            || !string.Equals(FirmaRedsys.Valor(valores, "Ds_MerchantCode")?.TrimStart('0'), pago.CodigoComercio!.Trim().TrimStart('0'), StringComparison.Ordinal))
+        {
+            return new(EstadoPagoInscripcion.FirmaIncorrecta);
+        }
+
+        if (!int.TryParse(FirmaRedsys.Valor(valores, "Ds_Order"), NumberStyles.None, CultureInfo.InvariantCulture, out var pedido)
+            || await repositorio.PorPedidoAsync(pedido, ct).ConfigureAwait(false) is not { } insc)
+        {
+            return new(EstadoPagoInscripcion.NoExiste);
+        }
+
+        var importe = insc.Cuota is > 0 and var c ? c * insc.Jugadores.Count : (decimal?)null;
+        var respuesta = FirmaRedsys.Valor(valores, "Ds_Response") ?? "";
+        var pagada = insc.Pagada;
+        if (!pagada)
+        {
+            var importeOk = importe is { } imp && long.TryParse(FirmaRedsys.Valor(valores, "Ds_Amount"), NumberStyles.None, CultureInfo.InvariantCulture, out var cent)
+                && cent == Centimos(imp);
+            if (FirmaRedsys.Autorizado(respuesta) && importeOk)
+            {
+                if (await repositorio.MarcarPagadaAsync(insc.Id, "0000", ct).ConfigureAwait(false))
+                {
+                    await EnviarResguardoAsync(insc, importe, ct).ConfigureAwait(false);
+                }
+
+                pagada = true;
+            }
+            else
+            {
+                // Autorizado por otro importe: se anota aparte, para que no cuente como pagada (PagoTPV 0000).
+                var anotar = FirmaRedsys.Autorizado(respuesta) ? "IMPORTE" : respuesta.Length is > 0 and <= 10 ? respuesta : "KO";
+                await repositorio.AnotarRechazoAsync(insc.Id, anotar, ct).ConfigureAwait(false);
+            }
+        }
+
+        return new(EstadoPagoInscripcion.Valida, new PagoInscripcionParejaDto(
+            insc.Id, insc.IdTorneo, Texto.Limpio(insc.Torneo) ?? "Torneo", pagada, pagada ? Texto.Limpio(insc.Codigo) : null, insc.Jugadores,
+            Texto.Limpio(insc.Genero) is { } g ? ConsultarCompeticionTorneo.NombreCategoria(Texto.Limpio(insc.Categoria) ?? Categoria, g.ToUpperInvariant()) : null,
+            importe));
+    }
+
+    private static RespuestaAltaInscripcion Mal(string mensaje) => new(EstadoAltaInscripcion.DatosIncorrectos, Mensaje: mensaje);
+
+    private static bool Visible(TorneoAltaFila t) => Si(t.Visible);
+
+    private static bool Si(string? valor) => string.Equals(Texto.Limpio(valor), "S", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Torneos que se inscribían en Camp_Parejas.asp: de la FEP (la pasarela de la web antigua solo confirmaba esos), por
+    /// parejas absolutos (menores y veteranos tenían su formulario), que no son de liga, ni del circuito inclusivo o de silla (cada uno tenía su formulario).
+    /// </summary>
+    private static bool TipoAdmitido(int idFederacion, string? tipoTorneo, string? modalidad, string? circuito, string? liga) =>
+        idFederacion == 0
+        && string.Equals(Texto.Limpio(tipoTorneo), "PAREJAS", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(Texto.Limpio(modalidad), "ABSOLUTO", StringComparison.OrdinalIgnoreCase)   // menores y veteranos tenían su formulario
+        && !Si(liga)
+        && Texto.Limpio(circuito)?.ToUpperInvariant() is not ("INCLUSIVO" or "SILLA");
+
+    /// <summary>Por qué no se puede inscribir ahora (<c>null</c> si se puede).</summary>
+    private string? Motivo(TorneoAltaFila t, IReadOnlyList<DesgloseAltaFila> desgloses) =>
+        !TipoAdmitido(t.IdFederacion, t.TipoTorneo, t.ModalidadTorneo, t.Circuito, t.Liga)
+            || !desgloses.Any(d => Texto.Limpio(d.Tipo)?.ToUpperInvariant() == Categoria && d.Cuota is > 0) ? "web-actual"
+        : t.FinInscripcion is not { } fin || reloj.AhoraMadrid.DateTime >= fin ? "cerrada"
+        : !pago.Configurado ? "sin-pago"
+        : null;
+
+    private async Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
+        await repositorio.DesglosesAsync(idTorneo, ct).ConfigureAwait(false);
+
+    private static decimal Cuota(IReadOnlyList<DesgloseAltaFila> desgloses, string genero) =>
+        Math.Max(desgloses.FirstOrDefault(d => Texto.Limpio(d.Tipo)?.ToUpperInvariant() == Categoria
+            && Texto.Limpio(d.Genero)?.ToUpperInvariant() == genero)?.Cuota ?? 0, 0);
+
+    private static int MaxObservaciones(TorneoAltaFila t) =>
+        !Si(t.ObsInscripcion) ? 0 : t.NumCaracteresObs is > 0 and <= 2000 and var n ? n : ObservacionesPorDefecto;
+
+    private string? Html(string? valor) => html.Sanear(valor) is { } h && Texto.Limpio(System.Text.RegularExpressions.Regex.Replace(h, "<[^>]*>|&nbsp;", " ")) is not null ? h : null;
+
+    /// <summary>Que la licencia exista y sea de quien dice (DNI y fecha de nacimiento de la ficha), como el ASP.</summary>
+    private static string? Identidad(JugadorAltaFila? f, JugadorAltaDto j)
+    {
+        if (f is null)
+        {
+            return "no encontramos su licencia de jugador/a de este año en la FEP. Si no la encuentras, ponte en contacto con la FEP o con tu federación autonómica.";
+        }
+
+        if (Dni(f.Dni) is not { Length: > 0 } dni || f.FechaNac is null)
+        {
+            return "en la FEP no tenemos su DNI o su fecha de nacimiento para comprobar la inscripción. Ponte en contacto con la FEP.";
+        }
+
+        if (DateOnly.FromDateTime(f.FechaNac.Value) != j.FechaNacimiento)
+        {
+            return "la fecha de nacimiento no coincide con la de su ficha en la FEP.";
+        }
+
+        if (!string.Equals(dni, Dni(j.Dni), StringComparison.Ordinal))
+        {
+            return "el DNI no coincide con el de su ficha en la FEP.";
+        }
+
+        return string.Equals(Texto.Limpio(f.Tramitado), "N", StringComparison.OrdinalIgnoreCase)
+            ? "tenemos una incidencia en la renovación de su licencia de este año."
+            : null;
+    }
+
+    /// <summary>Restricciones del torneo, ya inscrito e incidencia, como el ASP.</summary>
+    private async Task<string?> Restricciones(int idTorneo, JugadorAltaFila f, string genero, DesgloseAltaFila d, CancellationToken ct)
+    {
+        var anio = f.FechaNac!.Value.Year;
+        if ((d.AnoMin is > 0 and var min && anio < min) || (d.AnoMax is > 0 and var max && anio > max))
+        {
+            return "su año de nacimiento no está entre los que admite el torneo.";
+        }
+
+        if (await repositorio.YaInscritoAsync(idTorneo, f.Licencia, genero, ct).ConfigureAwait(false))
+        {
+            return "ya está inscrito/a en este torneo. Si es por un cambio de pareja, elimina antes la inscripción anterior y vuelve a inscribiros.";
+        }
+
+        if (await repositorio.SancionadoAsync(f.Licencia, ct).ConfigureAwait(false))
+        {
+            return "tiene una incidencia en un torneo anterior. Ponte en contacto con tu federación para aclararlo.";
+        }
+
+        var espanol = Si(f.Espanol);
+        var comunitario = Si(f.Comunitario);
+        var residente = Si(f.Residente);
+        if ((No(d.Comunitarios) && comunitario) || (No(d.Residentes) && residente) || (No(d.Extranjeros) && !espanol && !comunitario && !residente))
+        {
+            return "no cumple las restricciones de nacionalidad del torneo. Ponte en contacto con tu federación para aclararlo.";
+        }
+
+        if (d.ResidenciaAutonomia is > 0 and var ra && f.Comunidad != ra)
+        {
+            return "su comunidad autónoma de residencia no es la que admite el torneo.";
+        }
+
+        if (d.ClubAutonomia is > 0 and var ca && (Texto.Limpio(f.ClubLicencia) is null || f.ClubComunidad != ca))
+        {
+            return "el club de su licencia no es de la comunidad autónoma que admite el torneo.";
+        }
+
+        if (d.ResidenciaProvincia is > 0 and var rp && f.Provincia != rp)
+        {
+            return "su provincia de residencia no es la que admite el torneo.";
+        }
+
+        if (d.ClubProvincia is > 0 and var cp && (Texto.Limpio(f.ClubLicencia) is null || f.ClubProvincia != cp))
+        {
+            return "el club de su licencia no es de la provincia que admite el torneo.";
+        }
+
+        return null;
+
+        static bool No(string? v) => string.Equals(Texto.Limpio(v), "N", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Formulario de Redsys del pedido, como Camp_Parejas_TPV.asp (tarjeta, euros, vuelta a la web nueva).</summary>
+    private PagoRedsysDto Pago(InscripcionGuardada g, decimal importe, string concepto)
+    {
+        var pedido = g.Pedido.ToString("D4", CultureInfo.InvariantCulture);
+        var web = pago.UrlWeb!.EndsWith('/') ? pago.UrlWeb : pago.UrlWeb + "/";
+        var vuelta = web + "inscripcion-pago";
+        var parametros = FirmaRedsys.Parametros(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["DS_MERCHANT_AMOUNT"] = Centimos(importe).ToString(CultureInfo.InvariantCulture),
+            ["DS_MERCHANT_ORDER"] = pedido,
+            ["DS_MERCHANT_MERCHANTCODE"] = pago.CodigoComercio!.Trim(),
+            ["DS_MERCHANT_CURRENCY"] = "978",
+            ["DS_MERCHANT_TRANSACTIONTYPE"] = "0",
+            ["DS_MERCHANT_TERMINAL"] = pago.Terminal.Trim(),
+            ["DS_MERCHANT_MERCHANTURL"] = pago.UrlNotificacion!,
+            ["DS_MERCHANT_URLOK"] = vuelta,
+            ["DS_MERCHANT_URLKO"] = vuelta,
+            ["DS_MERCHANT_PRODUCTDESCRIPTION"] = concepto.Length > 125 ? concepto[..125] : concepto,
+            ["DS_MERCHANT_PAYMETHODS"] = "C",
+        });
+        return new(pago.UrlRedsys, FirmaRedsys.Version, parametros, FirmaRedsys.Firmar(pago.Clave!, pedido, parametros));
+    }
+
+    private static long Centimos(decimal euros) => (long)Math.Round(euros * 100, MidpointRounding.AwayFromZero);
+
+    private async Task EnviarResguardoAsync(InscripcionPagoFila insc, decimal? importe, CancellationToken ct)
+    {
+        var emails = insc.Emails.Select(e => Campo(e, 150)).OfType<string>().Where(EmailValido)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (emails.Count == 0 || !correo.Configurado)
+        {
+            return;
+        }
+
+        var inv = CultureInfo.InvariantCulture;
+        var torneo = Texto.Limpio(insc.Torneo) ?? "el torneo";
+        var web = pago.UrlWeb!.EndsWith('/') ? pago.UrlWeb : pago.UrlWeb + "/";
+        var t = new StringBuilder()
+            .AppendLine(inv, $"Inscripción en el torneo {torneo}")
+            .AppendLine()
+            .AppendLine(inv, $"Código de inscripción de la pareja: {Texto.Limpio(insc.Codigo)}")
+            .AppendLine()
+            .AppendLine(inv, $"Jugadores/as: {string.Join(" y ", insc.Jugadores)}");
+        if (Texto.Limpio(insc.Genero) is { } g)
+        {
+            t.AppendLine(inv, $"Categoría: {ConsultarCompeticionTorneo.NombreCategoria(Texto.Limpio(insc.Categoria) ?? Categoria, g.ToUpperInvariant())}");
+        }
+
+        if (importe is { } imp)
+        {
+            t.AppendLine(inv, $"Importe pagado: {imp.ToString("0.00", Es)} €");
+        }
+
+        t.AppendLine()
+            .AppendLine("Guarda este código. Hasta el cierre de la inscripción puedes eliminar la inscripción con él (por un cambio de pareja")
+            .AppendLine("o una lesión) y volver a inscribiros:")
+            .AppendLine(inv, $"{web}eliminar-inscripcion?pareja={insc.Id.ToString(inv)}")
+            .AppendLine()
+            .AppendLine("Tras el cierre de la inscripción, cada jugador/a tiene que firmar sus autorizaciones desde la ficha del torneo.");
+        await correo.EnviarAsync(new CorreoSaliente(emails[0], null, $"Resguardo inscripción Torneo {torneo}", t.ToString(),
+            emails.Count > 1 ? emails[1] : null), ct).ConfigureAwait(false);
+    }
+
+    private static string NombreCompleto(JugadorAltaFila f) =>
+        string.Join(' ', new[] { f.Nombre, f.Apellido1, f.Apellido2 }.Select(Texto.Limpio).OfType<string>());
+
+    /// <summary>DNI/NIE sin espacios, guiones ni puntos, en mayúsculas.</summary>
+    private static string? Dni(string? valor) =>
+        Texto.Limpio(valor) is { } v ? new string(v.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant() : null;
+
+    private static string? Campo(string? valor, int maximo) =>
+        Texto.Limpio(valor) is { } v ? (v.Length > maximo ? v[..maximo] : v).Replace('\r', ' ').Replace('\n', ' ') : null;
+
+    private static bool EmailValido(string email) =>
+        email.Length <= 150 && MailAddress.TryCreate(email, out var m) && m.Address == email && email.Contains('.', StringComparison.Ordinal);
+}

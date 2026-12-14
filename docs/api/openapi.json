@@ -2263,6 +2263,364 @@
         }
       }
     },
+    "/api/v1/competicion/inscripciones/parejas/torneos/{idTorneo}/formulario": {
+      "get": {
+        "tags": [
+          "AltaInscripcionesParejas"
+        ],
+        "summary": "Formulario de inscripción del torneo: si se puede inscribir aquí, cuotas, años de nacimiento y textos.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioInscripcionParejaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioInscripcionParejaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioInscripcionParejaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo o no es visible.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/inscripciones/parejas/torneos/{idTorneo}": {
+      "post": {
+        "tags": [
+          "AltaInscripcionesParejas"
+        ],
+        "summary": "Comprueba la pareja (licencias del año, DNI y fecha de nacimiento de la ficha, restricciones del torneo) y guarda la\ninscripción pendiente de pago. Devuelve lo que hay que mandar a Redsys para pagarla.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InscribirParejaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/InscribirParejaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Guardada, pendiente de pago.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionParejaCreadaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionParejaCreadaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionParejaCreadaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos o algún jugador/a no cumple (el detalle dice qué).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No se puede inscribir aquí ahora (`motivo`: `cerrada`, `web-actual` o `sin-pago`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/inscripciones/parejas/pago/confirmacion": {
+      "post": {
+        "tags": [
+          "AltaInscripcionesParejas"
+        ],
+        "summary": "Vuelta del pago: la web manda la respuesta firmada que Redsys añade a la dirección de vuelta. Si el pago está\nautorizado, da de alta la inscripción y (la primera vez) manda el resguardo por email. Se puede repetir.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmarPagoInscripcionDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmarPagoInscripcionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoInscripcionParejaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoInscripcionParejaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoInscripcionParejaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sin firma de Redsys o con una firma que no es la del comercio.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay ninguna inscripción con ese pedido.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/inscripciones/parejas/pago/notificacion": {
+      "post": {
+        "tags": [
+          "AltaInscripcionesParejas"
+        ],
+        "summary": "Notificación de Redsys (la «URL de notificación» del comercio, servidor a servidor, formulario). Solo da por pagada la\ninscripción si la firma es la del comercio y el pago está autorizado por su importe.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "Ds_SignatureVersion": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "Ds_MerchantParameters": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "Ds_Signature": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Recibida."
+          },
+          "400": {
+            "description": "Sin firma de Redsys o con una firma que no es la del comercio.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/autorizaciones/equipos/{id}": {
       "get": {
         "tags": [
@@ -11634,6 +11992,38 @@
         },
         "description": "Comunidad autónoma en la API antigua."
       },
+      "ConfirmarPagoInscripcionDto": {
+        "required": [
+          "versionFirma",
+          "parametros",
+          "firma"
+        ],
+        "type": "object",
+        "properties": {
+          "versionFirma": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Ds_SignatureVersion."
+          },
+          "parametros": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Ds_MerchantParameters."
+          },
+          "firma": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Ds_Signature."
+          }
+        },
+        "description": "Respuesta firmada de Redsys que llega a la página de vuelta del pago (los `Ds_*` de la URL), para confirmarla\n(`POST /api/v1/competicion/inscripciones/parejas/pago/confirmacion`)."
+      },
       "ContactoBuscoParejaDto": {
         "required": [
           "licencia",
@@ -12030,6 +12420,34 @@
           }
         },
         "description": "Cuadro visible en `Cat_Visibles`."
+      },
+      "CuotaInscripcionParejaDto": {
+        "required": [
+          "genero",
+          "nombre",
+          "cuota"
+        ],
+        "type": "object",
+        "properties": {
+          "genero": {
+            "type": "string",
+            "description": "M, F o X."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "«Absoluta masculina»…"
+          },
+          "cuota": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Euros por jugador/a.",
+            "format": "double"
+          }
+        },
+        "description": "Cuota por jugador/a de un género."
       },
       "DatosClubLegacy": {
         "required": [
@@ -14101,6 +14519,112 @@
         },
         "description": "Firma de las autorizaciones de la inscripción con la clave personal de la licencia."
       },
+      "FormularioInscripcionParejaDto": {
+        "required": [
+          "idTorneo",
+          "torneo",
+          "finInscripcion",
+          "abierta",
+          "motivo",
+          "soloUnJugador",
+          "maxObservaciones",
+          "anioMin",
+          "anioMax",
+          "informacion",
+          "condiciones",
+          "cuotas"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "finInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cierre de la inscripción (hora de Madrid).",
+            "format": "date-time"
+          },
+          "abierta": {
+            "type": "boolean",
+            "description": "Se puede inscribir ahora (plazo abierto, torneo de parejas que se inscribe aquí y pago disponible)."
+          },
+          "motivo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Por qué no se puede, si no se puede: `cerrada` (fuera de plazo), `web-actual` (este tipo de torneo se\ninscribe en la web actual) o `sin-pago` (la pasarela de pago no está configurada en el servidor)."
+          },
+          "soloUnJugador": {
+            "type": "boolean",
+            "description": "Inscripción individual (`InscripcionSolo`): sin jugador/a 2."
+          },
+          "maxObservaciones": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Caracteres máximos de las observaciones; 0 si el torneo no las pide.",
+            "format": "int32"
+          },
+          "anioMin": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Año de nacimiento más antiguo admitido; `null` sin límite.",
+            "format": "int32"
+          },
+          "anioMax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Año de nacimiento más reciente admitido; `null` sin límite.",
+            "format": "int32"
+          },
+          "informacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "«Información para la inscripción» (HTML saneado)."
+          },
+          "condiciones": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "«Condiciones de inscripción» (HTML saneado)."
+          },
+          "cuotas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CuotaInscripcionParejaDto"
+            },
+            "description": "Cuota por jugador/a de cada género del torneo."
+          }
+        },
+        "description": "Formulario de inscripción de una pareja en un torneo (`GET /api/v1/competicion/inscripciones/parejas/torneos/{id}/formulario`).\nAntes, el formulario de Camp_Parejas.asp."
+      },
       "FotoDto": {
         "required": [
           "idGaleria",
@@ -14532,6 +15056,62 @@
         },
         "description": "`/API/Produccion/Ligas_Info`."
       },
+      "InscribirParejaDto": {
+        "required": [
+          "jugador1",
+          "jugador2",
+          "licenciaCoach",
+          "observaciones",
+          "aceptaPrivacidad"
+        ],
+        "type": "object",
+        "properties": {
+          "jugador1": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Jugador/a 1.",
+                "$ref": "#/components/schemas/JugadorAltaDto"
+              }
+            ]
+          },
+          "jugador2": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Jugador/a 2: obligatorio salvo en torneos de inscripción individual.",
+                "$ref": "#/components/schemas/JugadorAltaDto"
+              }
+            ]
+          },
+          "licenciaCoach": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Licencia de técnico del coach (opcional).",
+            "format": "int32"
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Observaciones, si el torneo las pide."
+          },
+          "aceptaPrivacidad": {
+            "type": "boolean",
+            "description": "Acepta la política de privacidad."
+          }
+        },
+        "description": "Inscribir una pareja (`POST /api/v1/competicion/inscripciones/parejas/torneos/{id}`)."
+      },
       "InscripcionEquipoDto": {
         "required": [
           "id",
@@ -14621,6 +15201,67 @@
           }
         },
         "description": "Equipo inscrito en un torneo por equipos, para eliminarlo con su código (antes Camp_Equipos_ModificarEquipo.asp). Nunca\nlleva el código, ni el teléfono o el email del capitán/a."
+      },
+      "InscripcionParejaCreadaDto": {
+        "required": [
+          "idInscripcion",
+          "idTorneo",
+          "torneo",
+          "categoria",
+          "jugadores",
+          "importe",
+          "pago"
+        ],
+        "type": "object",
+        "properties": {
+          "idInscripcion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Inscripción (`IdInsc`).",
+            "format": "int32"
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo.",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "categoria": {
+            "type": "string",
+            "description": "«Absoluta masculina»…"
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Nombres de los jugadores según su ficha."
+          },
+          "importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Euros (cuota × jugadores).",
+            "format": "double"
+          },
+          "pago": {
+            "description": "Lo que hay que mandar por POST a Redsys para pagar.",
+            "$ref": "#/components/schemas/PagoRedsysDto"
+          }
+        },
+        "description": "Inscripción guardada, pendiente de pago: no cuenta (no sale en los inscritos) hasta que Redsys confirma el pago."
       },
       "InscripcionParejaDto": {
         "required": [
@@ -15012,6 +15653,58 @@
           }
         },
         "description": "Juez de un torneo."
+      },
+      "JugadorAltaDto": {
+        "required": [
+          "licencia",
+          "dni",
+          "fechaNacimiento",
+          "movil",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia FEP.",
+            "format": "int32"
+          },
+          "dni": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "DNI o NIE (tiene que ser el de su ficha)."
+          },
+          "fechaNacimiento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de nacimiento (tiene que ser la de su ficha).",
+            "format": "date"
+          },
+          "movil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Móvil de contacto (opcional)."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email de contacto: obligatorio en el jugador/a 1 (ahí llega el resguardo)."
+          }
+        },
+        "description": "Jugador/a que se inscribe: licencia y, para comprobar que es quien dice, DNI y fecha de nacimiento."
       },
       "JugadorAutorizacionesDto": {
         "required": [
@@ -16910,6 +17603,107 @@
           }
         },
         "description": "Respuesta paginada común a los listados nuevos."
+      },
+      "PagoInscripcionParejaDto": {
+        "required": [
+          "idInscripcion",
+          "idTorneo",
+          "torneo",
+          "pagada",
+          "codigo",
+          "jugadores",
+          "categoria",
+          "importe"
+        ],
+        "type": "object",
+        "properties": {
+          "idInscripcion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Inscripción (`IdInsc`).",
+            "format": "int32"
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo.",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "pagada": {
+            "type": "boolean",
+            "description": "Redsys ha autorizado el pago: la inscripción ya cuenta."
+          },
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código de inscripción (para eliminarla hasta el cierre); solo si está pagada."
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Nombres de los jugadores."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "«Absoluta masculina»…"
+          },
+          "importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Euros de la inscripción.",
+            "format": "double"
+          }
+        },
+        "description": "Estado del pago de una inscripción tras volver de Redsys."
+      },
+      "PagoRedsysDto": {
+        "required": [
+          "url",
+          "versionFirma",
+          "parametros",
+          "firma"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Página de pago de Redsys."
+          },
+          "versionFirma": {
+            "type": "string",
+            "description": "Ds_SignatureVersion."
+          },
+          "parametros": {
+            "type": "string",
+            "description": "Ds_MerchantParameters."
+          },
+          "firma": {
+            "type": "string",
+            "description": "Ds_Signature."
+          }
+        },
+        "description": "Formulario de pago de Redsys: se manda por POST a `Url` con los campos `Ds_SignatureVersion`,\n`Ds_MerchantParameters` y `Ds_Signature`."
       },
       "PaisDto": {
         "required": [
@@ -19728,6 +20522,11 @@
               "string"
             ],
             "description": "Notificaciones del torneo que escribe la FEP en la gestión (Torneos_Notificaciones.asp), en HTML saneado (lista blanca:\nsin scripts, eventos ni estilos); `null` si no hay. Los adjuntos van en Documentos."
+          },
+          "inscripcionWeb": {
+            "type": "boolean",
+            "description": "La pareja se inscribe (y paga) en la web nueva: torneo de parejas de la FEP que antes se inscribía en Camp_Parejas.asp\ny la pasarela de pago está configurada. Si no, «Inscribirme» sigue llevando a la web actual.",
+            "default": false
           }
         },
         "description": "Ficha de un torneo (sin cuadros: están en los endpoints de cuadros)."
@@ -20130,6 +20929,9 @@
     },
     {
       "name": "Contenidos"
+    },
+    {
+      "name": "AltaInscripcionesParejas"
     },
     {
       "name": "Autorizaciones"
