@@ -97,6 +97,7 @@ public static class DependencyInjection
         services.AddScoped<IPagosEquiposRepository, PagosEquiposRepository>();
         services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(OpcionesPagoEquipos.Seccion).Get<OpcionesPagoEquipos>() ?? new OpcionesPagoEquipos());
         services.AddScoped<FEP.Application.Licencias.ISolicitudClaveRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.SolicitudClaveRepository>();
+        services.AddScoped<FEP.Application.Licencias.IConsultaLicenciaRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.ConsultaLicenciaRepository>();
         // Certificados (Certificados.asp): misma pasarela que las inscripciones; su notificación y su aviso, en PagoCertificados.
         services.AddScoped<FEP.Application.Licencias.ICertificadosLicenciaRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.CertificadosLicenciaRepository>();
         services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(FEP.Application.Licencias.OpcionesPagoCertificados.Seccion).Get<FEP.Application.Licencias.OpcionesPagoCertificados>() ?? new FEP.Application.Licencias.OpcionesPagoCertificados());

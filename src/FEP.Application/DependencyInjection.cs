@@ -58,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<AltaInscripcionPareja>();
         services.AddSingleton<IntentosClaveClub>();
         services.AddScoped<FEP.Application.Licencias.SolicitudClave>();
+        services.AddScoped<FEP.Application.Licencias.ConsultaLicencia>();
         services.AddScoped<FEP.Application.Licencias.SolicitudCertificado>();
         services.AddSingleton<FEP.Application.Licencias.LimiteEnviosClave>();
         services.AddSingleton<IntentosClave>();
