@@ -27,3 +27,9 @@ IF OBJECT_ID('dbo.SFEP_Torneos_Alineaciones') IS NULL
         Puntos2       decimal(10, 2) NULL
     );
 GO
+IF COL_LENGTH('dbo.SFEP_Inscripciones_Equipos', 'TipolicCapitan') IS NULL
+    ALTER TABLE dbo.SFEP_Inscripciones_Equipos ADD [TipolicCapitan] varchar(10) NULL;
+GO
+IF COL_LENGTH('dbo.SFEP_Inscripciones_Equipos', 'LicenciaCapitan') IS NULL
+    ALTER TABLE dbo.SFEP_Inscripciones_Equipos ADD [LicenciaCapitan] int NULL;
+GO

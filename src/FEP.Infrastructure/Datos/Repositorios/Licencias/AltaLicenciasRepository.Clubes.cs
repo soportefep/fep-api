@@ -174,8 +174,8 @@ internal sealed partial class AltaLicenciasRepository
                    CASE WHEN EXISTS (SELECT 1 FROM SFEP_Clubes_HistorialCambios AS k
                                      WHERE k.IdClub = h.IdClub AND {Txt("k.Campo", 60)} = N'Pago web' AND {Txt("k.DatoNuevo", 60)} = @Pedido) THEN 1 ELSE 0 END AS Pagado
             FROM SFEP_Clubes_HistorialCambios AS h
-            LEFT JOIN SFEP_Clubes AS c ON c.IdClub = h.IdClub
-            LEFT JOIN SFEP_Clubes_Licencia AS l ON l.IdClub = h.IdClub AND {Txt("l.Año", 10)} = {Txt("h.DatoAnterior", 10)}
+            LEFT JOIN SFEP_Clubes AS c ON c.IdClub = {Txt("h.IdClub", 20)}
+            LEFT JOIN SFEP_Clubes_Licencia AS l ON l.IdClub = {Txt("h.IdClub", 20)} AND {Txt("l.Año", 10)} = {Txt("h.DatoAnterior", 10)}
             WHERE {Txt("h.Campo", 60)} IN (@Alta, @Renovacion) AND {Txt("h.DatoNuevo", 60)} = @Pedido;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
