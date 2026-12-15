@@ -973,142 +973,6 @@
         }
       }
     },
-    "/api/v1/licencias/silla/formulario": {
-      "get": {
-        "tags": [
-          "AltaLicencias"
-        ],
-        "summary": "El formulario de la licencia de pádel en silla: temporada y tarifas.",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/FormularioSillaDto"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FormularioSillaDto"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FormularioSillaDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/licencias/silla": {
-      "post": {
-        "tags": [
-          "AltaLicencias"
-        ],
-        "summary": "Alta o renovación de la licencia de pádel en silla; devuelve el formulario de Redsys para pagarla con tarjeta.",
-        "requestBody": {
-          "description": "Cancelación de la petición.",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LicenciaSillaDto"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/LicenciaSillaDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Pedida: número de licencia, importe y formulario de pago.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/LicenciaPedidaDto"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LicenciaPedidaDto"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LicenciaPedidaDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Faltan datos, no valen o no coinciden con los de la federación.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Ya renovada, sin tarifa o sin pasarela.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Demasiadas peticiones.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/licencias/pagos/confirmacion": {
       "post": {
         "tags": [
@@ -16892,37 +16756,6 @@
         },
         "description": "Formulario de inscripción de una pareja en un torneo (`GET /api/v1/competicion/inscripciones/parejas/torneos/{id}/formulario`).\nAntes, el formulario de Camp_Parejas.asp."
       },
-      "FormularioSillaDto": {
-        "required": [
-          "anio",
-          "disponible",
-          "tarifas"
-        ],
-        "type": "object",
-        "properties": {
-          "anio": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "description": "Temporada.",
-            "format": "int32"
-          },
-          "disponible": {
-            "type": "boolean",
-            "description": "Se puede pedir aquí (pasarela configurada)."
-          },
-          "tarifas": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TarifaSillaDto"
-            },
-            "description": "Tarifas de silla de la temporada."
-          }
-        },
-        "description": "Formulario de la licencia de pádel en silla (antes Licencias_Intro.asp con Tipo S)."
-      },
       "FotoDto": {
         "required": [
           "idGaleria",
@@ -18676,7 +18509,7 @@
         "properties": {
           "tipo": {
             "type": "string",
-            "description": "`jugador` o `silla`."
+            "description": "`jugador`."
           },
           "licencia": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -18684,7 +18517,7 @@
               "integer",
               "string"
             ],
-            "description": "Número de licencia (en silla, sin el «SR»).",
+            "description": "Número de licencia.",
             "format": "int32"
           },
           "anio": {
@@ -18734,7 +18567,7 @@
             "default": false
           }
         },
-        "description": "Licencia pedida (renovación de jugador o licencia de silla), con el formulario de Redsys si se paga con tarjeta."
+        "description": "Licencia pedida (renovación de jugador), con el formulario de Redsys si se paga con tarjeta."
       },
       "LicenciaRenovableDto": {
         "required": [
@@ -18809,7 +18642,7 @@
           },
           "estado": {
             "type": "string",
-            "description": "`renovable`, `renovada` (tramitada o pagada este año), `federacion` (la gestiona su\n        federación territorial) o `sin-tarifa`."
+            "description": "`renovable`, `renovada` (tramitada o pagada este año), `federacion` (no la lleva la\n        FEP: la tramita su federación autonómica) o `sin-tarifa`."
           },
           "pagoConTarjeta": {
             "type": "boolean",
@@ -18821,6 +18654,13 @@
               "string"
             ],
             "description": "Cuenta de la FEP para la transferencia."
+          },
+          "mensaje": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Con `federacion`, quién tramita la licencia."
           }
         },
         "description": "La licencia de jugador y si se puede renovar aquí (antes Licencias_TuLicenciaOk.asp)."
@@ -18852,157 +18692,6 @@
           }
         },
         "description": "Licencias de jugador de un año."
-      },
-      "LicenciaSillaDto": {
-        "required": [
-          "dni",
-          "nombre",
-          "apellido1",
-          "apellido2",
-          "genero",
-          "fechaNacimiento",
-          "nacionalidad",
-          "comunidad",
-          "provincia",
-          "domicilio",
-          "localidad",
-          "cp",
-          "telefono",
-          "email",
-          "funcionalidad",
-          "residente",
-          "aceptaCondiciones"
-        ],
-        "type": "object",
-        "properties": {
-          "dni": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "DNI o NIE."
-          },
-          "nombre": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Nombre."
-          },
-          "apellido1": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Primer apellido."
-          },
-          "apellido2": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Segundo apellido."
-          },
-          "genero": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "`M` o `F`."
-          },
-          "fechaNacimiento": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Fecha de nacimiento.",
-            "format": "date"
-          },
-          "nacionalidad": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "País (`SFEP_Paises.IdPais`; 71 es España).",
-            "format": "int32"
-          },
-          "comunidad": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Comunidad autónoma (`SFEP_Comunidades.IdComunidad`).",
-            "format": "int32"
-          },
-          "provincia": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Provincia (`SFEP_Provincias.IdProvincia`).",
-            "format": "int32"
-          },
-          "domicilio": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Domicilio."
-          },
-          "localidad": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Localidad."
-          },
-          "cp": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Código postal."
-          },
-          "telefono": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Teléfono."
-          },
-          "email": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Email."
-          },
-          "funcionalidad": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Clase funcional, de 1 a 4.",
-            "format": "int32"
-          },
-          "residente": {
-            "type": "boolean",
-            "description": "Reside en España (para los no comunitarios)."
-          },
-          "aceptaCondiciones": {
-            "type": "boolean",
-            "description": "Acepta las condiciones de la licencia y la política de privacidad."
-          }
-        },
-        "description": "Alta o renovación de la licencia de pádel en silla, pagada con tarjeta."
       },
       "LicenciasPorEdadDto": {
         "required": [
@@ -23477,47 +23166,6 @@
           }
         },
         "description": "Tarifa en `Precios_Licencias`."
-      },
-      "TarifaSillaDto": {
-        "required": [
-          "texto",
-          "anoInicial",
-          "anoFinal",
-          "precio"
-        ],
-        "type": "object",
-        "properties": {
-          "texto": {
-            "type": "string"
-          },
-          "anoInicial": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "anoFinal": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "precio": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          }
-        },
-        "description": "Tarifa de la licencia de silla (`SFEP_TarifasLicencia`, federación 0, tipo S)."
       },
       "TarifasLicenciaLegacy": {
         "required": [

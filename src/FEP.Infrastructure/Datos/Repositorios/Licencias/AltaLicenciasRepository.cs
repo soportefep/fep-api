@@ -10,8 +10,7 @@ namespace FEP.Infrastructure.Datos.Repositorios.Licencias;
 
 /// <summary>
 /// Licencias que se piden y pagan en la web, como Licencias_RenovarJugador.asp (licencia de jugador del año copiando club,
-/// club nacional, federación e inhabilitación de la última) y Licencias_Intro.asp (ficha y licencia de silla: número = el mayor
-/// de silla + 1, desde 1000). El pedido de Redsys sale del contador de la FEP (federación 0) y se guarda en
+/// club nacional, federación e inhabilitación de la última). El pedido de Redsys sale del contador de la FEP (federación 0) y se guarda en
 /// <c>SFEP_Licencia.OrderPasarela</c>. Todo con parámetros y, al escribir, en una transacción con los números tomados con bloqueo.
 /// </summary>
 internal sealed class AltaLicenciasRepository(IDbConnectionFactory conexiones, IReloj reloj) : IAltaLicenciasRepository
@@ -77,22 +76,6 @@ internal sealed class AltaLicenciasRepository(IDbConnectionFactory conexiones, I
         return t?.Precio is { } p ? new TarifaEncontrada(t.Texto, p) : null;
     }
 
-    public async Task<IReadOnlyList<TarifaLicenciaFila>> TarifasSillaAsync(string anio, CancellationToken ct)
-    {
-        var sql = $"""
-            SELECT CAST(t.Texto AS nvarchar(200)) AS Texto, CAST(t.Tipo AS nvarchar(10)) AS Tipo, {Entero("t.AnoInicial")} AS AnoInicial,
-                   {Entero("t.AnoFinal")} AS AnoFinal, CAST(t.Precio AS decimal(18, 4)) AS Precio
-            FROM SFEP_TarifasLicencia AS t
-            WHERE t.IdFederacion = 0 AND t.Tipo = 'S'
-              AND {Entero("t.Ano")} = (SELECT MAX({Entero("u.Ano")}) FROM SFEP_TarifasLicencia AS u
-                                       WHERE u.IdFederacion = 0 AND u.Tipo = 'S' AND {Entero("u.Ano")} <= @Anio)
-            ORDER BY t.AnoInicial, t.IdTarifa;
-            """;
-        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
-        var filas = await conexion.QueryAsync<FilaTarifaCompleta>(new CommandDefinition(sql, new { Anio = int.TryParse(anio, out var a) ? a : 0 }, cancellationToken: ct)).ConfigureAwait(false);
-        return [.. filas.Select(t => new TarifaLicenciaFila(t.Texto, t.Tipo, t.AnoInicial, t.AnoFinal, t.Precio))];
-    }
-
     public async Task<int> RenovarJugadorAsync(RenovacionJugador r, Func<Task<string>>? guardarJustificante, CancellationToken ct)
     {
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
@@ -150,121 +133,6 @@ internal sealed class AltaLicenciasRepository(IDbConnectionFactory conexiones, I
 
         await tx.CommitAsync(ct).ConfigureAwait(false);
         return pedido;
-    }
-
-    public async Task<IReadOnlyList<FichaSillaFila>> FichasSillaAsync(
-        string dni, string nombre, string apellido1, string apellido2, DateOnly fechaNacimiento, CancellationToken ct)
-    {
-        // El DNI se compara sin espacios, guiones ni puntos; el nombre, sin mayúsculas ni tildes (intercalación AI).
-        var sql = $"""
-            SET DATEFORMAT dmy;
-            SELECT f.IdFicha, {Txt("f.DNI", 30)} AS Dni, {Txt("f.Nombre", 100)} AS Nombre, {Txt("f.Apellido1", 100)} AS Apellido1,
-                   {Txt("f.Apellido2", 100)} AS Apellido2, {Fecha("f.FechaNac")} AS FechaNac, {Entero("f.LicenciaSilla")} AS LicenciaSilla
-            FROM SFEP_Fichas AS f
-            WHERE REPLACE(REPLACE(REPLACE({Txt("f.DNI", 30)}, '-', ''), '.', ''), ' ', '') = @Dni
-               OR ({Txt("f.Nombre", 100)} COLLATE Modern_Spanish_CI_AI = @Nombre
-                   AND {Txt("f.Apellido1", 100)} COLLATE Modern_Spanish_CI_AI = @Apellido1
-                   AND {Txt("f.Apellido2", 100)} COLLATE Modern_Spanish_CI_AI = @Apellido2
-                   AND {Fecha("f.FechaNac")} = @FechaNac);
-            """;
-        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
-        var filas = await conexion.QueryAsync<FilaFichaSilla>(new CommandDefinition(sql, new
-        {
-            Dni = dni,
-            Nombre = nombre,
-            Apellido1 = apellido1,
-            Apellido2 = apellido2,
-            FechaNac = fechaNacimiento.ToDateTime(TimeOnly.MinValue),
-        }, cancellationToken: ct)).ConfigureAwait(false);
-        return [.. filas.Select(f => new FichaSillaFila(f.IdFicha, f.Dni, f.Nombre, f.Apellido1, f.Apellido2, f.FechaNac, f.LicenciaSilla))];
-    }
-
-    public async Task<LicenciaSillaAnioFila?> LicenciaSillaAsync(int idFicha, string anio, CancellationToken ct)
-    {
-        var sql = $"""
-            SELECT TOP 1 {Txt("l.Estado", 10)} AS Estado, {Txt("l.Tramitado", 60)} AS Tramitado
-            FROM SFEP_Licencia AS l
-            WHERE l.IdFicha = @Ficha AND l.Tipo = 'S' AND {Txt("l.Año", 10)} = @Anio;
-            """;
-        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
-        var f = await conexion.QueryFirstOrDefaultAsync<FilaEstado>(new CommandDefinition(sql, new { Ficha = idFicha, Anio = anio }, cancellationToken: ct)).ConfigureAwait(false);
-        return f is null ? null : new LicenciaSillaAnioFila(f.Estado, f.Tramitado);
-    }
-
-    public async Task<(int Licencia, int Pedido)> GuardarSillaAsync(NuevaLicenciaSilla s, CancellationToken ct)
-    {
-        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
-        await using var tx = await conexion.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct).ConfigureAwait(false);
-        var sql = $"""
-            SET NOCOUNT ON;
-            SET DATEFORMAT dmy;
-            DECLARE @Pedido int;
-            UPDATE SFEP_Federaciones SET @Pedido = ContadorPasarela = {Entero("ContadorPasarela")} + 1 WHERE IdFederacion = 0;
-            DECLARE @Lic int = @Licencia;
-            IF @Lic IS NULL
-                SET @Lic = (SELECT COALESCE(MAX(IdLicencia) + 1, 1000) FROM SFEP_Licencia WITH (UPDLOCK, HOLDLOCK) WHERE Tipo = 'S');
-            DECLARE @Ficha int = @IdFicha;
-            IF @Ficha IS NULL
-            BEGIN
-                SET @Ficha = (SELECT COALESCE(MAX(IdFicha), 0) + 1 FROM SFEP_Fichas WITH (UPDLOCK, HOLDLOCK));
-                INSERT INTO SFEP_Fichas (IdFicha, Nombre, Apellido1, Apellido2, DNI, Genero, FechaNac, Menor, Nacionalidad, Espanol,
-                    Comunitario, Residente, AfiliadoFIP, DobleNacionalidad, SegundaNacionalidad, Domicilio, Comunidad, Localidad, CP,
-                    Provincia, LicenciaSilla, Telefono, Movil, Email, FP, ModUsuario, ModFecha, Apellidos, NombreCompleto,
-                    ResidenciaPermanente, Funcionalidad)
-                VALUES (@Ficha, @Nombre, @Apellido1, @Apellido2, @Dni, @Genero, @FechaNac, @Menor, @Nacionalidad, @Espanol,
-                    @Comunitario, @Residente, 'N', 'N', 0, @Domicilio, @Comunidad, @Localidad, @Cp,
-                    @Provincia, @Lic, @Telefono, @Telefono, @Email, 'P', @Quien, @Fecha, @Apellidos, @NombreCompleto,
-                    'N', @Funcionalidad);
-            END
-            ELSE
-                UPDATE SFEP_Fichas SET LicenciaSilla = @Lic, Domicilio = @Domicilio, Comunidad = @Comunidad, Localidad = @Localidad,
-                    CP = @Cp, Provincia = @Provincia, Movil = @Telefono, Email = @Email, Funcionalidad = @Funcionalidad,
-                    ModUsuario = @Quien, ModFecha = @Fecha
-                WHERE IdFicha = @Ficha;
-            IF EXISTS (SELECT 1 FROM SFEP_Licencia WITH (UPDLOCK, HOLDLOCK) WHERE IdFicha = @Ficha AND Tipo = 'S' AND {Txt("Año", 10)} = @Anio)
-                UPDATE SFEP_Licencia SET IdLicencia = @Lic, Precio = @Precio, Categoria = @Categoria, FechaRenovacion = @Fecha, FP = 'P',
-                    Estado = 'PE', FechaCambioEstado = @Fecha, Tramitado = 'N', Modfecha = @Fecha, ModUsuario = @Quien, OrderPasarela = @Pedido
-                WHERE IdFicha = @Ficha AND Tipo = 'S' AND {Txt("Año", 10)} = @Anio;
-            ELSE
-                INSERT INTO SFEP_Licencia (IdFicha, Año, IdLicencia, Tipo, Precio, Categoria, ClubLicencia, ClubNacional, FechaRenovacion,
-                    FP, Estado, FechaCambioEstado, Tramitado, FechaTramitado, Federacion, Modfecha, ModUsuario, Inhabilitada, OrderPasarela)
-                VALUES (@Ficha, @Anio, @Lic, 'S', @Precio, @Categoria, '-', '-', @Fecha,
-                    'P', 'PE', @Fecha, 'N', @Fecha, 0, @Fecha, @Quien, 'N', @Pedido);
-            SELECT @Lic AS Licencia, @Pedido AS Pedido;
-            """;
-        var (lic, pedido) = await conexion.QuerySingleAsync<(int, int)>(new CommandDefinition(sql, new
-        {
-            s.IdFicha,
-            s.Licencia,
-            Anio = Ansi(s.Anio, 10),
-            s.Precio,
-            s.Categoria,
-            s.Dni,
-            s.Nombre,
-            s.Apellido1,
-            s.Apellido2,
-            Genero = Ansi(s.Genero, 1),
-            FechaNac = Ansi(s.FechaNacimiento.ToString("d/M/yyyy", CultureInfo.InvariantCulture), 10),
-            Menor = Ansi(s.Menor ? "S" : "N", 1),
-            s.Nacionalidad,
-            Espanol = Ansi(s.Espanol ? "S" : "N", 1),
-            Comunitario = Ansi(s.Comunitario ? "S" : "N", 1),
-            Residente = Ansi(s.Residente ? "S" : "N", 1),
-            s.Domicilio,
-            s.Comunidad,
-            s.Localidad,
-            s.Cp,
-            s.Provincia,
-            s.Telefono,
-            s.Email,
-            Apellidos = $"{s.Apellido1} {s.Apellido2}".Trim(),
-            NombreCompleto = $"{s.Nombre} {s.Apellido1} {s.Apellido2}".Trim(),
-            s.Funcionalidad,
-            Quien = QuienWeb,
-            Fecha = Ahora,
-        }, tx, cancellationToken: ct)).ConfigureAwait(false);
-        await tx.CommitAsync(ct).ConfigureAwait(false);
-        return (lic, pedido);
     }
 
     public async Task<PedidoLicenciaFila?> PorPedidoAsync(int pedido, CancellationToken ct)
@@ -336,32 +204,6 @@ internal sealed class AltaLicenciasRepository(IDbConnectionFactory conexiones, I
     {
         public string? Texto { get; set; }
         public decimal? Precio { get; set; }
-    }
-
-    private sealed class FilaTarifaCompleta
-    {
-        public string? Texto { get; set; }
-        public string? Tipo { get; set; }
-        public int? AnoInicial { get; set; }
-        public int? AnoFinal { get; set; }
-        public decimal? Precio { get; set; }
-    }
-
-    private sealed class FilaFichaSilla
-    {
-        public int IdFicha { get; set; }
-        public string? Dni { get; set; }
-        public string? Nombre { get; set; }
-        public string? Apellido1 { get; set; }
-        public string? Apellido2 { get; set; }
-        public DateTime? FechaNac { get; set; }
-        public int? LicenciaSilla { get; set; }
-    }
-
-    private sealed class FilaEstado
-    {
-        public string? Estado { get; set; }
-        public string? Tramitado { get; set; }
     }
 
     private sealed class FilaPedido

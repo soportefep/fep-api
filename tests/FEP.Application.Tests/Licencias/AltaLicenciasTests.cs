@@ -7,11 +7,11 @@ using FEP.Contracts.Licencias;
 
 namespace FEP.Application.Tests.Licencias;
 
-/// <summary>Renovación de la licencia de jugador y licencia de silla, con su pago por Redsys.</summary>
+/// <summary>Renovación de la licencia de jugador, con su pago por Redsys.</summary>
 public sealed class AltaLicenciasTests
 {
     private const string Clave = "sq7HjrUOBfKmC576ILgskD5srU870gJ7";
-    private static readonly DateTimeOffset Ahora = new(2026, 12, 14, 12, 0, 0, TimeSpan.FromHours(1));
+    private static readonly DateTimeOffset Ahora = new(2027, 1, 14, 12, 0, 0, TimeSpan.FromHours(1));
     private static readonly byte[] Pdf = Encoding.ASCII.GetBytes("%PDF-1.7\n%prueba\n");
 
     private sealed class RelojFijo(DateTimeOffset madrid) : IReloj
@@ -21,19 +21,15 @@ public sealed class AltaLicenciasTests
         public DateOnly HoyMadrid => DateOnly.FromDateTime(madrid.DateTime);
     }
 
-    private sealed class Falso : IAltaLicenciasRepository, IDocumentosPreinscripcion, IEnvioCorreo
+    private sealed class Falso : IAltaLicenciasRepository, IDocumentosPreinscripcion
     {
         public LicenciaJugadorFila? Jugador { get; set; } = new(
-            500, 12345, "ANA", "PÉREZ", "RUIZ", "ana@x.es", new DateTime(1990, 5, 5), "S", "2025", 7, "FEDERACIÓN X", "N", "S", "PA");
+            500, 12345, "ANA", "PÉREZ", "RUIZ", "ana@x.es", new DateTime(1990, 5, 5), "S", "2026", 19, "FEDERACION DE LA RIOJA", "S", "S", "PA");
 
-        public List<FichaSillaFila> Fichas { get; } = [];
-        public LicenciaSillaAnioFila? SillaDelAnio { get; set; }
         public PedidoLicenciaFila? Pedido { get; set; }
         public List<RenovacionJugador> Renovaciones { get; } = [];
-        public List<NuevaLicenciaSilla> Sillas { get; } = [];
         public List<string> Documentos { get; } = [];
         public List<string> Marcados { get; } = [];
-        public List<CorreoSaliente> Correos { get; } = [];
 
         public Task<LicenciaJugadorFila?> LicenciaJugadorAsync(int licencia, string anio, CancellationToken ct) =>
             Task.FromResult(licencia == 12345 ? Jugador : null);
@@ -41,10 +37,7 @@ public sealed class AltaLicenciasTests
         public Task<bool> ClaveCorrectaAsync(int licencia, string clave, CancellationToken ct) => Task.FromResult(clave == "buena");
 
         public Task<TarifaEncontrada?> TarifaAsync(int federacion, string tipo, int anioNacimiento, string? anio, CancellationToken ct) =>
-            Task.FromResult<TarifaEncontrada?>(tipo == "J" && federacion == 7 ? new("SENIOR", 60m) : tipo == "S" && anio == "2026" ? new("SILLA", 30m) : null);
-
-        public Task<IReadOnlyList<TarifaLicenciaFila>> TarifasSillaAsync(string anio, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<TarifaLicenciaFila>>([new("SILLA", "S", 1900, 2100, 30m)]);
+            Task.FromResult<TarifaEncontrada?>(tipo == "J" && federacion == 19 ? new("SENIOR", 60m) : null);
 
         public async Task<int> RenovarJugadorAsync(RenovacionJugador r, Func<Task<string>>? guardarJustificante, CancellationToken ct)
         {
@@ -55,17 +48,6 @@ public sealed class AltaLicenciasTests
 
             Renovaciones.Add(r);
             return r.FormaPago == "P" ? 5001 : 0;
-        }
-
-        public Task<IReadOnlyList<FichaSillaFila>> FichasSillaAsync(string dni, string nombre, string apellido1, string apellido2, DateOnly fechaNacimiento, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<FichaSillaFila>>(Fichas);
-
-        public Task<LicenciaSillaAnioFila?> LicenciaSillaAsync(int idFicha, string anio, CancellationToken ct) => Task.FromResult(SillaDelAnio);
-
-        public Task<(int Licencia, int Pedido)> GuardarSillaAsync(NuevaLicenciaSilla s, CancellationToken ct)
-        {
-            Sillas.Add(s);
-            return Task.FromResult((s.Licencia ?? 1200, 5002));
         }
 
         public Task<PedidoLicenciaFila?> PorPedidoAsync(int pedido, CancellationToken ct) => Task.FromResult(pedido == 5001 ? Pedido : null);
@@ -87,14 +69,6 @@ public sealed class AltaLicenciasTests
             Documentos.Add(nombre);
             return Task.CompletedTask;
         }
-
-        public bool Configurado => true;
-
-        public Task<bool> EnviarAsync(CorreoSaliente correo, CancellationToken ct)
-        {
-            Correos.Add(correo);
-            return Task.FromResult(true);
-        }
     }
 
     private static OpcionesPagoInscripcion Pago(bool configurado = true) => new()
@@ -107,12 +81,8 @@ public sealed class AltaLicenciasTests
         UrlWeb = "https://web.ejemplo.test/",
     };
 
-    private static AltaLicencias Caso(Falso f, bool configurado = true) =>
-        new(f, f, f, Pago(configurado), new OpcionesAltaLicencias { EmailAvisos = "avisos@ejemplo.test" }, new RelojFijo(Ahora));
-
-    private static LicenciaSillaDto Silla(string dni = "12345678Z") => new(
-        dni, "Luis", "Gómez", "Sanz", "M", new DateOnly(1980, 2, 2), 71, 13, 28, "C/ Mayor 1", "Madrid", "28001", "600 111 222",
-        "luis@x.es", 2, false, true);
+    private static AltaLicencias Caso(Falso f, bool configurado = true, DateTimeOffset? hoy = null) =>
+        new(f, f, Pago(configurado), new OpcionesAltaLicencias(), new RelojFijo(hoy ?? Ahora));
 
     private static ConfirmarPagoInscripcionDto Respuesta(string pedido, string importe, string respuesta = "0000")
     {
@@ -135,18 +105,18 @@ public sealed class AltaLicenciasTests
     public async Task La_licencia_del_año_pasado_se_puede_renovar_con_su_tarifa()
     {
         var r = await Caso(new Falso()).ConsultarAsync(new AccesoLicenciaDto(12345, "buena"), CancellationToken.None);
-        Assert.Equal(("renovable", 60m, "SENIOR", 2026, 2025), (r.Valor!.Estado, r.Valor.Precio, r.Valor.Categoria, r.Valor.Anio, r.Valor.UltimoAnio));
+        Assert.Equal(("renovable", 60m, "SENIOR", 2027, 2026), (r.Valor!.Estado, r.Valor.Precio, r.Valor.Categoria, r.Valor.Anio, r.Valor.UltimoAnio));
         Assert.Equal("ANA PÉREZ RUIZ", r.Valor.Nombre);
     }
 
     [Theory]
-    [InlineData("2026", "S", "N", "renovada")]
-    [InlineData("2026", "N", "N", "renovable")]
-    [InlineData("2025", "S", "S", "federacion")]
-    public async Task Situacion_de_la_licencia(string anio, string tramitado, string gestInd, string esperado)
+    [InlineData("2027", "S", 19, "renovada")]
+    [InlineData("2027", "N", 19, "renovable")]
+    [InlineData("2026", "S", 7, "federacion")]
+    public async Task Situacion_de_la_licencia(string anio, string tramitado, int federacion, string esperado)
     {
         var f = new Falso();
-        f.Jugador = f.Jugador! with { Anio = anio, Tramitado = tramitado, GestInd = gestInd, Estado = "PE" };
+        f.Jugador = f.Jugador! with { Anio = anio, Tramitado = tramitado, Federacion = federacion, Estado = "PE" };
         Assert.Equal(esperado, (await Caso(f).ConsultarAsync(new AccesoLicenciaDto(12345, "buena"), CancellationToken.None)).Valor!.Estado);
     }
 
@@ -161,7 +131,7 @@ public sealed class AltaLicenciasTests
         var valores = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(Convert.FromBase64String(r.Valor.Pago!.Parametros))!;
         Assert.Equal(("6000", "5001"), (FirmaRedsys.Valor(valores, "DS_MERCHANT_AMOUNT"), FirmaRedsys.Valor(valores, "DS_MERCHANT_ORDER")));
         Assert.Equal("https://web.ejemplo.test/licencia-pago", FirmaRedsys.Valor(valores, "DS_MERCHANT_URLOK"));
-        Assert.Equal(("2026", 60m, 7), (f.Renovaciones[0].Anio, f.Renovaciones[0].Precio, f.Renovaciones[0].Federacion));
+        Assert.Equal(("2027", 60m, 19), (f.Renovaciones[0].Anio, f.Renovaciones[0].Precio, f.Renovaciones[0].Federacion));
     }
 
     [Fact]
@@ -174,59 +144,31 @@ public sealed class AltaLicenciasTests
         var r = await Caso(f).RenovarAsync(new RenovarLicenciaDto(12345, "buena", "T"), Pdf, CancellationToken.None);
         Assert.Equal(EstadoAltaLicencia.Hecha, r.Estado);
         Assert.Null(r.Valor!.Pago);
-        Assert.Equal(["licencia-12345-2026-justificante.pdf"], f.Documentos);
+        Assert.Equal(["licencia-12345-2027-justificante.pdf"], f.Documentos);
     }
 
     [Fact]
     public async Task No_se_renueva_dos_veces_ni_la_de_una_federacion_que_las_gestiona()
     {
         var f = new Falso();
-        f.Jugador = f.Jugador! with { Anio = "2026", Estado = "PA", Tramitado = "N" };
+        f.Jugador = f.Jugador! with { Anio = "2027", Estado = "PA", Tramitado = "N" };
         Assert.Equal(EstadoAltaLicencia.NoRenovable, (await Caso(f).RenovarAsync(new RenovarLicenciaDto(12345, "buena", "P"), null, CancellationToken.None)).Estado);
-        f.Jugador = f.Jugador with { Anio = "2025", GestInd = "S" };
+        f.Jugador = f.Jugador with { Anio = "2026", Federacion = 7, GestInd = "N" };
         Assert.Equal(EstadoAltaLicencia.NoRenovable, (await Caso(f).RenovarAsync(new RenovarLicenciaDto(12345, "buena", "P"), null, CancellationToken.None)).Estado);
         Assert.Empty(f.Renovaciones);
     }
 
     [Fact]
-    public async Task Silla_nueva_da_numero_nuevo_y_avisa()
+    public async Task Antes_de_enero_la_FEP_no_tramita_ninguna_ni_las_de_La_Rioja()
     {
+        var diciembre = new DateTimeOffset(2026, 12, 31, 23, 0, 0, TimeSpan.FromHours(1));
         var f = new Falso();
-        var r = await Caso(f).PedirSillaAsync(Silla(), CancellationToken.None);
-
-        Assert.Equal(EstadoAltaLicencia.Hecha, r.Estado);
-        Assert.Equal(("silla", 1200, 30m, true), (r.Valor!.Tipo, r.Valor.Licencia, r.Valor.Importe, r.Valor.Nueva));
-        var s = Assert.Single(f.Sillas);
-        Assert.Equal((null, null, "LUIS", "GÓMEZ", true, true), (s.IdFicha, s.Licencia, s.Nombre, s.Apellido1, s.Espanol, s.Comunitario));
-        Assert.Contains("SR1200", Assert.Single(f.Correos).Asunto, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Silla_con_ficha_renueva_su_numero_y_con_otros_datos_no()
-    {
-        var f = new Falso();
-        f.Fichas.Add(new FichaSillaFila(77, "12345678-z", "LUIS", "GOMEZ", "SANZ", new DateTime(1980, 2, 2), 1100));
-        var r = await Caso(f).PedirSillaAsync(Silla(), CancellationToken.None);
-        Assert.Equal((1100, false), (r.Valor!.Licencia, r.Valor.Nueva));
-        Assert.Equal(77, f.Sillas[0].IdFicha);
-
-        var otra = new Falso();
-        otra.Fichas.Add(new FichaSillaFila(78, "12345678Z", "PEDRO", "GOMEZ", "SANZ", new DateTime(1980, 2, 2), null));
-        Assert.Equal(EstadoAltaLicencia.DatosIncorrectos, (await Caso(otra).PedirSillaAsync(Silla(), CancellationToken.None)).Estado);
-
-        var yaPagada = new Falso { SillaDelAnio = new("PA", "N") };
-        yaPagada.Fichas.Add(new FichaSillaFila(77, "12345678Z", "LUIS", "GOMEZ", "SANZ", new DateTime(1980, 2, 2), 1100));
-        Assert.Equal(EstadoAltaLicencia.NoRenovable, (await Caso(yaPagada).PedirSillaAsync(Silla(), CancellationToken.None)).Estado);
-        Assert.Empty(otra.Sillas);
-        Assert.Empty(yaPagada.Sillas);
-    }
-
-    [Fact]
-    public async Task Silla_sin_pasarela_no_se_pide()
-    {
-        var f = new Falso();
-        Assert.Equal(EstadoAltaLicencia.NoDisponible, (await Caso(f, configurado: false).PedirSillaAsync(Silla(), CancellationToken.None)).Estado);
-        Assert.False((await Caso(f, configurado: false).FormularioSillaAsync(CancellationToken.None)).Disponible);
+        f.Jugador = f.Jugador! with { Anio = "2025" };
+        var consulta = await Caso(f, hoy: diciembre).ConsultarAsync(new AccesoLicenciaDto(12345, "buena"), CancellationToken.None);
+        Assert.Equal("federacion", consulta.Valor!.Estado);
+        Assert.Contains("1 de enero de 2027", consulta.Valor.Mensaje, StringComparison.Ordinal);
+        Assert.Equal(EstadoAltaLicencia.NoRenovable, (await Caso(f, hoy: diciembre).RenovarAsync(new RenovarLicenciaDto(12345, "buena", "P"), null, CancellationToken.None)).Estado);
+        Assert.Empty(f.Renovaciones);
     }
 
     [Fact]
@@ -245,5 +187,14 @@ public sealed class AltaLicenciasTests
         Assert.True(bien.Valor!.Pagado);
         Assert.Equal(("jugador", 12345, 2026), (bien.Valor.Tipo, bien.Valor.Licencia, bien.Valor.Anio));
         Assert.Equal(["IMPORTE 5001", "pagado 5001"], f.Marcados);
+    }
+
+    [Fact]
+    public async Task Un_pago_de_silla_ya_iniciado_se_sigue_confirmando()
+    {
+        var f = new Falso { Pedido = new(77, 1100, "S", "2026", 15m, null, "PE", "LUIS GÓMEZ", "luis@x.es", "S") };
+        var r = await Caso(f).ConfirmarPagoAsync(Respuesta("5001", "1500"), CancellationToken.None);
+        Assert.Equal(("silla", 1100, true), (r.Valor!.Tipo, r.Valor.Licencia, r.Valor.Pagado));
+        Assert.Equal(["pagado 5001"], f.Marcados);
     }
 }

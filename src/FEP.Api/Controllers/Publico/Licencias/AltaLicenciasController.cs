@@ -12,8 +12,8 @@ namespace FEP.Api.Controllers.Publico.Licencias;
 
 /// <summary>
 /// Licencias que se piden y pagan en la web: renovación de la licencia de jugador con el número de licencia y la clave personal
-/// (antes Licencias_TuLicencia.asp y Licencias_RenovarJugador.asp) y licencia de pádel en silla (Licencias_Intro.asp con
-/// Licencias_TPVN.asp). Con tarjeta, el pago va por Redsys y se confirma con la firma del comercio. Sin caché.
+/// (antes Licencias_TuLicencia.asp y Licencias_RenovarJugador.asp). Las de silla las tramita cada
+/// federación autonómica. Con tarjeta, el pago va por Redsys y se confirma con la firma del comercio. Sin caché.
 /// </summary>
 [Route(RutasApi.Publico + "/licencias")]
 [OutputCache(NoStore = true)]
@@ -88,32 +88,6 @@ public sealed class AltaLicenciasController(AltaLicencias casoDeUso) : PublicoCo
         }
 
         var r = await casoDeUso.RenovarAsync(peticion, archivo, ct);
-        return r.Estado == EstadoAltaLicencia.Hecha ? StatusCode(StatusCodes.Status201Created, r.Valor) : Fallo(r.Estado, r.Mensaje).Result!;
-    }
-
-    /// <summary>El formulario de la licencia de pádel en silla: temporada y tarifas.</summary>
-    /// <param name="ct">Cancelación de la petición.</param>
-    [HttpGet("silla/formulario")]
-    [ProducesResponseType(typeof(FormularioSillaDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<FormularioSillaDto>> FormularioSilla(CancellationToken ct) => Ok(await casoDeUso.FormularioSillaAsync(ct));
-
-    /// <summary>Alta o renovación de la licencia de pádel en silla; devuelve el formulario de Redsys para pagarla con tarjeta.</summary>
-    /// <param name="peticion">Datos de la persona.</param>
-    /// <param name="ct">Cancelación de la petición.</param>
-    /// <response code="201">Pedida: número de licencia, importe y formulario de pago.</response>
-    /// <response code="400">Faltan datos, no valen o no coinciden con los de la federación.</response>
-    /// <response code="409">Ya renovada, sin tarifa o sin pasarela.</response>
-    /// <response code="429">Demasiadas peticiones.</response>
-    [HttpPost("silla")]
-    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
-    [Consumes("application/json")]
-    [ProducesResponseType(typeof(LicenciaPedidaDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
-    public async Task<IActionResult> PedirSilla([FromBody] LicenciaSillaDto peticion, CancellationToken ct)
-    {
-        var r = await casoDeUso.PedirSillaAsync(peticion, ct);
         return r.Estado == EstadoAltaLicencia.Hecha ? StatusCode(StatusCodes.Status201Created, r.Valor) : Fallo(r.Estado, r.Mensaje).Result!;
     }
 
