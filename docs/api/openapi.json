@@ -2027,6 +2027,95 @@
         }
       }
     },
+    "/api/v1/federacion/portal-federado/consultas": {
+      "post": {
+        "tags": [
+          "PortalFederado"
+        ],
+        "summary": "Manda la consulta a la FEP, que responde al email que se da.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsultaFederadoDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsultaFederadoDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Enviada."
+          },
+          "400": {
+            "description": "Faltan datos o no son válidos (`errors` dice el campo).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones o consultas desde ese email.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No se ha podido mandar el correo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/contenidos/multimedia/galerias": {
       "get": {
         "tags": [
@@ -13898,6 +13987,59 @@
         },
         "description": "Respuesta firmada de Redsys que llega a la página de vuelta del pago (los `Ds_*` de la URL), para confirmarla\n(`POST /api/v1/competicion/inscripciones/parejas/pago/confirmacion`)."
       },
+      "ConsultaFederadoDto": {
+        "required": [
+          "nombre",
+          "telefono",
+          "email",
+          "asunto",
+          "consulta",
+          "aceptaPrivacidad"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre y apellidos de quien escribe."
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Teléfono de contacto (opcional)."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email al que se le responde."
+          },
+          "asunto": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Asunto de la consulta."
+          },
+          "consulta": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Consulta, propuesta o proyecto."
+          },
+          "aceptaPrivacidad": {
+            "type": "boolean",
+            "description": "Acepta la política de privacidad (sin ella no se envía, como en la web antigua)."
+          }
+        },
+        "description": "Consulta del «Portal de atención al federado/a» (antes Portal-del-Federado): la FEP la recibe por correo y responde a\nquien la manda, al email que da."
+      },
       "ContactoBuscoParejaDto": {
         "required": [
           "licencia",
@@ -24064,6 +24206,9 @@
     },
     {
       "name": "Federaciones"
+    },
+    {
+      "name": "PortalFederado"
     },
     {
       "name": "Contenidos"

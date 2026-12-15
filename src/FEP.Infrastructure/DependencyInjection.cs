@@ -99,6 +99,7 @@ public static class DependencyInjection
         // Certificados (Certificados.asp): misma pasarela que las inscripciones; su notificación y su aviso, en PagoCertificados.
         services.AddScoped<FEP.Application.Licencias.ICertificadosLicenciaRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.CertificadosLicenciaRepository>();
         services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(FEP.Application.Licencias.OpcionesPagoCertificados.Seccion).Get<FEP.Application.Licencias.OpcionesPagoCertificados>() ?? new FEP.Application.Licencias.OpcionesPagoCertificados());
+        services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(FEP.Application.Federacion.OpcionesPortalFederado.Seccion).Get<FEP.Application.Federacion.OpcionesPortalFederado>() ?? new FEP.Application.Federacion.OpcionesPortalFederado());
         services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(FEP.Infrastructure.Correo.OpcionesCorreo.Seccion)
             .Get<FEP.Infrastructure.Correo.OpcionesCorreo>() ?? new FEP.Infrastructure.Correo.OpcionesCorreo());
         services.AddSingleton<IEnvioCorreo, FEP.Infrastructure.Correo.CorreoSmtp>();

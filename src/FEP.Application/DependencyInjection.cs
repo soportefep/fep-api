@@ -60,6 +60,10 @@ public static class DependencyInjection
         services.AddSingleton<FEP.Application.Licencias.LimiteEnviosClave>();
         services.AddSingleton<IntentosClave>();
 
+        // Federación: Portal de atención al federado/a
+        services.AddScoped<FEP.Application.Federacion.ConsultaFederado>();
+        services.AddSingleton<FEP.Application.Federacion.LimiteConsultasFederado>();
+
         // Fachada Legacy (API antigua)
         services.AddScoped<TerritoriosLegacy>();
         services.AddScoped<ClubesLegacy>();
