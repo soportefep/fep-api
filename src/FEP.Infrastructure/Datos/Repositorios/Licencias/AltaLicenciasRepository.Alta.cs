@@ -28,8 +28,7 @@ internal sealed partial class AltaLicenciasRepository
                    {Entero("t.AnoFinal")} AS AnoFinal, CAST(t.Precio AS decimal(18, 4)) AS Precio
             FROM SFEP_TarifasLicencia AS t
             WHERE t.IdFederacion = @Federacion AND t.Tipo = 'J'
-              AND {Entero("t.Ano")} = (SELECT MAX({Entero("u.Ano")}) FROM SFEP_TarifasLicencia AS u
-                                       WHERE u.IdFederacion = @Federacion AND u.Tipo = 'J' AND {Entero("u.Ano")} <= @Anio)
+              AND {Entero("t.Ano")} = @Anio
             ORDER BY t.AnoInicial, t.IdTarifa;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);

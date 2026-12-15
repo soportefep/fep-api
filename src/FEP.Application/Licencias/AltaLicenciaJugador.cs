@@ -42,14 +42,12 @@ public sealed partial class AltaLicencias
     /// <summary>El formulario de alta: temporada, tarifas y clubes de La Rioja.</summary>
     public async Task<FormularioAltaLicenciaDto> FormularioAltaAsync(CancellationToken ct)
     {
-        var oficiales = opciones.TarifasOficiales;
-        var tarifas = !oficiales ? [] : (await repositorio.TarifasJugadorAsync(opciones.FederacionGestionada, Anio, ct).ConfigureAwait(false))
-            .Where(t => t.Precio is > 0)
+        var tarifas = (await TarifasOficialesAsync(ct).ConfigureAwait(false))
             .Select(t => new TarifaAltaDto(Texto.Limpio(t.Texto) ?? "Licencia", t.AnoInicial, t.AnoFinal, t.Precio!.Value)).ToList();
         var clubes = (await repositorio.ClubesAsync(opciones.ComunidadGestionada, ct).ConfigureAwait(false))
             .Select(c => new ClubAltaDto(c.IdClub, Texto.Limpio(c.Club) ?? c.IdClub, Texto.Limpio(c.Localidad))).ToList();
-        return new(Temporada, GestionAbierta && !CobroCerrado && (ConTarjeta || ConTransferencia) && (tarifas.Count > 0 || !oficiales) && clubes.Count > 0,
-            ConTarjeta, Texto.Limpio(opciones.Cuenta), tarifas, clubes, !oficiales);
+        return new(Temporada, GestionAbierta && (ConTarjeta || ConTransferencia) && (tarifas.Count > 0 || opciones.Simulacro) && clubes.Count > 0,
+            ConTarjeta, Texto.Limpio(opciones.Cuenta), tarifas, clubes, tarifas.Count == 0);
     }
 
     /// <summary>Da de alta la licencia: con tarjeta devuelve el formulario de Redsys; con transferencia guarda el justificante.</summary>
@@ -60,7 +58,8 @@ public sealed partial class AltaLicencias
             return new(EstadoAltaLicencia.NoDisponible, Mensaje: AvisoFederacion(true));
         }
 
-        if (CobroCerrado)
+        var conPrecio = (await TarifasOficialesAsync(ct).ConfigureAwait(false)).Count > 0;
+        if (!conPrecio && !opciones.Simulacro)
         {
             return new(EstadoAltaLicencia.NoDisponible, Mensaje: AvisoPrecio);
         }
@@ -160,7 +159,7 @@ public sealed partial class AltaLicencias
         }
 
         var tarifa = await repositorio.TarifaAsync(opciones.FederacionGestionada, "J", nacimiento.Year, Anio, ct).ConfigureAwait(false);
-        if (tarifa is not { Precio: > 0 } && opciones.TarifasOficiales)
+        if (tarifa is not { Precio: > 0 } && conPrecio)
         {
             return new(EstadoAltaLicencia.NoRenovable, Mensaje: "No hay tarifa de licencia para tu edad esta temporada. Escribe a la FEP.");
         }
@@ -194,7 +193,13 @@ public sealed partial class AltaLicencias
             return new(EstadoAltaLicencia.NoRenovable, Mensaje: "Esa persona se acaba de dar de alta. Espera un momento y vuelve a intentarlo.");
         }
 
-        await AvisarAltaAsync(nueva, hecha.Licencia, Texto.Limpio(club.Club), ct).ConfigureAwait(false);
+        if (fp == "T")
+        {
+            // Con tarjeta se avisa cuando el pago está confirmado.
+            await AvisarAsync(hecha.Licencia, Anio, NombreDe(nombre, ap1, ap2), email, tarifa.Precio, fp,
+                new DatosAvisoLicencia(true, dni, nacimiento.ToDateTime(TimeOnly.MinValue), telefono, club.Club, nueva.Categoria, tutor), ct).ConfigureAwait(false);
+        }
+
         var concepto = Corto($"Licencia de jugador {Anio} · {hecha.Licencia.ToString(CultureInfo.InvariantCulture)}", 125);
         return new(EstadoAltaLicencia.Hecha, new LicenciaPedidaDto(
             Jugador, hecha.Licencia, Temporada, NombreDe(nombre, ap1, ap2), concepto, tarifa.Precio, fp!,
@@ -253,7 +258,30 @@ public sealed partial class AltaLicencias
         return (suyas[0].IdFicha, null, null);
     }
 
-    private async Task AvisarAltaAsync(NuevaLicenciaJugador n, int licencia, string? club, CancellationToken ct)
+    /// <summary>Aviso de la licencia de jugador recién pagada con tarjeta. Si falla, el pago sigue siendo bueno.</summary>
+    private async Task AvisarPagoAsync(PedidoLicenciaFila p, CancellationToken ct)
+    {
+        if (Texto.Limpio(p.Tipo)?.ToUpperInvariant() != "J")
+        {
+            return;
+        }
+
+        DatosAvisoLicencia? datos;
+        try
+        {
+            datos = await repositorio.DatosAvisoAsync(p, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            datos = null;
+        }
+
+        await AvisarAsync(p.Licencia, p.Anio, Texto.Limpio(p.Nombre), p.Email, p.Precio ?? 0, "P", datos, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Aviso a la FEP de un alta o una renovación: una vez, con el pago confirmado o el justificante recibido.</summary>
+    private async Task AvisarAsync(
+        int licencia, string anio, string? nombre, string? email, decimal precio, string formaPago, DatosAvisoLicencia? d, CancellationToken ct)
     {
         if (Texto.Limpio(opciones.EmailAvisos) is not { } para || !correo.Configurado)
         {
@@ -261,20 +289,31 @@ public sealed partial class AltaLicencias
         }
 
         var inv = CultureInfo.InvariantCulture;
+        var que = d switch { null => "Alta o renovación", { EsAlta: true } => "Alta", _ => "Renovación" };
         var t = new StringBuilder()
-            .AppendLine(inv, $"Alta de licencia de jugador de La Rioja {n.Anio}: {licencia} ({(n.FormaPago == "T" ? "por transferencia, con justificante" : "pendiente del pago con tarjeta")})")
-            .AppendLine(inv, $"Nombre: {NombreDe(n.Nombre, n.Apellido1, n.Apellido2)}")
-            .AppendLine(inv, $"DNI: {(n.Dni.Length == 0 ? "sin DNI (menor)" : n.Dni)} · Nacimiento: {n.FechaNacimiento:dd/MM/yyyy}")
-            .AppendLine(inv, $"Club: {club} · Categoría: {n.Categoria} · Precio: {n.Precio:0.00} €")
-            .AppendLine(inv, $"Teléfono: {n.Telefono} · Email: {n.Email}");
-        if (n.Tutor is not null)
+            .AppendLine(inv, $"{que} de licencia de jugador de La Rioja {anio}: {licencia}")
+            .AppendLine(formaPago == "T" ? "Pago: por transferencia, pendiente de comprobar el justificante" : "Pago: confirmado con tarjeta");
+        void Linea(string campo, string? valor)
         {
-            t.AppendLine(inv, $"Padre, madre o tutor/a: {n.Tutor}");
+            if (Texto.Limpio(valor) is { } v)
+            {
+                t.AppendLine(inv, $"{campo}: {v}");
+            }
         }
+
+        Linea("Nombre", nombre);
+        Linea("DNI", d?.Dni);
+        Linea("Fecha de nacimiento", d?.FechaNac?.ToString("dd/MM/yyyy", inv));
+        Linea("Club", d?.Club);
+        Linea("Categoría", d?.Categoria);
+        t.AppendLine(CultureInfo.GetCultureInfo("es-ES"), $"Precio: {precio:0.00} €");
+        Linea("Teléfono", d?.Telefono);
+        Linea("Email", email);
+        Linea("Padre, madre o tutor/a", d?.Tutor);
 
         try
         {
-            await correo.EnviarAsync(new CorreoSaliente(para, n.Email, string.Create(inv, $"Alta de licencia {licencia} (La Rioja)"), t.ToString()), ct).ConfigureAwait(false);
+            await correo.EnviarAsync(new CorreoSaliente(para, Texto.Limpio(email), string.Create(inv, $"{que} de licencia {licencia} (La Rioja)"), t.ToString()), ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

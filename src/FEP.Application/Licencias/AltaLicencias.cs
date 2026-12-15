@@ -22,6 +22,10 @@ public sealed record PedidoLicenciaFila(
     int IdFicha, int Licencia, string Tipo, string Anio, decimal? Precio, string? CodigoPasarela, string? Estado, string? Nombre,
     string? Email, string? Espanol);
 
+/// <summary>Lo que se cuenta a la FEP de una licencia de jugador: <see cref="EsAlta"/> si es su primera licencia de jugador.</summary>
+public sealed record DatosAvisoLicencia(
+    bool EsAlta, string? Dni, DateTime? FechaNac, string? Telefono, string? Club, string? Categoria, string? Tutor);
+
 /// <summary>Lectura y escritura de las licencias que se piden y pagan en la web (todo con parámetros).</summary>
 public interface IAltaLicenciasRepository
 {
@@ -32,10 +36,10 @@ public interface IAltaLicenciasRepository
     Task<bool> ClaveCorrectaAsync(int licencia, string clave, CancellationToken ct);
 
     /// <summary>
-    /// Tarifa de la federación y el tipo para ese año de nacimiento: la de la temporada <paramref name="anio"/> o, sin ella
-    /// (<c>null</c>), la más reciente; con temporada, la de esa temporada o la última anterior. <c>null</c> si no hay.
+    /// Tarifa de la federación y el tipo para ese año de nacimiento en esa temporada, o <c>null</c>: nunca la de otra, para no
+    /// cobrar un precio que no es.
     /// </summary>
-    Task<TarifaEncontrada?> TarifaAsync(int federacion, string tipo, int anioNacimiento, string? anio, CancellationToken ct);
+    Task<TarifaEncontrada?> TarifaAsync(int federacion, string tipo, int anioNacimiento, string anio, CancellationToken ct);
 
     /// <summary>
     /// Guarda la licencia de jugador del año (nueva o la que ya había, pendiente), con un pedido nuevo si es con tarjeta, y el
@@ -43,7 +47,7 @@ public interface IAltaLicenciasRepository
     /// </summary>
     Task<int> RenovarJugadorAsync(RenovacionJugador r, Func<Task<string>>? guardarJustificante, CancellationToken ct);
 
-    /// <summary>Tarifas de jugador de la federación en la temporada o, si no hay, en la última anterior que las tenga.</summary>
+    /// <summary>Tarifas de jugador de la federación en esa temporada (vacío si aún no están cargadas).</summary>
     Task<IReadOnlyList<TarifaLicenciaFila>> TarifasJugadorAsync(int federacion, string anio, CancellationToken ct);
 
     /// <summary>Clubes renovados de la comunidad que no están de baja, sin los «independiente».</summary>
@@ -64,8 +68,14 @@ public interface IAltaLicenciasRepository
     /// <summary>La licencia con ese pedido, o <c>null</c>.</summary>
     Task<PedidoLicenciaFila?> PorPedidoAsync(int pedido, CancellationToken ct);
 
-    /// <summary>Da la licencia por pagada (Estado PA, CodigoPasarela 0000); a los no españoles los marca para revisar.</summary>
-    Task MarcarPagadoAsync(PedidoLicenciaFila p, int pedido, CancellationToken ct);
+    /// <summary>
+    /// Da la licencia por pagada (Estado PA, CodigoPasarela 0000); a los no españoles los marca para revisar. <c>false</c> si ya
+    /// constaba (Redsys avisa a la vez por la notificación y por la vuelta a la web).
+    /// </summary>
+    Task<bool> MarcarPagadoAsync(PedidoLicenciaFila p, int pedido, CancellationToken ct);
+
+    /// <summary>Lo que se cuenta a la FEP de esa licencia de jugador, o <c>null</c>.</summary>
+    Task<DatosAvisoLicencia?> DatosAvisoAsync(PedidoLicenciaFila p, CancellationToken ct);
 
     /// <summary>Anota el código de Redsys de un pago no autorizado (sin cambiar el estado).</summary>
     Task AnotarRechazoAsync(PedidoLicenciaFila p, int pedido, string codigo, CancellationToken ct);
@@ -95,13 +105,13 @@ public sealed class OpcionesAltaLicencias
     public int ProvinciaGestionada { get; set; } = 26;
 
     /// <summary>
-    /// Las tarifas cargadas ya son las oficiales de la temporada. Mientras sea <c>false</c> no se enseñan precios ni se puede
-    /// pedir ni pagar ninguna licencia.
+    /// Las tarifas de la temporada se enseñan y se cobran en cuanto están cargadas. Con <c>false</c> no se enseñan precios ni se
+    /// puede pedir ni pagar ninguna licencia, aunque lo estén.
     /// </summary>
-    public bool TarifasOficiales { get; set; }
+    public bool TarifasOficiales { get; set; } = true;
 
-    /// <summary>Email que recibe el aviso de cada alta. Sin él, no se avisa.</summary>
-    public string? EmailAvisos { get; set; }
+    /// <summary>Email que recibe el aviso de cada alta y renovación de La Rioja. Vacío, no se avisa.</summary>
+    public string? EmailAvisos { get; set; } = "info@padelfederacion.es";
 
     /// <summary>Comprueba los datos sin guardar ni cobrar nada: solo para probar los formularios en un equipo de desarrollo.</summary>
     public bool Simulacro { get; set; }
@@ -148,8 +158,12 @@ public sealed partial class AltaLicencias(
     /// <summary>Sin una cuenta en la configuración no se ofrece la transferencia: no habría dónde hacerla.</summary>
     private bool ConTransferencia => Texto.Limpio(opciones.Cuenta) is not null;
 
-    /// <summary>Sin precio oficial no se enseñan tarifas ni se cobra nada (en simulacro se puede ver el formulario, sin precio).</summary>
-    private bool CobroCerrado => !opciones.TarifasOficiales && !opciones.Simulacro;
+    /// <summary>
+    /// Tarifas de La Rioja en la temporada; vacío si todavía no hay precio oficial. Sin ellas no se cobra nada (en simulacro se
+    /// puede ver el formulario, sin precio).
+    /// </summary>
+    private async Task<IReadOnlyList<TarifaLicenciaFila>> TarifasOficialesAsync(CancellationToken ct) => !opciones.TarifasOficiales ? []
+        : [.. (await repositorio.TarifasJugadorAsync(opciones.FederacionGestionada, Anio, ct).ConfigureAwait(false)).Where(t => t.Precio is > 0)];
 
     private string AvisoPrecio => $"El precio oficial de la licencia de {Anio} todavía no está publicado. En cuanto lo esté, podrás pedirla aquí.";
 
@@ -177,18 +191,7 @@ public sealed partial class AltaLicencias(
             return new(estado, Mensaje: mensaje);
         }
 
-        var tarifa = await TarifaJugadorAsync(l, ct).ConfigureAwait(false);
-        var situacion = Situacion(l, tarifa);
-        if (situacion == "renovable" && CobroCerrado)
-        {
-            situacion = "precio-pendiente";
-        }
-
-        if (!opciones.TarifasOficiales)
-        {
-            tarifa = null;
-        }
-
+        var (situacion, tarifa) = await SituacionAsync(l, ct).ConfigureAwait(false);
         return new(EstadoAltaLicencia.Hecha, new LicenciaRenovableDto(
             l.Licencia, NombreDe(l.Nombre, l.Apellido1, l.Apellido2), Temporada, Entero(l.Anio), Texto.Limpio(l.NombreFederacion),
             Texto.Limpio(tarifa?.Texto), tarifa?.Precio, situacion, ConTarjeta, Texto.Limpio(opciones.Cuenta),
@@ -205,8 +208,8 @@ public sealed partial class AltaLicencias(
             return new(estado, Mensaje: mensaje);
         }
 
-        var tarifa = await TarifaJugadorAsync(l, ct).ConfigureAwait(false);
-        switch (Situacion(l, tarifa))
+        var (situacion, tarifa) = await SituacionAsync(l, ct).ConfigureAwait(false);
+        switch (situacion)
         {
             case "renovada":
                 return new(EstadoAltaLicencia.NoRenovable, Mensaje: $"Tu licencia de {Anio} ya está renovada.");
@@ -214,11 +217,8 @@ public sealed partial class AltaLicencias(
                 return new(EstadoAltaLicencia.NoRenovable, Mensaje: AvisoFederacion(l.Federacion == opciones.FederacionGestionada));
             case "sin-tarifa":
                 return new(EstadoAltaLicencia.NoRenovable, Mensaje: "No hay tarifa de licencia para tu edad en tu federación. Escribe a la FEP.");
-        }
-
-        if (CobroCerrado)
-        {
-            return new(EstadoAltaLicencia.NoDisponible, Mensaje: AvisoPrecio);
+            case "precio-pendiente":
+                return new(EstadoAltaLicencia.NoDisponible, Mensaje: AvisoPrecio);
         }
 
         var fp = Texto.Limpio(d!.FormaPago)?.ToUpperInvariant();
@@ -247,6 +247,13 @@ public sealed partial class AltaLicencias(
 
         var pedido = await repositorio.RenovarJugadorAsync(r, guardar, ct).ConfigureAwait(false);
         var nombre = NombreDe(l.Nombre, l.Apellido1, l.Apellido2);
+        if (fp == "T")
+        {
+            // Con tarjeta se avisa cuando el pago está confirmado.
+            await AvisarAsync(l.Licencia, Anio, nombre, l.Email, precio, fp,
+                new DatosAvisoLicencia(false, null, l.FechaNac, null, null, r.Categoria, null), ct).ConfigureAwait(false);
+        }
+
         var concepto = Corto($"Licencia de jugador {Anio} · {l.Licencia.ToString(CultureInfo.InvariantCulture)}", 125);
         return new(EstadoAltaLicencia.Hecha, new LicenciaPedidaDto(
             Jugador, l.Licencia, Temporada, nombre, concepto, precio, fp!, fp == "P" ? Formulario(pedido, precio, concepto) : null));
@@ -314,7 +321,11 @@ public sealed partial class AltaLicencias(
                 && cent == Centimos(imp);
             if (FirmaRedsys.Autorizado(respuesta) && importeOk)
             {
-                await repositorio.MarcarPagadoAsync(p, pedido, ct).ConfigureAwait(false);
+                if (await repositorio.MarcarPagadoAsync(p, pedido, ct).ConfigureAwait(false))
+                {
+                    await AvisarPagoAsync(p, ct).ConfigureAwait(false);
+                }
+
                 pagado = true;
             }
             else
@@ -352,26 +363,32 @@ public sealed partial class AltaLicencias(
             : (EstadoAltaLicencia.Hecha, l, null);
     }
 
-    private Task<TarifaEncontrada?> TarifaJugadorAsync(LicenciaJugadorFila l, CancellationToken ct) =>
-        l.FechaNac is { } fn && l.Federacion is { } fed
-            ? repositorio.TarifaAsync(fed, "J", fn.Year, null, ct)
-            : Task.FromResult<TarifaEncontrada?>(null);
-
-    /// <summary>renovable, renovada, federacion o sin-tarifa (Licencias_TuLicenciaOk.asp).</summary>
-    private string Situacion(LicenciaJugadorFila l, TarifaEncontrada? tarifa)
+    /// <summary>
+    /// renovable, renovada, federacion o sin-tarifa (Licencias_TuLicenciaOk.asp), o precio-pendiente si la temporada aún no tiene
+    /// tarifas; con la tarifa de su edad si se puede renovar.
+    /// </summary>
+    private async Task<(string Situacion, TarifaEncontrada? Tarifa)> SituacionAsync(LicenciaJugadorFila l, CancellationToken ct)
     {
         var deEsteAnio = Texto.Limpio(l.Anio) == Anio;
         if (deEsteAnio && (Texto.Limpio(l.Tramitado)?.ToUpperInvariant() == "S" || Texto.Limpio(l.Estado)?.ToUpperInvariant() is "PA" or "RE"))
         {
-            return "renovada";
+            return ("renovada", null);
         }
 
         if (l.Federacion != opciones.FederacionGestionada || !GestionAbierta)
         {
-            return "federacion";
+            return ("federacion", null);
         }
 
-        return tarifa is { Precio: > 0 } ? "renovable" : "sin-tarifa";
+        if ((await TarifasOficialesAsync(ct).ConfigureAwait(false)).Count == 0)
+        {
+            return (opciones.Simulacro ? "renovable" : "precio-pendiente", null);
+        }
+
+        var tarifa = l.FechaNac is { } fn
+            ? await repositorio.TarifaAsync(opciones.FederacionGestionada, "J", fn.Year, Anio, ct).ConfigureAwait(false)
+            : null;
+        return tarifa is { Precio: > 0 } ? ("renovable", tarifa) : ("sin-tarifa", null);
     }
 
     /// <summary>Formulario de Redsys del pedido (tarjeta, euros, vuelta a la web nueva: <c>licencia-pago</c>).</summary>
