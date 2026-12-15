@@ -81,9 +81,6 @@ public enum EstadoAccesoEquipo
 
     /// <summary>Demasiados códigos equivocados (429).</summary>
     Bloqueado,
-
-    /// <summary>No se ha podido mandar el correo (503).</summary>
-    NoEnviado,
 }
 
 /// <summary>Respuesta de un acceso a un equipo con su código.</summary>

@@ -6888,7 +6888,7 @@
             }
           },
           "409": {
-            "description": "Ya no se puede (`motivo`: `cerrada`, `sin-horario`, `jugada` o `no-disponible`).",
+            "description": "Ya no se puede (`motivo`: `cerrada`, `ronda-anterior`, `jugada` o `no-disponible`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -6909,185 +6909,6 @@
           },
           "429": {
             "description": "Demasiadas peticiones, o demasiados códigos equivocados para este equipo.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/competicion/inscripciones/equipos/{id}/codigo": {
-      "post": {
-        "tags": [
-          "InscripcionesEquipos"
-        ],
-        "summary": "Manda el código del equipo al email de la licencia del capitán/a, para que no dependa de que se lo pase el responsable\ndel club. El código nunca va en la respuesta.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Equipo inscrito (`IdEquipo`).",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "Cancelación de la petición.",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnviarCodigoEquipoDto"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnviarCodigoEquipoDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Enviado: a qué email, oculto en parte.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/CodigoEquipoEnviadoDto"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CodigoEquipoEnviadoDto"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CodigoEquipoEnviadoDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Falta la licencia.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "La licencia no es la del capitán/a del equipo.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No existe ese equipo inscrito o ya se eliminó.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "No se puede mandar (`motivo`: `sin-capitan` o `sin-email`).",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Demasiadas peticiones, licencias equivocadas o envíos para este equipo.",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "No se ha podido mandar el correo.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -15198,18 +15019,6 @@
         },
         "description": "Técnico acreditado en `Coach_Autorizados`."
       },
-      "CodigoEquipoEnviadoDto": {
-        "required": [
-          "email"
-        ],
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string"
-          }
-        },
-        "description": "Código enviado: a qué email, oculto en parte. El código nunca va en la respuesta."
-      },
       "CompaneroDto": {
         "required": [
           "jugador",
@@ -16735,25 +16544,6 @@
           }
         },
         "description": "Eliminatoria de un equipo."
-      },
-      "EnviarCodigoEquipoDto": {
-        "required": [
-          "licenciaCapitan"
-        ],
-        "type": "object",
-        "properties": {
-          "licenciaCapitan": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Número de licencia del capitán/a que consta en el equipo.",
-            "format": "int32"
-          }
-        },
-        "description": "Petición del capitán/a para recibir el código de su equipo en el email de su licencia."
       },
       "EquipoClubDto": {
         "required": [

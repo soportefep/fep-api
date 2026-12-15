@@ -179,7 +179,7 @@ public sealed class InscripcionesEquiposController(
     /// <response code="400">Falta el código o la eliminatoria no es de este equipo.</response>
     /// <response code="403">El código no es el de este equipo.</response>
     /// <response code="404">No existe ese equipo inscrito o ya se eliminó.</response>
-    /// <response code="409">Ya no se puede (<c>motivo</c>: <c>cerrada</c>, <c>sin-horario</c>, <c>jugada</c> o <c>no-disponible</c>).</response>
+    /// <response code="409">Ya no se puede (<c>motivo</c>: <c>cerrada</c>, <c>ronda-anterior</c>, <c>jugada</c> o <c>no-disponible</c>).</response>
     /// <response code="429">Demasiadas peticiones, o demasiados códigos equivocados para este equipo.</response>
     [HttpPost("{id:int}/alineaciones/guardar")]
     [EnableRateLimiting(PoliticasLimite.Alineaciones)]
@@ -197,38 +197,6 @@ public sealed class InscripcionesEquiposController(
         return r is { Estado: EstadoAccesoEquipo.Correcto, Valor: { } dto } ? Ok(dto) : Fallo(r.Estado, r.Mensaje, r.Motivo);
     }
 
-    /// <summary>
-    /// Manda el código del equipo al email de la licencia del capitán/a, para que no dependa de que se lo pase el responsable
-    /// del club. El código nunca va en la respuesta.
-    /// </summary>
-    /// <param name="id">Equipo inscrito (<c>IdEquipo</c>).</param>
-    /// <param name="peticion">La licencia del capitán/a.</param>
-    /// <param name="envio">Caso de uso.</param>
-    /// <param name="ct">Cancelación de la petición.</param>
-    /// <response code="200">Enviado: a qué email, oculto en parte.</response>
-    /// <response code="400">Falta la licencia.</response>
-    /// <response code="403">La licencia no es la del capitán/a del equipo.</response>
-    /// <response code="404">No existe ese equipo inscrito o ya se eliminó.</response>
-    /// <response code="409">No se puede mandar (<c>motivo</c>: <c>sin-capitan</c> o <c>sin-email</c>).</response>
-    /// <response code="429">Demasiadas peticiones, licencias equivocadas o envíos para este equipo.</response>
-    /// <response code="503">No se ha podido mandar el correo.</response>
-    [HttpPost("{id:int}/codigo")]
-    [EnableRateLimiting(PoliticasLimite.Alineaciones)]
-    [Consumes("application/json")]
-    [ProducesResponseType(typeof(CodigoEquipoEnviadoDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
-    public async Task<ActionResult<CodigoEquipoEnviadoDto>> EnviarCodigo(
-        int id, [FromBody] EnviarCodigoEquipoDto peticion, [FromServices] EnvioCodigoEquipo envio, CancellationToken ct)
-    {
-        var r = await envio.EnviarAsync(id, peticion?.LicenciaCapitan, ct);
-        return r is { Estado: EstadoAccesoEquipo.Correcto, Valor: { } dto } ? Ok(dto) : Fallo(r.Estado, r.Mensaje, r.Motivo);
-    }
-
     private ObjectResult Fallo(EstadoAccesoEquipo estado, string? mensaje, string? motivo)
     {
         var (codigo, titulo) = estado switch
@@ -237,7 +205,6 @@ public sealed class InscripcionesEquiposController(
             EstadoAccesoEquipo.DatosIncorrectos => (StatusCodes.Status400BadRequest, "Datos incorrectos"),
             EstadoAccesoEquipo.CodigoIncorrecto => (StatusCodes.Status403Forbidden, "Código incorrecto"),
             EstadoAccesoEquipo.Bloqueado => (StatusCodes.Status429TooManyRequests, "Demasiados intentos"),
-            EstadoAccesoEquipo.NoEnviado => (StatusCodes.Status503ServiceUnavailable, "No enviado"),
             _ => (StatusCodes.Status409Conflict, "No disponible"),
         };
         var problema = (ObjectResult)Problem(detail: mensaje, statusCode: codigo, title: titulo);

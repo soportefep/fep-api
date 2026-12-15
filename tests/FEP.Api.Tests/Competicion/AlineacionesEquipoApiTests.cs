@@ -24,7 +24,7 @@ public sealed class AlineacionesEquipoApiTests(FabricaApi fabrica) : IClassFixtu
         public Task<EquiposTorneoDatos?> EquiposAsync(int idPrueba, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<EquipoAlineacionFila?> EquipoAsync(int id, CancellationToken ct) => Task.FromResult(id is 901 or 902
-            ? new EquipoAlineacionFila(id, 999999, "CTO. EQUIPOS", $"{id}-M-1234", "EQUIPO", "CAPITANA", 2031, [new(1, "ANA", null, null, 10, 1980, true)], "J", id == 901 ? 7 : null)
+            ? new EquipoAlineacionFila(id, 999999, "CTO. EQUIPOS", $"{id}-M-1234", "EQUIPO", "CAPITANA", 2031, [new(1, "ANA", null, null, 10, 1980, true)])
             : null);
 
         public Task<IReadOnlyList<ParejaGuardadaFila>> GuardadasAsync(int idEquipo, int idTorneo, CancellationToken ct) =>
@@ -81,21 +81,6 @@ public sealed class AlineacionesEquipoApiTests(FabricaApi fabrica) : IClassFixtu
 
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         Assert.Equal(0, falso.Guardados);
-    }
-
-    [Fact]
-    public async Task El_codigo_no_se_manda_ni_se_ensena_a_quien_no_es_el_capitan()
-    {
-        using var cliente = Cliente(fabrica, new Falso());
-        foreach (var (equipo, licencia, estado) in new (int, int?, HttpStatusCode)[]
-        {
-            (901, null, HttpStatusCode.BadRequest), (901, 8, HttpStatusCode.Forbidden), (902, 7, HttpStatusCode.Conflict), (999, 7, HttpStatusCode.NotFound),
-        })
-        {
-            using var r = await PostAsync(cliente, $"{equipo}/codigo", new { licenciaCapitan = licencia });
-            Assert.Equal(estado, r.StatusCode);
-            Assert.DoesNotContain("-M-1234", await r.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        }
     }
 
     [Fact]
