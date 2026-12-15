@@ -46,7 +46,7 @@ public interface IAltaLicenciasRepository
     /// <summary>Tarifas de jugador de la federación en la temporada o, si no hay, en la última anterior que las tenga.</summary>
     Task<IReadOnlyList<TarifaLicenciaFila>> TarifasJugadorAsync(int federacion, string anio, CancellationToken ct);
 
-    /// <summary>Clubes renovados de la comunidad que no están de baja, y los «independiente» al final.</summary>
+    /// <summary>Clubes renovados de la comunidad que no están de baja, sin los «independiente».</summary>
     Task<IReadOnlyList<ClubAltaFila>> ClubesAsync(int comunidad, CancellationToken ct);
 
     /// <summary>Fichas con ese DNI (si lo hay) o con ese nombre, apellidos y fecha de nacimiento.</summary>
@@ -93,6 +93,12 @@ public sealed class OpcionesAltaLicencias
 
     /// <summary>Su provincia (26, La Rioja), que también es el principio de su código postal.</summary>
     public int ProvinciaGestionada { get; set; } = 26;
+
+    /// <summary>
+    /// Las tarifas cargadas ya son las oficiales de la temporada. Mientras sea <c>false</c> no se enseñan precios ni se puede
+    /// pedir ni pagar ninguna licencia.
+    /// </summary>
+    public bool TarifasOficiales { get; set; }
 
     /// <summary>Email que recibe el aviso de cada alta. Sin él, no se avisa.</summary>
     public string? EmailAvisos { get; set; }
@@ -142,6 +148,11 @@ public sealed partial class AltaLicencias(
     /// <summary>Sin una cuenta en la configuración no se ofrece la transferencia: no habría dónde hacerla.</summary>
     private bool ConTransferencia => Texto.Limpio(opciones.Cuenta) is not null;
 
+    /// <summary>Sin precio oficial no se enseñan tarifas ni se cobra nada (en simulacro se puede ver el formulario, sin precio).</summary>
+    private bool CobroCerrado => !opciones.TarifasOficiales && !opciones.Simulacro;
+
+    private string AvisoPrecio => $"El precio oficial de la licencia de {Anio} todavía no está publicado. En cuanto lo esté, podrás pedirla aquí.";
+
     private static RespuestaAltaLicencia Simulacro =>
         new(EstadoAltaLicencia.NoDisponible, Mensaje: "Modo de prueba: los datos son correctos, pero no se ha guardado ni cobrado nada.");
 
@@ -168,10 +179,21 @@ public sealed partial class AltaLicencias(
 
         var tarifa = await TarifaJugadorAsync(l, ct).ConfigureAwait(false);
         var situacion = Situacion(l, tarifa);
+        if (situacion == "renovable" && CobroCerrado)
+        {
+            situacion = "precio-pendiente";
+        }
+
+        if (!opciones.TarifasOficiales)
+        {
+            tarifa = null;
+        }
+
         return new(EstadoAltaLicencia.Hecha, new LicenciaRenovableDto(
             l.Licencia, NombreDe(l.Nombre, l.Apellido1, l.Apellido2), Temporada, Entero(l.Anio), Texto.Limpio(l.NombreFederacion),
             Texto.Limpio(tarifa?.Texto), tarifa?.Precio, situacion, ConTarjeta, Texto.Limpio(opciones.Cuenta),
-            situacion == "federacion" ? AvisoFederacion(l.Federacion == opciones.FederacionGestionada) : null));
+            situacion == "federacion" ? AvisoFederacion(l.Federacion == opciones.FederacionGestionada)
+                : situacion == "precio-pendiente" ? AvisoPrecio : null));
     }
 
     /// <summary>Renueva la licencia de jugador: con tarjeta devuelve el formulario de Redsys; con transferencia guarda el justificante.</summary>
@@ -192,6 +214,11 @@ public sealed partial class AltaLicencias(
                 return new(EstadoAltaLicencia.NoRenovable, Mensaje: AvisoFederacion(l.Federacion == opciones.FederacionGestionada));
             case "sin-tarifa":
                 return new(EstadoAltaLicencia.NoRenovable, Mensaje: "No hay tarifa de licencia para tu edad en tu federación. Escribe a la FEP.");
+        }
+
+        if (CobroCerrado)
+        {
+            return new(EstadoAltaLicencia.NoDisponible, Mensaje: AvisoPrecio);
         }
 
         var fp = Texto.Limpio(d!.FormaPago)?.ToUpperInvariant();

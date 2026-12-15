@@ -40,21 +40,20 @@ internal sealed partial class AltaLicenciasRepository
 
     public async Task<IReadOnlyList<ClubAltaFila>> ClubesAsync(int comunidad, CancellationToken ct)
     {
-        // Los de las provincias de la comunidad que no están de baja y están renovados. «Independiente» sale siempre: no es un
-        // club de verdad y no se renueva.
+        // Los de las provincias de la comunidad que no están de baja y están renovados. Sin los «independiente»: la licencia
+        // va siempre ligada a un club.
         var sql = $"""
-            SELECT {Txt("c.IdClub", 20)} AS IdClub, {Txt("c.Club", 200)} AS Nombre, {Txt("c.Localidad", 150)} AS Localidad,
-                   CASE WHEN c.Independiente = 'S' OR {Txt("c.Club", 200)} LIKE N'INDEPENDIENTE%' THEN 1 ELSE 0 END AS Suelto
+            SELECT {Txt("c.IdClub", 20)} AS IdClub, {Txt("c.Club", 200)} AS Nombre, {Txt("c.Localidad", 150)} AS Localidad
             FROM SFEP_Clubes AS c
             INNER JOIN SFEP_Provincias AS p ON p.IdProvincia = c.Provincia
-            WHERE p.IdComunidad = @Comunidad AND c.Baja = 'N'
-              AND (c.Renovado = 'S' OR c.Independiente = 'S' OR {Txt("c.Club", 200)} LIKE N'INDEPENDIENTE%')
+            WHERE p.IdComunidad = @Comunidad AND c.Baja = 'N' AND c.Renovado = 'S'
+              AND COALESCE(c.Independiente, 'N') <> 'S' AND {Txt("c.Club", 200)} NOT LIKE N'INDEPENDIENTE%'
               AND {Txt("c.Club", 200)} <> N'' AND {Txt("c.Club", 200)} NOT LIKE N'%NO ELEGIR%'
-            ORDER BY Suelto, Nombre;
+            ORDER BY Nombre;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var filas = await conexion.QueryAsync<FilaClub>(new CommandDefinition(sql, new { Comunidad = comunidad }, cancellationToken: ct)).ConfigureAwait(false);
-        return [.. filas.Select(c => new ClubAltaFila(c.IdClub ?? "", c.Nombre, c.Localidad, c.Suelto == 1))];
+        return [.. filas.Select(c => new ClubAltaFila(c.IdClub ?? "", c.Nombre, c.Localidad))];
     }
 
     public async Task<IReadOnlyList<FichaAltaFila>> FichasAltaAsync(
@@ -245,7 +244,6 @@ internal sealed partial class AltaLicenciasRepository
         public string? IdClub { get; set; }
         public string? Nombre { get; set; }
         public string? Localidad { get; set; }
-        public int Suelto { get; set; }
     }
 
     private sealed class FilaFichaAlta

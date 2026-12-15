@@ -8,7 +8,7 @@ using FEP.Contracts.Licencias;
 namespace FEP.Application.Licencias;
 
 /// <summary>Club en el que se puede sacar la licencia (<c>SFEP_Clubes</c>, renovados y sin las bajas).</summary>
-public sealed record ClubAltaFila(string IdClub, string? Club, string? Localidad, bool Independiente);
+public sealed record ClubAltaFila(string IdClub, string? Club, string? Localidad);
 
 /// <summary>Ficha que coincide con el DNI o con el nombre y la fecha de nacimiento.</summary>
 public sealed record FichaAltaFila(int IdFicha, string? Dni, string? Nombre, string? Apellido1, string? Apellido2, DateTime? FechaNac);
@@ -42,13 +42,14 @@ public sealed partial class AltaLicencias
     /// <summary>El formulario de alta: temporada, tarifas y clubes de La Rioja.</summary>
     public async Task<FormularioAltaLicenciaDto> FormularioAltaAsync(CancellationToken ct)
     {
-        var tarifas = (await repositorio.TarifasJugadorAsync(opciones.FederacionGestionada, Anio, ct).ConfigureAwait(false))
+        var oficiales = opciones.TarifasOficiales;
+        var tarifas = !oficiales ? [] : (await repositorio.TarifasJugadorAsync(opciones.FederacionGestionada, Anio, ct).ConfigureAwait(false))
             .Where(t => t.Precio is > 0)
             .Select(t => new TarifaAltaDto(Texto.Limpio(t.Texto) ?? "Licencia", t.AnoInicial, t.AnoFinal, t.Precio!.Value)).ToList();
         var clubes = (await repositorio.ClubesAsync(opciones.ComunidadGestionada, ct).ConfigureAwait(false))
-            .Select(c => new ClubAltaDto(c.IdClub, Texto.Limpio(c.Club) ?? c.IdClub, Texto.Limpio(c.Localidad), c.Independiente)).ToList();
-        return new(Temporada, GestionAbierta && (ConTarjeta || ConTransferencia) && tarifas.Count > 0 && clubes.Count > 0,
-            ConTarjeta, Texto.Limpio(opciones.Cuenta), tarifas, clubes);
+            .Select(c => new ClubAltaDto(c.IdClub, Texto.Limpio(c.Club) ?? c.IdClub, Texto.Limpio(c.Localidad))).ToList();
+        return new(Temporada, GestionAbierta && !CobroCerrado && (ConTarjeta || ConTransferencia) && (tarifas.Count > 0 || !oficiales) && clubes.Count > 0,
+            ConTarjeta, Texto.Limpio(opciones.Cuenta), tarifas, clubes, !oficiales);
     }
 
     /// <summary>Da de alta la licencia: con tarjeta devuelve el formulario de Redsys; con transferencia guarda el justificante.</summary>
@@ -57,6 +58,11 @@ public sealed partial class AltaLicencias
         if (!GestionAbierta)
         {
             return new(EstadoAltaLicencia.NoDisponible, Mensaje: AvisoFederacion(true));
+        }
+
+        if (CobroCerrado)
+        {
+            return new(EstadoAltaLicencia.NoDisponible, Mensaje: AvisoPrecio);
         }
 
         if (d is null)
@@ -144,7 +150,7 @@ public sealed partial class AltaLicencias
         var clubes = await repositorio.ClubesAsync(opciones.ComunidadGestionada, ct).ConfigureAwait(false);
         if (clubes.FirstOrDefault(c => string.Equals(c.IdClub, idClub, StringComparison.Ordinal)) is not { } club)
         {
-            return Mal("Elige el club de la lista, o «Independiente».");
+            return Mal("Elige el club de la lista.");
         }
 
         var fp = Texto.Limpio(d.FormaPago)?.ToUpperInvariant();
@@ -154,7 +160,7 @@ public sealed partial class AltaLicencias
         }
 
         var tarifa = await repositorio.TarifaAsync(opciones.FederacionGestionada, "J", nacimiento.Year, Anio, ct).ConfigureAwait(false);
-        if (tarifa is not { Precio: > 0 })
+        if (tarifa is not { Precio: > 0 } && opciones.TarifasOficiales)
         {
             return new(EstadoAltaLicencia.NoRenovable, Mensaje: "No hay tarifa de licencia para tu edad esta temporada. Escribe a la FEP.");
         }
@@ -172,7 +178,7 @@ public sealed partial class AltaLicencias
 
         var segunda = d.SegundaNacionalidad is > 0 and var otra && otra != nacionalidad ? otra : 0;
         var nueva = new NuevaLicenciaJugador(
-            ficha, licencia, Anio, tarifa.Precio, Corto(Texto.Limpio(tarifa.Texto) ?? "", 50), opciones.FederacionGestionada, club.IdClub, fp!,
+            ficha, licencia, Anio, tarifa!.Precio, Corto(Texto.Limpio(tarifa.Texto) ?? "", 50), opciones.FederacionGestionada, club.IdClub, fp!,
             dni, nombre, ap1, ap2, genero, nacimiento, edad < 18, nacionalidad, segunda,
             espanol, espanol || Comunitarios.Contains(nacionalidad), espanol || d.Residente, !espanol && d.ResidenciaPermanente,
             domicilio, opciones.ComunidadGestionada, opciones.ProvinciaGestionada, localidad, cp, telefono, email, tutor);

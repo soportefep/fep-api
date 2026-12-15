@@ -13397,8 +13397,7 @@
         "required": [
           "idClub",
           "nombre",
-          "localidad",
-          "independiente"
+          "localidad"
         ],
         "type": "object",
         "properties": {
@@ -13413,9 +13412,6 @@
               "null",
               "string"
             ]
-          },
-          "independiente": {
-            "type": "boolean"
           }
         },
         "description": "Club del alta de una licencia."
@@ -17151,7 +17147,8 @@
           "pagoConTarjeta",
           "cuenta",
           "tarifas",
-          "clubes"
+          "clubes",
+          "precioPendiente"
         ],
         "type": "object",
         "properties": {
@@ -17191,7 +17188,11 @@
             "items": {
               "$ref": "#/components/schemas/ClubAltaDto"
             },
-            "description": "Clubes en los que se puede sacar, incluido «Independiente»."
+            "description": "Clubes renovados en los que se puede sacar."
+          },
+          "precioPendiente": {
+            "type": "boolean",
+            "description": "Aún no hay precio oficial: las tarifas van vacías y no se puede pedir."
           }
         },
         "description": "Formulario de alta de la licencia de jugador de La Rioja."
@@ -19415,7 +19416,7 @@
           },
           "estado": {
             "type": "string",
-            "description": "`renovable`, `renovada` (tramitada o pagada este año), `federacion` (no la lleva la\n        FEP: la tramita su federación autonómica) o `sin-tarifa`."
+            "description": "`renovable`, `renovada` (tramitada o pagada este año), `federacion` (no la lleva la\n        FEP: la tramita su federación autonómica), `sin-tarifa` o `precio-pendiente` (aún no hay precio oficial)."
           },
           "pagoConTarjeta": {
             "type": "boolean",

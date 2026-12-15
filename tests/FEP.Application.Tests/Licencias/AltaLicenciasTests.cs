@@ -59,7 +59,7 @@ public sealed class AltaLicenciasTests
             Task.FromResult<IReadOnlyList<TarifaLicenciaFila>>(federacion == 19 ? [new("SENIOR", "J", 1900, 2100, 60m)] : []);
 
         public Task<IReadOnlyList<ClubAltaFila>> ClubesAsync(int comunidad, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<ClubAltaFila>>(comunidad == 13 ? [new("1726001", "CLUB LOGROÑO", "LOGROÑO", false), new("1726000", "INDEPENDIENTE", null, true)] : []);
+            Task.FromResult<IReadOnlyList<ClubAltaFila>>(comunidad == 13 ? [new("1726001", "CLUB LOGROÑO", "LOGROÑO")] : []);
 
         public Task<IReadOnlyList<FichaAltaFila>> FichasAltaAsync(string dni, string nombre, string apellido1, string apellido2, DateOnly fechaNacimiento, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<FichaAltaFila>>(Fichas);
@@ -122,8 +122,8 @@ public sealed class AltaLicenciasTests
         UrlWeb = "https://web.ejemplo.test/",
     };
 
-    private static AltaLicencias Caso(Falso f, bool configurado = true, DateTimeOffset? hoy = null, string? cuenta = "ES00 1234", bool simulacro = false) =>
-        new(f, f, f, Pago(configurado), new OpcionesAltaLicencias { Cuenta = cuenta, EmailAvisos = "avisos@ejemplo.test", Simulacro = simulacro }, new RelojFijo(hoy ?? Ahora));
+    private static AltaLicencias Caso(Falso f, bool configurado = true, DateTimeOffset? hoy = null, string? cuenta = "ES00 1234", bool simulacro = false, bool oficiales = true) =>
+        new(f, f, f, Pago(configurado), new OpcionesAltaLicencias { Cuenta = cuenta, EmailAvisos = "avisos@ejemplo.test", Simulacro = simulacro, TarifasOficiales = oficiales }, new RelojFijo(hoy ?? Ahora));
 
     private static ConfirmarPagoInscripcionDto Respuesta(string pedido, string importe, string respuesta = "0000")
     {
@@ -333,6 +333,25 @@ public sealed class AltaLicenciasTests
         f.Repetida = true;
         Assert.Equal(EstadoAltaLicencia.NoRenovable, (await Caso(f).AltaAsync(Alta(), null, CancellationToken.None)).Estado);
         Assert.Empty(f.Altas);
+    }
+
+    [Fact]
+    public async Task Sin_precio_oficial_no_se_ensenan_tarifas_ni_se_cobra()
+    {
+        var f = new Falso();
+        var caso = Caso(f, oficiales: false);
+        var formulario = await caso.FormularioAltaAsync(CancellationToken.None);
+        Assert.Equal((false, true, 0), (formulario.Disponible, formulario.PrecioPendiente, formulario.Tarifas.Count));
+        Assert.Equal(EstadoAltaLicencia.NoDisponible, (await caso.AltaAsync(Alta(), null, CancellationToken.None)).Estado);
+        Assert.Equal(EstadoAltaLicencia.NoDisponible, (await caso.RenovarAsync(new RenovarLicenciaDto(12345, "buena", "P"), null, CancellationToken.None)).Estado);
+        var consulta = (await caso.ConsultarAsync(new AccesoLicenciaDto(12345, "buena"), CancellationToken.None)).Valor!;
+        Assert.Equal(("precio-pendiente", null, null), (consulta.Estado, consulta.Precio, consulta.Categoria));
+        Assert.Empty(f.Altas);
+        Assert.Empty(f.Renovaciones);
+
+        // En simulacro se ve el formulario, sin precios.
+        formulario = await Caso(f, simulacro: true, oficiales: false).FormularioAltaAsync(CancellationToken.None);
+        Assert.Equal((true, 0), (formulario.Disponible, formulario.Tarifas.Count));
     }
 
     [Fact]

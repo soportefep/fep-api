@@ -14,7 +14,7 @@ public sealed record AccesoLicenciaDto(int? Licencia, string? Clave);
 /// <param name="Categoria">Categoría de la tarifa (<c>SFEP_TarifasLicencia.Texto</c>).</param>
 /// <param name="Precio">Euros; <c>null</c> si no hay tarifa.</param>
 /// <param name="Estado"><c>renovable</c>, <c>renovada</c> (tramitada o pagada este año), <c>federacion</c> (no la lleva la
-/// FEP: la tramita su federación autonómica) o <c>sin-tarifa</c>.</param>
+/// FEP: la tramita su federación autonómica), <c>sin-tarifa</c> o <c>precio-pendiente</c> (aún no hay precio oficial).</param>
 /// <param name="PagoConTarjeta">Se puede pagar con tarjeta (pasarela configurada).</param>
 /// <param name="Cuenta">Cuenta de la FEP para la transferencia.</param>
 /// <param name="Mensaje">Con <c>federacion</c>, quién tramita la licencia.</param>
@@ -48,15 +48,17 @@ public sealed record LicenciaPedidaDto(
 /// <param name="PagoConTarjeta">Se puede pagar con tarjeta (pasarela configurada).</param>
 /// <param name="Cuenta">Cuenta de la FEP para la transferencia; <c>null</c> si no se puede pagar así.</param>
 /// <param name="Tarifas">Tarifas por año de nacimiento.</param>
-/// <param name="Clubes">Clubes en los que se puede sacar, incluido «Independiente».</param>
+/// <param name="Clubes">Clubes renovados en los que se puede sacar.</param>
+/// <param name="PrecioPendiente">Aún no hay precio oficial: las tarifas van vacías y no se puede pedir.</param>
 public sealed record FormularioAltaLicenciaDto(
-    int Anio, bool Disponible, bool PagoConTarjeta, string? Cuenta, IReadOnlyList<TarifaAltaDto> Tarifas, IReadOnlyList<ClubAltaDto> Clubes);
+    int Anio, bool Disponible, bool PagoConTarjeta, string? Cuenta, IReadOnlyList<TarifaAltaDto> Tarifas, IReadOnlyList<ClubAltaDto> Clubes,
+    bool PrecioPendiente);
 
 /// <summary>Tarifa de la licencia por año de nacimiento (<c>SFEP_TarifasLicencia</c>).</summary>
 public sealed record TarifaAltaDto(string Texto, int? AnoInicial, int? AnoFinal, decimal Precio);
 
 /// <summary>Club del alta de una licencia.</summary>
-public sealed record ClubAltaDto(string IdClub, string Nombre, string? Localidad, bool Independiente);
+public sealed record ClubAltaDto(string IdClub, string Nombre, string? Localidad);
 
 /// <summary>Alta de la licencia de jugador (multipart: <c>datos</c> en JSON y, con transferencia, <c>justificante</c>).</summary>
 /// <param name="Dni">DNI, NIE o pasaporte; puede faltar en menores de 14 años.</param>
