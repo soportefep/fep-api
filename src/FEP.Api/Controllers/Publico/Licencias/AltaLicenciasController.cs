@@ -122,6 +122,46 @@ public sealed class AltaLicenciasController(AltaLicencias casoDeUso) : PublicoCo
         return r.Estado == EstadoAltaLicencia.Hecha ? StatusCode(StatusCodes.Status201Created, r.Valor) : Fallo(r.Estado, r.Mensaje).Result!;
     }
 
+    /// <summary>Alta y renovación de los clubes de La Rioja: temporada, precio y clubes que ya constan.</summary>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("clubes/formulario")]
+    [ProducesResponseType(typeof(FormularioClubDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<FormularioClubDto>> FormularioClub(CancellationToken ct) => Ok(await casoDeUso.FormularioClubAsync(ct));
+
+    /// <summary>Renovación anual de un club de La Rioja que ya consta. Devuelve el formulario de pago de Redsys.</summary>
+    /// <param name="peticion">Datos del club y persona de contacto.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="201">Guardado y pendiente de pago.</response>
+    /// <response code="400">Faltan datos o no valen.</response>
+    /// <response code="409">Ya está renovado, o aún no se puede pedir.</response>
+    /// <response code="429">Demasiadas peticiones.</response>
+    [HttpPost("clubes/renovacion")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ClubPedidoDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> RenovarClub([FromBody] RenovarClubDto peticion, CancellationToken ct) =>
+        RespuestaDeClub(await casoDeUso.RenovarClubAsync(peticion, ct));
+
+    /// <summary>Alta de un club de La Rioja que no consta. Devuelve el formulario de pago de Redsys.</summary>
+    /// <param name="peticion">Datos del club y persona de contacto.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="201">Guardado y pendiente de pago.</response>
+    /// <response code="400">Faltan datos o no valen.</response>
+    /// <response code="409">Ya consta ese club, o aún no se puede pedir.</response>
+    /// <response code="429">Demasiadas peticiones.</response>
+    [HttpPost("clubes/alta")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ClubPedidoDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> AltaClub([FromBody] AltaClubDto peticion, CancellationToken ct) =>
+        RespuestaDeClub(await casoDeUso.AltaClubAsync(peticion, ct));
+
     /// <summary>
     /// Respuesta de Redsys que trae la web al volver del pago (los <c>Ds_*</c> de la URL): si la firma es la del comercio y está
     /// autorizado por su importe, da la licencia por pagada. Se puede repetir.
@@ -140,7 +180,7 @@ public sealed class AltaLicenciasController(AltaLicencias casoDeUso) : PublicoCo
         await casoDeUso.ConfirmarPagoAsync(peticion, ct) switch
         {
             { Estado: EstadoPagoInscripcion.Valida, Valor: { } dto } => Ok(dto),
-            { Estado: EstadoPagoInscripcion.NoExiste } => Problem(detail: "No hay ninguna licencia con ese pedido.", statusCode: StatusCodes.Status404NotFound, title: "No encontrado"),
+            { Estado: EstadoPagoInscripcion.NoExiste } => Problem(detail: "No hay ninguna licencia ni club con ese pedido.", statusCode: StatusCodes.Status404NotFound, title: "No encontrado"),
             _ => Problem(detail: "La respuesta del pago no es válida.", statusCode: StatusCodes.Status400BadRequest, title: "Datos incorrectos"),
         };
 
@@ -167,6 +207,9 @@ public sealed class AltaLicenciasController(AltaLicencias casoDeUso) : PublicoCo
             ? Problem(detail: "La respuesta del pago no es válida.", statusCode: StatusCodes.Status400BadRequest, title: "Datos incorrectos")
             : Ok();
     }
+
+    private IActionResult RespuestaDeClub(RespuestaClub r) =>
+        r.Estado == EstadoAltaLicencia.Hecha ? StatusCode(StatusCodes.Status201Created, r.Valor) : Fallo(r.Estado, r.Mensaje).Result!;
 
     private static async Task<byte[]?> LeerAsync(IFormFile? justificante, CancellationToken ct)
     {

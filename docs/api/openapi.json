@@ -1122,6 +1122,248 @@
         }
       }
     },
+    "/api/v1/licencias/clubes/formulario": {
+      "get": {
+        "tags": [
+          "AltaLicencias"
+        ],
+        "summary": "Alta y renovación de los clubes de La Rioja: temporada, precio y clubes que ya constan.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioClubDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioClubDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioClubDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licencias/clubes/renovacion": {
+      "post": {
+        "tags": [
+          "AltaLicencias"
+        ],
+        "summary": "Renovación anual de un club de La Rioja que ya consta. Devuelve el formulario de pago de Redsys.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenovarClubDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenovarClubDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Guardado y pendiente de pago.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubPedidoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubPedidoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubPedidoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos o no valen.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya está renovado, o aún no se puede pedir.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/licencias/clubes/alta": {
+      "post": {
+        "tags": [
+          "AltaLicencias"
+        ],
+        "summary": "Alta de un club de La Rioja que no consta. Devuelve el formulario de pago de Redsys.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AltaClubDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AltaClubDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Guardado y pendiente de pago.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubPedidoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubPedidoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubPedidoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos o no valen.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya consta ese club, o aún no se puede pedir.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/licencias/pagos/confirmacion": {
       "post": {
         "tags": [
@@ -12117,6 +12359,154 @@
         },
         "description": "Alta en «Busco pareja». La clave es la clave personal de la licencia (la de «Solicita tu clave»)."
       },
+      "AltaClubDto": {
+        "required": [
+          "nombre",
+          "cif",
+          "presidente",
+          "contacto",
+          "direccion",
+          "localidad",
+          "cp",
+          "telefono",
+          "email",
+          "web",
+          "cristalCubiertas",
+          "cristalDescubiertas",
+          "muroCubiertas",
+          "muroDescubiertas",
+          "individuales",
+          "aceptaCondiciones"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre del club."
+          },
+          "cif": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "CIF o NIF."
+          },
+          "presidente": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Presidente/a o responsable legal."
+          },
+          "contacto": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Persona de contacto."
+          },
+          "direccion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Dirección."
+          },
+          "localidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Localidad."
+          },
+          "cp": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código postal de La Rioja."
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Teléfono."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email."
+          },
+          "web": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Web, si tiene."
+          },
+          "cristalCubiertas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Pistas de cristal cubiertas.",
+            "format": "int32"
+          },
+          "cristalDescubiertas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Pistas de cristal descubiertas.",
+            "format": "int32"
+          },
+          "muroCubiertas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Pistas de muro cubiertas.",
+            "format": "int32"
+          },
+          "muroDescubiertas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Pistas de muro descubiertas.",
+            "format": "int32"
+          },
+          "individuales": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Pistas individuales.",
+            "format": "int32"
+          },
+          "aceptaCondiciones": {
+            "type": "boolean",
+            "description": "Acepta las condiciones."
+          }
+        },
+        "description": "Alta de un club que no consta en la federación."
+      },
       "ArchivoMicrositioDto": {
         "required": [
           "titulo",
@@ -13725,6 +14115,37 @@
         },
         "description": "Clave enviada: a qué email (oculto en parte, como lo enseñaba la web antigua)."
       },
+      "ClubAfiliadoDto": {
+        "required": [
+          "idClub",
+          "nombre",
+          "localidad",
+          "alDia"
+        ],
+        "type": "object",
+        "properties": {
+          "idClub": {
+            "type": "string",
+            "description": "Código del club."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre."
+          },
+          "localidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Localidad."
+          },
+          "alDia": {
+            "type": "boolean",
+            "description": "Ya está pagado o renovado esta temporada."
+          }
+        },
+        "description": "Club de La Rioja."
+      },
       "ClubAltaDto": {
         "required": [
           "idClub",
@@ -14212,6 +14633,54 @@
           }
         },
         "description": "Club de competición nacional."
+      },
+      "ClubPedidoDto": {
+        "required": [
+          "idClub",
+          "anio",
+          "nombre",
+          "importe",
+          "nuevo",
+          "pago"
+        ],
+        "type": "object",
+        "properties": {
+          "idClub": {
+            "type": "string",
+            "description": "Código del club."
+          },
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Temporada.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del club."
+          },
+          "importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Euros.",
+            "format": "double"
+          },
+          "nuevo": {
+            "type": "boolean",
+            "description": "Es un alta."
+          },
+          "pago": {
+            "description": "Formulario de Redsys.",
+            "$ref": "#/components/schemas/PagoRedsysDto"
+          }
+        },
+        "description": "Alta o renovación guardada, pendiente de pago."
       },
       "ClubPreinscribibleDto": {
         "required": [
@@ -17838,6 +18307,47 @@
           }
         },
         "description": "Formulario de solicitud de certificados (antes Certificados.asp): tipos de certificado y de solicitante, años que se\npueden pedir y precios (`GET /api/v1/licencias/certificados/formulario`)."
+      },
+      "FormularioClubDto": {
+        "required": [
+          "anio",
+          "disponible",
+          "precio",
+          "clubes"
+        ],
+        "type": "object",
+        "properties": {
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Temporada.",
+            "format": "int32"
+          },
+          "disponible": {
+            "type": "boolean",
+            "description": "Se puede pedir y pagar ya aquí."
+          },
+          "precio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Euros por club y temporada, igual para el alta y la renovación.",
+            "format": "double"
+          },
+          "clubes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubAfiliadoDto"
+            },
+            "description": "Clubes de La Rioja que constan en la federación."
+          }
+        },
+        "description": "Formulario de alta y renovación de los clubes de La Rioja."
       },
       "FormularioEmpresaDto": {
         "required": [
@@ -21929,7 +22439,7 @@
             "type": "boolean"
           }
         },
-        "description": "Cómo ha quedado el pago de una licencia tras volver de Redsys."
+        "description": "Cómo ha quedado el pago de una licencia (`jugador` o `silla`) o de un `club` tras volver de Redsys."
       },
       "PagoRedsysDto": {
         "required": [
@@ -23991,6 +24501,51 @@
           }
         },
         "description": "Red social de la FEP."
+      },
+      "RenovarClubDto": {
+        "required": [
+          "idClub",
+          "contacto",
+          "telefono",
+          "email",
+          "aceptaCondiciones"
+        ],
+        "type": "object",
+        "properties": {
+          "idClub": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código del club."
+          },
+          "contacto": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Quién lo pide."
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Su teléfono."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Su email."
+          },
+          "aceptaCondiciones": {
+            "type": "boolean",
+            "description": "Acepta las condiciones."
+          }
+        },
+        "description": "Renovación de un club. No cambia los datos del club: el contacto es para la FEP."
       },
       "RespuestaChatDto": {
         "required": [

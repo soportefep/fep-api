@@ -79,6 +79,24 @@ public interface IAltaLicenciasRepository
 
     /// <summary>Anota el código de Redsys de un pago no autorizado (sin cambiar el estado).</summary>
     Task AnotarRechazoAsync(PedidoLicenciaFila p, int pedido, string codigo, CancellationToken ct);
+
+    /// <summary>Clubes de la comunidad que no están de baja, sin los «independiente», y si están al día en la temporada.</summary>
+    Task<IReadOnlyList<ClubAfiliadoFila>> ClubesAfiliablesAsync(int comunidad, string anio, CancellationToken ct);
+
+    /// <summary>Deja la cuota del club pendiente de pago y devuelve el pedido, o <c>null</c> si ya está al día.</summary>
+    Task<int?> RenovarClubAsync(string idClub, string anio, decimal importe, string contacto, CancellationToken ct);
+
+    /// <summary>Da de alta el club con su cuota pendiente, salvo que ya conste uno con ese CIF o ese nombre.</summary>
+    Task<(ResultadoAltaClub Resultado, string IdClub, int Pedido)> GuardarClubAsync(NuevoClub n, string anio, decimal importe, string contacto, CancellationToken ct);
+
+    /// <summary>El alta o la renovación de club con ese pedido, o <c>null</c>.</summary>
+    Task<PedidoClubFila?> PedidoClubAsync(int pedido, CancellationToken ct);
+
+    /// <summary>Anota el pago y deja la cuota en <c>PA</c>.</summary>
+    Task<MarcaPagoClub> MarcarClubPagadoAsync(PedidoClubFila p, int pedido, CancellationToken ct);
+
+    /// <summary>Anota el código de Redsys de un pago no autorizado.</summary>
+    Task AnotarRechazoClubAsync(PedidoClubFila p, int pedido, string codigo, CancellationToken ct);
 }
 
 /// <summary>Opciones de las licencias que se piden en la web (sección <c>AltaLicencias</c>).</summary>
@@ -109,6 +127,9 @@ public sealed class OpcionesAltaLicencias
     /// puede pedir ni pagar ninguna licencia, aunque lo estén.
     /// </summary>
     public bool TarifasOficiales { get; set; } = true;
+
+    /// <summary>Euros por el alta o la renovación anual de un club de La Rioja. Con 0 no se pueden pedir.</summary>
+    public decimal PrecioClub { get; set; } = 100m;
 
     /// <summary>Email que recibe el aviso de cada alta y renovación de La Rioja. Vacío, no se avisa.</summary>
     public string? EmailAvisos { get; set; } = "info@padelfederacion.es";
@@ -305,10 +326,16 @@ public sealed partial class AltaLicencias(
             return new(EstadoPagoInscripcion.FirmaIncorrecta);
         }
 
-        if (!int.TryParse(FirmaRedsys.Valor(valores, "Ds_Order"), NumberStyles.None, CultureInfo.InvariantCulture, out var pedido) || pedido <= 0
-            || await repositorio.PorPedidoAsync(pedido, ct).ConfigureAwait(false) is not { } p)
+        if (!int.TryParse(FirmaRedsys.Valor(valores, "Ds_Order"), NumberStyles.None, CultureInfo.InvariantCulture, out var pedido) || pedido <= 0)
         {
             return new(EstadoPagoInscripcion.NoExiste);
+        }
+
+        if (await repositorio.PorPedidoAsync(pedido, ct).ConfigureAwait(false) is not { } p)
+        {
+            return await ConfirmarPagoClubAsync(
+                pedido, FirmaRedsys.Valor(valores, "Ds_Response") ?? "", FirmaRedsys.Valor(valores, "Ds_Amount"), ct).ConfigureAwait(false)
+                ?? new(EstadoPagoInscripcion.NoExiste);
         }
 
         var pagado = string.Equals(Texto.Limpio(p.CodigoPasarela), Pagado, StringComparison.Ordinal)

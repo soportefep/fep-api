@@ -87,5 +87,5 @@ public sealed record AltaLicenciaJugadorDto(
     int? SegundaNacionalidad, bool Residente, bool ResidenciaPermanente, string? IdClub, string? Domicilio, string? Localidad, string? Cp,
     string? Telefono, string? Email, string? Tutor, string? DniTutor, bool AutorizaTutor, string? FormaPago, bool AceptaCondiciones);
 
-/// <summary>Cómo ha quedado el pago de una licencia tras volver de Redsys.</summary>
+/// <summary>Cómo ha quedado el pago de una licencia (<c>jugador</c> o <c>silla</c>) o de un <c>club</c> tras volver de Redsys.</summary>
 public sealed record PagoLicenciaHechoDto(string Tipo, int Licencia, int Anio, string Concepto, decimal Importe, bool Pagado);

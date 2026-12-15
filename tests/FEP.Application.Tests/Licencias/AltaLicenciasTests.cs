@@ -119,6 +119,42 @@ public sealed class AltaLicenciasTests
             return Task.CompletedTask;
         }
 
+        public List<ClubAfiliadoFila> Clubes { get; } = [new("1626001", "CLUB LOGROÑO", "LOGROÑO", false), new("1626002", "CLUB AL DÍA", null, true)];
+        public List<string> Cuotas { get; } = [];
+        public NuevoClub? ClubNuevo { get; private set; }
+        public ResultadoAltaClub ResultadoClub { get; set; }
+        public PedidoClubFila? PedidoClub { get; set; }
+        public MarcaPagoClub MarcaClub { get; set; } = MarcaPagoClub.Pagado;
+
+        public Task<IReadOnlyList<ClubAfiliadoFila>> ClubesAfiliablesAsync(int comunidad, string anio, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ClubAfiliadoFila>>(comunidad == 13 ? Clubes : []);
+
+        public Task<int?> RenovarClubAsync(string idClub, string anio, decimal importe, string contacto, CancellationToken ct)
+        {
+            Cuotas.Add(FormattableString.Invariant($"{idClub} {anio} {importe} {contacto}"));
+            return Task.FromResult<int?>(6001);
+        }
+
+        public Task<(ResultadoAltaClub Resultado, string IdClub, int Pedido)> GuardarClubAsync(NuevoClub n, string anio, decimal importe, string contacto, CancellationToken ct)
+        {
+            ClubNuevo = n;
+            return Task.FromResult((ResultadoClub, "1626013", 6002));
+        }
+
+        public Task<PedidoClubFila?> PedidoClubAsync(int pedido, CancellationToken ct) => Task.FromResult(pedido == 6001 ? PedidoClub : null);
+
+        public Task<MarcaPagoClub> MarcarClubPagadoAsync(PedidoClubFila p, int pedido, CancellationToken ct)
+        {
+            Marcados.Add($"club {p.IdClub} {pedido}");
+            return Task.FromResult(MarcaClub);
+        }
+
+        public Task AnotarRechazoClubAsync(PedidoClubFila p, int pedido, string codigo, CancellationToken ct)
+        {
+            Marcados.Add($"club {codigo} {pedido}");
+            return Task.CompletedTask;
+        }
+
         public Task GuardarAsync(string nombre, byte[] contenido, CancellationToken ct)
         {
             Documentos.Add(nombre);
@@ -459,5 +495,93 @@ public sealed class AltaLicenciasTests
         var r = await Caso(f).ConfirmarPagoAsync(Respuesta("5001", "1500"), CancellationToken.None);
         Assert.Equal(("silla", 1100, true), (r.Valor!.Tipo, r.Valor.Licencia, r.Valor.Pagado));
         Assert.Equal(["pagado 5001"], f.Marcados);
+    }
+
+    private static AltaClubDto ClubBueno => new("Pádel Haro", "B-12345674", "Ana Ruiz", "Luis Gómez", "C/ Mayor 1", "Haro", "26200", "600 111 222",
+        "club@x.es", null, 2, null, 0, 1, null, true);
+
+    private static string Centimos(string parametros) =>
+        System.Text.Json.JsonDocument.Parse(Convert.FromBase64String(parametros)).RootElement.GetProperty("DS_MERCHANT_AMOUNT").GetString()!;
+
+    [Fact]
+    public async Task Un_club_de_La_Rioja_se_renueva_por_100_euros_con_tarjeta()
+    {
+        var f = new Falso();
+        var formulario = await Caso(f).FormularioClubAsync(CancellationToken.None);
+        Assert.Equal((2027, true, 100m, 2), (formulario.Anio, formulario.Disponible, formulario.Precio, formulario.Clubes.Count));
+
+        var d = new RenovarClubDto("1626001", "Luis", "600111222", "club@x.es", true);
+        var r = await Caso(f).RenovarClubAsync(d, CancellationToken.None);
+        Assert.Equal(("1626001", "CLUB LOGROÑO", 100m, false), (r.Valor!.IdClub, r.Valor.Nombre, r.Valor.Importe, r.Valor.Nuevo));
+        Assert.Equal("10000", Centimos(r.Valor.Pago.Parametros));
+        Assert.Equal(["1626001 2027 100 Luis · 600111222 · club@x.es"], f.Cuotas);
+
+        Assert.Equal(EstadoAltaLicencia.NoRenovable, (await Caso(f).RenovarClubAsync(d with { IdClub = "1626002" }, CancellationToken.None)).Estado);
+        Assert.Equal(EstadoAltaLicencia.DatosIncorrectos, (await Caso(f).RenovarClubAsync(d with { IdClub = "0128001" }, CancellationToken.None)).Estado);
+        Assert.Equal(EstadoAltaLicencia.DatosIncorrectos, (await Caso(f).RenovarClubAsync(d with { AceptaCondiciones = false }, CancellationToken.None)).Estado);
+        Assert.Equal(EstadoAltaLicencia.NoDisponible, (await Caso(f, configurado: false).RenovarClubAsync(d, CancellationToken.None)).Estado);
+        Assert.Equal(EstadoAltaLicencia.NoDisponible, (await Caso(f, simulacro: true).RenovarClubAsync(d, CancellationToken.None)).Estado);
+        Assert.Equal(EstadoAltaLicencia.NoDisponible, (await Caso(f, hoy: new(2026, 12, 31, 12, 0, 0, TimeSpan.FromHours(1))).RenovarClubAsync(d, CancellationToken.None)).Estado);
+        Assert.Single(f.Cuotas);
+    }
+
+    [Fact]
+    public async Task El_alta_de_un_club_comprueba_los_datos_y_que_no_conste()
+    {
+        var f = new Falso();
+        AltaClubDto[] malos =
+        [
+            ClubBueno with { Cif = "B12345678" }, ClubBueno with { Cif = "PASAPORTE1" }, ClubBueno with { Cp = "28001" }, ClubBueno with { Nombre = " " },
+            ClubBueno with { Email = "club" }, ClubBueno with { Contacto = null }, ClubBueno with { MuroCubiertas = -1 }, ClubBueno with { AceptaCondiciones = false },
+        ];
+        foreach (var malo in malos)
+        {
+            Assert.Equal(EstadoAltaLicencia.DatosIncorrectos, (await Caso(f).AltaClubAsync(malo, CancellationToken.None)).Estado);
+        }
+
+        Assert.Null(f.ClubNuevo);
+        Assert.Equal(EstadoAltaLicencia.Hecha, (await Caso(f).AltaClubAsync(ClubBueno with { Cif = "12345678Z" }, CancellationToken.None)).Estado);
+        Assert.Equal(EstadoAltaLicencia.Hecha, (await Caso(f).AltaClubAsync(ClubBueno with { Cif = "X1234567L" }, CancellationToken.None)).Estado);
+
+        var r = await Caso(f).AltaClubAsync(ClubBueno, CancellationToken.None);
+        Assert.Equal(("1626013", "PÁDEL HARO", 100m, true), (r.Valor!.IdClub, r.Valor.Nombre, r.Valor.Importe, r.Valor.Nuevo));
+        Assert.Equal((13, 26, "B12345674", 2, 1), (f.ClubNuevo!.Comunidad, f.ClubNuevo.Provincia, f.ClubNuevo.Cif, f.ClubNuevo.CristalCubiertas, f.ClubNuevo.MuroDescubiertas));
+
+        f.ResultadoClub = ResultadoAltaClub.Existe;
+        Assert.Contains("renovación", (await Caso(f).AltaClubAsync(ClubBueno, CancellationToken.None)).Mensaje, StringComparison.Ordinal);
+        f.ResultadoClub = ResultadoAltaClub.DeBaja;
+        Assert.Contains("de baja", (await Caso(f).AltaClubAsync(ClubBueno, CancellationToken.None)).Mensaje, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("B12345674", true)]
+    [InlineData("G1234567D", true)]
+    [InlineData("B12345678", false)]
+    [InlineData("I12345674", false)]
+    [InlineData("", false)]
+    public void Cif_de_una_entidad(string cif, bool valido) => Assert.Equal(valido, AltaLicencias.CifValido(cif));
+
+    [Fact]
+    public async Task El_pago_de_un_club_se_confirma_con_la_firma_y_se_avisa_una_vez()
+    {
+        var f = new Falso { PedidoClub = new("1626001", "2027", "CLUB LOGROÑO", 100m, false, "Luis · 600111222", false) };
+        Assert.False((await Caso(f).ConfirmarPagoAsync(Respuesta("6001", "10000", "0190"), CancellationToken.None)).Valor!.Pagado);
+        Assert.False((await Caso(f).ConfirmarPagoAsync(Respuesta("6001", "100"), CancellationToken.None)).Valor!.Pagado);
+        Assert.Empty(f.Correos);
+
+        var bien = await Caso(f).ConfirmarPagoAsync(Respuesta("6001", "10000"), CancellationToken.None);
+        Assert.Equal(("club", 1626001, 100m, true), (bien.Valor!.Tipo, bien.Valor.Licencia, bien.Valor.Importe, bien.Valor.Pagado));
+        var c = Assert.Single(f.Correos);
+        Assert.Equal("Renovación de club 1626001 (La Rioja)", c.Asunto);
+        Assert.Contains("Contacto: Luis · 600111222", c.Texto, StringComparison.Ordinal);
+
+        f.MarcaClub = MarcaPagoClub.Repetida;
+        await Caso(f).ConfirmarPagoAsync(Respuesta("6001", "10000"), CancellationToken.None);
+        Assert.Single(f.Correos);
+
+        f.MarcaClub = MarcaPagoClub.Duplicado;
+        await Caso(f).ConfirmarPagoAsync(Respuesta("6001", "10000"), CancellationToken.None);
+        Assert.StartsWith("Pago repetido", f.Correos[^1].Asunto, StringComparison.Ordinal);
+        Assert.Equal(["club 0190 6001", "club IMPORTE 6001", "club 1626001 6001", "club 1626001 6001", "club 1626001 6001"], f.Marcados);
     }
 }
