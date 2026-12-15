@@ -68,6 +68,17 @@ public interface IPagosEquiposRepository
     Task<PedidoEquiposFila?> PorPedidoAsync(int pedido, CancellationToken ct);
 
     /// <summary>
+    /// Vuelve a poner ese pedido a la preinscripción (o a los equipos) que se quería pagar con él, si no están pagados: cada
+    /// intento guarda su pedido encima del anterior, así que al pagar el de antes ya no se encontraría.
+    /// </summary>
+    /// <param name="deAcceso">Si es una fila de <c>SFEP_TorneosEquipos_Acesso</c>; si no, equipos.</param>
+    /// <param name="ids">La preinscripción o los equipos.</param>
+    /// <param name="pedido">El pedido pagado.</param>
+    /// <param name="ct">Cancelación.</param>
+    /// <returns><c>true</c> si se ha recuperado alguno.</returns>
+    Task<bool> RecuperarPedidoAsync(bool deAcceso, IReadOnlyCollection<int> ids, int pedido, CancellationToken ct);
+
+    /// <summary>
     /// Lo da por pagado (<c>0000</c>): la preinscripción, o todos los equipos del torneo con ese pedido (como
     /// Camp_Copa_TPV_Pago.asp). <c>true</c> solo la primera vez.
     /// </summary>
@@ -172,7 +183,7 @@ public sealed class PagoEquipos(
         var pedido = await repositorio.NuevoPedidoPreinscripcionAsync(p.IdAcceso, ct).ConfigureAwait(false);
         var concepto = Corto($"Inscripción de {Texto.Limpio(p.Club) ?? "la empresa"} (IVA incluido)");
         return new(EstadoPagoEquipos.Listo, new PagoEquiposDto(
-            Empresa, p.IdAcceso, p.IdTorneo, Texto.Limpio(p.Torneo) ?? "Torneo de empresas", concepto, importe, Formulario(pedido, importe, concepto)));
+            Empresa, p.IdAcceso, p.IdTorneo, Texto.Limpio(p.Torneo) ?? "Torneo de empresas", concepto, importe, Formulario(pedido, importe, concepto, true, [p.IdAcceso])));
     }
     public const string Equipo = "equipo";
 
@@ -234,7 +245,7 @@ public sealed class PagoEquipos(
         var concepto = Corto($"Preinscripción de {Texto.Limpio(p.Club) ?? "club"}");
         var torneo = Texto.Limpio(p.Torneo) ?? "Torneo por equipos";
         return new(EstadoPagoEquipos.Listo, new PagoEquiposDto(
-            Preinscripcion, p.IdAcceso, p.IdTorneo, torneo, concepto, p.Precio!.Value, Formulario(pedido, p.Precio.Value, concepto)));
+            Preinscripcion, p.IdAcceso, p.IdTorneo, torneo, concepto, p.Precio!.Value, Formulario(pedido, p.Precio.Value, concepto, true, [p.IdAcceso])));
     }
 
     /// <summary>Prepara el pago de la cuota de un equipo, con un pedido nuevo.</summary>
@@ -259,7 +270,7 @@ public sealed class PagoEquipos(
         var concepto = Corto($"Cuota del equipo {Texto.Limpio(e.NombreEquipo) ?? e.IdEquipo.ToString(CultureInfo.InvariantCulture)}");
         var torneo = Texto.Limpio(e.Torneo) ?? "Torneo por equipos";
         return new(EstadoPagoEquipos.Listo, new PagoEquiposDto(
-            Equipo, e.IdEquipo, e.IdTorneo, torneo, concepto, e.Cuota.Value, Formulario(pedido, e.Cuota.Value, concepto)));
+            Equipo, e.IdEquipo, e.IdTorneo, torneo, concepto, e.Cuota.Value, Formulario(pedido, e.Cuota.Value, concepto, false, [e.IdEquipo])));
     }
 
     /// <summary>
@@ -343,7 +354,7 @@ public sealed class PagoEquipos(
         var concepto = Corto(string.Create(CultureInfo.InvariantCulture,
             $"{marcados.Count} {(marcados.Count == 1 ? "equipo" : "equipos")} de {copa.Federacion.Nombre} en la Copa"));
         return new(EstadoPagoEquipos.Listo, new PagoEquiposDto(
-            Copa, copa.Federacion.Id, idTorneo, copa.Torneo, concepto, importe, Formulario(pedido, importe, concepto)));
+            Copa, copa.Federacion.Id, idTorneo, copa.Torneo, concepto, importe, Formulario(pedido, importe, concepto, false, marcados)));
     }
 
     private static readonly string[] CategoriasCopa =
@@ -373,8 +384,21 @@ public sealed class PagoEquipos(
             return new(EstadoPagoInscripcion.FirmaIncorrecta);
         }
 
-        if (!int.TryParse(FirmaRedsys.Valor(valores, "Ds_Order"), NumberStyles.None, CultureInfo.InvariantCulture, out var pedido)
-            || await repositorio.PorPedidoAsync(pedido, ct).ConfigureAwait(false) is not { } p)
+        if (!int.TryParse(FirmaRedsys.Valor(valores, "Ds_Order"), NumberStyles.None, CultureInfo.InvariantCulture, out var pedido))
+        {
+            return new(EstadoPagoInscripcion.NoExiste);
+        }
+
+        var encontrado = await repositorio.PorPedidoAsync(pedido, ct).ConfigureAwait(false);
+        if (encontrado is null && FirmaRedsys.Autorizado(FirmaRedsys.Valor(valores, "Ds_Response"))
+            && QueSePaga(FirmaRedsys.Valor(valores, "Ds_MerchantData")) is { } que
+            && await repositorio.RecuperarPedidoAsync(que.DeAcceso, que.Ids, pedido, ct).ConfigureAwait(false))
+        {
+            // Se ha pagado un intento anterior al último que se abrió: el dinero está cobrado y tiene que constar.
+            encontrado = await repositorio.PorPedidoAsync(pedido, ct).ConfigureAwait(false);
+        }
+
+        if (encontrado is not { } p)
         {
             return new(EstadoPagoInscripcion.NoExiste);
         }
@@ -418,13 +442,33 @@ public sealed class PagoEquipos(
 
     private static bool EsPagado(string? respuesta) => string.Equals(respuesta?.Trim(), Pagado, StringComparison.Ordinal);
 
+    /// <summary>Lo que se mandó a Redsys en <c>DS_MERCHANT_MERCHANTDATA</c>; <c>null</c> si no está o no se entiende.</summary>
+    private static (bool DeAcceso, IReadOnlyCollection<int> Ids)? QueSePaga(string? dato)
+    {
+        if (dato is not { Length: > 1 } || dato[0] is not ('A' or 'E'))
+        {
+            return null;
+        }
+
+        List<int> ids = [];
+        foreach (var parte in dato[1..].Split('-'))
+        {
+            if (!int.TryParse(parte, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+            {
+                return null;
+            }
+            ids.Add(id);
+        }
+        return (dato[0] == 'A', ids);
+    }
+
     /// <summary>Redsys admite 125 caracteres en la descripción del producto.</summary>
     private static string Corto(string texto) => texto.Length <= 125 ? texto : texto[..122] + "...";
 
     private static long Centimos(decimal euros) => (long)Math.Round(euros * 100, MidpointRounding.AwayFromZero);
 
     /// <summary>Formulario de Redsys del pedido (tarjeta, euros, vuelta a la web nueva: <c>pago-equipos</c>).</summary>
-    private PagoRedsysDto Formulario(int numero, decimal importe, string concepto)
+    private PagoRedsysDto Formulario(int numero, decimal importe, string concepto, bool deAcceso, IReadOnlyCollection<int> ids)
     {
         var pedido = numero.ToString("D4", CultureInfo.InvariantCulture);
         var web = pago.UrlWeb!.EndsWith('/') ? pago.UrlWeb : pago.UrlWeb + "/";
@@ -442,6 +486,8 @@ public sealed class PagoEquipos(
             ["DS_MERCHANT_URLKO"] = vuelta,
             ["DS_MERCHANT_PRODUCTDESCRIPTION"] = concepto,
             ["DS_MERCHANT_PAYMETHODS"] = "C",
+            // Vuelve firmado en Ds_MerchantData: dice qué se pagaba aunque después se haya abierto otro intento.
+            ["DS_MERCHANT_MERCHANTDATA"] = (deAcceso ? "A" : "E") + string.Join('-', ids.Select(i => i.ToString(CultureInfo.InvariantCulture))),
         });
         return new(pago.UrlRedsys, FirmaRedsys.Version, parametros, FirmaRedsys.Firmar(pago.Clave!, pedido, parametros));
     }

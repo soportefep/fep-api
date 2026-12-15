@@ -319,7 +319,8 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                         idPartido, posicion, arriba, abajo,
                         Ganador(r), Texto.Limpio(r?.Resultado), h?.Dia is { } dia ? HoraMadrid.ConDesfase(dia) : null,
                         Texto.Limpio(h?.Lugar), Texto.Limpio(h?.Pista), null, Texto.Limpio(h?.Vs) == "S", Incidencia(r),
-                        partidosEquipos is null ? null : Enfrentamiento(partidosEquipos[(clave, avance, posicion)], abajo?.IdPareja)));
+                        partidosEquipos is null || !AlineacionesPublicas(r, partidosEquipos[(clave, avance, posicion)], h?.Dia)
+                            ? null : Enfrentamiento(partidosEquipos[(clave, avance, posicion)], abajo?.IdPareja)));
                 }
 
                 rondas.Add(new RondaDto(avance, grupo ? NombreJornada(avance, parejasDistintas) : NombreRonda(avance), partidos));
@@ -340,7 +341,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         return cuadros;
     }
 
-    private static string Clave(string? genero, string? categoria, string? cuadro, int? nivel) =>
+    internal static string Clave(string? genero, string? categoria, string? cuadro, int? nivel) =>
         string.Join('|', Texto.Requerido(genero).ToUpperInvariant(), Texto.Requerido(categoria).ToUpperInvariant(),
             Texto.Requerido(cuadro).ToUpperInvariant(), nivel?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
 
@@ -412,7 +413,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         _ => null,
     };
 
-    private static string Titulo(CuadrosTorneoDatos datos, DesgloseFila? desglose, CuadroTorneoClaveFila c, string categoria, string genero, string fase, int nivel)
+    internal static string Titulo(CuadrosTorneoDatos datos, DesgloseFila? desglose, CuadroTorneoClaveFila c, string categoria, string genero, string fase, int nivel)
     {
         // Categoría de liga (por su id) si la categoría es un número que existe; si no, la categoría tal cual.
         var nombreCategoria = int.TryParse(categoria, NumberStyles.Integer, CultureInfo.InvariantCulture, out var idCat)
@@ -478,6 +479,20 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         }
         return lista.Count == 0 ? null : lista;
     }
+
+    /// <summary>
+    /// Si ya se pueden enseñar las parejas de una eliminatoria: cuando ningún capitán/a puede cambiar la suya (30 minutos antes
+    /// del partido) o ya se ha jugado. Antes no: el rival vería la alineación a tiempo de preparar la suya.
+    /// </summary>
+    private bool AlineacionesPublicas(ResultadoTorneoFila? resultado, IEnumerable<PartidoEquiposFila> partidos, DateTime? horario) =>
+        Jugada(resultado, partidos)
+        || (horario is { } dia && ReglasAlineacion.Cerrada(dia, (reloj?.AhoraMadrid ?? DateTimeOffset.Now).DateTime));
+
+    /// <summary>Si una eliminatoria por equipos ya tiene algún resultado (global o de alguno de sus partidos).</summary>
+    internal static bool Jugada(ResultadoTorneoFila? resultado, IEnumerable<PartidoEquiposFila> partidos) =>
+        Ganador(resultado) is not null || Texto.Limpio(resultado?.Resultado) is not null || Incidencia(resultado) is not null
+        || partidos.Any(p => SiONo(p.GanaPareja1) || SiONo(p.GanaPareja2)
+            || new[] { p.Set1Equipo1, p.Set1Equipo2, p.Set2Equipo1, p.Set2Equipo2, p.Set3Equipo1, p.Set3Equipo2 }.Any(s => s is > 0));
 
     /// <summary>GanaPareja1/2 de ResultadosEquipos: 1 (la gestión) o «S».</summary>
     private static bool SiONo(string? valor) => Texto.Limpio(valor) is "1" or "S" or "s";

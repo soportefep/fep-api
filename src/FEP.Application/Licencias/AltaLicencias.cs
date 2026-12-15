@@ -43,6 +43,24 @@ public interface IAltaLicenciasRepository
     /// </summary>
     Task<int> RenovarJugadorAsync(RenovacionJugador r, Func<Task<string>>? guardarJustificante, CancellationToken ct);
 
+    /// <summary>Tarifas de jugador de la federación en la temporada o, si no hay, en la última anterior que las tenga.</summary>
+    Task<IReadOnlyList<TarifaLicenciaFila>> TarifasJugadorAsync(int federacion, string anio, CancellationToken ct);
+
+    /// <summary>Clubes renovados de la comunidad que no están de baja, y los «independiente» al final.</summary>
+    Task<IReadOnlyList<ClubAltaFila>> ClubesAsync(int comunidad, CancellationToken ct);
+
+    /// <summary>Fichas con ese DNI (si lo hay) o con ese nombre, apellidos y fecha de nacimiento.</summary>
+    Task<IReadOnlyList<FichaAltaFila>> FichasAltaAsync(string dni, string nombre, string apellido1, string apellido2, DateOnly fechaNacimiento, CancellationToken ct);
+
+    /// <summary>Todas las licencias de jugador de una ficha.</summary>
+    Task<IReadOnlyList<LicenciaFichaFila>> LicenciasFichaAsync(int idFicha, CancellationToken ct);
+
+    /// <summary>
+    /// Guarda la ficha (si ya existe, solo rellena el email y el móvil que estén vacíos) y la licencia pendiente, con un pedido
+    /// nuevo si es con tarjeta o el justificante con transferencia. <c>null</c> si otra petición ya la ha dado de alta.
+    /// </summary>
+    Task<(int Licencia, int Pedido)?> GuardarAltaAsync(NuevaLicenciaJugador n, Func<int, Task<string>>? guardarJustificante, CancellationToken ct);
+
     /// <summary>La licencia con ese pedido, o <c>null</c>.</summary>
     Task<PedidoLicenciaFila?> PorPedidoAsync(int pedido, CancellationToken ct);
 
@@ -70,6 +88,18 @@ public sealed class OpcionesAltaLicencias
     /// <summary>Única federación cuyas licencias lleva la FEP (19, La Rioja); las demás las tramita cada federación autonómica.</summary>
     public int FederacionGestionada { get; set; } = 19;
 
+    /// <summary>Comunidad autónoma de esa federación (13, La Rioja): de ahí salen los clubes del alta.</summary>
+    public int ComunidadGestionada { get; set; } = 13;
+
+    /// <summary>Su provincia (26, La Rioja), que también es el principio de su código postal.</summary>
+    public int ProvinciaGestionada { get; set; } = 26;
+
+    /// <summary>Email que recibe el aviso de cada alta. Sin él, no se avisa.</summary>
+    public string? EmailAvisos { get; set; }
+
+    /// <summary>Comprueba los datos sin guardar ni cobrar nada: solo para probar los formularios en un equipo de desarrollo.</summary>
+    public bool Simulacro { get; set; }
+
     /// <summary>Primer día en que la FEP tramita esas licencias.</summary>
     public DateOnly GestionDesde { get; set; } = new(2027, 1, 1);
 }
@@ -92,14 +122,14 @@ public sealed record RespuestaLicenciaRenovable(EstadoAltaLicencia Estado, Licen
 public sealed record RespuestaPagoLicencia(EstadoPagoInscripcion Estado, PagoLicenciaHechoDto? Valor = null);
 
 /// <summary>
-/// Renovación de la licencia de jugador pagada en la web (antes Licencias_TuLicencia.asp → Licencias_TuLicenciaOk.asp →
+/// Alta (AltaLicenciaJugador.cs) y renovación de la licencia de jugador pagadas en la web. La renovación, con la clave personal (antes Licencias_TuLicencia.asp → Licencias_TuLicenciaOk.asp →
 /// Licencias_RenovarJugador.asp, con Elavon). Las altas y renovaciones las hacen las federaciones autonómicas, y las de silla
 /// también: no se piden aquí. La FEP solo lleva las de jugador de La Rioja, desde
 /// <see cref="OpcionesAltaLicencias.GestionDesde"/>. De silla solo se confirman los pagos que ya estuvieran iniciados. El
 /// pago con tarjeta va por Redsys con el contador de pedidos de la FEP; la notificación se acepta solo con la firma del comercio.
 /// </summary>
-public sealed class AltaLicencias(
-    IAltaLicenciasRepository repositorio, IDocumentosPreinscripcion documentos, OpcionesPagoInscripcion pago,
+public sealed partial class AltaLicencias(
+    IAltaLicenciasRepository repositorio, IDocumentosPreinscripcion documentos, IEnvioCorreo correo, OpcionesPagoInscripcion pago,
     OpcionesAltaLicencias opciones, IReloj reloj)
 {
     public const string Jugador = "jugador";
@@ -107,7 +137,13 @@ public sealed class AltaLicencias(
     public const int MaximoJustificante = 5 * 1024 * 1024;
     private const string Pagado = "0000";
 
-    private bool ConTarjeta => pago.Configurado && Uri.TryCreate(opciones.UrlNotificacion, UriKind.Absolute, out _);
+    private bool ConTarjeta => opciones.Simulacro || pago.Configurado && Uri.TryCreate(opciones.UrlNotificacion, UriKind.Absolute, out _);
+
+    /// <summary>Sin una cuenta en la configuración no se ofrece la transferencia: no habría dónde hacerla.</summary>
+    private bool ConTransferencia => Texto.Limpio(opciones.Cuenta) is not null;
+
+    private static RespuestaAltaLicencia Simulacro =>
+        new(EstadoAltaLicencia.NoDisponible, Mensaje: "Modo de prueba: los datos son correctos, pero no se ha guardado ni cobrado nada.");
 
     /// <summary>Temporada que se renueva.</summary>
     public int Temporada => opciones.Temporada is > 2000 and var t ? t : reloj.HoyMadrid.Year;
@@ -159,38 +195,18 @@ public sealed class AltaLicencias(
         }
 
         var fp = Texto.Limpio(d!.FormaPago)?.ToUpperInvariant();
-        if (fp is not ("P" or "T"))
+        if (ErrorPago(fp, justificante, out var extension) is { } errorPago)
         {
-            return Mal("Elige cómo pagar: con tarjeta o por transferencia.");
+            return errorPago;
         }
 
-        if (fp == "P" && !ConTarjeta)
+        if (opciones.Simulacro)
         {
-            return new(EstadoAltaLicencia.NoDisponible, Mensaje: "Ahora mismo no se puede pagar con tarjeta: paga por transferencia.");
-        }
-
-        string? extension = null;
-        if (fp == "T")
-        {
-            if (justificante is not { Length: > 0 })
-            {
-                return Mal("Adjunta el justificante de la transferencia (PDF, JPG o PNG).");
-            }
-
-            if (justificante.Length > MaximoJustificante)
-            {
-                return Mal($"El justificante no puede pasar de {MaximoJustificante / 1024 / 1024} MB.");
-            }
-
-            extension = InscripcionEmpresa.ExtensionJustificante(justificante);
-            if (extension is null)
-            {
-                return Mal("El justificante tiene que ser un PDF, JPG o PNG.");
-            }
+            return Simulacro;
         }
 
         var precio = tarifa!.Precio;
-        var r = new RenovacionJugador(l.IdFicha, l.Licencia, Anio, precio, Corto(Texto.Limpio(tarifa.Texto) ?? "", 50), fp, l.Federacion ?? 0);
+        var r = new RenovacionJugador(l.IdFicha, l.Licencia, Anio, precio, Corto(Texto.Limpio(tarifa.Texto) ?? "", 50), fp!, l.Federacion ?? 0);
         Func<Task<string>>? guardar = null;
         if (fp == "T")
         {
@@ -206,7 +222,40 @@ public sealed class AltaLicencias(
         var nombre = NombreDe(l.Nombre, l.Apellido1, l.Apellido2);
         var concepto = Corto($"Licencia de jugador {Anio} · {l.Licencia.ToString(CultureInfo.InvariantCulture)}", 125);
         return new(EstadoAltaLicencia.Hecha, new LicenciaPedidaDto(
-            Jugador, l.Licencia, Temporada, nombre, concepto, precio, fp, fp == "P" ? Formulario(pedido, precio, concepto) : null));
+            Jugador, l.Licencia, Temporada, nombre, concepto, precio, fp!, fp == "P" ? Formulario(pedido, precio, concepto) : null));
+    }
+
+    /// <summary>Por qué no vale la forma de pago o su justificante; <c>null</c> si vale.</summary>
+    private RespuestaAltaLicencia? ErrorPago(string? fp, byte[]? justificante, out string? extension)
+    {
+        extension = null;
+        if (fp is not ("P" or "T"))
+        {
+            return Mal("Elige cómo pagar.");
+        }
+
+        if (fp == "P")
+        {
+            return ConTarjeta ? null : new(EstadoAltaLicencia.NoDisponible, Mensaje: "Ahora mismo no se puede pagar con tarjeta.");
+        }
+
+        if (!ConTransferencia)
+        {
+            return new(EstadoAltaLicencia.NoDisponible, Mensaje: "Ahora mismo no se puede pagar por transferencia.");
+        }
+
+        if (justificante is not { Length: > 0 })
+        {
+            return Mal("Adjunta el justificante de la transferencia (PDF, JPG o PNG).");
+        }
+
+        if (justificante.Length > MaximoJustificante)
+        {
+            return Mal($"El justificante no puede pasar de {MaximoJustificante / 1024 / 1024} MB.");
+        }
+
+        extension = InscripcionEmpresa.ExtensionJustificante(justificante);
+        return extension is null ? Mal("El justificante tiene que ser un PDF, JPG o PNG.") : null;
     }
 
     /// <summary>

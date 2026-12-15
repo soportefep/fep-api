@@ -56,6 +56,8 @@ public sealed class AccesoClubApiTests(FabricaApi fabrica) : IClassFixture<Fabri
 
         public Task<PedidoEquiposFila?> PorPedidoAsync(int pedido, CancellationToken ct) => Task.FromResult<PedidoEquiposFila?>(null);
 
+        public Task<bool> RecuperarPedidoAsync(bool deAcceso, IReadOnlyCollection<int> ids, int pedido, CancellationToken ct) => Task.FromResult(false);
+
         public Task<bool> MarcarPagadoAsync(PedidoEquiposFila p, int pedido, CancellationToken ct) => Task.FromResult(true);
 
         public Task AnotarRechazoAsync(PedidoEquiposFila p, int pedido, string respuesta, CancellationToken ct) => Task.CompletedTask;

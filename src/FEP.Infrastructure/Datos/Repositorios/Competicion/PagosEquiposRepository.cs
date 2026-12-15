@@ -98,6 +98,15 @@ internal sealed class PagosEquiposRepository(IDbConnectionFactory conexiones) : 
             new CommandDefinition(sql, new { Pedido = pedido }, cancellationToken: ct)).ConfigureAwait(false);
     }
 
+    public async Task<bool> RecuperarPedidoAsync(bool deAcceso, IReadOnlyCollection<int> ids, int pedido, CancellationToken ct)
+    {
+        var sql = deAcceso
+            ? $"UPDATE SFEP_TorneosEquipos_Acesso SET OrderPasarela = @Pedido WHERE IdAcceso IN @Ids AND Borrado = 'N' AND COALESCE({Txt("CodigoPasarela", 20)}, '') <> '{PagoEquipos.Pagado}';"
+            : $"UPDATE SFEP_Inscripciones_Equipos SET IdTPV = @Pedido WHERE IdEquipo IN @Ids AND Borrado = 'N' AND COALESCE({Txt("ResultadoTPV", 20)}, '') <> '{PagoEquipos.Pagado}';";
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        return await conexion.ExecuteAsync(new CommandDefinition(sql, new { Pedido = pedido, Ids = ids.ToArray() }, cancellationToken: ct)).ConfigureAwait(false) > 0;
+    }
+
     public async Task<bool> MarcarPagadoAsync(PedidoEquiposFila p, int pedido, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(p);

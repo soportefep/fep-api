@@ -13,7 +13,7 @@ namespace FEP.Infrastructure.Datos.Repositorios.Licencias;
 /// club nacional, federación e inhabilitación de la última). El pedido de Redsys sale del contador de la FEP (federación 0) y se guarda en
 /// <c>SFEP_Licencia.OrderPasarela</c>. Todo con parámetros y, al escribir, en una transacción con los números tomados con bloqueo.
 /// </summary>
-internal sealed class AltaLicenciasRepository(IDbConnectionFactory conexiones, IReloj reloj) : IAltaLicenciasRepository
+internal sealed partial class AltaLicenciasRepository(IDbConnectionFactory conexiones, IReloj reloj) : IAltaLicenciasRepository
 {
     /// <summary>Usuario «web» de ModUsuario/QuienMod, como el ASP.</summary>
     private const int QuienWeb = 48;
@@ -114,21 +114,7 @@ internal sealed class AltaLicenciasRepository(IDbConnectionFactory conexiones, I
 
         if (guardarJustificante is not null)
         {
-            var archivo = await guardarJustificante().ConfigureAwait(false);
-            const string sqlAdjunto = """
-                SET DATEFORMAT dmy;
-                INSERT INTO SFEP_Fichas_Adjuntos (IdFicha, Descripcion, Archivo, Icono, Borrado, QuienMod, FechaMod)
-                VALUES (@Ficha, @Texto, @Archivo, @Icono, 'N', @Quien, @Fecha);
-                """;
-            await conexion.ExecuteAsync(new CommandDefinition(sqlAdjunto, new
-            {
-                Ficha = r.IdFicha,
-                Texto = "Resguardo Transferencia " + r.Anio,
-                Archivo = archivo,
-                Icono = Path.GetExtension(archivo).TrimStart('.'),
-                Quien = QuienWeb,
-                Fecha = Ahora,
-            }, tx, cancellationToken: ct)).ConfigureAwait(false);
+            await AdjuntarAsync(conexion, tx, r.IdFicha, r.Anio, await guardarJustificante().ConfigureAwait(false), ct).ConfigureAwait(false);
         }
 
         await tx.CommitAsync(ct).ConfigureAwait(false);

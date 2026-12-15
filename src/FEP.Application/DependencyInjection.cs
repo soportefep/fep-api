@@ -48,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<EliminacionEquipo>();
         services.AddSingleton<IntentosCodigoEquipo>();
         services.AddScoped<ModificacionEquipo>();
+        services.AddScoped<AlineacionesEquipo>();
+        services.AddSingleton<IntentosCodigoAlineacion>();
         services.AddScoped<AccesoClub>();
         services.AddScoped<PreinscripcionClub>();
         services.AddScoped<InscripcionEmpresa>();

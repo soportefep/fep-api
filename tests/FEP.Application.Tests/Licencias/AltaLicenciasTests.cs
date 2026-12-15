@@ -21,7 +21,7 @@ public sealed class AltaLicenciasTests
         public DateOnly HoyMadrid => DateOnly.FromDateTime(madrid.DateTime);
     }
 
-    private sealed class Falso : IAltaLicenciasRepository, IDocumentosPreinscripcion
+    private sealed class Falso : IAltaLicenciasRepository, IDocumentosPreinscripcion, IEnvioCorreo
     {
         public LicenciaJugadorFila? Jugador { get; set; } = new(
             500, 12345, "ANA", "PÉREZ", "RUIZ", "ana@x.es", new DateTime(1990, 5, 5), "S", "2026", 19, "FEDERACION DE LA RIOJA", "S", "S", "PA");
@@ -29,6 +29,11 @@ public sealed class AltaLicenciasTests
         public PedidoLicenciaFila? Pedido { get; set; }
         public List<RenovacionJugador> Renovaciones { get; } = [];
         public List<string> Documentos { get; } = [];
+        public List<FichaAltaFila> Fichas { get; } = [];
+        public List<LicenciaFichaFila> Licencias { get; } = [];
+        public List<NuevaLicenciaJugador> Altas { get; } = [];
+        public List<CorreoSaliente> Correos { get; } = [];
+        public bool Repetida { get; set; }
         public List<string> Marcados { get; } = [];
 
         public Task<LicenciaJugadorFila?> LicenciaJugadorAsync(int licencia, string anio, CancellationToken ct) =>
@@ -48,6 +53,42 @@ public sealed class AltaLicenciasTests
 
             Renovaciones.Add(r);
             return r.FormaPago == "P" ? 5001 : 0;
+        }
+
+        public Task<IReadOnlyList<TarifaLicenciaFila>> TarifasJugadorAsync(int federacion, string anio, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<TarifaLicenciaFila>>(federacion == 19 ? [new("SENIOR", "J", 1900, 2100, 60m)] : []);
+
+        public Task<IReadOnlyList<ClubAltaFila>> ClubesAsync(int comunidad, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ClubAltaFila>>(comunidad == 13 ? [new("1726001", "CLUB LOGROÑO", "LOGROÑO", false), new("1726000", "INDEPENDIENTE", null, true)] : []);
+
+        public Task<IReadOnlyList<FichaAltaFila>> FichasAltaAsync(string dni, string nombre, string apellido1, string apellido2, DateOnly fechaNacimiento, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FichaAltaFila>>(Fichas);
+
+        public Task<IReadOnlyList<LicenciaFichaFila>> LicenciasFichaAsync(int idFicha, CancellationToken ct) => Task.FromResult<IReadOnlyList<LicenciaFichaFila>>(Licencias);
+
+        public async Task<(int Licencia, int Pedido)?> GuardarAltaAsync(NuevaLicenciaJugador n, Func<int, Task<string>>? guardarJustificante, CancellationToken ct)
+        {
+            if (Repetida)
+            {
+                return null;
+            }
+
+            var numero = n.Licencia ?? 300001;
+            if (guardarJustificante is not null)
+            {
+                await guardarJustificante(numero).ConfigureAwait(false);
+            }
+
+            Altas.Add(n);
+            return (numero, n.FormaPago == "P" ? 5003 : 0);
+        }
+
+        public bool Configurado => true;
+
+        public Task<bool> EnviarAsync(CorreoSaliente correo, CancellationToken ct)
+        {
+            Correos.Add(correo);
+            return Task.FromResult(true);
         }
 
         public Task<PedidoLicenciaFila?> PorPedidoAsync(int pedido, CancellationToken ct) => Task.FromResult(pedido == 5001 ? Pedido : null);
@@ -81,8 +122,8 @@ public sealed class AltaLicenciasTests
         UrlWeb = "https://web.ejemplo.test/",
     };
 
-    private static AltaLicencias Caso(Falso f, bool configurado = true, DateTimeOffset? hoy = null) =>
-        new(f, f, Pago(configurado), new OpcionesAltaLicencias(), new RelojFijo(hoy ?? Ahora));
+    private static AltaLicencias Caso(Falso f, bool configurado = true, DateTimeOffset? hoy = null, string? cuenta = "ES00 1234", bool simulacro = false) =>
+        new(f, f, f, Pago(configurado), new OpcionesAltaLicencias { Cuenta = cuenta, EmailAvisos = "avisos@ejemplo.test", Simulacro = simulacro }, new RelojFijo(hoy ?? Ahora));
 
     private static ConfirmarPagoInscripcionDto Respuesta(string pedido, string importe, string respuesta = "0000")
     {
@@ -169,6 +210,129 @@ public sealed class AltaLicenciasTests
         Assert.Contains("1 de enero de 2027", consulta.Valor.Mensaje, StringComparison.Ordinal);
         Assert.Equal(EstadoAltaLicencia.NoRenovable, (await Caso(f, hoy: diciembre).RenovarAsync(new RenovarLicenciaDto(12345, "buena", "P"), null, CancellationToken.None)).Estado);
         Assert.Empty(f.Renovaciones);
+    }
+
+    private static AltaLicenciaJugadorDto Alta() => new(
+        "12.345.678-z", "Luis", "Gómez", "Sanz", "M", new DateOnly(1990, 2, 2), 71, null, false, false, "1726001", "C/ Mayor 1", "Logroño",
+        "26001", "600 111 222", "luis@x.es", null, null, false, "P", true);
+
+    [Fact]
+    public async Task Alta_nueva_da_numero_formulario_de_pago_y_aviso()
+    {
+        var f = new Falso();
+        var r = await Caso(f).AltaAsync(Alta(), null, CancellationToken.None);
+
+        Assert.Equal(EstadoAltaLicencia.Hecha, r.Estado);
+        Assert.Equal((300001, 2027, 60m, true), (r.Valor!.Licencia, r.Valor.Anio, r.Valor.Importe, r.Valor.Nueva));
+        Assert.NotNull(r.Valor.Pago);
+        var n = Assert.Single(f.Altas);
+        Assert.Equal((null, null, "12345678Z", "LUIS", 19, 13, 26), (n.IdFicha, n.Licencia, n.Dni, n.Nombre, n.Federacion, n.Comunidad, n.Provincia));
+        Assert.Equal((true, true, true, false), (n.Espanol, n.Comunitario, n.Residente, n.Menor));
+        Assert.Contains("300001", Assert.Single(f.Correos).Asunto, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Alta_por_transferencia_guarda_el_justificante_con_su_numero()
+    {
+        var f = new Falso();
+        Assert.Equal(EstadoAltaLicencia.DatosIncorrectos, (await Caso(f).AltaAsync(Alta() with { FormaPago = "T" }, null, CancellationToken.None)).Estado);
+        var r = await Caso(f).AltaAsync(Alta() with { FormaPago = "T" }, Pdf, CancellationToken.None);
+        Assert.Null(r.Valor!.Pago);
+        Assert.Equal(["licencia-300001-2027-justificante.pdf"], f.Documentos);
+
+        // Sin cuenta configurada no hay transferencia, tampoco al renovar.
+        Assert.Equal(EstadoAltaLicencia.NoDisponible, (await Caso(f, cuenta: null).AltaAsync(Alta() with { FormaPago = "T" }, Pdf, CancellationToken.None)).Estado);
+        Assert.Equal(EstadoAltaLicencia.NoDisponible, (await Caso(f, cuenta: null).RenovarAsync(new RenovarLicenciaDto(12345, "buena", "T"), Pdf, CancellationToken.None)).Estado);
+    }
+
+    [Fact]
+    public async Task Alta_con_datos_que_no_valen_no_guarda_nada()
+    {
+        var f = new Falso();
+        AltaLicenciaJugadorDto[] malas =
+        [
+            Alta() with { Dni = "12345678A" },                                   // letra
+            Alta() with { Dni = "X1234567L" },                                   // un español no tiene NIE
+            Alta() with { Dni = null },                                          // adulto sin DNI
+            Alta() with { Cp = "28001" },                                        // no es de La Rioja
+            Alta() with { IdClub = "9999999" },                                  // club de fuera de la lista
+            Alta() with { FechaNacimiento = new DateOnly(2012, 5, 5) },          // menor sin tutor
+            Alta() with { Email = "luis" },
+            Alta() with { AceptaCondiciones = false },
+            Alta() with { FormaPago = "X" },
+        ];
+        foreach (var d in malas)
+        {
+            Assert.Equal(EstadoAltaLicencia.DatosIncorrectos, (await Caso(f).AltaAsync(d, null, CancellationToken.None)).Estado);
+        }
+
+        Assert.Empty(f.Altas);
+        Assert.Empty(f.Correos);
+    }
+
+    [Fact]
+    public async Task Alta_de_un_menor_de_14_sin_DNI_guarda_quien_autoriza()
+    {
+        var f = new Falso();
+        var r = await Caso(f).AltaAsync(Alta() with
+        {
+            Dni = null, FechaNacimiento = new DateOnly(2016, 5, 5), Tutor = "Marta Sanz", DniTutor = "12345678Z", AutorizaTutor = true,
+        }, null, CancellationToken.None);
+        Assert.Equal(EstadoAltaLicencia.Hecha, r.Estado);
+        Assert.Equal(("", true, "MARTA SANZ · 12345678Z"), (f.Altas[0].Dni, f.Altas[0].Menor, f.Altas[0].Tutor));
+    }
+
+    [Fact]
+    public async Task Alta_de_quien_ya_consta()
+    {
+        async Task<(EstadoAltaLicencia Estado, Falso F, string? Mensaje)> Con(FichaAltaFila ficha, params LicenciaFichaFila[] licencias)
+        {
+            var f = new Falso();
+            f.Fichas.Add(ficha);
+            f.Licencias.AddRange(licencias);
+            var r = await Caso(f).AltaAsync(Alta(), null, CancellationToken.None);
+            return (r.Estado, f, r.Mensaje);
+        }
+
+        var suya = new FichaAltaFila(77, "12345678-Z", "LUIS", "GOMEZ", "SANZ", new DateTime(1990, 2, 2));
+
+        // Con ficha pero sin licencia de jugador (por ejemplo, un técnico): su ficha y número nuevo.
+        var sinLicencia = await Con(suya);
+        Assert.Equal((77, null), (sinLicencia.F.Altas[0].IdFicha, sinLicencia.F.Altas[0].Licencia));
+
+        // Alta de este año sin pagar: se vuelve a pagar con el mismo número.
+        var sinPagar = await Con(suya, new LicenciaFichaFila(299000, 2027, 19, "PE", "N"));
+        Assert.Equal((77, 299000), (sinPagar.F.Altas[0].IdFicha, sinPagar.F.Altas[0].Licencia));
+
+        var renueva = await Con(suya, new LicenciaFichaFila(1000, 2025, 19, "PA", "S"));
+        Assert.Contains("renuévala", renueva.Mensaje, StringComparison.Ordinal);
+        var pagada = await Con(suya, new LicenciaFichaFila(1000, 2027, 19, "PA", "N"));
+        Assert.Equal(EstadoAltaLicencia.NoRenovable, pagada.Estado);
+        var deOtra = await Con(suya, new LicenciaFichaFila(1000, 2026, 1, "PA", "S"));
+        Assert.Contains("otra federación", deOtra.Mensaje, StringComparison.Ordinal);
+        var otroNombre = await Con(suya with { Nombre = "PEDRO" });
+        Assert.Equal(EstadoAltaLicencia.DatosIncorrectos, otroNombre.Estado);
+        var otroDni = await Con(suya with { Dni = "" });
+        Assert.Equal(EstadoAltaLicencia.DatosIncorrectos, otroDni.Estado);
+        Assert.All([renueva.F, pagada.F, deOtra.F, otroNombre.F, otroDni.F], f => Assert.Empty(f.Altas));
+    }
+
+    [Fact]
+    public async Task Antes_de_enero_en_simulacro_o_repetida_no_hay_alta()
+    {
+        var diciembre = new DateTimeOffset(2026, 12, 31, 23, 0, 0, TimeSpan.FromHours(1));
+        var f = new Falso();
+        Assert.False((await Caso(f, hoy: diciembre).FormularioAltaAsync(CancellationToken.None)).Disponible);
+        Assert.Equal(EstadoAltaLicencia.NoDisponible, (await Caso(f, hoy: diciembre).AltaAsync(Alta(), null, CancellationToken.None)).Estado);
+
+        Assert.True((await Caso(f).FormularioAltaAsync(CancellationToken.None)).Disponible);
+        Assert.Contains("Modo de prueba", (await Caso(f, simulacro: true).AltaAsync(Alta(), null, CancellationToken.None)).Mensaje, StringComparison.Ordinal);
+        Assert.Contains("Modo de prueba", (await Caso(f, simulacro: true).RenovarAsync(new RenovarLicenciaDto(12345, "buena", "P"), null, CancellationToken.None)).Mensaje, StringComparison.Ordinal);
+        Assert.Empty(f.Renovaciones);
+
+        f.Repetida = true;
+        Assert.Equal(EstadoAltaLicencia.NoRenovable, (await Caso(f).AltaAsync(Alta(), null, CancellationToken.None)).Estado);
+        Assert.Empty(f.Altas);
     }
 
     [Fact]

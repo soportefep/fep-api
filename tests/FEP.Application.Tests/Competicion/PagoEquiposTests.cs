@@ -58,8 +58,20 @@ public sealed class PagoEquiposTests
             return Task.FromResult(4101);
         }
 
+        /// <summary>Pedido anterior que se ha vuelto a poner, y a qué.</summary>
+        public (bool DeAcceso, int[] Ids, int Pedido)? Recuperado { get; private set; }
+
+        public Task<bool> RecuperarPedidoAsync(bool deAcceso, IReadOnlyCollection<int> ids, int pedido, CancellationToken ct)
+        {
+            var vale = deAcceso ? ids.Contains(7) && Preinscripcion?.CodigoPasarela != "0000" : ids.Contains(10) && Equipo?.ResultadoTpv != "0000";
+            Recuperado = vale ? (deAcceso, [.. ids], pedido) : null;
+            return Task.FromResult(vale);
+        }
+
         public Task<PedidoEquiposFila?> PorPedidoAsync(int pedido, CancellationToken ct) => Task.FromResult(pedido switch
         {
+            _ when Recuperado is { } rec && rec.Pedido == pedido && Equipo is { } e =>
+                new PedidoEquiposFila(PagoEquipos.Equipo, e.IdEquipo, e.IdTorneo, e.Torneo, e.NombreEquipo, e.Cuota, false),
             4100 when Preinscripcion is { } p => new PedidoEquiposFila(PagoEquipos.Preinscripcion, p.IdAcceso, p.IdTorneo, p.Torneo, p.Club, p.Precio, p.CodigoPasarela == "0000"),
             4101 when Equipo is { } e => new PedidoEquiposFila(PagoEquipos.Equipo, e.IdEquipo, e.IdTorneo, e.Torneo, e.NombreEquipo, e.Cuota, e.ResultadoTpv == "0000"),
             4200 => new PedidoEquiposFila(PagoEquipos.Equipo, 801, 28854, "COPA DE ESPAÑA", "MADRID 1", 320m, false, 2),
@@ -106,11 +118,12 @@ public sealed class PagoEquiposTests
 
     private static PagoEquipos Caso(Falso f, bool configurado = true) => new(f, Pago(configurado), Opciones);
 
-    private static ConfirmarPagoInscripcionDto Respuesta(string pedido, string importe, string respuesta = "0000", string clave = Clave)
+    private static ConfirmarPagoInscripcionDto Respuesta(string pedido, string importe, string respuesta = "0000", string clave = Clave, string datos = "")
     {
         var parametros = FirmaRedsys.Parametros(new Dictionary<string, string>
         {
             ["Ds_Order"] = pedido, ["Ds_Response"] = respuesta, ["Ds_Amount"] = importe, ["Ds_MerchantCode"] = "999008881",
+            ["Ds_MerchantData"] = datos,
         });
         var firma = FirmaRedsys.Firmar(clave, pedido, parametros).Replace('+', '-').Replace('/', '_');
         return new(FirmaRedsys.Version, parametros, firma);
@@ -149,6 +162,34 @@ public sealed class PagoEquiposTests
         var valores = Parametros(r.Valor.Pago);
         Assert.Equal("6000", FirmaRedsys.Valor(valores!, "DS_MERCHANT_AMOUNT"));
         Assert.Equal("4101", FirmaRedsys.Valor(valores!, "DS_MERCHANT_ORDER"));
+        Assert.Equal("E10", FirmaRedsys.Valor(valores!, "DS_MERCHANT_MERCHANTDATA"));
+    }
+
+    [Fact]
+    public async Task Pagar_un_intento_anterior_al_ultimo_tambien_consta_como_pagado()
+    {
+        // El 4050 ya no está en ninguna fila: lo pisó otro intento de pago del mismo equipo.
+        var f = new Falso();
+        var r = await Caso(f).ConfirmarPagoAsync(Respuesta("4050", "6000", datos: "E10"), CancellationToken.None);
+
+        Assert.True(r.Valor!.Pagado);
+        Assert.Equal([("equipo", 10, "0000")], f.Anotados);
+        Assert.Equal((false, 4050), (f.Recuperado!.Value.DeAcceso, f.Recuperado.Value.Pedido));
+    }
+
+    [Theory]
+    [InlineData("0190", "E10")]      // denegado: no puede pisar el pedido vivo
+    [InlineData("0000", "")]
+    [InlineData("0000", "E10-x")]
+    [InlineData("0000", "E999")]
+    public async Task Un_intento_anterior_denegado_o_sin_datos_no_toca_nada(string respuesta, string datos)
+    {
+        var f = new Falso();
+        var r = await Caso(f).ConfirmarPagoAsync(Respuesta("4050", "6000", respuesta, datos: datos), CancellationToken.None);
+
+        Assert.Equal(EstadoPagoInscripcion.NoExiste, r.Estado);
+        Assert.Null(f.Recuperado);
+        Assert.Empty(f.Anotados);
     }
 
     [Fact]

@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace FEP.Api.Controllers.Publico.Licencias;
 
 /// <summary>
-/// Licencias que se piden y pagan en la web: renovación de la licencia de jugador con el número de licencia y la clave personal
+/// Licencias que se piden y pagan en la web: alta de la licencia de jugador de La Rioja y renovación con el número de licencia y la clave personal
 /// (antes Licencias_TuLicencia.asp y Licencias_RenovarJugador.asp). Las de silla las tramita cada
 /// federación autonómica. Con tarjeta, el pago va por Redsys y se confirma con la firma del comercio. Sin caché.
 /// </summary>
@@ -75,19 +75,50 @@ public sealed class AltaLicenciasController(AltaLicencias casoDeUso) : PublicoCo
             peticion = null;
         }
 
-        byte[]? archivo = null;
-        if (justificante is { Length: > 0 and <= AltaLicencias.MaximoJustificante })
+        var archivo = await LeerAsync(justificante, ct);
+        var r = await casoDeUso.RenovarAsync(peticion, archivo, ct);
+        return r.Estado == EstadoAltaLicencia.Hecha ? StatusCode(StatusCodes.Status201Created, r.Valor) : Fallo(r.Estado, r.Mensaje).Result!;
+    }
+
+    /// <summary>El formulario de alta de la licencia de jugador de La Rioja: temporada, tarifas, clubes y formas de pago.</summary>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("alta/formulario")]
+    [ProducesResponseType(typeof(FormularioAltaLicenciaDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<FormularioAltaLicenciaDto>> FormularioAlta(CancellationToken ct) => Ok(await casoDeUso.FormularioAltaAsync(ct));
+
+    /// <summary>
+    /// Alta de la licencia de jugador de La Rioja: con tarjeta devuelve el formulario de Redsys; por transferencia hay que
+    /// adjuntar el justificante (PDF, JPG o PNG, 5 MB como mucho).
+    /// </summary>
+    /// <param name="datos">Datos de la persona, club y forma de pago, en JSON.</param>
+    /// <param name="justificante">Justificante de la transferencia.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="201">Pedida: número de licencia, importe y, con tarjeta, el formulario de pago.</response>
+    /// <response code="400">Faltan datos, no valen o no coinciden con los de la federación.</response>
+    /// <response code="409">No se puede dar de alta en la web (ya ha tenido licencia, sin tarifa, sin forma de pago o fuera de plazo).</response>
+    /// <response code="429">Demasiadas peticiones.</response>
+    [HttpPost("alta")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(AltaLicencias.MaximoJustificante + 512 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = AltaLicencias.MaximoJustificante + 512 * 1024)]
+    [ProducesResponseType(typeof(LicenciaPedidaDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> Alta([FromForm] string? datos, IFormFile? justificante, CancellationToken ct)
+    {
+        AltaLicenciaJugadorDto? peticion;
+        try
         {
-            using var memoria = new MemoryStream();
-            await justificante.CopyToAsync(memoria, ct);
-            archivo = memoria.ToArray();
+            peticion = string.IsNullOrWhiteSpace(datos) ? null : JsonSerializer.Deserialize<AltaLicenciaJugadorDto>(datos, Json);
         }
-        else if (justificante is { Length: > AltaLicencias.MaximoJustificante })
+        catch (JsonException)
         {
-            archivo = new byte[AltaLicencias.MaximoJustificante + 1];   // que el caso de uso diga que es demasiado grande
+            peticion = null;
         }
 
-        var r = await casoDeUso.RenovarAsync(peticion, archivo, ct);
+        var r = await casoDeUso.AltaAsync(peticion, await LeerAsync(justificante, ct), ct);
         return r.Estado == EstadoAltaLicencia.Hecha ? StatusCode(StatusCodes.Status201Created, r.Valor) : Fallo(r.Estado, r.Mensaje).Result!;
     }
 
@@ -135,6 +166,23 @@ public sealed class AltaLicenciasController(AltaLicencias casoDeUso) : PublicoCo
         return r.Estado == EstadoPagoInscripcion.FirmaIncorrecta
             ? Problem(detail: "La respuesta del pago no es válida.", statusCode: StatusCodes.Status400BadRequest, title: "Datos incorrectos")
             : Ok();
+    }
+
+    private static async Task<byte[]?> LeerAsync(IFormFile? justificante, CancellationToken ct)
+    {
+        if (justificante is not { Length: > 0 })
+        {
+            return null;
+        }
+
+        if (justificante.Length > AltaLicencias.MaximoJustificante)
+        {
+            return new byte[AltaLicencias.MaximoJustificante + 1];   // que el caso de uso diga que es demasiado grande
+        }
+
+        using var memoria = new MemoryStream();
+        await justificante.CopyToAsync(memoria, ct);
+        return memoria.ToArray();
     }
 
     private ActionResult<LicenciaRenovableDto> Fallo(EstadoAltaLicencia estado, string? mensaje) => estado switch
