@@ -81,6 +81,9 @@ public enum EstadoAccesoEquipo
 
     /// <summary>Demasiados códigos equivocados (429).</summary>
     Bloqueado,
+
+    /// <summary>No se ha podido mandar el correo (503).</summary>
+    NoEnviado,
 }
 
 /// <summary>Respuesta de un acceso a un equipo con su código.</summary>
@@ -96,7 +99,7 @@ public sealed record RespuestaAccesoEquipo<T>(EstadoAccesoEquipo Estado, T? Valo
 /// resguardo sale por el correo configurado de la API, sin copias ocultas.
 /// </summary>
 public sealed partial class ModificacionEquipo(
-    IModificacionEquiposRepository repositorio, IntentosCodigoEquipo intentos, IEnvioCorreo correo, IReloj reloj)
+    IModificacionEquiposRepository repositorio, IntentosCodigoEquipo intentos, IEnvioCorreo correo, EmailCapitan capitanes, IReloj reloj)
 {
     /// <summary>Longitudes máximas.</summary>
     public const int MaximoTelefono = 30, MaximoEmail = 200, MaximoObservaciones = 1000;
@@ -262,12 +265,20 @@ public sealed partial class ModificacionEquipo(
             tipoCapitan!, capitan.Licencia!.Value, capitan.Nombre ?? string.Empty, telefono!, email!, observaciones,
             [.. comprobadosTecnicos.Select(t => t.Licencia!.Value).Concat(Enumerable.Repeat(0, ReglasEquipo.MaximoTecnicos)).Take(ReglasEquipo.MaximoTecnicos)],
             [.. actuales.Keys.Where(l => !licencias.Contains(l))], altas, e.IdAcceso);
+        // Antes de guardar: si la consulta falla, no se queda el equipo cambiado y el capitán/a sin el código.
+        var emailCapitan = (await capitanes.BuscarAsync(cambios.TipoLicenciaCapitan, cambios.LicenciaCapitan, cambios.Capitan, ct).ConfigureAwait(false))?.Email;
         if (!await repositorio.GuardarAsync(cambios, ct).ConfigureAwait(false))
         {
             return new(EstadoAccesoEquipo.NoExiste, Mensaje: "Este equipo ya no está inscrito.");
         }
 
         var enviado = correo.Configurado && await correo.EnviarAsync(Resguardo(e, cambios, jugadores, comprobadosTecnicos), ct).ConfigureAwait(false);
+        // También al email de la licencia del capitán/a: el del equipo suele ser el del responsable del club.
+        if (enviado && emailCapitan is not null && !new[] { cambios.Email, Texto.Limpio(e.EmailResponsable) }.Contains(emailCapitan, StringComparer.OrdinalIgnoreCase))
+        {
+            await correo.EnviarAsync(Resguardo(e, cambios, jugadores, comprobadosTecnicos) with { Para = emailCapitan, Copia = null }, ct).ConfigureAwait(false);
+        }
+
         return new(EstadoAccesoEquipo.Correcto, Resultado(true, enviado));
     }
 
@@ -348,7 +359,7 @@ public sealed partial class ModificacionEquipo(
             .AppendLine(inv, $"Resguardo de la inscripción del equipo {Linea(Nombre(e))}")
             .AppendLine(inv, $"Torneo: {torneo}")
             .AppendLine(inv, $"Código del equipo: {Linea(e.Codigo)}")
-            .AppendLine("Guarda este código: con él se puede modificar o eliminar el equipo hasta el cierre de la inscripción.")
+            .AppendLine("Guarda este código: con él se puede modificar o eliminar el equipo hasta el cierre de la inscripción y poner las alineaciones de los partidos.")
             .AppendLine()
             .AppendLine(inv, $"Capitán/a: {Linea(g.Capitan)} (licencia {g.LicenciaCapitan.ToString(inv)})")
             .AppendLine(inv, $"Teléfono: {Linea(g.Telefono)}")

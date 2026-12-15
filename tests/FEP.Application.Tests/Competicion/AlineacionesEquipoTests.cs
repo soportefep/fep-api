@@ -1,5 +1,6 @@
 using FEP.Application.Competicion;
 using FEP.Application.Comun;
+using FEP.Application.Licencias;
 using FEP.Contracts.Competicion;
 
 namespace FEP.Application.Tests.Competicion;
@@ -19,10 +20,31 @@ public sealed class AlineacionesEquipoTests
     private static DesgloseFila Desglose(params (string Columna, object? Valor)[] columnas) =>
         new(columnas.ToDictionary(c => c.Columna, c => c.Valor, StringComparer.OrdinalIgnoreCase));
 
-    private sealed class Falso : IAlineacionesEquiposRepository, ITorneoCompeticionRepository, IReloj
+    private sealed class Falso : IAlineacionesEquiposRepository, ITorneoCompeticionRepository, ISolicitudClaveRepository, IEnvioCorreo, IReloj
     {
+        public List<CorreoSaliente> Correos { get; } = [];
+        public string? EmailCapitan { get; set; } = "capitana@ejemplo.test";
+        public bool CorreoFunciona { get; set; } = true;
+        public bool FichasCaidas { get; set; }
+        public bool Configurado => true;
+
+        public Task<bool> EnviarAsync(CorreoSaliente correo, CancellationToken ct)
+        {
+            lock (Correos) { Correos.Add(correo); }
+            return Task.FromResult(CorreoFunciona);
+        }
+
+        public Task<FichaClaveFila?> FichaAsync(char tipo, int licencia, CancellationToken ct) =>
+            FichasCaidas ? throw new TimeoutException() : Task.FromResult<FichaClaveFila?>(new(1, "CAPITANA", null, null, EmailCapitan));
+
+        public Task<string> ClaveAsync(int idFicha, string nueva, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<int, string>> CapitanesAsync(int idTorneo, IReadOnlyCollection<int> equipos, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyDictionary<int, string>>(equipos.ToDictionary(x => x, x => "CAPITAN " + x));
+
         public DateTime Ahora { get; set; } = Partido.AddHours(-3);
         public DateTime? Horario { get; set; } = Partido;
+        public bool ConFinal { get; set; }
         public string Modalidad { get; set; } = "ABSOLUTO";
         public string VerCuadros { get; set; } = "S";
         public bool ConResultado { get; set; }
@@ -38,9 +60,11 @@ public sealed class AlineacionesEquipoTests
                 new("M", "ABSOLUTO", "Final   ", 1, 2, 1, 5, null, null, null), new("M", "ABSOLUTO", "Final   ", 1, 2, 2, 6, null, null, null),
                 new("M", "ABSOLUTO", "Final   ", 1, 2, 3, 7, null, null, null), new("M", "ABSOLUTO", "Final   ", 1, 2, 4, 0, null, null, "E"),
                 new("M", "ABSOLUTO", "Final   ", 1, 1, 2, 7, null, null, null),
+                .. ConFinal ? new LineaTorneoFila[] { new("M", "ABSOLUTO", "Final", 1, 1, 1, 5, null, null, null) } : [],
             ],
             [], [new(5, "CLUB CINCO"), new(6, "CLUB SEIS"), new(7, "CLUB SIETE")], [], new Dictionary<int, string>(),
-            Horario is { } h ? [new("M", "ABSOLUTO", "Final", 1, 2, 1, null, h, "Central", "1", null, null)] : [],
+            Horario is { } h ? [new("M", "ABSOLUTO", "Final", 1, 2, 1, null, h, "Central", "1", null, null),
+                .. ConFinal ? new HorarioTorneoFila[] { new("M", "ABSOLUTO", "Final", 1, 1, 1, null, h.AddHours(6), "Central", "1", null, null) } : []] : [],
             ConResultado ? [new("M", "ABSOLUTO", "Final", 1, 2, 1, null, "2/1", "S", "N", null, null)] : [], Puestas));
 
         public Task<InscritosTorneoDatos?> InscritosAsync(int idPrueba, CancellationToken ct) => throw new NotSupportedException();
@@ -48,7 +72,7 @@ public sealed class AlineacionesEquipoTests
 
         public Task<EquipoAlineacionFila?> EquipoAsync(int id, CancellationToken ct) => Task.FromResult(id is 5 or 6 or 7
             ? new EquipoAlineacionFila(id, 8007, "CTO. EQUIPOS", $"{id}-M-1234", null, "CAPITANA", 2031,
-                [J(1, 100), J(2, 90), J(3, 80), J(4, 70), J(5, 60), J(6, 50), J(7, 40, firmado: false)])
+                [J(1, 100), J(2, 90), J(3, 80), J(4, 70), J(5, 60), J(6, 50), J(7, 40, firmado: false)], "J", 500, "club@ejemplo.test")
             : null);
 
         public Task<IReadOnlyList<ParejaGuardadaFila>> GuardadasAsync(int idEquipo, int idTorneo, CancellationToken ct) =>
@@ -65,7 +89,7 @@ public sealed class AlineacionesEquipoTests
         public DateOnly HoyMadrid => DateOnly.FromDateTime(Ahora);
     }
 
-    private static AlineacionesEquipo Caso(Falso f) => new(f, f, new IntentosCodigoAlineacion(f), f);
+    private static AlineacionesEquipo Caso(Falso f) => new(f, f, new IntentosCodigoAlineacion(f), f, new EmailCapitan(f), f);
 
     private static async Task<GuardarAlineacionDto> Peticion(Falso f, int equipo, bool soloComprobar, params (int, int)[] parejas)
     {
@@ -91,7 +115,7 @@ public sealed class AlineacionesEquipoTests
     {
         var r = await Caso(new Falso()).ConsultarAsync(7, "7-M-1234", default);
         var e = Assert.Single(r.Valor!.Eliminatorias);
-        Assert.Equal(("Final", null, "sin-horario"), (e.Ronda, e.Rival, e.Estado));
+        Assert.Equal(("Final", null, "abierta"), (e.Ronda, e.Rival, e.Estado));
     }
 
     [Fact]
@@ -131,14 +155,100 @@ public sealed class AlineacionesEquipoTests
     }
 
     [Fact]
-    public async Task Sin_horario_o_con_resultado_no_se_puede_cambiar()
+    public async Task Al_guardar_manda_la_alineacion_al_equipo_y_al_capitan_por_separado()
     {
-        foreach (var (f, motivo) in new[] { (new Falso { Horario = null }, "sin-horario"), (new Falso { ConResultado = true }, "jugada") })
+        var f = new Falso();
+        var r = await Caso(f).GuardarAsync(5, await Peticion(f, 5, true, (1, 2), (3, 4), (5, 6)), default);
+        Assert.Empty(f.Correos);   // solo comprobar
+
+        r = await Caso(f).GuardarAsync(5, await Peticion(f, 5, false, (1, 2), (3, 4), (5, 6)), default);
+        Assert.True(r.Valor!.CorreoEnviado);
+        Assert.Equal(["capitana@ejemplo.test", "club@ejemplo.test"], f.Correos.Select(c => c.Para).Order());
+        Assert.All(f.Correos, c =>
         {
-            var r = await Caso(f).GuardarAsync(5, await Peticion(f, 5, false, (1, 2), (3, 4), (5, 6)), default);
-            Assert.Equal((EstadoAccesoEquipo.Cerrada, motivo), (r.Estado, r.Motivo));
-            Assert.Empty(f.Guardados);
-        }
+            Assert.Null(c.Copia);
+            Assert.Contains("CLUB CINCO vs CLUB SEIS", c.Texto, StringComparison.Ordinal);
+            Assert.Contains("Partido 2: JUGADOR 3 - JUGADOR 4", c.Texto, StringComparison.Ordinal);
+            Assert.Contains("hasta las 11:30 del domingo 8 de junio", c.Texto, StringComparison.Ordinal);
+            Assert.DoesNotContain(Codigo, c.Texto, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public async Task Si_el_correo_falla_la_alineacion_queda_guardada()
+    {
+        var f = new Falso { CorreoFunciona = false, FichasCaidas = true };
+        var r = await Caso(f).GuardarAsync(5, await Peticion(f, 5, false, (1, 2), (3, 4), (5, 6)), default);
+
+        Assert.Equal((true, false), (r.Valor!.Guardado, r.Valor.CorreoEnviado));
+        Assert.Single(f.Guardados);
+        Assert.Equal("club@ejemplo.test", Assert.Single(f.Correos).Para);
+    }
+
+    [Fact]
+    public async Task Ensena_el_equipo_rival_y_su_capitan()
+    {
+        var r = await Caso(new Falso()).ConsultarAsync(5, Codigo, default);
+        Assert.Equal(("CLUB SEIS", "CAPITAN 6"), (r.Valor!.Eliminatorias[0].Rival, r.Valor.Eliminatorias[0].CapitanRival));
+        Assert.Null((await Caso(new Falso()).ConsultarAsync(7, "7-M-1234", default)).Valor!.Eliminatorias[0].CapitanRival);
+    }
+
+    [Fact]
+    public void En_menores_mixtos_hay_partidos_de_chicos_y_de_chicas()
+    {
+        JugadorAlineacionFila[] equipo = [.. Enumerable.Range(1, 6).Select(i => J(i, 10) with { Genero = i is 3 or 4 ? "F" : "M" })];
+        Assert.Empty(Comprobar("MENORES", [9, 11, 10], equipo, (1, 2), (3, 4), (5, 6)).Errores);
+        Assert.Equal(["JUGADOR 3 no puede jugar el partido 1: es de chicos.", "JUGADOR 2 no puede jugar el partido 2: es de chicas."],
+            Comprobar("MENORES", [9, 11, 10], equipo, (1, 3), (2, 4), (5, 6)).Errores);
+    }
+
+    [Fact]
+    public async Task La_ronda_siguiente_no_se_abre_hasta_jugar_la_anterior()
+    {
+        static EliminatoriaEquipoDto Final(AlineacionesEquipoDto d) => d.Eliminatorias.Single(x => x.Ronda == "Final");
+        var f = new Falso { ConFinal = true };
+        var antes = (await Caso(f).ConsultarAsync(5, Codigo, default)).Valor!;
+        Assert.Equal(("abierta", "ronda-anterior"), (antes.Eliminatorias.Single(x => x.Ronda == "Semifinales").Estado, Final(antes).Estado));
+
+        // Tampoco saltándose la pantalla.
+        var r = await Caso(f).GuardarAsync(5, new(Codigo, Final(antes).Clave, [new(1, 2), new(3, 4), new(5, 6)], false), default);
+        Assert.Equal((EstadoAccesoEquipo.Cerrada, "ronda-anterior"), (r.Estado, r.Motivo));
+        Assert.Empty(f.Guardados);
+
+        f.ConResultado = true;
+        Assert.Equal("abierta", Final((await Caso(f).ConsultarAsync(5, Codigo, default)).Valor!).Estado);
+
+        // Quien pasó exento no tiene ronda anterior que jugar.
+        Assert.NotEqual("ronda-anterior", Final((await Caso(new Falso()).ConsultarAsync(7, "7-M-1234", default)).Valor!).Estado);
+    }
+
+    [Fact]
+    public async Task Quien_pasa_por_un_bye_pone_la_alineacion_sin_rival_ni_hora()
+    {
+        var f = new Falso();
+        var final = Assert.Single((await Caso(f).ConsultarAsync(7, "7-M-1234", default)).Valor!.Eliminatorias);   // la del BYE no sale
+        var r = await Caso(f).GuardarAsync(7, new("7-M-1234", final.Clave, [new(1, 2), new(3, 4), new(5, 6)], false), default);
+
+        Assert.True(r.Valor!.Guardado);
+        var g = Assert.Single(f.Guardados);
+        Assert.Equal((1, 2, null), (g.Avance, g.Lado, g.Rival));
+        Assert.All(f.Correos, c =>
+        {
+            Assert.Contains("vs rival por decidir", c.Texto, StringComparison.Ordinal);
+            Assert.Contains("hasta 30 minutos antes del partido", c.Texto, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public async Task Con_resultado_no_se_puede_cambiar_y_sin_hora_si()
+    {
+        var f = new Falso { ConResultado = true };
+        var r = await Caso(f).GuardarAsync(5, await Peticion(f, 5, false, (1, 2), (3, 4), (5, 6)), default);
+        Assert.Equal((EstadoAccesoEquipo.Cerrada, "jugada"), (r.Estado, r.Motivo));
+        Assert.Empty(f.Guardados);
+
+        f = new Falso { Horario = null };
+        Assert.True((await Caso(f).GuardarAsync(5, await Peticion(f, 5, false, (1, 2), (3, 4), (5, 6)), default)).Valor!.Guardado);
     }
 
     [Fact]

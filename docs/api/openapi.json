@@ -6930,6 +6930,185 @@
         }
       }
     },
+    "/api/v1/competicion/inscripciones/equipos/{id}/codigo": {
+      "post": {
+        "tags": [
+          "InscripcionesEquipos"
+        ],
+        "summary": "Manda el código del equipo al email de la licencia del capitán/a, para que no dependa de que se lo pase el responsable\ndel club. El código nunca va en la respuesta.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Equipo inscrito (`IdEquipo`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnviarCodigoEquipoDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnviarCodigoEquipoDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Enviado: a qué email, oculto en parte.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodigoEquipoEnviadoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodigoEquipoEnviadoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodigoEquipoEnviadoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta la licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La licencia no es la del capitán/a del equipo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ese equipo inscrito o ya se eliminó.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No se puede mandar (`motivo`: `sin-capitan` o `sin-email`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, licencias equivocadas o envíos para este equipo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No se ha podido mandar el correo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/inscripciones/parejas/{id}": {
       "get": {
         "tags": [
@@ -15019,6 +15198,18 @@
         },
         "description": "Técnico acreditado en `Coach_Autorizados`."
       },
+      "CodigoEquipoEnviadoDto": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "description": "Código enviado: a qué email, oculto en parte. El código nunca va en la respuesta."
+      },
       "CompaneroDto": {
         "required": [
           "jugador",
@@ -16526,7 +16717,7 @@
           },
           "estado": {
             "type": "string",
-            "description": "`abierta`, `cerrada` (ya ha pasado la hora tope), `sin-horario`, `jugada` o `no-disponible`\n        (el torneo no tiene configurado cuántos partidos se juegan)."
+            "description": "`abierta` (desde que el equipo está en la ronda, aunque falten el rival o la hora), `cerrada` (ya ha pasado la hora tope), `ronda-anterior` (el equipo aún no\n        ha jugado la ronda anterior del cuadro), `jugada` o `no-disponible` (el torneo no tiene configurado cuántos partidos se juegan)."
           },
           "parejas": {
             "type": "array",
@@ -16534,9 +16725,35 @@
               "$ref": "#/components/schemas/ParejaAlineacionDto"
             },
             "description": "Las parejas guardadas, una por partido (sin licencias si aún no se ha puesto)."
+          },
+          "capitanRival": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Capitán/a del equipo rival."
           }
         },
         "description": "Eliminatoria de un equipo."
+      },
+      "EnviarCodigoEquipoDto": {
+        "required": [
+          "licenciaCapitan"
+        ],
+        "type": "object",
+        "properties": {
+          "licenciaCapitan": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia del capitán/a que consta en el equipo.",
+            "format": "int32"
+          }
+        },
+        "description": "Petición del capitán/a para recibir el código de su equipo en el email de su licencia."
       },
       "EquipoClubDto": {
         "required": [
@@ -19787,6 +20004,13 @@
           "firmado": {
             "type": "boolean",
             "description": "Ha firmado sus autorizaciones: sin firmar no se puede alinear."
+          },
+          "genero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "M o F, si consta en su ficha."
           }
         },
         "description": "Jugador/a del equipo para la alineación."
@@ -22602,6 +22826,23 @@
               "string"
             ],
             "description": "Lo que pide ese partido (suma de edades en veteranos, categoría en menores), si pide algo."
+          },
+          "edadMinima": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Suma de edades que pide (veteranos).",
+            "format": "int32"
+          },
+          "genero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "M o F si ese partido es solo de chicos o de chicas (menores)."
           }
         },
         "description": "Pareja de un partido de la eliminatoria."
@@ -24665,6 +24906,11 @@
               "type": "string"
             },
             "description": "Lo que conviene revisar, sin impedir guardar."
+          },
+          "correoEnviado": {
+            "type": "boolean",
+            "description": "Si se ha mandado la alineación por email al equipo o a su capitán/a.",
+            "default": false
           }
         },
         "description": "Resultado de comprobar o guardar una alineación."

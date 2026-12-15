@@ -6,9 +6,11 @@ namespace FEP.Application.Competicion;
 /// <summary>Jugador/a de un equipo con lo que miran las normas de la alineación.</summary>
 /// <param name="CategoriaSuperior">Categoría superior en la que también puede jugar (<c>Categoriasup</c>, menores).</param>
 /// <param name="AnioNacimiento">Año de nacimiento de su ficha.</param>
+/// <param name="Genero">M o F, de su ficha (menores: hay partidos solo de chicos o de chicas).</param>
 /// <param name="Firmado">Ha firmado las autorizaciones (<c>AceptaFotosJug</c> con valor, como en el ASP).</param>
 public sealed record JugadorAlineacionFila(
-    int Licencia, string? Nombre, string? Categoria, string? CategoriaSuperior, decimal? Puntos, int? AnioNacimiento, bool Firmado);
+    int Licencia, string? Nombre, string? Categoria, string? CategoriaSuperior, decimal? Puntos, int? AnioNacimiento, bool Firmado,
+    string? Genero = null);
 
 /// <summary>
 /// Normas de las alineaciones, las de Equipos-Alineaciones-Absoluto/Menores/Veteranos.asp. Allí solo las miraba el navegador;
@@ -39,7 +41,21 @@ public static class ReglasAlineacion
         Veteranos when PorEdad(partidos) && tope is > 0 =>
             string.Create(CultureInfo.InvariantCulture, $"La pareja tiene que sumar {tope} años o más"),
         Menores when tope == 9 => "Pareja masculina con más puntos",
+        Menores when tope == 10 => "Pareja masculina con menos puntos",
+        Menores when tope == 11 => "Pareja femenina",
         Menores when CategoriaMenores(tope) is { } c => $"Categoría {c.Nombre}",
+        _ => null,
+    };
+
+    /// <summary>La suma de edades que pide un partido (veteranos); <c>null</c> si nada.</summary>
+    public static int? EdadMinima(string? modalidad, int partidos, int? tope) =>
+        Tipo(modalidad) == Veteranos && PorEdad(partidos) && tope is > 0 ? tope : null;
+
+    /// <summary>M o F si el partido es solo de chicos o de chicas (menores, equipos mixtos); <c>null</c> si da igual.</summary>
+    public static string? Genero(string? modalidad, int? tope) => Tipo(modalidad) != Menores ? null : tope switch
+    {
+        9 or 10 => "M",
+        11 => "F",
         _ => null,
     };
 
@@ -134,6 +150,14 @@ public static class ReglasAlineacion
         {
             for (var i = 0; i < partidos; i++)
             {
+                if (Genero(modalidad, topes[i]) is { } g)
+                {
+                    foreach (var j in elegidas[i].Where(j => Texto.Limpio(j.Genero) is { } de && !de.Equals(g, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        errores.Add($"{Nombre(j)} no puede jugar el partido {N(i)}: es de {(g == "M" ? "chicos" : "chicas")}.");
+                    }
+                }
+
                 if (CategoriaMenores(topes[i]) is { } c)
                 {
                     foreach (var j in elegidas[i].Where(j => !EsDe(j.Categoria, c.Codigo) && !EsDe(j.CategoriaSuperior, c.Codigo)))

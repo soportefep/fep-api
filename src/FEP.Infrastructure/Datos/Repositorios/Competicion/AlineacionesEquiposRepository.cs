@@ -60,7 +60,9 @@ internal sealed class AlineacionesEquiposRepository(IDbConnectionFactory conexio
             SET NOCOUNT ON;
             SET DATEFORMAT dmy;
             SELECT e.IdEquipo AS Id, t.IdPrueba AS IdTorneo, {Txt("t.Torneo", 400)} AS Torneo, {Txt("e.Aleatorio", 100)} AS Codigo,
-                   {Txt("e.NombreEquipo", 200)} AS NombreEquipo, {Txt("e.Capitan", 300)} AS Capitan, {Entero("t.[Año]")} AS Anio
+                   {Txt("e.NombreEquipo", 200)} AS NombreEquipo, {Txt("e.Capitan", 300)} AS Capitan, {Entero("t.[Año]")} AS Anio,
+                   {Txt("e.TipolicCapitan", 10)} AS TipoLicenciaCapitan, {Entero("e.LicenciaCapitan")} AS LicenciaCapitan,
+                   {Txt("e.Email", 300)} AS Email
             FROM SFEP_Inscripciones_Equipos AS e
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = e.IdPrueba
             WHERE e.IdEquipo = @Id AND e.Borrado = 'N' AND t.Borrado = 'N';
@@ -70,6 +72,8 @@ internal sealed class AlineacionesEquiposRepository(IDbConnectionFactory conexio
                    {Txt("j.Categoria", 50)} AS Categoria, {Txt("j.Categoriasup", 50)} AS CategoriaSuperior, {Decimal("j.Puntos")} AS Puntos,
                    (SELECT TOP (1) YEAR({Fecha("f.FechaNac")}) FROM SFEP_Fichas AS f
                     WHERE f.LicenciaJugador = {Entero("j.NumLicencia")} ORDER BY f.IdFicha) AS AnioNacimiento,
+                   (SELECT TOP (1) {Txt("f.Genero", 10)} FROM SFEP_Fichas AS f
+                    WHERE f.LicenciaJugador = {Entero("j.NumLicencia")} ORDER BY f.IdFicha) AS Genero,
                    CAST(CASE WHEN j.AceptaFotosJug IS NULL THEN 0 ELSE 1 END AS bit) AS Firmado
             FROM SFEP_Inscripciones_Equipos_Jugadores AS j
             WHERE j.IdEquipo = @Id AND j.Borrado = 'N'
@@ -82,7 +86,8 @@ internal sealed class AlineacionesEquiposRepository(IDbConnectionFactory conexio
         return e is null ? null : new(
             e.Id, e.IdTorneo, e.Torneo, e.Codigo, e.NombreEquipo, e.Capitan, e.Anio,
             [.. jugadores.Where(j => j.Licencia is > 0).Select(j => new JugadorAlineacionFila(
-                j.Licencia!.Value, j.Nombre, j.Categoria, j.CategoriaSuperior, j.Puntos, j.AnioNacimiento, j.Firmado))]);
+                j.Licencia!.Value, j.Nombre, j.Categoria, j.CategoriaSuperior, j.Puntos, j.AnioNacimiento, j.Firmado, j.Genero))],
+            e.TipoLicenciaCapitan, e.LicenciaCapitan, e.Email);
     }
 
     public async Task<IReadOnlyList<ParejaGuardadaFila>> GuardadasAsync(int idEquipo, int idTorneo, CancellationToken ct)
@@ -101,6 +106,19 @@ internal sealed class AlineacionesEquiposRepository(IDbConnectionFactory conexio
             new CommandDefinition(sql, new { Equipo = idEquipo, Torneo = idTorneo }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. filas.Select(p => new ParejaGuardadaFila(
             p.Genero, p.Categoria, p.Cuadro, p.Nivel, p.Avance, p.Posicion, p.Partido, p.Licencia1, p.Licencia2))];
+    }
+
+    public async Task<IReadOnlyDictionary<int, string>> CapitanesAsync(int idTorneo, IReadOnlyCollection<int> equipos, CancellationToken ct)
+    {
+        var sql = $"""
+            SELECT e.IdEquipo AS Id, {Txt("e.Capitan", 300)} AS Capitan
+            FROM SFEP_Inscripciones_Equipos AS e
+            WHERE e.IdPrueba = @Torneo AND e.Borrado = 'N' AND e.IdEquipo IN @Equipos;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var filas = await conexion.QueryAsync<(int Id, string? Capitan)>(
+            new CommandDefinition(sql, new { Torneo = idTorneo, Equipos = equipos }, cancellationToken: ct)).ConfigureAwait(false);
+        return filas.Where(f => !string.IsNullOrWhiteSpace(f.Capitan)).ToDictionary(f => f.Id, f => f.Capitan!);
     }
 
     public async Task GuardarAsync(GuardadoAlineacion alineacion, CancellationToken ct)
@@ -138,6 +156,9 @@ internal sealed class AlineacionesEquiposRepository(IDbConnectionFactory conexio
         public string? NombreEquipo { get; set; }
         public string? Capitan { get; set; }
         public int? Anio { get; set; }
+        public string? TipoLicenciaCapitan { get; set; }
+        public int? LicenciaCapitan { get; set; }
+        public string? Email { get; set; }
     }
 
     private sealed class FilaJugador
@@ -149,6 +170,7 @@ internal sealed class AlineacionesEquiposRepository(IDbConnectionFactory conexio
         public decimal? Puntos { get; set; }
         public int? AnioNacimiento { get; set; }
         public bool Firmado { get; set; }
+        public string? Genero { get; set; }
     }
 
     private sealed class FilaPareja

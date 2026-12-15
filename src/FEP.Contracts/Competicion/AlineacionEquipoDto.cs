@@ -23,7 +23,8 @@ public sealed record AlineacionesEquipoDto(
 /// <param name="Puntos">Puntos con los que cuenta para el equipo.</param>
 /// <param name="Edad">Edad que cumple en el año del torneo; solo en veteranos.</param>
 /// <param name="Firmado">Ha firmado sus autorizaciones: sin firmar no se puede alinear.</param>
-public sealed record JugadorAlineacionDto(int Licencia, string Nombre, string? Categoria, decimal Puntos, int? Edad, bool Firmado);
+/// <param name="Genero">M o F, si consta en su ficha.</param>
+public sealed record JugadorAlineacionDto(int Licencia, string Nombre, string? Categoria, decimal Puntos, int? Edad, bool Firmado, string? Genero = null);
 
 /// <summary>Eliminatoria de un equipo.</summary>
 /// <param name="Clave">Identifica la eliminatoria al guardar.</param>
@@ -35,20 +36,23 @@ public sealed record JugadorAlineacionDto(int Licencia, string Nombre, string? C
 /// <param name="Pista">Pista.</param>
 /// <param name="Tope">Última hora para poner o cambiar la alineación.</param>
 /// <param name="Estado">
-/// <c>abierta</c>, <c>cerrada</c> (ya ha pasado la hora tope), <c>sin-horario</c>, <c>jugada</c> o <c>no-disponible</c>
-/// (el torneo no tiene configurado cuántos partidos se juegan).
+/// <c>abierta</c> (desde que el equipo está en la ronda, aunque falten el rival o la hora), <c>cerrada</c> (ya ha pasado la hora tope), <c>ronda-anterior</c> (el equipo aún no
+/// ha jugado la ronda anterior del cuadro), <c>jugada</c> o <c>no-disponible</c> (el torneo no tiene configurado cuántos partidos se juegan).
 /// </param>
 /// <param name="Parejas">Las parejas guardadas, una por partido (sin licencias si aún no se ha puesto).</param>
+/// <param name="CapitanRival">Capitán/a del equipo rival.</param>
 public sealed record EliminatoriaEquipoDto(
     string Clave, string Cuadro, string Ronda, string? Rival, DateTimeOffset? Horario, string? Lugar, string? Pista,
-    DateTimeOffset? Tope, string Estado, IReadOnlyList<ParejaAlineacionDto> Parejas);
+    DateTimeOffset? Tope, string Estado, IReadOnlyList<ParejaAlineacionDto> Parejas, string? CapitanRival = null);
 
 /// <summary>Pareja de un partido de la eliminatoria.</summary>
 /// <param name="Partido">Número del partido (1, 2, 3…).</param>
 /// <param name="Licencia1">Licencia del primer jugador/a.</param>
 /// <param name="Licencia2">Licencia del segundo jugador/a.</param>
 /// <param name="Requisito">Lo que pide ese partido (suma de edades en veteranos, categoría en menores), si pide algo.</param>
-public sealed record ParejaAlineacionDto(int Partido, int? Licencia1, int? Licencia2, string? Requisito);
+/// <param name="EdadMinima">Suma de edades que pide (veteranos).</param>
+/// <param name="Genero">M o F si ese partido es solo de chicos o de chicas (menores).</param>
+public sealed record ParejaAlineacionDto(int Partido, int? Licencia1, int? Licencia2, string? Requisito, int? EdadMinima = null, string? Genero = null);
 
 /// <summary>Alineación de una eliminatoria, con el código del equipo.</summary>
 /// <param name="Codigo">Código del equipo que se mandó por email.</param>
@@ -65,4 +69,5 @@ public sealed record ParejaElegidaDto(int? Licencia1, int? Licencia2);
 /// <param name="Valido">Si cumple las normas.</param>
 /// <param name="Errores">Lo que hay que corregir.</param>
 /// <param name="Avisos">Lo que conviene revisar, sin impedir guardar.</param>
-public sealed record ResultadoAlineacionDto(bool Guardado, bool Valido, IReadOnlyList<string> Errores, IReadOnlyList<string> Avisos);
+/// <param name="CorreoEnviado">Si se ha mandado la alineación por email al equipo o a su capitán/a.</param>
+public sealed record ResultadoAlineacionDto(bool Guardado, bool Valido, IReadOnlyList<string> Errores, IReadOnlyList<string> Avisos, bool CorreoEnviado = false);
