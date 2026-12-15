@@ -301,6 +301,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             var delCuadro = lineas[clave].Where(l => l.Avance is not null && l.Posicion is not null).ToList();
             var grupo = EsGrupo(fase);
             var parejasDistintas = delCuadro.Select(l => l.Pareja ?? 0).Distinct().Count();
+            var triangulo = EsTriangulo(fase, delCuadro.Select(l => (l.Avance, l.Posicion, l.Pareja)));
             var rondas = new List<RondaDto>();
             foreach (var avance in (grupo ? delCuadro.Select(l => l.Avance!.Value).Where(a => a >= 1).Distinct().Order()
                                           : delCuadro.Select(l => l.Avance!.Value).Where(a => a >= 1).Distinct().OrderDescending()))
@@ -323,7 +324,8 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                             ? null : Enfrentamiento(partidosEquipos[(clave, avance, posicion)], abajo?.IdPareja)));
                 }
 
-                rondas.Add(new RondaDto(avance, grupo ? NombreJornada(avance, parejasDistintas) : NombreRonda(avance), partidos));
+                rondas.Add(new RondaDto(avance, grupo ? NombreJornada(avance, parejasDistintas)
+                    : triangulo ? NombreTriangulo(avance, delCuadro.Max(l => l.Avance!.Value)) : NombreRonda(avance), partidos));
             }
 
             ParejaCuadroDto? campeon = null, finalista = null;
@@ -348,6 +350,28 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
     /// <summary>Liguilla o grupo: el nombre del cuadro empieza por «LIG» o «GRU» (sin distinguir mayúsculas).</summary>
     public static bool EsGrupo(string fase) =>
         fase.StartsWith("LIG", StringComparison.OrdinalIgnoreCase) || fase.StartsWith("GRU", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Descenso a tres equipos: todos contra todos, apuntado en las casillas de un cuadro (un solo partido en cuartos, otro en
+    /// semifinales y otro en la final). No son rondas: se juegan en cualquier orden y alguno puede no jugarse.
+    /// </summary>
+    internal static bool EsTriangulo(string fase, IEnumerable<(int? Avance, int? Posicion, int? Pareja)> lineas)
+    {
+        if (!fase.StartsWith("DESC", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var lista = lineas.Where(l => l.Avance is >= 1).ToList();
+        return lista.Any(l => l.Avance >= 3) && lista.Where(l => l.Pareja is > 0).All(l => l.Posicion <= 2);
+    }
+
+    /// <summary>«Partido 1», «Partido 2»… de un descenso a tres: el nombre de la ronda engañaría.</summary>
+    internal static string NombreTriangulo(int avance, int primero) =>
+        "Partido " + (primero - avance + 1).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Plaza libre apuntada como si fuera un equipo, con el nombre «EXENTO» o «BYE».</summary>
+    internal static bool EsExento(string? equipo) => Texto.Limpio(equipo) is { } n && (Igual.Equals(n, "EXENTO") || Igual.Equals(n, "BYE"));
 
     /// <summary>
     /// Si un cuadro se publica según la fila del desglose de su categoría y género (sin fila, sí). En los torneos por
@@ -442,6 +466,11 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         var nombres = equipos
             ? listaEquipos.Where(e => e.NumEquipo == l.Pareja).Select(e => Texto.Limpio(e.Equipo)).OfType<string>().Take(1).ToList()
             : jugadores.OrderBy(j => j.OrdenPareja == 1 ? 0 : 1).ThenBy(j => j.OrdenPareja).Select(j => Texto.Limpio(j.Jugador)).OfType<string>().ToList();
+        if (equipos && EsExento(nombres.FirstOrDefault()))
+        {
+            return new ParejaCuadroDto(null, ["BYE"], cabeza);
+        }
+
         return new ParejaCuadroDto(l.Pareja, nombres, cabeza);
     }
 
@@ -486,7 +515,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
     /// </summary>
     private bool AlineacionesPublicas(ResultadoTorneoFila? resultado, IEnumerable<PartidoEquiposFila> partidos, DateTime? horario) =>
         Jugada(resultado, partidos)
-        || (horario is { } dia && ReglasAlineacion.Cerrada(dia, (reloj?.AhoraMadrid ?? DateTimeOffset.Now).DateTime));
+        || (ReglasAlineacion.ConHora(horario) is { } dia && ReglasAlineacion.Cerrada(dia, (reloj?.AhoraMadrid ?? DateTimeOffset.Now).DateTime));
 
     /// <summary>Si una eliminatoria por equipos ya tiene algún resultado (global o de alguno de sus partidos).</summary>
     internal static bool Jugada(ResultadoTorneoFila? resultado, IEnumerable<PartidoEquiposFila> partidos) =>

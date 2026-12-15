@@ -45,6 +45,8 @@ public sealed class AlineacionesEquipoTests
         public DateTime Ahora { get; set; } = Partido.AddHours(-3);
         public DateTime? Horario { get; set; } = Partido;
         public bool ConFinal { get; set; }
+        public string Fase { get; set; } = "Final";
+        public (int Avance, int Posicion, int Equipo)[]? Lineas { get; set; }
         public string Modalidad { get; set; } = "ABSOLUTO";
         public string VerCuadros { get; set; } = "S";
         public bool ConResultado { get; set; }
@@ -55,14 +57,14 @@ public sealed class AlineacionesEquipoTests
         public Task<CuadrosTorneoDatos?> CuadrosAsync(int idPrueba, CancellationToken ct) => Task.FromResult<CuadrosTorneoDatos?>(new(
             new(8007, "S", VerCuadros, "EQUIPOS", Modalidad),
             [Desglose(("Genero", "M"), ("Tipo", "ABSOLUTO"), ("NumPartidos", 3), ("TopeEdadElim1", 100), ("TopeEdadElim2", 90))],
-            [new("M", "ABSOLUTO", "Final   ", 1)],
-            [
+            [new("M", "ABSOLUTO", Fase, 1)],
+            Lineas is { } ls ? [.. ls.Select(l => new LineaTorneoFila("M", "ABSOLUTO", Fase, 1, l.Avance, l.Posicion, l.Equipo, null, null, null))] : [
                 new("M", "ABSOLUTO", "Final   ", 1, 2, 1, 5, null, null, null), new("M", "ABSOLUTO", "Final   ", 1, 2, 2, 6, null, null, null),
                 new("M", "ABSOLUTO", "Final   ", 1, 2, 3, 7, null, null, null), new("M", "ABSOLUTO", "Final   ", 1, 2, 4, 0, null, null, "E"),
                 new("M", "ABSOLUTO", "Final   ", 1, 1, 2, 7, null, null, null),
                 .. ConFinal ? new LineaTorneoFila[] { new("M", "ABSOLUTO", "Final", 1, 1, 1, 5, null, null, null) } : [],
             ],
-            [], [new(5, "CLUB CINCO"), new(6, "CLUB SEIS"), new(7, "CLUB SIETE")], [], new Dictionary<int, string>(),
+            [], [new(5, "CLUB CINCO"), new(6, "CLUB SEIS"), new(7, "CLUB SIETE"), new(8, "CLUB OCHO"), new(9, " Exento ")], [], new Dictionary<int, string>(),
             Horario is { } h ? [new("M", "ABSOLUTO", "Final", 1, 2, 1, null, h, "Central", "1", null, null),
                 .. ConFinal ? new HorarioTorneoFila[] { new("M", "ABSOLUTO", "Final", 1, 1, 1, null, h.AddHours(6), "Central", "1", null, null) } : []] : [],
             ConResultado ? [new("M", "ABSOLUTO", "Final", 1, 2, 1, null, "2/1", "S", "N", null, null)] : [], Puestas));
@@ -220,6 +222,50 @@ public sealed class AlineacionesEquipoTests
 
         // Quien pasó exento no tiene ronda anterior que jugar.
         Assert.NotEqual("ronda-anterior", Final((await Caso(new Falso()).ConsultarAsync(7, "7-M-1234", default)).Valor!).Estado);
+    }
+
+    // Copa de 2026: el «Final» se jugó a las 15:30, el «Semifinales» a las 20:00 y el «Cuartos» no se jugó.
+    [Fact]
+    public async Task En_el_descenso_a_tres_se_pone_en_cualquier_orden()
+    {
+        var f = new Falso { Fase = "Descenso", Lineas = [(3, 1, 5), (3, 2, 6), (2, 1, 6), (2, 2, 7), (1, 1, 7), (1, 2, 5)] };
+        foreach (var equipo in new[] { 5, 6, 7 })
+        {
+            var d = (await Caso(f).ConsultarAsync(equipo, $"{equipo}-M-1234", default)).Valor!;
+            Assert.Equal(2, d.Eliminatorias.Count);
+            Assert.All(d.Eliminatorias, e => Assert.Equal("abierta", e.Estado));
+        }
+        Assert.Equal(["Partido 1", "Partido 2", "Partido 3"], (await new ConsultarCompeticionTorneo(f, f).CuadrosAsync(8007, default))![0].Rondas.Select(r => r.Nombre));
+    }
+
+    [Fact]
+    public async Task El_descenso_a_cuatro_sigue_por_rondas()
+    {
+        var f = new Falso { Fase = "Descenso", Lineas = [(2, 1, 5), (2, 2, 6), (2, 3, 7), (2, 4, 8), (1, 1, 5)] };
+        var d = (await Caso(f).ConsultarAsync(5, Codigo, default)).Valor!;
+        Assert.Equal([("Final", "ronda-anterior"), ("Semifinales", "abierta")], d.Eliminatorias.Select(e => (e.Ronda, e.Estado)).Order());
+    }
+
+    [Fact]
+    public async Task Un_equipo_llamado_exento_es_un_bye()
+    {
+        var f = new Falso { Lineas = [(2, 1, 5), (2, 2, 9), (1, 1, 5)] };
+        var e = Assert.Single((await Caso(f).ConsultarAsync(5, Codigo, default)).Valor!.Eliminatorias);
+        Assert.Equal(("Final", "abierta"), (e.Ronda, e.Estado));
+        var rival = (await new ConsultarCompeticionTorneo(f, f).CuadrosAsync(8007, default))![0].Rondas[0].Partidos[0].Pareja2!;
+        Assert.Equal((null, "BYE"), (rival.IdPareja, Assert.Single(rival.Jugadores)));
+    }
+
+    [Fact]
+    public async Task A_las_00_00_la_hora_esta_por_publicar()
+    {
+        var f = new Falso { Horario = Partido.Date, Ahora = Partido.Date.AddHours(9) };
+        var e = Assert.Single((await Caso(f).ConsultarAsync(5, Codigo, default)).Valor!.Eliminatorias);
+        Assert.Equal(("abierta", null, null), (e.Estado, e.Horario, e.Tope));
+
+        // Y mientras se pueda cambiar, el cuadro no la enseña.
+        f.Puestas.Add(new("M", "ABSOLUTO", "Final", 1, 2, 1, 1, 5, 0, "ANA", "BEA", null, null, 0, 0, 0, 0, 0, 0, "", "", "0", "0"));
+        Assert.Null((await new ConsultarCompeticionTorneo(f, f).CuadrosAsync(8007, default))![0].Rondas[0].Partidos[0].Enfrentamiento);
     }
 
     [Fact]

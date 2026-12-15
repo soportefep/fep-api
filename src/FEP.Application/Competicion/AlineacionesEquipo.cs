@@ -233,7 +233,7 @@ public sealed class AlineacionesEquipo(
     private List<Eliminatoria> Eliminatorias(EquipoAlineacionFila e, CuadrosTorneoDatos? datos)
     {
         List<Eliminatoria> lista = [];
-        HashSet<(string Cuadro, int Avance)> porJugar = [];   // eliminatorias (no liguillas) del equipo con rival y aún sin resultado
+        HashSet<(string Cuadro, int Avance)> porJugar = [];   // eliminatorias (no liguillas ni descensos a tres) del equipo con rival y aún sin resultado
         if (datos is null)
         {
             return lista;
@@ -256,7 +256,8 @@ public sealed class AlineacionesEquipo(
             bool MismoCuadro(string? g, string? c, string? q, int? n) => ConsultarCompeticionTorneo.Clave(g, c, q, n) == claveCuadro;
             var delCuadro = datos.Lineas.Where(o => MismoCuadro(o.Genero, o.Categoria, o.Cuadro, o.Nivel)).ToList();
             var otra = delCuadro.FirstOrDefault(o => o.Avance == avance && o.Posicion == (lado == 1 ? l.Posicion + 1 : l.Posicion - 1));
-            if (otra is not null && otra.Pareja is not > 0 && Texto.Limpio(otra.Exento) == "E" && Texto.Limpio(otra.Letra) is null)
+            if (otra is not null && otra.Pareja is not > 0 && Texto.Limpio(otra.Exento) == "E" && Texto.Limpio(otra.Letra) is null
+                || otra?.Pareja is > 0 && ConsultarCompeticionTorneo.EsExento(NombreDe(otra.Pareja.Value, datos)))
             {
                 continue;   // exento: no hay partido
             }
@@ -267,17 +268,20 @@ public sealed class AlineacionesEquipo(
                 continue;
             }
 
+            var triangulo = ConsultarCompeticionTorneo.EsTriangulo(cuadro, delCuadro.Select(o => (o.Avance, o.Posicion, o.Pareja)));
+            var porRondas = !triangulo && !ConsultarCompeticionTorneo.EsGrupo(cuadro);
             var rival = otra?.Pareja is > 0 ? otra.Pareja : null;
             var horario = datos.Horarios.FirstOrDefault(h => MismoCuadro(h.Genero, h.Categoria, h.Cuadro, h.Nivel) && h.Avance == avance && h.Posicion == posicion);
+            horario = horario is null ? null : horario with { Dia = ReglasAlineacion.ConHora(horario.Dia) };
             var resultado = datos.Resultados.FirstOrDefault(r => MismoCuadro(r.Genero, r.Categoria, r.Cuadro, r.Nivel) && r.Avance == avance && r.Posicion == posicion);
             var partidos = (datos.PartidosEquipos ?? []).Where(p => MismoCuadro(p.Genero, p.Categoria, p.Cuadro, p.Nivel) && p.Avance == avance && p.Posicion == posicion);
             var numero = desglose?.Entero("NumPartidos") is >= 1 and <= ReglasAlineacion.MaximoPartidos and var n ? n : 0;
-            if (rival is null && !ConsultarCompeticionTorneo.EsGrupo(cuadro) && delCuadro.Any(o => o.Pareja == e.Id && o.Avance < avance))
+            if (rival is null && porRondas && delCuadro.Any(o => o.Pareja == e.Id && o.Avance < avance))
             {
                 continue;   // sin rival y ya está en una ronda posterior: ha pasado sin jugar
             }
 
-            if (rival is not null && !ConsultarCompeticionTorneo.EsGrupo(cuadro) && !ConsultarCompeticionTorneo.Jugada(resultado, []))
+            if (rival is not null && porRondas && !ConsultarCompeticionTorneo.Jugada(resultado, []))
             {
                 porJugar.Add((claveCuadro, avance));
             }
@@ -291,7 +295,7 @@ public sealed class AlineacionesEquipo(
                 ConsultarCompeticionTorneo.Titulo(datos, desglose, new(l.Genero, l.Categoria, l.Cuadro, l.Nivel), categoria, genero, cuadro, nivel),
                 ConsultarCompeticionTorneo.EsGrupo(cuadro)
                     ? ConsultarCompeticionTorneo.NombreJornada(avance, delCuadro.Select(o => o.Pareja ?? 0).Distinct().Count())
-                    : ConsultarCompeticionTorneo.NombreRonda(avance),
+                    : triangulo ? ConsultarCompeticionTorneo.NombreTriangulo(avance, delCuadro.Max(o => o.Avance ?? 0)) : ConsultarCompeticionTorneo.NombreRonda(avance),
                 horario, estado,
                 [.. Enumerable.Range(1, numero).Select(i => desglose!.Entero("TopeEdadElim" + i.ToString(CultureInfo.InvariantCulture)))]));
         }

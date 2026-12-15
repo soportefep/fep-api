@@ -32,6 +32,9 @@ public static class ReglasAlineacion
     /// <summary>Si la alineación ya no se puede cambiar (a la hora tope en punto, todavía sí).</summary>
     public static bool Cerrada(DateTime partido, DateTime ahora) => ahora > Tope(partido);
 
+    /// <summary>La hora de un partido; <c>null</c> si solo tiene puesto el día (a las 00:00): la hora está por publicar y no cierra nada.</summary>
+    public static DateTime? ConHora(DateTime? dia) => dia is { } d && d.TimeOfDay > TimeSpan.Zero ? d : null;
+
     /// <summary>Si es un torneo de veteranos (también de selecciones).</summary>
     public static bool EsVeteranos(string? modalidad) => Tipo(modalidad) == Veteranos;
 
