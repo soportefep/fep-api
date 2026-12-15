@@ -93,4 +93,45 @@ public sealed class ConsultaLicenciaRepositoryTests(BaseDatosPruebas bd)
         Assert.Equal(id, await Repo(r => r.AccesoAsync(991231, "ClaveVieja", default)));
         Assert.Equal(0, await Historial(id));
     }
+
+    [FactConDocker]
+    public async Task Solo_se_cambia_de_un_club_a_otro_una_vez_al_ano()
+    {
+        var anio = DateTime.Today.Year;
+        var id = await Crear(991241);
+        await BaseDatosPruebas.EjecutarAsync(bd.CadenaConexion, $"""
+            UPDATE dbo.SFEP_Licencia SET [Año] = {anio} WHERE IdLicencia = 991241 AND [Año] = 2026;
+            INSERT INTO dbo.SFEP_HistorialCambios (IdFicha, Campo, DatoAnterior, DatoNuevo, modFecha, ModQuien) VALUES
+                ({id}, 'Club Nacional', 'OTRO', 'CLUB', '10/02/{anio - 1} 10:00:00', 48), ({id}, 'Club Nacional', '', 'CLUB', '10/02/{anio} 10:00:00', 48);
+            """);
+        Assert.Equal(new UsoClubFila(false, null), await Repo(r => r.UsoClubAsync(id, anio, default)));   // ni el del año pasado ni elegir el primero
+
+        Assert.True(await Repo(r => r.GuardarAsync(id, anio, new(null, null, new("0280002", "PADEL CENTRO PRUEBA", null)), default)));
+        Assert.NotNull((await Repo(r => r.UsoClubAsync(id, anio, default))).UltimoCambio);
+        Assert.False(await Repo(r => r.GuardarAsync(id, anio, new(null, null, new("0280001", "CLUB", null)), default)));
+        Assert.Equal("0280002", await bd.EscalarAsync($"SELECT ClubNacional FROM dbo.SFEP_Licencia WHERE IdLicencia = 991241 AND [Año] = {anio}"));
+    }
+
+    [FactConDocker]
+    public async Task Queda_ligado_al_puntuar_o_jugar_aunque_la_gestion_no_lo_haya_fijado()
+    {
+        var id = await Crear(991251);
+        await BaseDatosPruebas.EjecutarAsync(bd.CadenaConexion, """
+            INSERT INTO dbo.SFEP_Torneos (IdPrueba, IdFederacion, Torneo, [Año], ModalidadTorneo, Borrado, Visible) VALUES (991250, 0, 'Campeonato', 2026, 'ABSOLUTO', 'N', 'S');
+            INSERT INTO dbo.SFEP_Inscripciones_Equipos (IdEquipo, IdPrueba, Equipo, Borrado) VALUES (991250, 991250, '0280001', 'N');
+            INSERT INTO dbo.SFEP_Inscripciones_Equipos_Jugadores (IdEquipo, NumLicencia, Borrado) VALUES (991250, 991251, 'N');
+            """);
+        Assert.False((await Repo(r => r.UsoClubAsync(id, 2026, default))).EnEquipo);   // solo figurar en la lista no liga
+
+        await BaseDatosPruebas.EjecutarAsync(bd.CadenaConexion, "UPDATE dbo.SFEP_Inscripciones_Equipos_Jugadores SET Puntua = 'S' WHERE NumLicencia = 991251;");
+        Assert.True((await Repo(r => r.UsoClubAsync(id, 2026, default))).EnEquipo);
+        Assert.False((await Repo(r => r.UsoClubAsync(id, 2025, default))).EnEquipo);
+        Assert.False(await Repo(r => r.GuardarAsync(id, 2026, new(null, null, new("0280002", "PADEL CENTRO PRUEBA", null)), default)));
+
+        await BaseDatosPruebas.EjecutarAsync(bd.CadenaConexion, """
+            UPDATE dbo.SFEP_Inscripciones_Equipos_Jugadores SET Puntua = 'N' WHERE NumLicencia = 991251;
+            INSERT INTO dbo.SFEP_Torneos_ResultadosEquipos (IdPrueba, Equipo2_Lic1) VALUES (991250, 991251);
+            """);
+        Assert.True((await Repo(r => r.UsoClubAsync(id, 2026, default))).EnEquipo);
+    }
 }

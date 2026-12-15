@@ -16,7 +16,12 @@ public sealed record FichaPersonaFila(
 /// <param name="TorneoNac">Torneo por equipos en el que ya ha jugado este año con su club nacional.</param>
 public sealed record LicenciaTipoFila(
     string Tipo, int Numero, int? Anio, string? Tramitado, int? Federacion, string? NombreFederacion, string? Abreviatura, string? Categoria,
-    string? ClubAutonomico, string? ClubNacional, string? TorneoNac, string? TipoTecnico, string? Prelicencia);
+    string? ClubAutonomico, string? ClubNacional, string? TorneoNac, string? TipoTecnico, string? Prelicencia, string? IdClubNacional = null);
+
+/// <summary>Lo que ha hecho este año con su club nacional.</summary>
+/// <param name="EnEquipo">Ha jugado o aportado puntos con un equipo en un campeonato de España, esté ya fijado en su licencia o no.</param>
+/// <param name="UltimoCambio">Última vez que pasó de un club a otro; elegir el primero no cuenta.</param>
+public sealed record UsoClubFila(bool EnEquipo, DateTime? UltimoCambio);
 
 /// <summary>Sanción de una ficha (<c>SFEP_Sanciones</c>).</summary>
 public sealed record SancionFila(DateTime? Fecha, string? Torneo, string? Sancion, string? Nacional, string? Provincial);
@@ -48,6 +53,8 @@ public interface IConsultaLicenciaRepository
     Task<IReadOnlyList<InscripcionFichaFila>> InscripcionesAsync(int licenciaJugador, DateOnly desde, CancellationToken ct);
 
     Task<IReadOnlyList<TorneoJugadoFila>> HistoricoAsync(int licenciaJugador, int maximo, CancellationToken ct);
+
+    Task<UsoClubFila> UsoClubAsync(int idFicha, int anio, CancellationToken ct);
 
     /// <summary>Todos los clubes renovados que no están de baja, sin los «independiente».</summary>
     Task<IReadOnlyList<ClubAltaFila>> ClubesAsync(CancellationToken ct);
@@ -139,9 +146,14 @@ public sealed class ConsultaLicencia(IConsultaLicenciaRepository repositorio, In
         if (idClub is not null)
         {
             var jugador = Jugador(await repositorio.LicenciasAsync(id, Anio, ct).ConfigureAwait(false));
-            if (MotivoClub(jugador) is { } motivo)
+            if (await MotivoClubAsync(id, jugador, ct).ConfigureAwait(false) is { } motivo)
             {
                 return new(EstadoConsultaLicencia.NoSePuede, Mensaje: motivo);
+            }
+
+            if (idClub == Texto.Limpio(jugador?.IdClubNacional))
+            {
+                return Mal("Ese ya es tu club de competición nacional.");
             }
 
             club = (await repositorio.ClubesAsync(ct).ConfigureAwait(false)).FirstOrDefault(c => c.IdClub == idClub);
@@ -209,10 +221,11 @@ public sealed class ConsultaLicencia(IConsultaLicenciaRepository repositorio, In
         ClubNacionalDto? clubNacional = null;
         if (jugador is not null)
         {
-            var motivo = MotivoClub(jugador);
+            var motivo = await MotivoClubAsync(id, jugador, ct).ConfigureAwait(false);
+            var actual = Texto.Limpio(jugador.IdClubNacional);
             IReadOnlyList<ClubAltaFila> clubes = motivo is null ? await repositorio.ClubesAsync(ct).ConfigureAwait(false) : [];
             clubNacional = new(Texto.Limpio(jugador.ClubNacional), motivo is null, motivo,
-                [.. clubes.Select(c => new ClubAltaDto(c.IdClub, Texto.Requerido(c.Club), Texto.Limpio(c.Localidad)))]);
+                [.. clubes.Where(c => c.IdClub != actual).Select(c => new ClubAltaDto(c.IdClub, Texto.Requerido(c.Club), Texto.Limpio(c.Localidad)))]);
         }
 
         return new(EstadoConsultaLicencia.Hecha, new FichaLicenciaDto(
@@ -245,17 +258,31 @@ public sealed class ConsultaLicencia(IConsultaLicenciaRepository repositorio, In
 
     private bool Tramitada(LicenciaTipoFila l) => l.Anio == Anio && Es(l.Tramitado, "S");
 
-    /// <summary>Por qué no se puede cambiar el club nacional; <c>null</c> si se puede.</summary>
-    private string? MotivoClub(LicenciaTipoFila? l)
+    /// <summary>
+    /// Por qué no se puede cambiar el club nacional; <c>null</c> si se puede. Artículo 3.5.3.1 del Reglamento Técnico General (2026 y
+    /// 2027): quien juega o aporta puntos con un equipo queda ligado a él todo el año natural, y solo se admite un cambio al año. Que el
+    /// club sea de otra comunidad no se impide: el reglamento lo trata aparte (2.3.2.6, cambio de autonomía) y en la BD hay casos válidos.
+    /// </summary>
+    private async Task<string?> MotivoClubAsync(int id, LicenciaTipoFila? l, CancellationToken ct)
     {
         if (l is null || !Tramitada(l))
         {
             return "El club de competición nacional solo se puede cambiar con la licencia de jugador de este año tramitada.";
         }
 
-        return Texto.Limpio(l.TorneoNac) is null or "0"
-            ? null
-            : "Ya has jugado este año con un equipo: el club de competición nacional no se puede cambiar.";
+        var uso = Texto.Limpio(l.TorneoNac) is null or "0"
+            ? await repositorio.UsoClubAsync(id, Anio, ct).ConfigureAwait(false)
+            : new(true, null);
+        if (uso.EnEquipo)
+        {
+            return string.Create(CultureInfo.InvariantCulture,
+                $"Este año ya has jugado o aportado puntos con un equipo en un campeonato de España: quedas ligado/a a ese club hasta el 31 de diciembre de {Anio}.");
+        }
+
+        return uso.UltimoCambio is { } cambio && Texto.Limpio(l.ClubNacional) is not null
+            ? string.Create(CultureInfo.InvariantCulture,
+                $"Ya cambiaste de club el {cambio:dd/MM/yyyy} y solo se permite un cambio al año. Podrás volver a cambiarlo en {Anio + 1}.")
+            : null;
     }
 
     private CarneLicenciaDto Carne(LicenciaTipoFila? l)

@@ -19,6 +19,34 @@ internal sealed class ConsultaLicenciaRepository(IDbConnectionFactory conexiones
 
     private static string Txt(string columna, int largo) => $"LTRIM(RTRIM(CAST({columna} AS nvarchar({largo}))))";
 
+    /// <summary>
+    /// Ha jugado o aportado puntos este año con un equipo en un campeonato de España (federación 0). Las mismas condiciones con las que la
+    /// gestión fija el club en la licencia (Torneos_EquiposInscritos.asp, «Fijar»), pero sin esperar a que alguien lo haga: también valen
+    /// los partidos ya apuntados.
+    /// </summary>
+    private static readonly string EnEquipo = $"""
+        EXISTS (SELECT 1
+                FROM SFEP_Fichas AS f
+                INNER JOIN SFEP_Inscripciones_Equipos_Jugadores AS j ON j.NumLicencia = f.LicenciaJugador
+                INNER JOIN SFEP_Inscripciones_Equipos AS e ON e.IdEquipo = j.IdEquipo
+                INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = e.IdPrueba
+                WHERE f.IdFicha = @Ficha AND f.LicenciaJugador > 0 AND j.Borrado = 'N' AND e.Borrado = 'N' AND t.Borrado = 'N'
+                  AND t.IdFederacion = 0 AND {Entero("t.[Año]")} = @Anio
+                  AND {Txt("t.ModalidadTorneo", 20)} IN (N'ABSOLUTO', N'MENORES', N'VETERANOS')
+                  AND {Txt("e.Equipo", 20)} <> N'009999'
+                  AND (j.Puntua = 'S' OR j.Juega = 'S'
+                       OR EXISTS (SELECT 1 FROM SFEP_Torneos_ResultadosEquipos AS r
+                                  WHERE r.IdPrueba = e.IdPrueba
+                                    AND j.NumLicencia IN (r.Equipo1_Lic1, r.Equipo1_Lic2, r.Equipo2_Lic1, r.Equipo2_Lic2))))
+        """;
+
+    /// <summary>Cambios de un club a otro de este año (también los hechos desde la gestión); elegir el primero no cuenta.</summary>
+    private static readonly string CambiosClub = $"""
+        FROM SFEP_HistorialCambios AS h
+        WHERE h.IdFicha = @Ficha AND h.Campo = 'Club Nacional' AND COALESCE({Txt("h.DatoAnterior", 255)}, N'') <> N''
+          AND YEAR({Fecha("h.modFecha")}) = @Anio
+        """;
+
     private static DbString Ansi(string? valor, int largo) => new() { Value = valor, IsAnsi = true, Length = largo };
 
     /// <summary>Lo que cabe en la columna del historial.</summary>
@@ -74,7 +102,7 @@ internal sealed class ConsultaLicenciaRepository(IDbConnectionFactory conexiones
                    {Txt("fe.Abreviatura", 50)} AS Abreviatura, u.Categoria,
                    (SELECT TOP (1) {Txt("c.Club", 200)} FROM SFEP_Clubes AS c WHERE c.IdClub = u.ClubLicencia) AS ClubAutonomico,
                    (SELECT TOP (1) {Txt("c.Club", 200)} FROM SFEP_Clubes AS c WHERE c.IdClub = u.ClubNacional) AS ClubNacional,
-                   u.TorneoNac, u.TipoTecnico, u.Prelicencia
+                   u.TorneoNac, u.TipoTecnico, u.Prelicencia, {Txt("u.ClubNacional", 20)} AS IdClubNacional
             FROM (
                 SELECT {Txt("l.Tipo", 5)} AS Tipo, l.IdLicencia AS Numero, {Entero("l.Año")} AS Anio, {Txt("l.Tramitado", 10)} AS Tramitado,
                        {Entero("l.Federacion")} AS Federacion, {Txt("l.Categoria", 100)} AS Categoria, l.ClubLicencia, l.ClubNacional,
@@ -91,7 +119,20 @@ internal sealed class ConsultaLicenciaRepository(IDbConnectionFactory conexiones
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var filas = await conexion.QueryAsync<FilaLicencia>(new CommandDefinition(sql, new { Ficha = idFicha, Anio = anio }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. filas.Select(l => new LicenciaTipoFila(l.Tipo ?? "", l.Numero, l.Anio, l.Tramitado, l.Federacion, l.NombreFederacion, l.Abreviatura,
-            l.Categoria, l.ClubAutonomico, l.ClubNacional, l.TorneoNac, l.TipoTecnico, l.Prelicencia))];
+            l.Categoria, l.ClubAutonomico, l.ClubNacional, l.TorneoNac, l.TipoTecnico, l.Prelicencia, l.IdClubNacional))];
+    }
+
+    public async Task<UsoClubFila> UsoClubAsync(int idFicha, int anio, CancellationToken ct)
+    {
+        var sql = $"""
+            SET DATEFORMAT dmy;
+            SELECT CAST(CASE WHEN {EnEquipo} THEN 1 ELSE 0 END AS bit) AS EnEquipo,
+                   (SELECT MAX({Fecha("h.modFecha")}) {CambiosClub}) AS UltimoCambio;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var fila = await conexion.QuerySingleAsync<FilaUsoClub>(new CommandDefinition(
+            sql, new { Ficha = idFicha, Anio = anio }, cancellationToken: ct)).ConfigureAwait(false);
+        return new(fila.EnEquipo, fila.UltimoCambio);
     }
 
     public async Task<IReadOnlyList<SancionFila>> SancionesAsync(int idFicha, CancellationToken ct)
@@ -193,6 +234,12 @@ internal sealed class ConsultaLicenciaRepository(IDbConnectionFactory conexiones
                 BEGIN
                     SELECT TOP (1) @NombreAntes = {Txt("Club", 200)} FROM SFEP_Clubes WHERE IdClub = @ClubAntes;
                     SET @NombreAntes = COALESCE(@NombreAntes, N'');
+                    -- Otra vez aquí, con la licencia bloqueada: dos cambios a la vez no se cuelan.
+                    IF {EnEquipo} OR (@NombreAntes <> N'' AND EXISTS (SELECT 1 {CambiosClub}))
+                    BEGIN
+                        SELECT 0;
+                        RETURN;
+                    END;
                     UPDATE SFEP_Licencia SET ClubNacional = @Club
                     WHERE {editable};
                     INSERT INTO SFEP_HistorialCambios (IdFicha, Campo, DatoAnterior, DatoNuevo, modFecha, ModQuien)
@@ -278,6 +325,13 @@ internal sealed class ConsultaLicenciaRepository(IDbConnectionFactory conexiones
         public string? TorneoNac { get; set; }
         public string? TipoTecnico { get; set; }
         public string? Prelicencia { get; set; }
+        public string? IdClubNacional { get; set; }
+    }
+
+    private sealed class FilaUsoClub
+    {
+        public bool EnEquipo { get; set; }
+        public DateTime? UltimoCambio { get; set; }
     }
 
     private sealed class FilaSancion

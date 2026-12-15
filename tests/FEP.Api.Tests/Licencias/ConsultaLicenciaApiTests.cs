@@ -27,7 +27,7 @@ public sealed class ConsultaLicenciaApiTests(FabricaApi fabrica) : IClassFixture
             "La Rioja", "", "600000001", "rosa.prueba@example.test", "S", "S", "D", "Domiciliación", "ES0000001111222233334567");
 
         public LicenciaTipoFila Jugador { get; set; } = new(
-            "J", 990201, 2031, "S", 5, "Federación de Prueba", "PRUEBA", "Absoluta", "CLUB UNO", "CLUB DOS", "", null, null);
+            "J", 990201, 2031, "S", 5, "Federación de Prueba", "PRUEBA", "Absoluta", "CLUB UNO", "CLUB DOS", "", null, null, "0500002");
 
         public List<LicenciaTipoFila> Otras { get; } = [new("T", 5001, 2030, "S", 5, "Federación de Prueba", "PRUEBA", null, null, null, null, "MON", "N")];
 
@@ -36,6 +36,10 @@ public sealed class ConsultaLicenciaApiTests(FabricaApi fabrica) : IClassFixture
         public List<CambiosFicha> Guardados { get; } = [];
 
         public bool Guarda { get; set; } = true;
+
+        public UsoClubFila Uso { get; set; } = new(false, null);
+
+        public Task<UsoClubFila> UsoClubAsync(int idFicha, int anio, CancellationToken ct) => Task.FromResult(Uso);
 
         public int? LicenciaHistorico { get; private set; }
 
@@ -244,9 +248,43 @@ public sealed class ConsultaLicenciaApiTests(FabricaApi fabrica) : IClassFixture
         var club = (await Ficha(await Consultar(cliente))).ClubNacional!;
 
         Assert.Equal(sePuede, club.SePuedeCambiar);
-        Assert.Equal(sePuede ? 2 : 0, club.Clubes.Count);
+        Assert.Equal(sePuede ? ["0500003"] : [], club.Clubes.Select(c => c.IdClub));   // sin el que ya tiene
         Assert.Equal(sePuede ? HttpStatusCode.OK : HttpStatusCode.Conflict,
             (await Cambiar(cliente, new { licencia = 990201, clave = Clave, idClubNacional = "0500003" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Si_ya_ha_jugado_o_puntuado_aunque_no_este_fijado_en_la_licencia_no_cambia_de_club()
+    {
+        var falso = new Falso { Uso = new(true, null) };
+        var cliente = Cliente(falso);
+
+        Assert.Contains("ligado/a a ese club hasta el 31 de diciembre de 2031", (await Ficha(await Consultar(cliente))).ClubNacional!.Motivo, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Conflict, (await Cambiar(cliente, new { licencia = 990201, clave = Clave, idClubNacional = "0500003" })).StatusCode);
+        Assert.Empty(falso.Guardados);
+    }
+
+    [Theory]
+    [InlineData("CLUB DOS", false)]
+    [InlineData(null, true)]   // se quedó sin club: puede elegir uno
+    public async Task Solo_se_cambia_de_club_una_vez_al_ano(string? actual, bool sePuede)
+    {
+        var falso = new Falso { Uso = new(false, new DateTime(2031, 3, 4)) };
+        falso.Jugador = falso.Jugador with { ClubNacional = actual, IdClubNacional = actual is null ? null : "0500002" };
+        var cliente = Cliente(falso);
+        var club = (await Ficha(await Consultar(cliente))).ClubNacional!;
+
+        Assert.Equal(sePuede ? null : "Ya cambiaste de club el 04/03/2031 y solo se permite un cambio al año. Podrás volver a cambiarlo en 2032.", club.Motivo);
+        Assert.Equal(sePuede ? HttpStatusCode.OK : HttpStatusCode.Conflict,
+            (await Cambiar(cliente, new { licencia = 990201, clave = Clave, idClubNacional = "0500003" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Elegir_el_club_que_ya_tiene_no_gasta_el_cambio()
+    {
+        var falso = new Falso();
+        Assert.Equal(HttpStatusCode.BadRequest, (await Cambiar(Cliente(falso), new { licencia = 990201, clave = Clave, idClubNacional = "0500002" })).StatusCode);
+        Assert.Empty(falso.Guardados);
     }
 
     [Fact]
