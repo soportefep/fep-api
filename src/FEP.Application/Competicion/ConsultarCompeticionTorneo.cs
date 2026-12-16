@@ -151,8 +151,8 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
     /// y puntos. Reglas de la web, sin sus listas fijas de torneos: si los equipos representan a comunidades (copas,
     /// <c>Grupo2</c>), van por categoría (<c>PuntosInicio</c> 1–6) y solo los aceptados (si ya hay alguno); los de menores, por
     /// grupo (infantil, cadete, junior); en ligas autonómicas o provinciales el equipo es su federación.
-    /// Solo cuando ha cerrado la inscripción de equipos o ha empezado el torneo (<see cref="PublicacionInscritos"/>): antes, sin
-    /// equipos y con <c>Publicado = false</c>.
+    /// Hasta que cierra la inscripción de equipos o empieza el torneo (<see cref="PublicacionInscritos"/>), solo qué equipos hay,
+    /// sin sus jugadores ni sus puntos y con <c>Publicado = false</c>.
     /// </summary>
     public async Task<EquiposInscritosDto?> EquiposAsync(int idTorneo, CancellationToken ct)
     {
@@ -162,11 +162,12 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             return null;
         }
 
-        // Mientras la inscripción de equipos está abierta no se publican: cada club ve los suyos con su clave (AccesoClub).
-        if (reloj is not null && !PublicacionInscritos.Publicados(
-                datos.Torneo.FinInscripcion, datos.Torneo.FechaInicio is { } inicio ? DateOnly.FromDateTime(inicio) : null, reloj.AhoraMadrid.DateTime))
+        // Mientras la inscripción de equipos está abierta, de cada equipo solo se dice cuál es: ni jugadores ni puntos.
+        var publicado = reloj is null || PublicacionInscritos.Publicados(
+            datos.Torneo.FinInscripcion, datos.Torneo.FechaInicio is { } inicio ? DateOnly.FromDateTime(inicio) : null, reloj.AhoraMadrid.DateTime);
+        if (!publicado)
         {
-            return new EquiposInscritosDto(idTorneo, [], Publicado: false);
+            datos = datos with { Equipos = [.. datos.Equipos.Select(e => e with { Puntos = null, Capitan = null })], Jugadores = [], Coaches = [] };
         }
 
         var copa = datos.Equipos.Any(e => e.Grupo2 is not null);
@@ -201,7 +202,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                             .Select(c => new CoachEquipoDto(Texto.Requerido(c.Nombre), c.LicenciaAlDia, c.RegistroTecnicos, c.Firmado))]))],
                 datos.MaxJugadores?.GetValueOrDefault(g.Key.Genero) is > 0 and var max ? max : null))
             .ToList();
-        return new EquiposInscritosDto(idTorneo, grupos);
+        return new EquiposInscritosDto(idTorneo, grupos, publicado);
 
         static bool Aceptado(EquipoInscritoFila e) => Texto.Limpio(e.Aceptado)?.ToUpperInvariant() == "S";
     }
@@ -329,7 +330,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             }
 
             ParejaCuadroDto? campeon = null, finalista = null;
-            if (!grupo && delCuadro.FirstOrDefault(l => l.Avance == 0 && l.Pareja is > 0) is { } ganadora)
+            if (!grupo && !triangulo && delCuadro.FirstOrDefault(l => l.Avance == 0 && l.Pareja is > 0) is { } ganadora)
             {
                 campeon = ParejaDe(ganadora);
                 finalista = ParejaDe(delCuadro.FirstOrDefault(l => l.Avance == 1 && l.Pareja is > 0 && l.Pareja != ganadora.Pareja));

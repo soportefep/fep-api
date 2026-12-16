@@ -16,12 +16,23 @@ public sealed record InscripcionEquipoFila(
     IReadOnlyList<string> Jugadores);
 
 /// <summary>Club (o federación) preinscrito en un torneo por equipos (<c>SFEP_TorneosEquipos_Acesso</c>).</summary>
+/// <param name="MandadoMail">Cuándo se le mandó la clave (la fecha, como la escribe la gestión); vacío si aún no.</param>
+/// <param name="Federacion">La federación de la preinscripción (<c>IdFederacion</c>), para los torneos por federaciones.</param>
+/// <param name="IdAcceso">Número de la preinscripción.</param>
+/// <param name="Precio">Lo que tiene que pagar.</param>
+/// <param name="CodigoPasarela">Respuesta de Redsys anotada (<c>0000</c> = pagada).</param>
+/// <param name="Fp">Forma de pago: <c>P</c> pasarela, <c>T</c> transferencia (con el justificante subido en la web antigua).</param>
 public sealed record ClubPreinscritoFila(
-    string? Nombre, string? Comunidad, DateTime? Fecha, int? EquiposMasc, int? EquiposFem, int? EquiposMix, string? MandadoMail);
+    string? Nombre, string? Comunidad, DateTime? Fecha, int? EquiposMasc, int? EquiposFem, int? EquiposMix, string? MandadoMail,
+    string? Federacion = null, int? IdAcceso = null, decimal? Precio = null, string? CodigoPasarela = null, string? Fp = null);
 
 /// <summary>Torneo por equipos con sus clubes preinscritos.</summary>
+/// <param name="IdFederacion">Federación organizadora (0 = FEP, la única que cobra con su pasarela).</param>
+/// <param name="FinInscripcion">Cierre de la inscripción de equipos (<c>FechaInscripcion</c>): después ya no se ofrece pagar.</param>
+/// <param name="Empresas"><c>S</c> si es de empresas, que pagan por otro lado (con IVA).</param>
 public sealed record ClubesPreinscritosDatos(
-    int IdTorneo, string? Torneo, string? Visible, string? Modalidad, string? ClaseEquipos, IReadOnlyList<ClubPreinscritoFila> Clubes);
+    int IdTorneo, string? Torneo, string? Visible, string? Modalidad, string? ClaseEquipos, IReadOnlyList<ClubPreinscritoFila> Clubes,
+    int? IdFederacion = null, DateTime? FinInscripcion = null, string? Empresas = null);
 
 /// <summary>Inscripciones de equipos: leer una, darla de baja y los clubes preinscritos.</summary>
 public interface IInscripcionesEquiposRepository
@@ -55,7 +66,8 @@ public sealed class IntentosCodigoEquipo(IReloj reloj)
 /// límite a los códigos equivocados; aquí se mira todo al eliminar y hay un máximo de códigos equivocados por equipo.
 /// En la Copa (su propio proceso de inscripción) no se elimina desde la web, como en el ASP.
 /// </summary>
-public sealed class EliminacionEquipo(IInscripcionesEquiposRepository repositorio, IntentosCodigoEquipo intentos, IReloj reloj)
+public sealed class EliminacionEquipo(
+    IInscripcionesEquiposRepository repositorio, IntentosCodigoEquipo intentos, IReloj reloj, OpcionesPagoInscripcion? pago = null)
 {
     /// <summary>Longitud máxima del código.</summary>
     public const int MaximoCodigo = 50;
@@ -120,16 +132,37 @@ public sealed class EliminacionEquipo(IInscripcionesEquiposRepository repositori
             return null;
         }
 
+        // En los torneos por federaciones el nombre es el de la federación, como en el ASP (la gestión las da de alta sin
+        // NombreClub); en los provinciales, una federación lleva varias: manda el nombre, si lo tiene.
+        var federaciones = PorFederacion(d.ClaseEquipos);
+        var autonomica = Texto.Limpio(d.ClaseEquipos)?.ToUpperInvariant() == "AUTONOMICA";
         var clubes = d.Clubes
-            .Where(c => Texto.Limpio(c.Nombre) is not null)
+            .Select(c => (Fila: c, Nombre: autonomica ? Texto.Limpio(c.Federacion) ?? Texto.Limpio(c.Nombre)
+                : Texto.Limpio(c.Nombre) ?? (federaciones ? Texto.Limpio(c.Federacion) : null)))
+            .Where(c => c.Nombre is not null)
             .Select(c => new ClubPreinscritoDto(
-                Texto.Requerido(c.Nombre), Texto.Limpio(c.Comunidad), c.Fecha is { } f ? DateOnly.FromDateTime(f) : null,
-                Math.Max(c.EquiposMasc ?? 0, 0), Math.Max(c.EquiposFem ?? 0, 0), Math.Max(c.EquiposMix ?? 0, 0),
-                Texto.Limpio(c.MandadoMail)?.ToUpperInvariant() == "S"))
+                c.Nombre!, Texto.Limpio(c.Fila.Comunidad), c.Fila.Fecha is { } f ? DateOnly.FromDateTime(f) : null,
+                Math.Max(c.Fila.EquiposMasc ?? 0, 0), Math.Max(c.Fila.EquiposFem ?? 0, 0), Math.Max(c.Fila.EquiposMix ?? 0, 0),
+                Enviado(c.Fila.MandadoMail), FaltaPagar(d, c.Fila) ? c.Fila.IdAcceso : null))
             .OrderBy(c => c.Comunidad ?? "￿", StringComparer.CurrentCulture).ThenBy(c => c.Nombre, StringComparer.CurrentCulture)
             .ToList();
-        return new(idTorneo, Texto.Requerido(d.Torneo), Texto.Limpio(d.Modalidad)?.ToUpperInvariant(), PorFederacion(d.ClaseEquipos), clubes);
+        return new(idTorneo, Texto.Requerido(d.Torneo), Texto.Limpio(d.Modalidad)?.ToUpperInvariant(), federaciones, clubes);
     }
+
+    /// <summary>
+    /// Si ya se ha mandado la clave: la gestión (Torneos_AccesoEquipos_MandarMail.asp) escribe en <c>MandadoMail</c> la fecha
+    /// del envío y Camp_Equipos_Clubes.asp da por enviado todo lo que no esté vacío.
+    /// </summary>
+    private static bool Enviado(string? mandadoMail) => Texto.Limpio(mandadoMail) is { } m && !string.Equals(m, "N", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Si se le ofrece seguir con el pago: se puede pagar con tarjeta (las mismas reglas que al pagar), no mandó un justificante
+    /// de transferencia, la FEP aún no le ha dado la clave (entonces ya lo ha dado por bueno) y la inscripción no ha cerrado.
+    /// </summary>
+    private bool FaltaPagar(ClubesPreinscritosDatos d, ClubPreinscritoFila c) =>
+        c.IdAcceso is > 0 && PagoEquipos.SePuedePagar(pago, c.CodigoPasarela, c.Precio, d.IdFederacion)
+        && Texto.Limpio(c.Fp)?.ToUpperInvariant() != "T" && Texto.Limpio(d.Empresas)?.ToUpperInvariant() != "S"
+        && !Enviado(c.MandadoMail) && (d.FinInscripcion is not { } fin || reloj.AhoraMadrid.DateTime < fin);
 
     private bool Abierta(InscripcionEquipoFila e) => e.FinInscripcion is { } fin && reloj.AhoraMadrid.DateTime < fin;
 
@@ -168,5 +201,5 @@ public sealed class EliminacionEquipo(IInscripcionesEquiposRepository repositori
     private InscripcionEquipoDto Dto(InscripcionEquipoFila e) =>
         new(e.Id, e.IdTorneo, Texto.Requerido(e.Torneo), e.FechaInicio is { } f ? DateOnly.FromDateTime(f) : null, e.FinInscripcion,
             Abierta(e), Nombre(e), Genero(e.Genero), Texto.Limpio(e.Capitan),
-            [.. e.Jugadores.Select(Texto.Limpio).OfType<string>()], !e.Copa);
+            Abierta(e) ? [] : [.. e.Jugadores.Select(Texto.Limpio).OfType<string>()], !e.Copa, JugadoresOcultos: Abierta(e));
 }

@@ -1,3 +1,4 @@
+using FEP.Api.Infraestructura.Cache;
 using FEP.Api.Infraestructura.Limites;
 using FEP.Application.Competicion;
 using FEP.Contracts.Competicion;
@@ -16,7 +17,7 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 [Route(RutasApi.Publico + "/competicion/equipos/pagos")]
 [OutputCache(NoStore = true)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PagosEquiposController(PagoEquipos casoDeUso) : PublicoControllerBase
+public sealed class PagosEquiposController(PagoEquipos casoDeUso, IOutputCacheStore cache) : PublicoControllerBase
 {
     /// <summary>
     /// Prepara el pago con tarjeta de la inscripción de una empresa en un torneo de empresas (su precio más el IVA) con un
@@ -115,7 +116,7 @@ public sealed class PagosEquiposController(PagoEquipos casoDeUso) : PublicoContr
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PagoEquiposHechoDto>> Confirmar([FromBody] ConfirmarPagoInscripcionDto peticion, CancellationToken ct) =>
-        await casoDeUso.ConfirmarPagoAsync(peticion, ct) switch
+        await ConfirmarYRefrescarAsync(peticion, ct) switch
         {
             { Estado: EstadoPagoInscripcion.Valida, Valor: { } dto } => Ok(dto),
             { Estado: EstadoPagoInscripcion.NoExiste } => Problem(detail: "No hay ningún pago de equipos con ese pedido.", statusCode: StatusCodes.Status404NotFound, title: "No encontrado"),
@@ -140,10 +141,22 @@ public sealed class PagosEquiposController(PagoEquipos casoDeUso) : PublicoContr
         [FromForm(Name = "Ds_SignatureVersion")] string? version, [FromForm(Name = "Ds_MerchantParameters")] string? parametros,
         [FromForm(Name = "Ds_Signature")] string? firma, CancellationToken ct)
     {
-        var r = await casoDeUso.ConfirmarPagoAsync(new ConfirmarPagoInscripcionDto(version, parametros, firma), ct);
+        var r = await ConfirmarYRefrescarAsync(new ConfirmarPagoInscripcionDto(version, parametros, firma), ct);
         return r.Estado == EstadoPagoInscripcion.FirmaIncorrecta
             ? Problem(detail: "La respuesta del pago no es válida.", statusCode: StatusCodes.Status400BadRequest, title: "Datos incorrectos")
             : Ok();
+    }
+
+    /// <summary>Confirma el pago y, si es el de una preinscripción, la lista de clubes deja ya de ofrecer pagarla.</summary>
+    private async Task<RespuestaConfirmacionEquipos> ConfirmarYRefrescarAsync(ConfirmarPagoInscripcionDto peticion, CancellationToken ct)
+    {
+        var r = await casoDeUso.ConfirmarPagoAsync(peticion, ct);
+        if (r.Valor is { Pagado: true, Tipo: PagoEquipos.Preinscripcion })
+        {
+            await cache.EvictByTagAsync(PoliticasCache.Preinscritos, CancellationToken.None);
+        }
+
+        return r;
     }
 
     private ActionResult<PagoEquiposDto> Resultado(RespuestaPagoEquipos r)

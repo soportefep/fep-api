@@ -73,7 +73,7 @@ public sealed class PublicacionEquiposTests
             Ahora.DateTime));
 
     [Fact]
-    public async Task Con_la_inscripcion_abierta_el_listado_publico_sale_vacio()
+    public async Task Con_la_inscripcion_abierta_el_listado_publico_solo_dice_que_equipos_hay()
     {
         var consulta = new ConsultarCompeticionTorneo(new Torneos(new DateTime(2026, 12, 20), new DateTime(2027, 1, 10)), new RelojFijo(Ahora));
 
@@ -81,7 +81,12 @@ public sealed class PublicacionEquiposTests
 
         Assert.NotNull(dto);
         Assert.False(dto.Publicado);
-        Assert.Empty(dto.Grupos);
+        var e = Assert.Single(Assert.Single(dto.Grupos).Equipos);
+        Assert.Equal((1, "Club Uno"), (e.Id, e.Nombre));
+        Assert.Empty(e.Jugadores);
+        Assert.Empty(e.Coaches!);
+        Assert.Null(e.Puntos);
+        Assert.Null(e.Capitan);
     }
 
     [Fact]

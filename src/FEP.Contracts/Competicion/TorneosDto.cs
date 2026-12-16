@@ -61,6 +61,10 @@ public sealed record TorneoResumenDto(
 /// y la pasarela de pago está configurada. Si no, «Inscribirme» sigue llevando a la web actual.
 /// </param>
 /// <param name="Empresas">Torneo de empresas (<c>Empresas='S'</c>): las empresas se inscriben en la página inscribir-empresa.</param>
+/// <param name="ClaseEquipos">Solo torneos por equipos: de quién son los equipos (CLUBES, AUTONOMICA…).</param>
+/// <param name="FinPreinscripcionClub">
+/// Hasta cuándo puede un club preinscribirse (hora de Madrid); <c>null</c> si en este torneo no se preinscriben clubes.
+/// </param>
 public sealed record TorneoDetalleDto(
     int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
     DateTime? FinInscripcionJugadores, string? Tipo, string? Modalidad, string? Ciudad, int? Provincia, ClubTorneoDto? Club,
@@ -68,7 +72,8 @@ public sealed record TorneoDetalleDto(
     string? Observaciones, string? InfoImagen, string? InfoSeguridad, IReadOnlyList<CategoriaInscripcionDto> Categorias,
     IReadOnlyList<JuezTorneoDto> Jueces, IReadOnlyList<DocumentoTorneoDto> Documentos,
     string? VideoUrl = null, IReadOnlyList<MarcadorTorneoDto>? Marcadores = null, IReadOnlyList<VideoPartidoDto>? Videos = null,
-    IReadOnlyList<int>? Retransmitidos = null, string? Notificaciones = null, bool InscripcionWeb = false, bool Empresas = false);
+    IReadOnlyList<int>? Retransmitidos = null, string? Notificaciones = null, bool InscripcionWeb = false, bool Empresas = false,
+    string? ClaseEquipos = null, DateTime? FinPreinscripcionClub = null);
 
 /// <summary>Marcador on-line de un partido del torneo.</summary>
 /// <param name="IdPartido">Partido del cuadro (el <c>idPartido</c> de los cuadros y horarios), si se sabe.</param>

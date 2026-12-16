@@ -16,9 +16,14 @@ namespace FEP.Application.Competicion;
 /// Si algún <c>Equipo</c> de los participantes es un <c>IdClub</c> de <c>SFEP_Clubes</c>: torneo cerrado (solo esos clubes,
 /// «Alta Club AC»). Si ninguno lo es («TODOS LOS EQUIPOS» en la gestión), el torneo es abierto («Alta Club AA»).
 /// </param>
+/// <param name="FinInscripcion">
+/// Cierre de la inscripción (<c>FechaInscripcion</c>): es el plazo de los torneos sin preinscripción aparte
+/// (<c>Preinscripcion</c> distinto de «S»), en los que el club paga sus equipos y recibe la clave igual que en los demás.
+/// </param>
+/// <param name="Empresas">«S» si es de empresas: se inscriben en su propia página, no como clubes.</param>
 public sealed record TorneoPreinscripcionFila(
     int IdTorneo, string? Torneo, string? Visible, string? Preinscripcion, string? ClaseEquipos, DateTime? FinPreinscripcion,
-    IReadOnlyList<string> Participantes, bool ConClubesConcretos = false);
+    IReadOnlyList<string> Participantes, bool ConClubesConcretos = false, DateTime? FinInscripcion = null, string? Empresas = null);
 
 /// <summary>Fila del desglose del torneo en la que se inscriben equipos.</summary>
 public sealed record CategoriaPreinscripcionFila(string? Genero, string? Tipo, decimal? Cuota, int? NumEquiposMax);
@@ -55,9 +60,10 @@ public interface IPreinscripcionesRepository
     /// <summary>
     /// Guarda la preinscripción con su número de pedido de la pasarela (el contador de la FEP, sin carreras) y, dentro de la
     /// misma transacción, el PDF con <paramref name="guardarAutorizacion"/> (recibe el <c>IdAcceso</c> y devuelve el nombre
-    /// del fichero). Si el PDF no se puede guardar, no queda nada. Devuelve el <c>IdAcceso</c>.
+    /// del fichero). Si el PDF no se puede guardar, no queda nada. Devuelve el <c>IdAcceso</c>, o <c>null</c> (sin guardar
+    /// nada) si el club ya está preinscrito: se vuelve a mirar dentro de la transacción, por si llegan dos envíos a la vez.
     /// </summary>
-    Task<int> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<string>> guardarAutorizacion, CancellationToken ct);
+    Task<int?> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<string>> guardarAutorizacion, CancellationToken ct);
 }
 
 /// <summary>Dónde se guardan los documentos de las preinscripciones (antes la carpeta Gestion\Torneos de la web).</summary>
@@ -114,7 +120,8 @@ public sealed record RespuestaPreinscripcion(
 /// avisa por email al responsable (con copia a competición). El pago se hace con tarjeta en la página pago-equipos de la web nueva (o en la antigua si no hay pasarela) con el número
 /// de pedido que se guarda aquí, y la FEP manda la clave del club a mano tras revisar la autorización y el pago, como
 /// hasta ahora. A diferencia del ASP: se mira el plazo, que el club pueda participar, que no esté ya preinscrito, el máximo
-/// de equipos por categoría, el tipo y tamaño del PDF, y el importe es la suma de la cuota de cada categoría.
+/// de equipos por categoría, el tipo y tamaño del PDF, y el importe es la suma de la cuota de cada categoría. Como en el
+/// ASP, la autorización va adjunta en el email, que es como la recibe competición para revisarla.
 /// </summary>
 public sealed class PreinscripcionClub(
     IPreinscripcionesRepository repositorio, IDocumentosPreinscripcion documentos, IEnvioCorreo correo,
@@ -147,13 +154,11 @@ public sealed class PreinscripcionClub(
 
         var motivo = Motivo(t);
         var (todos, renovados) = Acceso(t);
-        var clubes = motivo is null
-            ? await repositorio.ClubesAsync(idTorneo, todos, renovados, reloj.AhoraMadrid.Year, ct).ConfigureAwait(false)
-            : [];
+        var clubes = motivo is null ? await ClubesAsync(idTorneo, todos, renovados, ct).ConfigureAwait(false) : [];
         var categorias = await CategoriasAsync(idTorneo, ct).ConfigureAwait(false);
-        return new(idTorneo, Texto.Limpio(t.Torneo) ?? "Torneo", t.FinPreinscripcion, motivo is null, motivo, todos || renovados,
-            [.. clubes.Where(c => Texto.Limpio(c.Club) is not null && c.IdClub.Trim() is not (CualquierClub or ClubesRenovados))
-                .Select(c => new ClubPreinscribibleDto(c.IdClub.Trim(), Texto.Requerido(c.Club)))
+        return new(idTorneo, Texto.Limpio(t.Torneo) ?? "Torneo", Plazo(t.Preinscripcion, t.FinPreinscripcion, t.FinInscripcion),
+            motivo is null, motivo, todos || renovados,
+            [.. clubes.Select(c => new ClubPreinscribibleDto(c.IdClub.Trim(), Texto.Requerido(c.Club)))
                 .OrderBy(c => c.Nombre, StringComparer.Create(Es, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))],
             categorias);
     }
@@ -220,7 +225,7 @@ public sealed class PreinscripcionClub(
         }
 
         {
-            var clubes = await repositorio.ClubesAsync(idTorneo, todos, renovados, reloj.AhoraMadrid.Year, ct).ConfigureAwait(false);
+            var clubes = await ClubesAsync(idTorneo, todos, renovados, ct).ConfigureAwait(false);
             if (clubes.FirstOrDefault(c => c.IdClub.Trim() == idClub) is not { } club || Texto.Limpio(club.Club) is not { } n)
             {
                 return Mal("Ese club no puede preinscribirse en este torneo.");
@@ -228,9 +233,7 @@ public sealed class PreinscripcionClub(
 
             if (await repositorio.YaPreinscritoAsync(idTorneo, idClub, ct).ConfigureAwait(false))
             {
-                return new(EstadoPreinscripcion.YaPreinscrito,
-                    Mensaje: "Tu club ya está preinscrito en este torneo. Si quieres cambiar el número de equipos, ponte en contacto con la federación.",
-                    Motivo: "ya-preinscrito");
+                return YaPreinscrito;
             }
 
             nombreClub = n;
@@ -274,23 +277,32 @@ public sealed class PreinscripcionClub(
             return Mal("La autorización tiene que ser un PDF.");
         }
 
-        var precio = lineas.Sum(l => l.N * l.Categoria.Cuota);
+        // Euros enteros, que es como se guarda y se cobra (la gestión y la pasarela de la web actual trabajan así): lo que se
+        // enseña y se manda por email es lo mismo que se paga.
+        var precio = Math.Round(lineas.Sum(l => l.N * l.Categoria.Cuota), MidpointRounding.AwayFromZero);
         var codigo = await CodigoNuevoAsync(idTorneo, ct).ConfigureAwait(false);
         var ahora = reloj.AhoraMadrid.DateTime;
         int SumaDe(string g) => lineas.Where(l => l.Categoria.Genero == g).Sum(l => l.N);
         var nueva = new NuevaPreinscripcion(
             idTorneo, idClub, nombreClub, dni, $"{nombre} {apellidos}", email, telefono, codigo,
             SumaDe("M"), SumaDe("F"), SumaDe("X"), precio, ahora);
-        var id = await repositorio.GuardarAsync(nueva, async idAcceso =>
+        var guardada = await repositorio.GuardarAsync(nueva, async idAcceso =>
         {
             var archivo = string.Create(CultureInfo.InvariantCulture, $"{idAcceso}-autorizacion.pdf");
             await documentos.GuardarAsync(archivo, autorizacion, ct).ConfigureAwait(false);
             return archivo;
         }, ct).ConfigureAwait(false);
+        if (guardada is not { } id)
+        {
+            return YaPreinscrito;
+        }
 
+        // Ya está guardada: el email sale aunque el navegador haya cortado.
         var urlPago = BaseUrlPago() + id.ToString(CultureInfo.InvariantCulture);
         var enviado = correo.Configurado && await correo.EnviarAsync(
-            Aviso(Texto.Limpio(t.Torneo) ?? "el torneo", nueva, lineas.Where(l => l.N > 0).Select(l => (l.Categoria, l.N)), urlPago), ct).ConfigureAwait(false);
+            Aviso(Texto.Limpio(t.Torneo) ?? "el torneo", nueva, lineas.Where(l => l.N > 0).Select(l => (l.Categoria, l.N)), urlPago,
+                new AdjuntoCorreo(string.Create(CultureInfo.InvariantCulture, $"{id}-autorizacion.pdf"), autorizacion, "application/pdf")),
+            CancellationToken.None).ConfigureAwait(false);
         return new(EstadoPreinscripcion.Hecha, new PreinscripcionHechaDto(id, nombreClub, total, precio, urlPago, enviado));
     }
 
@@ -299,16 +311,33 @@ public sealed class PreinscripcionClub(
         : pago is { Configurado: true } p ? (p.UrlWeb!.EndsWith('/') ? p.UrlWeb : p.UrlWeb + "/") + "pago-equipos?preinscripcion="
         : UrlPagoAntigua;
 
+    private static readonly RespuestaPreinscripcion YaPreinscrito = new(EstadoPreinscripcion.YaPreinscrito,
+        Mensaje: "Tu club ya está preinscrito en este torneo. Si falta el pago, sigue con él desde la lista de clubes preinscritos o desde el email que mandamos al responsable. "
+            + "Si quieres cambiar el número de equipos, ponte en contacto con la federación.",
+        Motivo: "ya-preinscrito");
+
     private static RespuestaPreinscripcion Mal(string mensaje) => new(EstadoPreinscripcion.DatosIncorrectos, Mensaje: mensaje);
 
     private static bool Visible(TorneoPreinscripcionFila t) =>
         Texto.Limpio(t.Visible)?.ToUpperInvariant() == "S" && Texto.Limpio(t.ClaseEquipos)?.ToUpperInvariant() == "CLUBES";
 
+    /// <summary>
+    /// Hasta cuándo se da de alta un club, como Camp_Equipos.asp: con preinscripción (<c>S</c>), su plazo; sin ella, mientras
+    /// está abierta la inscripción («Realizar el pago de los equipos del club para obtener el código»).
+    /// </summary>
+    internal static DateTime? Plazo(string? preinscripcion, DateTime? finPreinscripcion, DateTime? finInscripcion) =>
+        Texto.Limpio(preinscripcion)?.ToUpperInvariant() == "S" ? finPreinscripcion : finInscripcion;
+
     /// <summary>Por qué no se puede preinscribir ahora (<c>null</c> si se puede).</summary>
     private string? Motivo(TorneoPreinscripcionFila t) =>
-        Texto.Limpio(t.Preinscripcion)?.ToUpperInvariant() != "S" ? "sin-preinscripcion"
-        : t.FinPreinscripcion is not { } fin || reloj.AhoraMadrid.DateTime >= fin ? "cerrada"
+        Texto.Limpio(t.Empresas)?.ToUpperInvariant() == "S" ? "sin-preinscripcion"
+        : Plazo(t.Preinscripcion, t.FinPreinscripcion, t.FinInscripcion) is not { } fin || reloj.AhoraMadrid.DateTime >= fin ? "cerrada"
         : null;
+
+    /// <summary>Los clubes que pueden preinscribirse, con nombre y sin los que no son clubes («todos», «renovados», «no está»).</summary>
+    private async Task<IReadOnlyList<ClubFila>> ClubesAsync(int idTorneo, bool todos, bool renovados, CancellationToken ct) =>
+        [.. (await repositorio.ClubesAsync(idTorneo, todos, renovados, reloj.AhoraMadrid.Year, ct).ConfigureAwait(false))
+            .Where(c => Texto.Limpio(c.Club) is not null && c.IdClub.Trim() is not (CualquierClub or ClubesRenovados or ClubNoEsta))];
 
     /// <summary>
     /// Cerrado («Alta Club AC») si algún participante es un club de <c>SFEP_Clubes</c>: solo esos clubes. Si no, abierto
@@ -362,7 +391,8 @@ public sealed class PreinscripcionClub(
         return inicio.Contains("%PDF-", StringComparison.Ordinal);
     }
 
-    private CorreoSaliente Aviso(string torneo, NuevaPreinscripcion p, IEnumerable<(CategoriaPreinscripcionDto Categoria, int N)> lineas, string urlPago)
+    private CorreoSaliente Aviso(string torneo, NuevaPreinscripcion p, IEnumerable<(CategoriaPreinscripcionDto Categoria, int N)> lineas,
+        string urlPago, AdjuntoCorreo autorizacion)
     {
         var inv = CultureInfo.InvariantCulture;
         var t = new StringBuilder()
@@ -378,14 +408,21 @@ public sealed class PreinscripcionClub(
         t.AppendLine(inv, $"Importe total: {p.Precio.ToString("0.##", Es)} €")
             .AppendLine()
             .AppendLine(inv, $"Responsable: {p.Responsable} · {p.Telefono} · {p.Email}")
-            .AppendLine()
-            .AppendLine("Si aún no lo has hecho, paga la preinscripción con tarjeta aquí:")
-            .AppendLine(urlPago)
-            .AppendLine()
-            .AppendLine("La federación revisará la autorización del club y el pago y te mandará a este email la clave del club, con la que")
+            .AppendLine("La autorización del club va adjunta.")
+            .AppendLine();
+        if (p.Precio > 0)
+        {
+            t.AppendLine("Si aún no lo has hecho, paga la preinscripción con tarjeta aquí:")
+                .AppendLine(urlPago)
+                .AppendLine();
+        }
+
+        t.AppendLine(p.Precio > 0
+                ? "La federación revisará la autorización del club y el pago y te mandará a este email la clave del club, con la que"
+                : "La federación revisará la autorización del club y te mandará a este email la clave del club, con la que")
             .AppendLine("podrás crear los equipos y ver los equipos de tu club.");
         var copia = Texto.Limpio(opciones.EmailCompeticion);
         return new CorreoSaliente(p.Email, copia, $"Preinscripción Equipo {torneo}", t.ToString(),
-            copia is not null && !string.Equals(copia, p.Email, StringComparison.OrdinalIgnoreCase) ? copia : null);
+            copia is not null && !string.Equals(copia, p.Email, StringComparison.OrdinalIgnoreCase) ? copia : null, autorizacion);
     }
 }

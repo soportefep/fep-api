@@ -70,38 +70,10 @@ public sealed class AccesoClub(
     /// <summary>Los equipos del club cuya clave es esa.</summary>
     public async Task<RespuestaAccesoClub> EquiposAsync(int idTorneo, AccesoClubDto? peticion, CancellationToken ct)
     {
-        var torneo = idTorneo > 0 ? await repositorio.PreinscripcionesAsync(idTorneo, ct).ConfigureAwait(false) : null;
-        if (torneo is null || Texto.Limpio(torneo.Visible)?.ToUpperInvariant() != "S")
+        var (torneo, club, fallo) = await EntrarAsync(idTorneo, peticion?.Clave, ct).ConfigureAwait(false);
+        if (torneo is null || club is null)
         {
-            return new(EstadoAccesoClub.NoExiste, Mensaje: "No hay ningún torneo con ese número.");
-        }
-
-        var clave = peticion?.Clave?.Trim();
-        if (string.IsNullOrEmpty(clave) || clave.Length > MaximoClave)
-        {
-            return new(EstadoAccesoClub.DatosIncorrectos, Mensaje: "Escribe la clave que te mandamos al preinscribir el club.");
-        }
-
-        if (intentos.Intentos.Bloqueada(idTorneo))
-        {
-            return new(EstadoAccesoClub.Bloqueado,
-                Mensaje: $"Demasiados intentos con una clave equivocada. Vuelve a probar dentro de {IntentosClave.Ventana.TotalMinutes:0} minutos.");
-        }
-
-        // Se comparan todas (en tiempo constante cada una) para no dar pistas por el tiempo de respuesta.
-        PreinscripcionClubFila? club = null;
-        foreach (var p in torneo.Clubes)
-        {
-            if (Igual(clave, p.Clave) && club is null)
-            {
-                club = p;
-            }
-        }
-
-        if (club is null)
-        {
-            intentos.Intentos.Fallo(idTorneo);
-            return new(EstadoAccesoClub.ClaveIncorrecta, Mensaje: "Esa clave no es la de ningún club preinscrito en este torneo.");
+            return fallo!;
         }
 
         var cierre = torneo.FinInscripcion;
@@ -125,6 +97,47 @@ public sealed class AccesoClub(
                 cuotas.GetValueOrDefault(e.Id) is { } f && PagoEquipos.EquipoPagado(f.ResultadoTpv, f.Transferencia),
                 cuotas.GetValueOrDefault(e.Id) is { } g && pagos!.SePuedePagar(g)))],
             preinscripcion));
+    }
+
+    /// <summary>De qué club es esa clave en el torneo, o por qué no vale (con el límite de claves equivocadas).</summary>
+    internal async Task<(PreinscripcionesTorneo? Torneo, PreinscripcionClubFila? Club, RespuestaAccesoClub? Fallo)> EntrarAsync(
+        int idTorneo, string? escrita, CancellationToken ct)
+    {
+        var torneo = idTorneo > 0 ? await repositorio.PreinscripcionesAsync(idTorneo, ct).ConfigureAwait(false) : null;
+        if (torneo is null || Texto.Limpio(torneo.Visible)?.ToUpperInvariant() != "S")
+        {
+            return (null, null, new(EstadoAccesoClub.NoExiste, Mensaje: "No hay ningún torneo con ese número."));
+        }
+
+        var clave = escrita?.Trim();
+        if (string.IsNullOrEmpty(clave) || clave.Length > MaximoClave)
+        {
+            return (null, null, new(EstadoAccesoClub.DatosIncorrectos, Mensaje: "Escribe la clave que te mandamos al preinscribir el club."));
+        }
+
+        if (intentos.Intentos.Bloqueada(idTorneo))
+        {
+            return (null, null, new(EstadoAccesoClub.Bloqueado,
+                Mensaje: $"Demasiados intentos con una clave equivocada. Vuelve a probar dentro de {IntentosClave.Ventana.TotalMinutes:0} minutos."));
+        }
+
+        // Se comparan todas (en tiempo constante cada una) para no dar pistas por el tiempo de respuesta.
+        PreinscripcionClubFila? club = null;
+        foreach (var p in torneo.Clubes)
+        {
+            if (Igual(clave, p.Clave) && club is null)
+            {
+                club = p;
+            }
+        }
+
+        if (club is null)
+        {
+            intentos.Intentos.Fallo(idTorneo);
+            return (null, null, new(EstadoAccesoClub.ClaveIncorrecta, Mensaje: "Esa clave no es la de ningún club preinscrito en este torneo."));
+        }
+
+        return (torneo, club, null);
     }
 
     /// <summary>Misma clave, sin distinguir mayúsculas ni espacios a los lados, en tiempo constante.</summary>

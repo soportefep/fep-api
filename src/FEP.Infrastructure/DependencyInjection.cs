@@ -92,6 +92,7 @@ public static class DependencyInjection
         services.AddSingleton(configuracion.GetSection(OpcionesPreinscripcion.Seccion).Get<OpcionesPreinscripcion>() ?? new OpcionesPreinscripcion());
         services.AddSingleton<IDocumentosPreinscripcion, FEP.Infrastructure.Documentos.DocumentosPreinscripcionDisco>();
         services.AddScoped<IModificacionEquiposRepository, ModificacionEquiposRepository>();
+        services.AddScoped<ICreacionEquiposRepository, ModificacionEquiposRepository>();
         services.AddScoped<IAlineacionesEquiposRepository, AlineacionesEquiposRepository>();
         // Pago con tarjeta de la preinscripción y de la cuota de los equipos: misma pasarela que las inscripciones; su notificación, en PagoEquipos.
         services.AddScoped<IPagosEquiposRepository, PagosEquiposRepository>();

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FEP.Api.Infraestructura.Cache;
 using FEP.Api.Infraestructura.Limites;
 using FEP.Application.Competicion;
 using FEP.Contracts.Competicion;
@@ -16,7 +17,7 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 [Route(RutasApi.Publico + "/competicion/torneos")]
 [OutputCache(NoStore = true)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PreinscripcionesController(PreinscripcionClub casoDeUso) : PublicoControllerBase
+public sealed class PreinscripcionesController(PreinscripcionClub casoDeUso, IOutputCacheStore cache) : PublicoControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -82,6 +83,11 @@ public sealed class PreinscripcionesController(PreinscripcionClub casoDeUso) : P
         }
 
         var r = await casoDeUso.PreinscribirAsync(id, peticion, pdf, ct);
+        if (r.Estado == EstadoPreinscripcion.Hecha)
+        {
+            await cache.EvictByTagAsync(PoliticasCache.Preinscritos, CancellationToken.None);   // que salga ya en la lista
+        }
+
         return r.Estado switch
         {
             EstadoPreinscripcion.Hecha => StatusCode(StatusCodes.Status201Created, r.Valor),

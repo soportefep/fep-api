@@ -1,0 +1,47 @@
+namespace FEP.Contracts.Competicion;
+
+/// <summary>
+/// Lo que hace falta para el formulario de crear un equipo, con la clave del club (antes Camp_Equipos_Nuevo.asp +
+/// Camp_Equipos_Equipo.asp).
+/// </summary>
+/// <param name="IdTorneo">Torneo (<c>IdPrueba</c>).</param>
+/// <param name="Torneo">Nombre del torneo.</param>
+/// <param name="Club">Nombre del club (o federación) de la clave: el equipo se crea a su nombre.</param>
+/// <param name="FinInscripcion">Hasta cuándo se pueden crear y cambiar equipos (hora de Madrid).</param>
+/// <param name="CapitanEsTecnico">Si el capitán/a tiene que ser técnico/a.</param>
+/// <param name="Generos">Géneros que admite el torneo.</param>
+public sealed record FormularioEquipoNuevoDto(
+    int IdTorneo, string Torneo, string Club, DateTime? FinInscripcion, bool CapitanEsTecnico, IReadOnlyList<GeneroEquipoNuevoDto> Generos);
+
+/// <summary>Un género en el que se pueden crear equipos.</summary>
+/// <param name="Genero">M, F o X.</param>
+/// <param name="Nombre">Masculino, Femenino o Mixto.</param>
+/// <param name="MinJugadores">Mínimo de jugadores para participar, si lo hay. Solo es un aviso.</param>
+/// <param name="MaxJugadores">Máximo de jugadores por equipo, si lo hay.</param>
+public sealed record GeneroEquipoNuevoDto(string Genero, string Nombre, int? MinJugadores, int? MaxJugadores);
+
+/// <summary>Equipo nuevo de un club, con la clave de su preinscripción.</summary>
+/// <param name="Clave">Clave del club para este torneo.</param>
+/// <param name="Genero">M, F o X: uno de los del formulario.</param>
+/// <param name="TipoLicenciaCapitan">J, T o A (si el torneo pide capitán técnico, siempre T).</param>
+/// <param name="LicenciaCapitan">Licencia del capitán/a.</param>
+/// <param name="Telefono">Teléfono de contacto.</param>
+/// <param name="Email">Email de contacto: le llega el resguardo con el código del equipo.</param>
+/// <param name="Observaciones">Observaciones.</param>
+/// <param name="Tecnicos">Licencias de técnico (hasta 5).</param>
+/// <param name="Jugadores">Licencias de los jugadores/as, en orden.</param>
+/// <param name="SoloComprobar">Comprueba todo y devuelve el resultado sin crear el equipo.</param>
+public sealed record CrearEquipoDto(
+    string? Clave, string? Genero, string? TipoLicenciaCapitan, int? LicenciaCapitan, string? Telefono, string? Email,
+    string? Observaciones, IReadOnlyList<int>? Tecnicos, IReadOnlyList<int>? Jugadores, bool SoloComprobar = false);
+
+/// <summary>Resultado de comprobar (y, si todo está bien, crear) un equipo.</summary>
+/// <param name="Id">El equipo creado (<c>IdEquipo</c>); <c>null</c> si no se ha creado.</param>
+/// <param name="Nombre">Nombre del equipo creado.</param>
+/// <param name="Codigo">
+/// Código del equipo creado, para modificarlo, eliminarlo y poner las alineaciones. Solo sale aquí y en el resguardo.
+/// </param>
+/// <param name="Comprobacion">Cada licencia comprobada, los errores y los avisos.</param>
+/// <param name="Cuota">Cuota del equipo, en euros, si se puede pagar con tarjeta.</param>
+public sealed record ResultadoCreacionEquipoDto(
+    int? Id, string? Nombre, string? Codigo, ResultadoModificacionEquipoDto Comprobacion, decimal? Cuota = null);

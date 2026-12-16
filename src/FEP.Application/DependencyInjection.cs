@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<EmailCapitan>();
         services.AddSingleton<IntentosCodigoAlineacion>();
         services.AddScoped<AccesoClub>();
+        services.AddScoped<CreacionEquipo>();
         services.AddScoped<PreinscripcionClub>();
         services.AddScoped<InscripcionEmpresa>();
         services.AddScoped<FEP.Application.Licencias.AltaLicencias>();

@@ -32,7 +32,7 @@ public sealed class PreinscripcionesApiTests(FabricaApi fabrica) : IClassFixture
 
         public Task<bool> CodigoUsadoAsync(int idTorneo, string codigo, CancellationToken ct) => Task.FromResult(false);
 
-        public async Task<int> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<string>> guardarAutorizacion, CancellationToken ct)
+        public async Task<int?> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<string>> guardarAutorizacion, CancellationToken ct)
         {
             await guardarAutorizacion(77);
             return 77;

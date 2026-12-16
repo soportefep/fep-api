@@ -131,7 +131,53 @@ public sealed partial class ModificacionEquipo(
             return fallo!;
         }
 
-        var p = peticion!;
+        var (resultado, cambios) = await ComprobarAsync(e, peticion!, ct).ConfigureAwait(false);
+        if (cambios is null || peticion!.SoloComprobar)
+        {
+            return new(EstadoAccesoEquipo.Correcto, resultado);
+        }
+
+        // Antes de guardar: si la consulta falla, no se queda el equipo cambiado y el capitán/a sin el código.
+        var emailCapitan = await EmailCapitanAsync(cambios, ct).ConfigureAwait(false);
+        if (!await repositorio.GuardarAsync(cambios, ct).ConfigureAwait(false))
+        {
+            return new(EstadoAccesoEquipo.NoExiste, Mensaje: "Este equipo ya no está inscrito.");
+        }
+
+        var enviado = await MandarResguardoAsync(e, cambios, resultado, emailCapitan, nuevo: false, ct).ConfigureAwait(false);
+        return new(EstadoAccesoEquipo.Correcto, resultado with { Guardado = true, CorreoEnviado = enviado });
+    }
+
+    /// <summary>El email de la licencia del capitán/a, si lo tiene.</summary>
+    internal async Task<string?> EmailCapitanAsync(GuardadoEquipo g, CancellationToken ct) =>
+        (await capitanes.BuscarAsync(g.TipoLicenciaCapitan, g.LicenciaCapitan, g.Capitan, ct).ConfigureAwait(false))?.Email;
+
+    /// <summary>Manda el resguardo con el código al equipo, al responsable del club y al capitán/a; <c>false</c> si no se ha podido.</summary>
+    internal async Task<bool> MandarResguardoAsync(
+        EquipoEdicionFila e, GuardadoEquipo g, ResultadoModificacionEquipoDto r, string? emailCapitan, bool nuevo, CancellationToken ct)
+    {
+        if (!correo.Configurado)
+        {
+            return false;
+        }
+
+        var resguardo = Resguardo(e, g, r.Jugadores, r.Tecnicos, nuevo);
+        var enviado = await correo.EnviarAsync(resguardo, ct).ConfigureAwait(false);
+        // También al email de la licencia del capitán/a: el del equipo suele ser el del responsable del club.
+        if (enviado && emailCapitan is not null && !new[] { g.Email, Texto.Limpio(e.EmailResponsable) }.Contains(emailCapitan, StringComparer.OrdinalIgnoreCase))
+        {
+            await correo.EnviarAsync(resguardo with { Para = emailCapitan, Copia = null }, ct).ConfigureAwait(false);
+        }
+        return enviado;
+    }
+
+    /// <summary>
+    /// Comprueba los datos de un equipo, ya inscrito o nuevo (<c>Id = 0</c>, sin jugadores). Si todo está bien devuelve también
+    /// lo que hay que guardar.
+    /// </summary>
+    internal async Task<(ResultadoModificacionEquipoDto Resultado, GuardadoEquipo? Cambios)> ComprobarAsync(
+        EquipoEdicionFila e, ModificarEquipoDto p, CancellationToken ct)
+    {
         var ahora = reloj.AhoraMadrid.DateTime;
         var anio = ahora.Year;
         var d = ReglasEquipo.Desglose(e.Desglose);
@@ -249,34 +295,13 @@ public sealed partial class ModificacionEquipo(
         }
 
         var valido = errores.Count == 0 && capitan.Error is null && comprobadosTecnicos.All(t => t.Error is null) && jugadores.All(x => x.Error is null);
-        ResultadoModificacionEquipoDto Resultado(bool guardado, bool enviado) =>
-            new(guardado, valido, capitan, comprobadosTecnicos, jugadores, errores, avisos, enviado);
-        if (!valido || p.SoloComprobar)
-        {
-            return new(EstadoAccesoEquipo.Correcto, Resultado(false, false));
-        }
-
-        var cambios = new GuardadoEquipo(
+        var resultado = new ResultadoModificacionEquipoDto(false, valido, capitan, comprobadosTecnicos, jugadores, errores, avisos, false);
+        return (resultado, !valido ? null : new GuardadoEquipo(
             e.Id, e.IdTorneo, Texto.Limpio(e.Equipo), Texto.Limpio(e.Genero)?.ToUpperInvariant(),
             Texto.Limpio(e.ClaseEquipos)?.ToUpperInvariant() == "CLUBES", d.Puntuan > 0 ? d.Puntuan : 1000, ahora,
             tipoCapitan!, capitan.Licencia!.Value, capitan.Nombre ?? string.Empty, telefono!, email!, observaciones,
             [.. comprobadosTecnicos.Select(t => t.Licencia!.Value).Concat(Enumerable.Repeat(0, ReglasEquipo.MaximoTecnicos)).Take(ReglasEquipo.MaximoTecnicos)],
-            [.. actuales.Keys.Where(l => !licencias.Contains(l))], altas, e.IdAcceso);
-        // Antes de guardar: si la consulta falla, no se queda el equipo cambiado y el capitán/a sin el código.
-        var emailCapitan = (await capitanes.BuscarAsync(cambios.TipoLicenciaCapitan, cambios.LicenciaCapitan, cambios.Capitan, ct).ConfigureAwait(false))?.Email;
-        if (!await repositorio.GuardarAsync(cambios, ct).ConfigureAwait(false))
-        {
-            return new(EstadoAccesoEquipo.NoExiste, Mensaje: "Este equipo ya no está inscrito.");
-        }
-
-        var enviado = correo.Configurado && await correo.EnviarAsync(Resguardo(e, cambios, jugadores, comprobadosTecnicos), ct).ConfigureAwait(false);
-        // También al email de la licencia del capitán/a: el del equipo suele ser el del responsable del club.
-        if (enviado && emailCapitan is not null && !new[] { cambios.Email, Texto.Limpio(e.EmailResponsable) }.Contains(emailCapitan, StringComparer.OrdinalIgnoreCase))
-        {
-            await correo.EnviarAsync(Resguardo(e, cambios, jugadores, comprobadosTecnicos) with { Para = emailCapitan, Copia = null }, ct).ConfigureAwait(false);
-        }
-
-        return new(EstadoAccesoEquipo.Correcto, Resultado(true, enviado));
+            [.. actuales.Keys.Where(l => !licencias.Contains(l))], altas, e.IdAcceso));
     }
 
     private async Task<(EquipoEdicionFila? Equipo, RespuestaAccesoEquipo<T>? Fallo)> AccesoAsync<T>(int id, string? codigo, CancellationToken ct)
@@ -347,7 +372,8 @@ public sealed partial class ModificacionEquipo(
     /// equipo con copia al responsable del club.
     /// </summary>
     private static CorreoSaliente Resguardo(
-        EquipoEdicionFila e, GuardadoEquipo g, IReadOnlyList<ComprobacionJugadorDto> jugadores, IReadOnlyList<ComprobacionPersonaDto> tecnicos)
+        EquipoEdicionFila e, GuardadoEquipo g, IReadOnlyList<ComprobacionJugadorDto> jugadores, IReadOnlyList<ComprobacionPersonaDto> tecnicos,
+        bool nuevo)
     {
         static string Linea(string? s) => (s ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ').Trim();
         var inv = CultureInfo.InvariantCulture;
@@ -376,7 +402,7 @@ public sealed partial class ModificacionEquipo(
             t.AppendLine(inv, $"  {i.ToString(inv)}. {Linea(x.Nombre)} (licencia {x.Licencia.ToString(inv)}){(x.Categoria is { } c ? " · " + Linea(c) : string.Empty)}");
         }
 
-        t.AppendLine().AppendLine(inv, $"Modificado el {g.Ahora.ToString("dd/MM/yyyy 'a las' HH:mm", inv)}.")
+        t.AppendLine().AppendLine(inv, $"{(nuevo ? "Inscrito" : "Modificado")} el {g.Ahora.ToString("dd/MM/yyyy 'a las' HH:mm", inv)}.")
             .AppendLine().AppendLine("Federación Española de Pádel");
         var copia = Texto.Limpio(e.EmailResponsable);
         return new CorreoSaliente(g.Email, null, "Resguardo inscripción Equipo: " + torneo, t.ToString(),

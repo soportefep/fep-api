@@ -228,14 +228,16 @@ public sealed class AlineacionesEquipoTests
     [Fact]
     public async Task En_el_descenso_a_tres_se_pone_en_cualquier_orden()
     {
-        var f = new Falso { Fase = "Descenso", Lineas = [(3, 1, 5), (3, 2, 6), (2, 1, 6), (2, 2, 7), (1, 1, 7), (1, 2, 5)] };
+        var f = new Falso { Fase = "Descenso", Lineas = [(3, 1, 5), (3, 2, 6), (2, 1, 6), (2, 2, 7), (1, 1, 7), (1, 2, 5), (0, 1, 5)] };
         foreach (var equipo in new[] { 5, 6, 7 })
         {
             var d = (await Caso(f).ConsultarAsync(equipo, $"{equipo}-M-1234", default)).Valor!;
             Assert.Equal(2, d.Eliminatorias.Count);
             Assert.All(d.Eliminatorias, e => Assert.Equal("abierta", e.Estado));
         }
-        Assert.Equal(["Partido 1", "Partido 2", "Partido 3"], (await new ConsultarCompeticionTorneo(f, f).CuadrosAsync(8007, default))![0].Rondas.Select(r => r.Nombre));
+        var c = (await new ConsultarCompeticionTorneo(f, f).CuadrosAsync(8007, default))![0];
+        Assert.Equal(["Partido 1", "Partido 2", "Partido 3"], c.Rondas.Select(r => r.Nombre));
+        Assert.Null(c.Campeon);   // ganar el último partido no es ganar nada
     }
 
     [Fact]

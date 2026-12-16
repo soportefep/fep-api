@@ -17,9 +17,73 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 [OutputCache(NoStore = true)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class InscripcionesEquiposController(
-    EliminacionEquipo casoDeUso, ModificacionEquipo modificacion, AlineacionesEquipo alineaciones, IOutputCacheStore cache)
+    EliminacionEquipo casoDeUso, ModificacionEquipo modificacion, CreacionEquipo creacion, AlineacionesEquipo alineaciones, IOutputCacheStore cache)
     : PublicoControllerBase
 {
+    /// <summary>
+    /// Lo que necesita el formulario de crear un equipo (torneo, club, géneros y número de jugadores), con la clave del club.
+    /// </summary>
+    /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
+    /// <param name="peticion">La clave del club para este torneo.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="400">Falta la clave.</response>
+    /// <response code="403">No es la clave de ningún club preinscrito en este torneo.</response>
+    /// <response code="404">No existe el torneo o no es visible.</response>
+    /// <response code="409">No se pueden crear equipos aquí (<c>motivo</c>: <c>inscripcion-cerrada</c>, <c>copa</c>,
+    /// <c>otro-proceso</c>, <c>sin-club</c> o <c>sin-categorias</c>).</response>
+    /// <response code="429">Demasiadas peticiones, o demasiadas claves equivocadas en este torneo.</response>
+    [HttpPost("nuevo/{idTorneo:int}/formulario")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(FormularioEquipoNuevoDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<FormularioEquipoNuevoDto>> FormularioNuevo(int idTorneo, [FromBody] AccesoClubDto peticion, CancellationToken ct)
+    {
+        var r = await creacion.FormularioAsync(idTorneo, peticion?.Clave, ct);
+        return r is { Estado: EstadoAccesoEquipo.Correcto, Valor: { } dto } ? Ok(dto) : Fallo(r.Estado, r.Mensaje, r.Motivo);
+    }
+
+    /// <summary>
+    /// Comprueba y crea un equipo con la clave del club (con <c>soloComprobar</c>, solo lo comprueba). Devuelve 200 con el
+    /// resultado de cada licencia; si se ha creado, con su número y su código, que también se manda por email al equipo, al
+    /// responsable del club y al capitán/a.
+    /// </summary>
+    /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
+    /// <param name="peticion">La clave del club y los datos del equipo.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="400">Falta la clave o el género no es de este torneo.</response>
+    /// <response code="403">No es la clave de ningún club preinscrito en este torneo.</response>
+    /// <response code="404">No existe el torneo o no es visible.</response>
+    /// <response code="409">No se pueden crear equipos aquí (<c>motivo</c>).</response>
+    /// <response code="429">Demasiadas peticiones, o demasiadas claves equivocadas en este torneo.</response>
+    [HttpPost("nuevo/{idTorneo:int}")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(ResultadoCreacionEquipoDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<ResultadoCreacionEquipoDto>> Crear(int idTorneo, [FromBody] CrearEquipoDto peticion, CancellationToken ct)
+    {
+        var r = await creacion.CrearAsync(idTorneo, peticion, ct);
+        if (r is not { Estado: EstadoAccesoEquipo.Correcto, Valor: { } dto })
+        {
+            return Fallo(r.Estado, r.Mensaje, r.Motivo);
+        }
+
+        if (dto.Id is not null)
+        {
+            await cache.EvictByTagAsync(PoliticasCache.Inscritos, ct);   // que la lista de equipos lo enseñe ya
+        }
+        return Ok(dto);
+    }
+
     /// <summary>Un equipo inscrito: torneo, nombre, capitán/a, jugadores y si aún se puede eliminar.</summary>
     /// <param name="id">Equipo inscrito (<c>IdEquipo</c>, el <c>?Idequipo=</c> de Camp_Equipos_ModificarEquipo.asp).</param>
     /// <param name="ct">Cancelación de la petición.</param>

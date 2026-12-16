@@ -203,8 +203,10 @@ public sealed class PagoEquipos(
         EsPagado(resultadoTpv) || !string.IsNullOrWhiteSpace(transferencia);
 
     /// <summary>Si se puede pagar con tarjeta la preinscripción (sin pagar, con importe y torneo de la FEP).</summary>
-    public bool SePuedePagar(PreinscripcionPagoFila p) =>
-        pago.Configurado && !PreinscripcionPagada(p) && p.Precio is > 0 && p.IdFederacion is 0;
+    public bool SePuedePagar(PreinscripcionPagoFila p) => SePuedePagar(pago, p.CodigoPasarela, p.Precio, p.IdFederacion);
+
+    internal static bool SePuedePagar(OpcionesPagoInscripcion? pago, string? codigoPasarela, decimal? precio, int? idFederacion) =>
+        pago is { Configurado: true } && !EsPagado(codigoPasarela) && precio is > 0 && idFederacion is 0;
 
     /// <summary>Si se puede pagar con tarjeta la cuota del equipo.</summary>
     public bool SePuedePagar(EquipoPagoFila e) =>
@@ -221,6 +223,22 @@ public sealed class PagoEquipos(
         IReadOnlyList<EquipoPagoFila> equipos = idEquipos.Count == 0 ? [] : await repositorio.EquiposAsync(idEquipos, ct).ConfigureAwait(false);
         return (p is null ? null : new PreinscripcionPagoDto(p.IdAcceso, p.Precio, PreinscripcionPagada(p), SePuedePagar(p)),
             equipos.ToDictionary(e => e.IdEquipo));
+    }
+
+    /// <summary>
+    /// La cuota de un equipo recién creado, si se puede pagar con tarjeta. Si no se puede consultar, <c>null</c>: el equipo ya
+    /// está creado y la cuota se paga también desde la zona del club.
+    /// </summary>
+    internal async Task<decimal?> CuotaAsync(int idEquipo, CancellationToken ct)
+    {
+        try
+        {
+            return await repositorio.EquipoAsync(idEquipo, ct).ConfigureAwait(false) is { } e && SePuedePagar(e) ? e.Cuota : null;
+        }
+        catch (System.Data.Common.DbException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Prepara el pago de la preinscripción de un club, con un pedido nuevo.</summary>

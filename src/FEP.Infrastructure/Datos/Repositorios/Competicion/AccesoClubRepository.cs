@@ -14,6 +14,8 @@ internal sealed class AccesoClubRepository(IDbConnectionFactory conexiones) : IA
     private static string Entero(string columna) =>
         $"(CASE WHEN LTRIM(RTRIM(CAST({columna} AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({columna} AS nvarchar(60))))) <= 9 AND LTRIM(RTRIM(CAST({columna} AS nvarchar(60)))) NOT LIKE '%[^0-9]%' THEN CONVERT(int, LTRIM(RTRIM(CAST({columna} AS nvarchar(60))))) END)";
 
+    private static string Texto(string columna) => $"LTRIM(RTRIM(CAST({columna} AS nvarchar(30))))";
+
     public async Task<PreinscripcionesTorneo?> PreinscripcionesAsync(int idTorneo, CancellationToken ct)
     {
         const string sql = """
@@ -39,6 +41,10 @@ internal sealed class AccesoClubRepository(IDbConnectionFactory conexiones) : IA
 
     public async Task<IReadOnlyList<InscripcionEquipoFila>> EquiposAsync(int idTorneo, int idAcceso, CancellationToken ct)
     {
+        // De quién es cada equipo: del club de la preinscripción (o de su federación; en los provinciales, donde una federación
+        // tiene varias, de quien la hizo). No vale idacceso: la web actual guarda en él el número del intento de acceso
+        // (SFEP_Inscripciones_Equipos_Accesos), que puede coincidir con la preinscripción de otro club. Solo en los de empresas,
+        // que comparten club, se guarda ahí la preinscripción.
         var sql = $"""
             SET NOCOUNT ON;
             SELECT e.IdEquipo AS Id, CAST(e.Genero AS nvarchar(10)) AS Genero, CAST(e.NombreEquipo AS nvarchar(200)) AS NombreEquipo,
@@ -51,7 +57,12 @@ internal sealed class AccesoClubRepository(IDbConnectionFactory conexiones) : IA
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = e.IdPrueba
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = e.Equipo
             LEFT JOIN SFEP_Federaciones AS fe ON fe.IdFederacion = {Entero("e.Equipo")}
-            WHERE e.IdPrueba = @Torneo AND {Entero("e.idacceso")} = @Acceso AND e.Borrado = 'N' AND t.Borrado = 'N';
+            INNER JOIN SFEP_TorneosEquipos_Acesso AS a ON a.IdAcceso = @Acceso AND a.IdPrueba = e.IdPrueba
+            WHERE e.IdPrueba = @Torneo AND e.Borrado = 'N' AND t.Borrado = 'N'
+              AND ((t.Empresas = 'S' AND {Entero("e.idacceso")} = @Acceso)
+                   OR (COALESCE(t.Empresas, 'N') <> 'S' AND t.ClaseEquipos = 'CLUBES' AND e.Equipo = a.IdClub)
+                   OR (COALESCE(t.Empresas, 'N') <> 'S' AND COALESCE(t.ClaseEquipos, '') <> 'CLUBES' AND {Entero("e.Equipo")} = a.IdFederacion
+                       AND (t.ClaseEquipos = 'AUTONOMICA' OR {Texto("e.Quien")} = {Texto("a.DNI")})));
 
             SELECT * FROM #Equipos ORDER BY COALESCE(NumEquipo, 2147483647), Id;
 

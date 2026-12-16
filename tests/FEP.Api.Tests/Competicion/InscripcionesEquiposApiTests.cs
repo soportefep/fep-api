@@ -108,7 +108,11 @@ public sealed class InscripcionesEquiposApiTests(FabricaApi fabrica) : IClassFix
         Assert.Equal("Club de Pádel Ejemplo - Equipo 2", json.GetProperty("nombre").GetString());
         Assert.Equal("Masculino", json.GetProperty("genero").GetString());
         Assert.Equal("CAPITAN PRUEBA", json.GetProperty("capitan").GetString());
-        Assert.Equal(2, json.GetProperty("jugadores").GetArrayLength());
+        Assert.Equal(0, json.GetProperty("jugadores").GetArrayLength());   // con la inscripción abierta, solo con el código
+        Assert.True(json.GetProperty("jugadoresOcultos").GetBoolean());
+        var cerrado = await Json(cliente, Base + "503");
+        Assert.Equal(2, cerrado.GetProperty("jugadores").GetArrayLength());
+        Assert.False(cerrado.GetProperty("jugadoresOcultos").GetBoolean());
         Assert.DoesNotContain("501-M-1234", json.GetRawText(), StringComparison.Ordinal);
 
         Assert.Equal("Club de Pádel Ejemplo", (await Json(cliente, Base + "502")).GetProperty("nombre").GetString());
@@ -204,10 +208,79 @@ public sealed class InscripcionesEquiposApiTests(FabricaApi fabrica) : IClassFix
         Assert.Equal((2, 1, 0, true, "2031-03-02"), (clubes[1].GetProperty("equiposMasculinos").GetInt32(), clubes[1].GetProperty("equiposFemeninos").GetInt32(),
             clubes[1].GetProperty("equiposMixtos").GetInt32(), clubes[1].GetProperty("codigoEnviado").GetBoolean(), clubes[1].GetProperty("fecha").GetString()));
         Assert.Equal((0, 3, false), (clubes[0].GetProperty("equiposMasculinos").GetInt32(), clubes[0].GetProperty("equiposMixtos").GetInt32(), clubes[0].GetProperty("codigoEnviado").GetBoolean()));
-        Assert.Equal(7, clubes[0].EnumerateObject().Count());   // nombre, comunidad, fecha, tres números y el envío: nada más
+        Assert.Equal(8, clubes[0].EnumerateObject().Count());   // nombre, comunidad, fecha, tres números, el envío y el pago: nada más
+        Assert.All(clubes, c => Assert.Equal(JsonValueKind.Null, c.GetProperty("idPago").ValueKind));
 
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri("/api/v1/competicion/torneos/9999/clubes-preinscritos", UriKind.Relative))).StatusCode);
         falso.Clubes = falso.Clubes! with { Visible = "N" };
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri("/api/v1/competicion/torneos/7401/clubes-preinscritos", UriKind.Relative))).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null, "P", null, 0, "N", 1, true)]        // sin pagar: se ofrece seguir
+    [InlineData("0190", "P", null, 0, "N", 1, true)]      // pago rechazado
+    [InlineData("0000", "P", null, 0, "N", 1, false)]     // pagada
+    [InlineData(null, "T", null, 0, "N", 1, false)]       // mandó el justificante de la transferencia
+    [InlineData(null, "P", "03/04/2031 9:15:00", 0, "N", 1, false)]   // la FEP ya le ha dado la clave
+    [InlineData(null, "P", null, 5, "N", 1, false)]       // la cobra su federación
+    [InlineData(null, "P", null, 0, "S", 1, false)]       // empresas: pagan por otro lado
+    [InlineData(null, "P", null, 0, "N", -1, false)]      // inscripción cerrada
+    public async Task Solo_a_quien_le_falta_pagar_se_le_da_el_numero_para_seguir_con_el_pago(
+        string? respuesta, string fp, string? mandado, int federacion, string empresas, int dias, bool seguir)
+    {
+        var falso = new Falso();
+        falso.Clubes = falso.Clubes! with
+        {
+            IdFederacion = federacion, Empresas = empresas, FinInscripcion = Ahora.AddDays(dias),
+            Clubes = [new("Club Uno", "Madrid", null, 1, 0, 0, mandado, null, 77, 120m, respuesta, fp)],
+        };
+        var cliente = fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        {
+            s.AddSingleton<IInscripcionesEquiposRepository>(falso);
+            s.AddSingleton<IReloj>(falso);
+            s.AddSingleton<IOutputCacheStore>(falso.Cache);
+            s.AddSingleton(new OpcionesPagoInscripcion
+            {
+                UrlRedsys = "https://sis-t.redsys.es:25443/sis/realizarPago", CodigoComercio = "999008881", Terminal = "1",
+                Clave = "sq7HjrUOBfKmC576ILgskD5srU870gJ7", UrlNotificacion = "https://api/x", UrlWeb = "https://web/",
+            });
+        })).CreateClient();
+
+        var club = (await Json(cliente, "/api/v1/competicion/torneos/7401/clubes-preinscritos")).GetProperty("clubes")[0];
+
+        Assert.Equal(seguir ? 77 : null, club.GetProperty("idPago").Deserialize<int?>());
+    }
+
+    [Theory]
+    [InlineData("03/04/2031 9:15:00", true)]   // la gestión escribe la fecha del envío
+    [InlineData("S", true)]
+    [InlineData("N", false)]
+    [InlineData("  ", false)]
+    [InlineData(null, false)]
+    public async Task El_codigo_esta_enviado_si_la_gestion_ha_puesto_la_fecha(string? mandadoMail, bool enviado)
+    {
+        var falso = new Falso();
+        falso.Clubes = falso.Clubes! with { Clubes = [new("Club Uno", "Madrid", null, 1, 0, 0, mandadoMail)] };
+
+        var json = await Json(Cliente(falso), "/api/v1/competicion/torneos/7401/clubes-preinscritos");
+
+        Assert.Equal(enviado, json.GetProperty("clubes")[0].GetProperty("codigoEnviado").GetBoolean());
+    }
+
+    [Fact]
+    public async Task En_un_torneo_por_federaciones_salen_las_que_la_gestion_da_de_alta_sin_nombre()
+    {
+        var falso = new Falso();
+        falso.Clubes = falso.Clubes! with
+        {
+            ClaseEquipos = "AUTONOMICA",
+            Clubes = [new(null, "Federación Prueba", null, 1, 1, 0, "03/04/2031 9:15:00", "Federación Prueba"), new(null, null, null, 1, 0, 0, null)],
+        };
+
+        var json = await Json(Cliente(falso), "/api/v1/competicion/torneos/7401/clubes-preinscritos");
+
+        Assert.True(json.GetProperty("porFederacion").GetBoolean());
+        var unica = Assert.Single(json.GetProperty("clubes").EnumerateArray());   // sin nombre ni federación no se puede enseñar
+        Assert.Equal("Federación Prueba", unica.GetProperty("nombre").GetString());
     }
 }

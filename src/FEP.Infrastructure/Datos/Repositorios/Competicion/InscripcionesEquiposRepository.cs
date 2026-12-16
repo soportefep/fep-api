@@ -99,18 +99,21 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
     public async Task<ClubesPreinscritosDatos?> ClubesPreinscritosAsync(int idTorneo, CancellationToken ct)
     {
         // Como Camp_Equipos_Clubes.asp: los no borrados, con la comunidad del club (o, si la preinscripción es de una
-        // federación, la federación). Solo nombre, fecha, número de equipos y si ya se le ha mandado el código.
+        // federación, la federación). Solo nombre, fecha, número de equipos y cuándo se le mandó el código (vacío: aún no).
         var sql = $"""
             SET NOCOUNT ON;
             SET DATEFORMAT dmy;
             SELECT t.IdPrueba AS IdTorneo, CAST(t.Torneo AS nvarchar(400)) AS Torneo, CAST(t.Visible AS nvarchar(10)) AS Visible,
-                   CAST(t.ModalidadTorneo AS nvarchar(100)) AS Modalidad, CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos
+                   CAST(t.ModalidadTorneo AS nvarchar(100)) AS Modalidad, CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos,
+                   {Entero("t.IdFederacion")} AS IdFederacion, {Fecha("t.FechaInscripcion")} AS FinInscripcion, CAST(t.Empresas AS nvarchar(10)) AS Empresas
             FROM SFEP_Torneos AS t
             WHERE t.IdPrueba = @Id AND t.Borrado = 'N';
 
             SELECT CAST(a.NombreClub AS nvarchar(300)) AS Nombre, CAST(COALESCE(co.Comunidad, fe.Federacion) AS nvarchar(200)) AS Comunidad,
                    {Fecha("a.FechaMod")} AS Fecha, {Entero("a.EquiposMasc")} AS EquiposMasc, {Entero("a.EquiposFem")} AS EquiposFem,
-                   {Entero("a.EquiposMix")} AS EquiposMix, CAST(a.MandadoMail AS nvarchar(10)) AS MandadoMail
+                   {Entero("a.EquiposMix")} AS EquiposMix, CAST(a.MandadoMail AS nvarchar(60)) AS MandadoMail,
+                   CAST(fe.Federacion AS nvarchar(200)) AS Federacion, a.IdAcceso, {SqlTolerante.Decimal("a.Precio")} AS Precio,
+                   CAST(a.CodigoPasarela AS nvarchar(20)) AS CodigoPasarela, CAST(a.FP AS nvarchar(10)) AS Fp
             FROM SFEP_TorneosEquipos_Acesso AS a
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = a.IdClub
             LEFT JOIN SFEP_Comunidades AS co ON co.IdComunidad = {Entero("c.Comunidad")}
@@ -121,7 +124,7 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
         using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idTorneo }, cancellationToken: ct)).ConfigureAwait(false);
         var t = (await lector.ReadAsync<FilaTorneo>().ConfigureAwait(false)).FirstOrDefault();
         var clubes = (await lector.ReadAsync<ClubPreinscritoFila>().ConfigureAwait(false)).ToList();
-        return t is null ? null : new(t.IdTorneo, t.Torneo, t.Visible, t.Modalidad, t.ClaseEquipos, clubes);
+        return t is null ? null : new(t.IdTorneo, t.Torneo, t.Visible, t.Modalidad, t.ClaseEquipos, clubes, t.IdFederacion, t.FinInscripcion, t.Empresas);
     }
 
     private sealed class FilaEquipo
@@ -149,5 +152,8 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
         public string? Visible { get; set; }
         public string? Modalidad { get; set; }
         public string? ClaseEquipos { get; set; }
+        public int? IdFederacion { get; set; }
+        public DateTime? FinInscripcion { get; set; }
+        public string? Empresas { get; set; }
     }
 }

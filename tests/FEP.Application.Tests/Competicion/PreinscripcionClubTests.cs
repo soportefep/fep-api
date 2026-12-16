@@ -28,16 +28,23 @@ public sealed class PreinscripcionClubTests
         public Dictionary<string, byte[]> Documentos { get; } = [];
         public List<CorreoSaliente> Correos { get; } = [];
         public bool FallaDocumento { get; init; }
+        public DateTime? FinInscripcion { get; init; } = new(2026, 12, 31, 12, 0, 0);
+        public string? Empresas { get; init; }
+        public decimal? Cuota { get; init; } = 185m;
+
+        /// <summary>Otro envío del mismo club se guarda justo antes que este.</summary>
+        public bool SeAdelantaOtro { get; init; }
 
         public Task<TorneoPreinscripcionFila?> TorneoAsync(int idTorneo, CancellationToken ct) =>
             Task.FromResult(idTorneo == 30153
                 ? new TorneoPreinscripcionFila(30153, "CTO. EQUIPOS VETERANOS", "S", Preinscripcion, "CLUBES ", Fin, Participantes,
-                    Participantes.Any(p => p is "0012345" or "0011111"))   // como la BD: algún participante es un club
+                    Participantes.Any(p => p is "0012345" or "0011111"),   // como la BD: algún participante es un club
+                    FinInscripcion, Empresas)
                 : idTorneo == 30154 ? new TorneoPreinscripcionFila(30154, "LIGA", "S", "S", "AUTONOMICA", Fin, []) : null);
 
         public Task<IReadOnlyList<CategoriaPreinscripcionFila>> CategoriasAsync(int idTorneo, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<CategoriaPreinscripcionFila>>([
-                new("F", "Cat35", 185m, 2), new("M", "CAT40", 185m, 3), new("F", "Cat35", 185m, 2), new("M", "CAT45", 150m, 0)]);
+                new("F", "Cat35", Cuota, 2), new("M", "CAT40", Cuota, 3), new("F", "Cat35", Cuota, 2), new("M", "CAT45", 150m, 0)]);
 
         public Task<IReadOnlyList<ClubFila>> ClubesAsync(int idTorneo, bool todos, bool soloRenovados, int anio, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<ClubFila>>(todos
@@ -48,8 +55,13 @@ public sealed class PreinscripcionClubTests
 
         public Task<bool> CodigoUsadoAsync(int idTorneo, string codigo, CancellationToken ct) => Task.FromResult(false);
 
-        public async Task<int> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<string>> guardarAutorizacion, CancellationToken ct)
+        public async Task<int?> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<string>> guardarAutorizacion, CancellationToken ct)
         {
+            if (SeAdelantaOtro)
+            {
+                return null;
+            }
+
             await guardarAutorizacion(900).ConfigureAwait(false);
             Guardadas.Add(p);
             return 900;
@@ -152,6 +164,88 @@ public sealed class PreinscripcionClubTests
         Assert.Contains("Importe total: 555 €", correo.Texto, StringComparison.Ordinal);
         Assert.Contains("https://pago.test/?Id=900", correo.Texto, StringComparison.Ordinal);
         Assert.DoesNotContain(g.Codigo, correo.Texto, StringComparison.Ordinal);   // la clave la manda la FEP tras revisar
+        Assert.Equal(("900-autorizacion.pdf", "application/pdf"), (correo.Adjunto!.Nombre, correo.Adjunto.Tipo));   // como el ASP: la FEP la revisa ahí
+        Assert.Equal(Pdf, correo.Adjunto.Contenido);
+    }
+
+    [Theory]
+    [InlineData("N")]
+    [InlineData(null)]
+    public async Task Sin_preinscripcion_aparte_el_club_paga_sus_equipos_mientras_esta_abierta_la_inscripcion(string? preinscripcion)
+    {
+        var f = new Falso { Preinscripcion = preinscripcion!, Fin = null };
+
+        var dto = await Caso(f).FormularioAsync(30153, default);
+        Assert.True(dto!.Abierta);
+        Assert.Equal(f.FinInscripcion, dto.FinPreinscripcion);
+        Assert.Equal(EstadoPreinscripcion.Hecha, (await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, default)).Estado);
+
+        var cerrado = await Caso(f, new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.FromHours(1))).FormularioAsync(30153, default);
+        Assert.Equal("cerrada", cerrado!.Motivo);
+    }
+
+    [Fact]
+    public async Task Con_preinscripcion_manda_su_plazo_aunque_siga_abierta_la_inscripcion()
+    {
+        var dto = await Caso(new Falso { Fin = new DateTime(2026, 12, 1) }).FormularioAsync(30153, default);
+
+        Assert.Equal(("cerrada", new DateTime(2026, 12, 1)), (dto!.Motivo, dto.FinPreinscripcion!.Value));
+    }
+
+    [Fact]
+    public async Task En_un_torneo_de_empresas_no_se_preinscriben_clubes()
+    {
+        var f = new Falso { Empresas = "S" };
+
+        Assert.Equal("sin-preinscripcion", (await Caso(f).FormularioAsync(30153, default))!.Motivo);
+        Assert.Equal(EstadoPreinscripcion.Cerrada, (await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, default)).Estado);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Theory]
+    [InlineData("1111111")]   // «todos los equipos»
+    [InlineData("0099999")]   // «no lo encuentro»
+    public async Task Los_marcadores_no_son_clubes_que_se_puedan_preinscribir(string marcador)
+    {
+        var f = new Falso();
+
+        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, Datos(club: marcador), Pdf, default)).Estado);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Fact]
+    public async Task Si_dos_envios_llegan_a_la_vez_el_segundo_dice_que_ya_esta_y_no_manda_email()
+    {
+        var f = new Falso { SeAdelantaOtro = true };
+
+        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, default);
+
+        Assert.Equal((EstadoPreinscripcion.YaPreinscrito, "ya-preinscrito"), (r.Estado, r.Motivo));
+        Assert.Empty(f.Documentos);
+        Assert.Empty(f.Correos);
+    }
+
+    [Fact]
+    public async Task Sin_cuota_no_se_pide_el_pago()
+    {
+        var f = new Falso { Cuota = 0m };
+
+        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, default);
+
+        Assert.Equal(0m, r.Valor!.Importe);
+        Assert.DoesNotContain("pago.test", Assert.Single(f.Correos).Texto, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task El_importe_que_se_ensena_es_el_que_se_guarda_y_se_cobra_en_euros_enteros()
+    {
+        var f = new Falso { Cuota = 92.5m };
+
+        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, default);   // 3 × 92,50 = 277,50
+
+        Assert.Equal(278m, r.Valor!.Importe);
+        Assert.Equal(278m, Assert.Single(f.Guardadas).Precio);
+        Assert.Contains("Importe total: 278 €", Assert.Single(f.Correos).Texto, StringComparison.Ordinal);
     }
 
     [Fact]

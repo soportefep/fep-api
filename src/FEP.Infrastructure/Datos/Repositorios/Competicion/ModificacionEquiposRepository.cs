@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 using Dapper;
 using FEP.Application.Competicion;
@@ -10,7 +11,7 @@ namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
 /// (guardado). Lectura tolerante (sin TRY_CONVERT: la BD está en compatibilidad 100) y todo con parámetros. A diferencia del
 /// ASP, los jugadores que siguen en el equipo no se borran y vuelven a crear: conservan su fila (puntos y autorizaciones).
 /// </summary>
-internal sealed class ModificacionEquiposRepository(IDbConnectionFactory conexiones) : IModificacionEquiposRepository
+internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory conexiones) : IModificacionEquiposRepository
 {
     /// <summary>Lo que escribía el ASP en <c>QuienMod</c> al modificar desde la web.</summary>
     private const int QuienModWeb = 48;
@@ -186,6 +187,21 @@ internal sealed class ModificacionEquiposRepository(IDbConnectionFactory conexio
     public async Task<bool> GuardarAsync(GuardadoEquipo g, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(g);
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        await using var tx = await conexion.BeginTransactionAsync(ct).ConfigureAwait(false);
+        if (!await GuardarAsync(conexion, tx, g, ct).ConfigureAwait(false))
+        {
+            await tx.RollbackAsync(ct).ConfigureAwait(false);
+            return false;
+        }
+
+        await tx.CommitAsync(ct).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>Los datos del equipo, sus bajas y altas, los puntos, la numeración y el historial. <c>false</c> si el equipo no está.</summary>
+    private static async Task<bool> GuardarAsync(DbConnection conexion, DbTransaction tx, GuardadoEquipo g, CancellationToken ct)
+    {
         // FechaMod como el ASP (dd/mm/aaaa hh:mm:ss); con DATEFORMAT dmy vale también si la columna es de fecha.
         var fechaTexto = g.Ahora.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
         const string sqlEquipo = """
@@ -241,8 +257,6 @@ internal sealed class ModificacionEquiposRepository(IDbConnectionFactory conexio
             """;
 
         var t = g.Tecnicos.Concat(Enumerable.Repeat(0, 5)).ToArray();
-        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
-        await using var tx = await conexion.BeginTransactionAsync(ct).ConfigureAwait(false);
         var filas = await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sqlEquipo, new
         {
             g.Id, Tipo = g.TipoLicenciaCapitan, g.LicenciaCapitan, g.Capitan, g.Telefono, g.Email, Fecha = fechaTexto, Quien = QuienModWeb,
@@ -250,7 +264,6 @@ internal sealed class ModificacionEquiposRepository(IDbConnectionFactory conexio
         }, tx, cancellationToken: ct)).ConfigureAwait(false);
         if (filas == 0)
         {
-            await tx.RollbackAsync(ct).ConfigureAwait(false);
             return false;
         }
 
@@ -277,7 +290,6 @@ internal sealed class ModificacionEquiposRepository(IDbConnectionFactory conexio
             g.Id, Torneo = g.IdTorneo, Equipo = g.Equipo ?? string.Empty, Genero = g.Genero ?? string.Empty,
             PorClubes = g.PorClubes, Puntuan = g.JugadoresPuntuan, IdAcceso = g.IdAcceso ?? 0, Fecha = fechaTexto, g.Capitan,
         }, tx, cancellationToken: ct)).ConfigureAwait(false);
-        await tx.CommitAsync(ct).ConfigureAwait(false);
         return true;
     }
 

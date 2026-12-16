@@ -22,7 +22,7 @@ INSERT INTO dbo.SFEP_Inscripciones_Equipos_Jugadores (IdEquipo, NumLicencia, Nom
 GO
 
 INSERT INTO dbo.SFEP_TorneosEquipos_Acesso (IdPrueba, IdClub, NombreClub, IdFederacion, DNI, Responsable, Email, Telefono, CodigoAcceso, EquiposMasc, EquiposFem, EquiposMix, MandadoMail, FechaMod, Borrado) VALUES
-    (7401, '0280001', 'Club de Pádel Ejemplo', 12, '00000009X', 'Responsable Prueba', 'responsable@ejemplo.invalid', '600000000', 'CLUB-01012031-1', '2', '1', '', 'S', '02/03/2031 10:00:00', 'N'),
-    (7401, '0280002', 'Club Sin Código',      12, '00000008J', 'Otro Prueba',        'otro@ejemplo.invalid',        '600000001', NULL,              '1', '0', '0', 'N', '05/03/2031 18:30:00', 'N'),
-    (7401, '0280003', 'Club Borrado',         12, '00000007E', 'Borrado Prueba',     'borrado@ejemplo.invalid',     '600000002', NULL,              '3', '3', '0', 'N', '01/03/2031 09:00:00', 'S');
+    (7401, '0280001', 'Club de Pádel Ejemplo', 12, '00000009X', 'Responsable Prueba', 'responsable@ejemplo.invalid', '600000000', 'CLUB-01012031-1', '2', '1', '', '04/03/2031 9:15:00', '02/03/2031 10:00:00', 'N'),
+    (7401, '0280002', 'Club Sin Código',      12, '00000008J', 'Otro Prueba',        'otro@ejemplo.invalid',        '600000001', NULL,              '1', '0', '0', '', '05/03/2031 18:30:00', 'N'),
+    (7401, '0280003', 'Club Borrado',         12, '00000007E', 'Borrado Prueba',     'borrado@ejemplo.invalid',     '600000002', NULL,              '3', '3', '0', NULL, '01/03/2031 09:00:00', 'S');
 GO

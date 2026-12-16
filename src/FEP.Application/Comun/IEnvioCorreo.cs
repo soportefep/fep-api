@@ -2,9 +2,16 @@ namespace FEP.Application.Comun;
 
 /// <summary>
 /// Correo de texto plano que manda la FEP. <c>ResponderA</c>: a quién va la respuesta (p. ej. quien contacta). <c>Copia</c>:
-/// otra dirección que lo recibe a la vista (CC), si la hay.
+/// otra dirección que lo recibe a la vista (CC), si la hay. <c>Adjunto</c>: un fichero, si lo lleva.
 /// </summary>
-public sealed record CorreoSaliente(string Para, string? ResponderA, string Asunto, string Texto, string? Copia = null);
+public sealed record CorreoSaliente(
+    string Para, string? ResponderA, string Asunto, string Texto, string? Copia = null, AdjuntoCorreo? Adjunto = null);
+
+/// <summary>Fichero adjunto de un correo.</summary>
+/// <param name="Nombre">Nombre con el que llega.</param>
+/// <param name="Contenido">El fichero.</param>
+/// <param name="Tipo">Tipo MIME (<c>application/pdf</c>…).</param>
+public sealed record AdjuntoCorreo(string Nombre, byte[] Contenido, string Tipo);
 
 /// <summary>
 /// Envío de correos de la FEP (sección <c>Correo</c> de la configuración: relé SMTP, hoy el de Brevo como la web

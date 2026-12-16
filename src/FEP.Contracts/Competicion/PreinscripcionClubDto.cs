@@ -3,9 +3,9 @@ namespace FEP.Contracts.Competicion;
 /// <summary>Lo que hace falta para el formulario de preinscripción de un club en un torneo por equipos.</summary>
 /// <param name="IdTorneo">Identificador del torneo (<c>IdPrueba</c>).</param>
 /// <param name="Torneo">Nombre del torneo.</param>
-/// <param name="FinPreinscripcion">Fin del plazo de preinscripción (hora de Madrid).</param>
+/// <param name="FinPreinscripcion">Fin del plazo (hora de Madrid): el de preinscripción o, si el torneo no la tiene aparte, el de inscripción.</param>
 /// <param name="Abierta">Si ahora se puede preinscribir un club.</param>
-/// <param name="Motivo">Si no está abierta, por qué (<c>cerrada</c>, <c>sin-preinscripcion</c>).</param>
+/// <param name="Motivo">Si no está abierta, por qué (<c>cerrada</c>; <c>sin-preinscripcion</c> en los torneos de empresas).</param>
 /// <param name="ClubLibre">Torneo abierto («Alta Club AA»): el club se busca entre todos los de la FEP escribiendo su nombre. Si es
 /// <c>false</c>, cerrado («Alta Club AC»): solo los clubes de la lista del torneo.</param>
 /// <param name="Clubes">Clubes que se pueden preinscribir, por nombre.</param>
@@ -47,7 +47,7 @@ public sealed record PreinscribirClubDto(
 /// <param name="Id">Número de la preinscripción (<c>IdAcceso</c>).</param>
 /// <param name="Club">Nombre del club.</param>
 /// <param name="Equipos">Total de equipos.</param>
-/// <param name="Importe">Importe total, en euros.</param>
-/// <param name="UrlPago">Dónde se paga con tarjeta (la pasarela de la web actual).</param>
+/// <param name="Importe">Importe total, en euros enteros: lo que se cobra. Con 0 no hay nada que pagar.</param>
+/// <param name="UrlPago">Dónde se paga con tarjeta.</param>
 /// <param name="EmailEnviado">Si se ha mandado el email de confirmación al responsable.</param>
 public sealed record PreinscripcionHechaDto(int Id, string Club, int Equipos, decimal Importe, string UrlPago, bool EmailEnviado);
