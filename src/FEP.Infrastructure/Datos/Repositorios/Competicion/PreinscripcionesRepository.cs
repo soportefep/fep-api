@@ -1,0 +1,190 @@
+using System.Data;
+using System.Globalization;
+using Dapper;
+using FEP.Application.Competicion;
+
+namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
+
+/// <summary>
+/// Preinscripción de clubes en torneos por equipos. Origen: Camp_Equipos_InscPrevia.asp, Camp_Equipos_AltaClubAA.asp,
+/// Camp_Equipos_AltaClubAC.asp y Camp_Equipos_AltaSubir2.asp. Lectura tolerante (sin TRY_CONVERT: la BD está en
+/// compatibilidad 100) y todo con parámetros.
+/// </summary>
+internal sealed class PreinscripcionesRepository(IDbConnectionFactory conexiones) : IPreinscripcionesRepository
+{
+    /// <summary>Lo que escribía el ASP en <c>QuienMod</c> desde la web.</summary>
+    private const int QuienModWeb = 48;
+
+    private static string Entero(string columna) =>
+        $"(CASE WHEN LTRIM(RTRIM(CAST({columna} AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({columna} AS nvarchar(60))))) <= 9 AND LTRIM(RTRIM(CAST({columna} AS nvarchar(60)))) NOT LIKE '%[^0-9]%' THEN CONVERT(int, LTRIM(RTRIM(CAST({columna} AS nvarchar(60))))) END)";
+
+    private static string Decimal(string columna) =>
+        $"(CASE WHEN ISNUMERIC(CAST({columna} AS nvarchar(60))) = 1 AND LTRIM(RTRIM(CAST({columna} AS nvarchar(60)))) NOT LIKE '%[^0-9.,-]%' THEN CONVERT(decimal(12, 2), REPLACE(LTRIM(RTRIM(CAST({columna} AS nvarchar(60)))), ',', '.')) END)";
+
+    public async Task<TorneoPreinscripcionFila?> TorneoAsync(int idTorneo, CancellationToken ct)
+    {
+        const string sql = """
+            SET NOCOUNT ON;
+            SET DATEFORMAT dmy;
+            SELECT t.IdPrueba AS IdTorneo, CAST(t.Torneo AS nvarchar(400)) AS Torneo, CAST(t.Visible AS nvarchar(10)) AS Visible,
+                   CAST(t.Preinscripcion AS nvarchar(10)) AS Preinscripcion, CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos,
+                   (CASE WHEN ISDATE(CAST(t.FechaPreInscripcion AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaPreInscripcion, 103) END) AS FinPreinscripcion
+            FROM SFEP_Torneos AS t
+            WHERE t.IdPrueba = @Id AND t.Borrado = 'N';
+
+            SELECT LTRIM(RTRIM(CAST(p.Equipo AS nvarchar(60)))) FROM SFEP_Torneos_Equipos_Participantes AS p WHERE p.IdPrueba = @Id;
+
+            -- Cerrado si algún participante es un club de verdad (la misma unión que la lista de clubes del torneo).
+            SELECT CASE WHEN EXISTS (
+                SELECT 1 FROM SFEP_Torneos_Equipos_Participantes AS p INNER JOIN SFEP_Clubes AS c ON c.IdClub = p.Equipo
+                WHERE p.IdPrueba = @Id) THEN 1 ELSE 0 END;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idTorneo }, cancellationToken: ct)).ConfigureAwait(false);
+        var t = (await lector.ReadAsync<FilaTorneo>().ConfigureAwait(false)).FirstOrDefault();
+        var participantes = (await lector.ReadAsync<string?>().ConfigureAwait(false)).OfType<string>().ToList();
+        var cerrado = await lector.ReadSingleAsync<int>().ConfigureAwait(false) == 1;
+        return t is null ? null : new(t.IdTorneo, t.Torneo, t.Visible, t.Preinscripcion, t.ClaseEquipos, t.FinPreinscripcion, participantes, cerrado);
+    }
+
+    public async Task<IReadOnlyList<CategoriaPreinscripcionFila>> CategoriasAsync(int idTorneo, CancellationToken ct)
+    {
+        var sql = $"""
+            SELECT CAST(d.Genero AS nvarchar(10)) AS Genero, CAST(d.Tipo AS nvarchar(100)) AS Tipo, {Decimal("d.Cuota")} AS Cuota,
+                   {Entero("d.NumEquiposMax")} AS NumEquiposMax
+            FROM SFEP_Torneos_Desglose AS d
+            WHERE d.IdPrueba = @Id AND d.Borrado = 'N' AND d.Visible = 'S';
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var filas = await conexion.QueryAsync<FilaCategoria>(new CommandDefinition(sql, new { Id = idTorneo }, cancellationToken: ct)).ConfigureAwait(false);
+        return [.. filas.Select(f => new CategoriaPreinscripcionFila(f.Genero, f.Tipo, f.Cuota, f.NumEquiposMax))];
+    }
+
+    public async Task<IReadOnlyList<ClubFila>> ClubesAsync(int idTorneo, bool todos, bool soloRenovados, int anio, CancellationToken ct)
+    {
+        // Como Camp_Equipos_AltaClubAC.asp: todos los activos, los de licencia de club renovada este año o la lista del torneo.
+        var sql = todos
+            ? """
+              SELECT LTRIM(RTRIM(CAST(c.IdClub AS nvarchar(20)))) AS IdClub, CAST(c.Club AS nvarchar(300)) AS Club
+              FROM SFEP_Clubes AS c WHERE c.Independiente = 'N' AND c.Baja = 'N';
+              """
+            : soloRenovados
+            ? """
+              SELECT DISTINCT LTRIM(RTRIM(CAST(c.IdClub AS nvarchar(20)))) AS IdClub, CAST(c.Club AS nvarchar(300)) AS Club
+              FROM SFEP_Clubes AS c INNER JOIN SFEP_Clubes_Licencia AS l ON l.IdClub = c.IdClub
+              WHERE c.Independiente = 'N' AND c.Baja = 'N' AND LTRIM(RTRIM(CAST(l.[Año] AS nvarchar(10)))) = @Anio AND l.Renovado = 'S';
+              """
+            : """
+              SELECT DISTINCT LTRIM(RTRIM(CAST(c.IdClub AS nvarchar(20)))) AS IdClub, CAST(c.Club AS nvarchar(300)) AS Club
+              FROM SFEP_Torneos_Equipos_Participantes AS p INNER JOIN SFEP_Clubes AS c ON c.IdClub = p.Equipo
+              WHERE p.IdPrueba = @Id;
+              """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var filas = await conexion.QueryAsync<FilaClub>(new CommandDefinition(sql,
+            new { Id = idTorneo, Anio = new DbString { Value = anio.ToString(CultureInfo.InvariantCulture), IsAnsi = false, Length = 10 } },
+            cancellationToken: ct)).ConfigureAwait(false);
+        return [.. filas.Where(f => !string.IsNullOrWhiteSpace(f.IdClub)).Select(f => new ClubFila(f.IdClub!, f.Club))];
+    }
+
+    public async Task<bool> YaPreinscritoAsync(int idTorneo, string idClub, CancellationToken ct)
+    {
+        const string sql = """
+            SELECT COUNT(*) FROM SFEP_TorneosEquipos_Acesso AS a
+            WHERE a.IdPrueba = @Id AND a.Borrado = 'N' AND LTRIM(RTRIM(CAST(a.IdClub AS nvarchar(20)))) = @Club;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        return await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { Id = idTorneo, Club = idClub }, cancellationToken: ct)).ConfigureAwait(false) > 0;
+    }
+
+    public async Task<bool> CodigoUsadoAsync(int idTorneo, string codigo, CancellationToken ct)
+    {
+        const string sql = """
+            SELECT COUNT(*) FROM SFEP_TorneosEquipos_Acesso AS a
+            WHERE a.IdPrueba = @Id AND LTRIM(RTRIM(CAST(a.CodigoAcceso AS nvarchar(100)))) = @Codigo;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        return await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { Id = idTorneo, Codigo = codigo }, cancellationToken: ct)).ConfigureAwait(false) > 0;
+    }
+
+    public async Task<int> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<string>> guardarAutorizacion, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        ArgumentNullException.ThrowIfNull(guardarAutorizacion);
+
+        // Como Camp_Equipos_AltaSubir2.asp con la pasarela (FP 'P'): número de pedido = contador de la FEP + 1 (aquí en una
+        // sola sentencia, sin carreras), QuienMod 48, Borrado 'N' y la comunidad del club en idFederacion (0 si no la tiene).
+        // FechaMod se escribe según su tipo en la BD: si es texto, como el ASP (dd/mm/aaaa hh:mm:ss); si es fecha, como fecha.
+        var sql = $"""
+            SET NOCOUNT ON;
+            DECLARE @Pedido int;
+            UPDATE SFEP_Federaciones SET @Pedido = ContadorPasarela = {Entero("ContadorPasarela")} + 1 WHERE IdFederacion = 0;
+            DECLARE @Comunidad int = COALESCE((SELECT TOP (1) {Entero("c.Comunidad")} FROM SFEP_Clubes AS c WHERE c.IdClub = @IdClub), 0);
+            DECLARE @Tipo sysname = (SELECT TYPE_NAME(c.system_type_id) FROM sys.columns AS c
+                                     WHERE c.object_id = OBJECT_ID(N'dbo.SFEP_TorneosEquipos_Acesso') AND c.name = N'FechaMod');
+            IF @Tipo IN (N'char', N'nchar', N'varchar', N'nvarchar')
+                INSERT INTO SFEP_TorneosEquipos_Acesso (IdClub, NombreClub, IdPrueba, DNI, Responsable, Email, Telefono, CodigoAcceso, QuienMod,
+                    FechaMod, Borrado, idFederacion, EquiposMasc, EquiposFem, EquiposMix, Resguardo1, Resguardo2, FP, Precio, OrderPasarela)
+                VALUES (@IdClub, @NombreClub, @IdPrueba, @Dni, @Responsable, @Email, @Telefono, @Codigo, @Quien,
+                    @FechaTexto, 'N', @Comunidad, @Masc, @Fem, @Mix, '', '', 'P', @Precio, @Pedido);
+            ELSE
+                INSERT INTO SFEP_TorneosEquipos_Acesso (IdClub, NombreClub, IdPrueba, DNI, Responsable, Email, Telefono, CodigoAcceso, QuienMod,
+                    FechaMod, Borrado, idFederacion, EquiposMasc, EquiposFem, EquiposMix, Resguardo1, Resguardo2, FP, Precio, OrderPasarela)
+                VALUES (@IdClub, @NombreClub, @IdPrueba, @Dni, @Responsable, @Email, @Telefono, @Codigo, @Quien,
+                    @Fecha, 'N', @Comunidad, @Masc, @Fem, @Mix, '', '', 'P', @Precio, @Pedido);
+            SELECT CONVERT(int, SCOPE_IDENTITY());
+            """;
+        var parametros = new
+        {
+            p.IdClub,
+            p.NombreClub,
+            IdPrueba = p.IdTorneo,
+            p.Dni,
+            p.Responsable,
+            p.Email,
+            p.Telefono,
+            p.Codigo,
+            Quien = QuienModWeb,
+            Fecha = p.Ahora,
+            FechaTexto = new DbString { Value = p.Ahora.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture), IsAnsi = true, Length = 30 },
+            Masc = p.EquiposMasc,
+            Fem = p.EquiposFem,
+            Mix = p.EquiposMix,
+            // La pasarela de la web actual cobra Precio & "00": euros enteros.
+            Precio = (int)Math.Round(p.Precio, MidpointRounding.AwayFromZero),
+        };
+
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        await using var transaccion = await conexion.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct).ConfigureAwait(false);
+        var id = await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql, parametros, transaccion, cancellationToken: ct)).ConfigureAwait(false);
+        var archivo = await guardarAutorizacion(id).ConfigureAwait(false);
+        await conexion.ExecuteAsync(new CommandDefinition(
+            "UPDATE SFEP_TorneosEquipos_Acesso SET Resguardo2 = @Archivo WHERE IdAcceso = @Id;",
+            new { Archivo = archivo, Id = id }, transaccion, cancellationToken: ct)).ConfigureAwait(false);
+        await transaccion.CommitAsync(ct).ConfigureAwait(false);
+        return id;
+    }
+
+    private sealed class FilaTorneo
+    {
+        public int IdTorneo { get; set; }
+        public string? Torneo { get; set; }
+        public string? Visible { get; set; }
+        public string? Preinscripcion { get; set; }
+        public string? ClaseEquipos { get; set; }
+        public DateTime? FinPreinscripcion { get; set; }
+    }
+
+    private sealed class FilaCategoria
+    {
+        public string? Genero { get; set; }
+        public string? Tipo { get; set; }
+        public decimal? Cuota { get; set; }
+        public int? NumEquiposMax { get; set; }
+    }
+
+    private sealed class FilaClub
+    {
+        public string? IdClub { get; set; }
+        public string? Club { get; set; }
+    }
+}

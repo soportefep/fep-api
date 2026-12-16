@@ -11,7 +11,7 @@ namespace FEP.Application.Competicion;
 /// Camp_Parejas_Inscritos y Cuadro* de la web, con sus mismas reglas de visibilidad; sin <c>limpiar</c>, sin arrastres
 /// entre filas, números como números, horarios con el desfase de Madrid y NUNCA DNI, teléfono, email ni nacimiento.
 /// </summary>
-public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repositorio)
+public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repositorio, IReloj? reloj = null)
 {
     private static readonly StringComparer Igual = StringComparer.OrdinalIgnoreCase;
 
@@ -146,6 +146,8 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
     /// y puntos. Reglas de la web, sin sus listas fijas de torneos: si los equipos representan a comunidades (copas,
     /// <c>Grupo2</c>), van por categoría (<c>PuntosInicio</c> 1–6) y solo los aceptados (si ya hay alguno); los de menores, por
     /// grupo (infantil, cadete, junior); en ligas autonómicas o provinciales el equipo es su federación.
+    /// Solo cuando ha cerrado la inscripción de equipos o ha empezado el torneo (<see cref="PublicacionInscritos"/>): antes, sin
+    /// equipos y con <c>Publicado = false</c>.
     /// </summary>
     public async Task<EquiposInscritosDto?> EquiposAsync(int idTorneo, CancellationToken ct)
     {
@@ -153,6 +155,13 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             || Texto.Limpio(datos.Torneo.Visible) != "S")
         {
             return null;
+        }
+
+        // Mientras la inscripción de equipos está abierta no se publican: cada club ve los suyos con su clave (AccesoClub).
+        if (reloj is not null && !PublicacionInscritos.Publicados(
+                datos.Torneo.FinInscripcion, datos.Torneo.FechaInicio is { } inicio ? DateOnly.FromDateTime(inicio) : null, reloj.AhoraMadrid.DateTime))
+        {
+            return new EquiposInscritosDto(idTorneo, [], Publicado: false);
         }
 
         var copa = datos.Equipos.Any(e => e.Grupo2 is not null);
@@ -181,7 +190,8 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                                 NombreCompleto(j.Nombre, j.Apellido1, j.Apellido2), Fed(j.Federacion), null, j.Puntos, j.Licencia is > 0 ? j.Licencia : null,
                                 Texto.Limpio(j.Categoria), j.IdTJ is > 0 ? j.IdTJ : null, j.IdTJ is > 0 ? j.Firmado : null))
                             .OrderByDescending(j => j.Puntos ?? decimal.MinValue).ThenBy(j => j.Nombre, StringComparer.CurrentCulture)],
-                        Texto.Limpio(e.Capitan)))]))
+                        Texto.Limpio(e.Capitan)))],
+                datos.MaxJugadores?.GetValueOrDefault(g.Key.Genero) is > 0 and var max ? max : null))
             .ToList();
         return new EquiposInscritosDto(idTorneo, grupos);
 

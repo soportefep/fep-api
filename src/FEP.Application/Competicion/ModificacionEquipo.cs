@@ -1,0 +1,377 @@
+using System.Globalization;
+using System.Net.Mail;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using FEP.Application.Comun;
+using FEP.Contracts.Competicion;
+
+namespace FEP.Application.Competicion;
+
+/// <summary>Jugador/a que ya está en el equipo.</summary>
+public sealed record JugadorEquipoActualFila(int Licencia, string? Nombre, string? Apellido1, string? Apellido2, string? Categoria, decimal? Puntos)
+{
+    public string NombreCompleto => string.Join(' ', new[] { Nombre, Apellido1, Apellido2 }.Select(Texto.Limpio).OfType<string>());
+}
+
+/// <summary>Técnico/a del equipo (<c>Coach</c>…<c>Coach5</c>) con su nombre.</summary>
+public sealed record TecnicoEquipoFila(int Licencia, string? Nombre);
+
+/// <summary>Equipo inscrito con todo lo que hace falta para modificarlo (Camp_Equipos_Equipo_Modificar.asp).</summary>
+/// <param name="Equipo">El club (<c>IdClub</c>) o la federación del equipo (<c>SFEP_Inscripciones_Equipos.Equipo</c>).</param>
+/// <param name="ComunidadFederacion">Comunidad de la federación del equipo, si es de una federación.</param>
+/// <param name="OtroProceso">Selecciones o silla: tienen su propio formulario en la web actual.</param>
+/// <param name="EmailResponsable">Email del responsable del club que hizo la preinscripción (copia del resguardo).</param>
+public sealed record EquipoEdicionFila(
+    int Id, int IdTorneo, string? Torneo, DateTime? FinInscripcion, string? Codigo, string? Genero, string? NombreEquipo,
+    string? Club, string? Federacion, int? NumEquipo, string? ClaseEquipos, bool Copa, bool OtroProceso, string? Empresas,
+    string? TecnicoCapitan, string? Equipo, int? ComunidadFederacion, int? IdAcceso, string? TipoLicenciaCapitan,
+    int? LicenciaCapitan, string? Capitan, string? Telefono, string? Email, string? Observaciones,
+    IReadOnlyList<TecnicoEquipoFila> Tecnicos, IReadOnlyList<JugadorEquipoActualFila> Jugadores, IReadOnlyList<DesgloseEquipoFila> Desglose,
+    string? EmailResponsable);
+
+/// <summary>Jugador/a que se da de alta en el equipo, con los datos de su ficha (como el INSERT de Camp_Equipos_Equipo_Intro.asp).</summary>
+public sealed record JugadorNuevoFila(
+    int Licencia, string? Nombre, string? Apellido1, string? Apellido2, string? Nacionalidad, string? Dni, DateTime? FechaNac,
+    string? Telefono, string? Email, decimal Puntos, string? Categoria, string? Genero);
+
+/// <summary>Cambios ya comprobados de un equipo.</summary>
+/// <param name="PorClubes">Torneo de clubes: se recalculan los puntos del equipo y se renumeran los del club.</param>
+/// <param name="JugadoresPuntuan">Cuántos jugadores suman puntos para el equipo.</param>
+/// <param name="Tecnicos">Las 5 licencias de técnico (0 si no hay).</param>
+/// <param name="Quitar">Licencias de los jugadores que se dan de baja.</param>
+public sealed record GuardadoEquipo(
+    int Id, int IdTorneo, string? Equipo, string? Genero, bool PorClubes, int JugadoresPuntuan, DateTime Ahora,
+    string TipoLicenciaCapitan, int LicenciaCapitan, string Capitan, string Telefono, string Email, string? Observaciones,
+    IReadOnlyList<int> Tecnicos, IReadOnlyList<int> Quitar, IReadOnlyList<JugadorNuevoFila> Nuevos, int? IdAcceso);
+
+/// <summary>Leer un equipo para modificarlo, comprobar licencias y guardar los cambios.</summary>
+public interface IModificacionEquiposRepository
+{
+    /// <summary>El equipo inscrito (no eliminado) de un torneo no borrado; <c>null</c> si no existe.</summary>
+    Task<EquipoEdicionFila?> EquipoAsync(int id, CancellationToken ct);
+
+    /// <summary>Las licencias J, T y A (de cualquier año) de esos números, con su ficha y si están renovadas en <paramref name="anio"/>.</summary>
+    Task<IReadOnlyList<LicenciaPersonaFila>> LicenciasAsync(IReadOnlyCollection<int> licencias, int anio, CancellationToken ct);
+
+    /// <summary>La ficha y la licencia de jugador de cada uno, para comprobar si puede entrar en el equipo.</summary>
+    Task<IReadOnlyList<FichaJugadorFila>> JugadoresAsync(int idEquipo, int idTorneo, IReadOnlyCollection<int> licencias, int anio, CancellationToken ct);
+
+    /// <summary>Guarda los cambios en una transacción; <c>false</c> si el equipo ya no está.</summary>
+    Task<bool> GuardarAsync(GuardadoEquipo cambios, CancellationToken ct);
+}
+
+/// <summary>Estado de un acceso a un equipo con su código.</summary>
+public enum EstadoAccesoEquipo
+{
+    /// <summary>Correcto (200).</summary>
+    Correcto,
+
+    /// <summary>No existe ese equipo, o ya se eliminó (404).</summary>
+    NoExiste,
+
+    /// <summary>Inscripción cerrada, Copa o formulario propio (409, con <c>motivo</c>).</summary>
+    Cerrada,
+
+    /// <summary>Falta el código o los datos no se entienden (400).</summary>
+    DatosIncorrectos,
+
+    /// <summary>El código no es el de ese equipo (403).</summary>
+    CodigoIncorrecto,
+
+    /// <summary>Demasiados códigos equivocados (429).</summary>
+    Bloqueado,
+}
+
+/// <summary>Respuesta de un acceso a un equipo con su código.</summary>
+public sealed record RespuestaAccesoEquipo<T>(EstadoAccesoEquipo Estado, T? Valor = default, string? Mensaje = null, string? Motivo = null)
+    where T : class;
+
+/// <summary>
+/// Modificar un equipo inscrito con su código: sustituye a Camp_Equipos_Equipo_Modificar.asp + Camp_Equipos_Equipo_Intro.asp
+/// (<c>accion=modificar</c>) y sus ayudantes (datoobs, datocategoria, datotecnicoobs, datocapitanobs). Solo hasta el cierre
+/// de la inscripción y con el código de ese equipo, con el mismo límite de códigos equivocados que al eliminarlo.
+/// Diferencias con el ASP: todo se comprueba en el servidor (el ASP se fiaba del «OK» que mandaba el navegador), los
+/// jugadores que siguen no se borran y vuelven a dar de alta (conservan sus puntos y sus autorizaciones firmadas) y el
+/// resguardo sale por el correo configurado de la API, sin copias ocultas.
+/// </summary>
+public sealed partial class ModificacionEquipo(
+    IModificacionEquiposRepository repositorio, IntentosCodigoEquipo intentos, IEnvioCorreo correo, IReloj reloj)
+{
+    /// <summary>Longitudes máximas.</summary>
+    public const int MaximoTelefono = 30, MaximoEmail = 200, MaximoObservaciones = 1000;
+
+    /// <summary>Los datos del equipo para modificarlo, con su código.</summary>
+    public async Task<RespuestaAccesoEquipo<EquipoEdicionDto>> EdicionAsync(int id, string? codigo, CancellationToken ct)
+    {
+        var (e, fallo) = await AccesoAsync<EquipoEdicionDto>(id, codigo, ct).ConfigureAwait(false);
+        if (e is null)
+        {
+            return fallo!;
+        }
+
+        var d = ReglasEquipo.Desglose(e.Desglose);
+        var tecnicoCapitan = CapitanEsTecnico(e);
+        return new(EstadoAccesoEquipo.Correcto, new EquipoEdicionDto(
+            e.Id, e.IdTorneo, Texto.Requerido(e.Torneo), Nombre(e), EliminacionEquipo.Genero(e.Genero), e.FinInscripcion, tecnicoCapitan,
+            new(tecnicoCapitan ? "T" : Texto.Limpio(e.TipoLicenciaCapitan)?.ToUpperInvariant(), e.LicenciaCapitan is > 0 ? e.LicenciaCapitan : null,
+                Texto.Limpio(e.Capitan)),
+            Texto.Limpio(e.Telefono), Texto.Limpio(e.Email), Texto.Limpio(e.Observaciones),
+            [.. e.Tecnicos.Where(t => t.Licencia > 0).Select(t => new PersonaEquipoDto(t.Licencia, Texto.Limpio(t.Nombre)))],
+            [.. e.Jugadores.Select(j => new JugadorEquipoEdicionDto(j.Licencia, j.NombreCompleto, Texto.Limpio(j.Categoria), j.Puntos))],
+            d.Minimo, d.Maximo));
+    }
+
+    /// <summary>Comprueba los cambios y, si todo está bien (y no es solo comprobar), los guarda y manda el resguardo.</summary>
+    public async Task<RespuestaAccesoEquipo<ResultadoModificacionEquipoDto>> ModificarAsync(int id, ModificarEquipoDto? peticion, CancellationToken ct)
+    {
+        var (e, fallo) = await AccesoAsync<ResultadoModificacionEquipoDto>(id, peticion?.Codigo, ct).ConfigureAwait(false);
+        if (e is null)
+        {
+            return fallo!;
+        }
+
+        var p = peticion!;
+        var ahora = reloj.AhoraMadrid.DateTime;
+        var anio = ahora.Year;
+        var d = ReglasEquipo.Desglose(e.Desglose);
+        var maximo = Math.Min(d.Maximo ?? ReglasEquipo.MaximoFormulario, ReglasEquipo.MaximoFormulario);
+        List<string> errores = [];
+        List<string> avisos = [];
+
+        var telefono = Texto.Limpio(p.Telefono);
+        if (telefono is null || telefono.Length > MaximoTelefono || !TelefonoValido().IsMatch(telefono))
+        {
+            errores.Add("Escribe un teléfono de contacto válido.");
+        }
+
+        var email = Texto.Limpio(p.Email);
+        if (email is null || email.Length > MaximoEmail || !EmailValido(email))
+        {
+            errores.Add("Escribe un email de contacto válido.");
+        }
+
+        var observaciones = Texto.Limpio(p.Observaciones);
+        if (observaciones?.Length > MaximoObservaciones)
+        {
+            errores.Add($"Las observaciones no pueden pasar de {MaximoObservaciones} caracteres.");
+        }
+
+        // Capitán/a y técnicos/as.
+        var tecnicoCapitan = CapitanEsTecnico(e);
+        var tipoCapitan = tecnicoCapitan ? "T" : Texto.Limpio(p.TipoLicenciaCapitan)?.ToUpperInvariant();
+        var tecnicos = (p.Tecnicos ?? []).Where(t => t != 0).ToList();
+        if (tecnicos.Any(t => t < 0) || tecnicos.Count != tecnicos.Distinct().Count())
+        {
+            errores.Add("Revisa las licencias de los técnicos/as: hay alguna repetida o no válida.");
+        }
+
+        if (tecnicos.Count > ReglasEquipo.MaximoTecnicos)
+        {
+            errores.Add($"Como máximo {ReglasEquipo.MaximoTecnicos} técnicos/as por equipo.");
+        }
+
+        var personas = await repositorio.LicenciasAsync(
+            [.. tecnicos.Where(t => t > 0).Append(p.LicenciaCapitan ?? 0).Where(l => l > 0).Distinct()], anio, ct).ConfigureAwait(false);
+        LicenciaPersonaFila? Persona(int licencia, string? tipo) =>
+            personas.FirstOrDefault(x => x.Licencia == licencia && string.Equals(Texto.Limpio(x.Tipo), tipo, StringComparison.OrdinalIgnoreCase));
+
+        ComprobacionPersonaDto capitan;
+        if (tipoCapitan is not ("J" or "T" or "A"))
+        {
+            capitan = new(p.LicenciaCapitan, null, "Elige el tipo de licencia del capitán/a.");
+        }
+        else if (p.LicenciaCapitan is not > 0)
+        {
+            capitan = new(null, null, "Escribe la licencia del capitán/a.");
+        }
+        else
+        {
+            var l = Persona(p.LicenciaCapitan.Value, tipoCapitan);
+            capitan = new(p.LicenciaCapitan, Texto.Limpio(l?.Nombre), ReglasEquipo.ErrorPersona(l, tecnicoCapitan));
+        }
+
+        List<ComprobacionPersonaDto> comprobadosTecnicos = [.. tecnicos.Where(t => t > 0).Distinct().Select(t =>
+        {
+            var l = Persona(t, "T");
+            return new ComprobacionPersonaDto(t, Texto.Limpio(l?.Nombre), ReglasEquipo.ErrorPersona(l, tecnico: true));
+        })];
+
+        // Jugadores/as: los que siguen no se vuelven a comprobar (ya los aceptó la inscripción); los nuevos, con las reglas
+        // de datoobs.asp.
+        var licencias = (p.Jugadores ?? []).ToList();
+        if (licencias.Any(l => l <= 0))
+        {
+            errores.Add("Hay alguna licencia de jugador/a que no es un número válido.");
+        }
+
+        if (licencias.Count != licencias.Distinct().Count())
+        {
+            errores.Add("Hay algún jugador/a repetido.");
+        }
+
+        licencias = [.. licencias.Where(l => l > 0).Distinct()];
+        if (licencias.Count > maximo)
+        {
+            errores.Add($"Como máximo {maximo} jugadores/as por equipo.");
+        }
+
+        var actuales = e.Jugadores.GroupBy(j => j.Licencia).ToDictionary(g => g.Key, g => g.First());
+        var nuevas = licencias.Where(l => !actuales.ContainsKey(l)).ToList();
+        var fichas = nuevas.Count == 0 ? []
+            : (await repositorio.JugadoresAsync(e.Id, e.IdTorneo, nuevas, anio, ct).ConfigureAwait(false))
+                .GroupBy(f => f.Licencia).ToDictionary(g => g.Key, g => g.First());
+        var empresas = Texto.Limpio(e.Empresas)?.ToUpperInvariant() == "S";
+        List<ComprobacionJugadorDto> jugadores = [];
+        List<JugadorNuevoFila> altas = [];
+        foreach (var l in licencias)
+        {
+            if (actuales.TryGetValue(l, out var j))
+            {
+                jugadores.Add(new(l, j.NombreCompleto, Texto.Limpio(j.Categoria), j.Puntos, null, Nuevo: false));
+                continue;
+            }
+
+            var f = fichas.GetValueOrDefault(l);
+            var categoria = ReglasEquipo.Categoria(f?.FechaNac, f?.CategoriaMenores, anio);
+            var error = ReglasEquipo.ErrorJugador(f, anio, e.Genero, d, e.ClaseEquipos, e.Equipo, e.ComunidadFederacion, empresas);
+            jugadores.Add(new(l, f?.NombreCompleto is { Length: > 0 } n ? n : null, categoria, 0, error, Nuevo: true));
+            if (f is not null && error is null)
+            {
+                altas.Add(new(l, f.Nombre, f.Apellido1, f.Apellido2, f.Nacionalidad, f.Dni, f.FechaNac, f.Movil, f.Email, 0, categoria,
+                    Texto.Limpio(e.Genero)?.ToUpperInvariant()));
+            }
+        }
+
+        if (d.Minimo is { } minimo && licencias.Count < minimo)
+        {
+            avisos.Add($"Para participar, el equipo tiene que tener al menos {minimo} jugadores/as (ahora {licencias.Count}). Puedes completarlo hasta el cierre de la inscripción.");
+        }
+
+        var valido = errores.Count == 0 && capitan.Error is null && comprobadosTecnicos.All(t => t.Error is null) && jugadores.All(x => x.Error is null);
+        ResultadoModificacionEquipoDto Resultado(bool guardado, bool enviado) =>
+            new(guardado, valido, capitan, comprobadosTecnicos, jugadores, errores, avisos, enviado);
+        if (!valido || p.SoloComprobar)
+        {
+            return new(EstadoAccesoEquipo.Correcto, Resultado(false, false));
+        }
+
+        var cambios = new GuardadoEquipo(
+            e.Id, e.IdTorneo, Texto.Limpio(e.Equipo), Texto.Limpio(e.Genero)?.ToUpperInvariant(),
+            Texto.Limpio(e.ClaseEquipos)?.ToUpperInvariant() == "CLUBES", d.Puntuan > 0 ? d.Puntuan : 1000, ahora,
+            tipoCapitan!, capitan.Licencia!.Value, capitan.Nombre ?? string.Empty, telefono!, email!, observaciones,
+            [.. comprobadosTecnicos.Select(t => t.Licencia!.Value).Concat(Enumerable.Repeat(0, ReglasEquipo.MaximoTecnicos)).Take(ReglasEquipo.MaximoTecnicos)],
+            [.. actuales.Keys.Where(l => !licencias.Contains(l))], altas, e.IdAcceso);
+        if (!await repositorio.GuardarAsync(cambios, ct).ConfigureAwait(false))
+        {
+            return new(EstadoAccesoEquipo.NoExiste, Mensaje: "Este equipo ya no está inscrito.");
+        }
+
+        var enviado = correo.Configurado && await correo.EnviarAsync(Resguardo(e, cambios, jugadores, comprobadosTecnicos), ct).ConfigureAwait(false);
+        return new(EstadoAccesoEquipo.Correcto, Resultado(true, enviado));
+    }
+
+    private async Task<(EquipoEdicionFila? Equipo, RespuestaAccesoEquipo<T>? Fallo)> AccesoAsync<T>(int id, string? codigo, CancellationToken ct)
+        where T : class
+    {
+        var e = id > 0 ? await repositorio.EquipoAsync(id, ct).ConfigureAwait(false) : null;
+        if (e is null)
+        {
+            return (null, new(EstadoAccesoEquipo.NoExiste, Mensaje: "No hay ningún equipo inscrito con ese número."));
+        }
+
+        if (e.Copa)
+        {
+            return (null, new(EstadoAccesoEquipo.Cerrada,
+                Mensaje: "Los equipos de la Copa no se modifican desde aquí: ponte en contacto con la federación.", Motivo: "copa"));
+        }
+
+        if (e.OtroProceso)
+        {
+            return (null, new(EstadoAccesoEquipo.Cerrada,
+                Mensaje: "Los equipos de este torneo se modifican desde la web actual.", Motivo: "otro-proceso"));
+        }
+
+        if (!(e.FinInscripcion is { } fin && reloj.AhoraMadrid.DateTime < fin))
+        {
+            return (null, new(EstadoAccesoEquipo.Cerrada,
+                Mensaje: "La inscripción del torneo ya está cerrada: el equipo ya no se puede modificar. Ponte en contacto con la federación.",
+                Motivo: "inscripcion-cerrada"));
+        }
+
+        var c = codigo?.Trim();
+        if (string.IsNullOrEmpty(c) || c.Length > EliminacionEquipo.MaximoCodigo)
+        {
+            return (null, new(EstadoAccesoEquipo.DatosIncorrectos,
+                Mensaje: "Escribe el código del equipo que mandamos por email al responsable del club y al capitán/a."));
+        }
+
+        if (intentos.Intentos.Bloqueada(id))
+        {
+            return (null, new(EstadoAccesoEquipo.Bloqueado,
+                Mensaje: $"Demasiados intentos con un código equivocado. Vuelve a probar dentro de {IntentosClave.Ventana.TotalMinutes:0} minutos."));
+        }
+
+        if (string.IsNullOrWhiteSpace(e.Codigo) || !CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(c.ToUpperInvariant()), Encoding.UTF8.GetBytes(e.Codigo.Trim().ToUpperInvariant())))
+        {
+            intentos.Intentos.Fallo(id);
+            return (null, new(EstadoAccesoEquipo.CodigoIncorrecto, Mensaje: "El código no es el de este equipo."));
+        }
+
+        intentos.Intentos.Acierto(id);
+        return (e, null);
+    }
+
+    private static bool CapitanEsTecnico(EquipoEdicionFila e) => Texto.Limpio(e.TecnicoCapitan)?.ToUpperInvariant() == "S";
+
+    private static string Nombre(EquipoEdicionFila e) =>
+        EliminacionEquipo.NombreEquipo(e.Id, e.NombreEquipo, e.ClaseEquipos, e.Club, e.Federacion, e.NumEquipo);
+
+    private static bool EmailValido(string email) =>
+        MailAddress.TryCreate(email, out var m) && m.Address == email && email.Contains('.', StringComparison.Ordinal);
+
+    [GeneratedRegex(@"^\+?[0-9][0-9 ().-]{5,29}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex TelefonoValido();
+
+    /// <summary>
+    /// Resguardo como el de Camp_Equipos_Equipo_Intro.asp: código del equipo, capitán/a, técnicos y jugadores, al email del
+    /// equipo con copia al responsable del club.
+    /// </summary>
+    private static CorreoSaliente Resguardo(
+        EquipoEdicionFila e, GuardadoEquipo g, IReadOnlyList<ComprobacionJugadorDto> jugadores, IReadOnlyList<ComprobacionPersonaDto> tecnicos)
+    {
+        static string Linea(string? s) => (s ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ').Trim();
+        var inv = CultureInfo.InvariantCulture;
+        var torneo = Linea(Texto.Limpio(e.Torneo) ?? "el torneo");
+        var t = new StringBuilder()
+            .AppendLine(inv, $"Resguardo de la inscripción del equipo {Linea(Nombre(e))}")
+            .AppendLine(inv, $"Torneo: {torneo}")
+            .AppendLine(inv, $"Código del equipo: {Linea(e.Codigo)}")
+            .AppendLine("Guarda este código: con él se puede modificar o eliminar el equipo hasta el cierre de la inscripción.")
+            .AppendLine()
+            .AppendLine(inv, $"Capitán/a: {Linea(g.Capitan)} (licencia {g.LicenciaCapitan.ToString(inv)})")
+            .AppendLine(inv, $"Teléfono: {Linea(g.Telefono)}")
+            .AppendLine(inv, $"Email: {Linea(g.Email)}");
+        if (tecnicos.Count > 0)
+        {
+            t.AppendLine().AppendLine("Técnicos/as:");
+            foreach (var x in tecnicos)
+            {
+                t.AppendLine(inv, $"  - {Linea(x.Nombre)} (licencia {x.Licencia?.ToString(inv)})");
+            }
+        }
+
+        t.AppendLine().AppendLine(inv, $"Jugadores/as ({jugadores.Count.ToString(inv)}):");
+        foreach (var (x, i) in jugadores.Select((x, i) => (x, i + 1)))
+        {
+            t.AppendLine(inv, $"  {i.ToString(inv)}. {Linea(x.Nombre)} (licencia {x.Licencia.ToString(inv)}){(x.Categoria is { } c ? " · " + Linea(c) : string.Empty)}");
+        }
+
+        t.AppendLine().AppendLine(inv, $"Modificado el {g.Ahora.ToString("dd/MM/yyyy 'a las' HH:mm", inv)}.")
+            .AppendLine().AppendLine("Federación Española de Pádel");
+        var copia = Texto.Limpio(e.EmailResponsable);
+        return new CorreoSaliente(g.Email, null, "Resguardo inscripción Equipo: " + torneo, t.ToString(),
+            copia is not null && !string.Equals(copia, g.Email, StringComparison.OrdinalIgnoreCase) ? copia : null);
+    }
+}

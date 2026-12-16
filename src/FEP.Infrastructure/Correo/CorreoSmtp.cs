@@ -68,6 +68,11 @@ internal sealed partial class CorreoSmtp(OpcionesCorreo opciones, ILogger<Correo
                 IsBodyHtml = false,
             };
             mensaje.To.Add(para);
+            if (MailAddress.TryCreate(correo.Copia, out var copia) && !string.Equals(copia.Address, para.Address, StringComparison.OrdinalIgnoreCase))
+            {
+                mensaje.CC.Add(copia);
+            }
+
             if (MailAddress.TryCreate(correo.ResponderA, out var responder))
             {
                 mensaje.ReplyToList.Add(responder);

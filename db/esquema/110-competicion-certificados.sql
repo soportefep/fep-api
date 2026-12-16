@@ -22,7 +22,10 @@ ALTER TABLE dbo.SFEP_Inscripciones_Equipos_Jugadores ADD
 GO
 
 -- «Solicita tu clave» (Licencias_SolicitaClave.asp) busca la ficha por la licencia de jugador, técnico o árbitro.
-ALTER TABLE dbo.SFEP_Fichas ADD LicenciaTecnico int NULL;
+-- El buscador de licencias (097-licencias-buscador.sql) ya la añade: solo si falta (dos ADD de la misma columna
+-- impedían crear la BD de pruebas y fallaban todos los tests de FEP.Infrastructure en la CI).
+IF COL_LENGTH('dbo.SFEP_Fichas', 'LicenciaTecnico') IS NULL
+    ALTER TABLE dbo.SFEP_Fichas ADD LicenciaTecnico int NULL;
 GO
 
 -- Eliminar la inscripción de una pareja desde la web (Camp_Parejas_ModInscripcionOK.asp escribía ModQuien = 48).

@@ -1,0 +1,53 @@
+namespace FEP.Contracts.Competicion;
+
+/// <summary>Lo que hace falta para el formulario de preinscripción de un club en un torneo por equipos.</summary>
+/// <param name="IdTorneo">Identificador del torneo (<c>IdPrueba</c>).</param>
+/// <param name="Torneo">Nombre del torneo.</param>
+/// <param name="FinPreinscripcion">Fin del plazo de preinscripción (hora de Madrid).</param>
+/// <param name="Abierta">Si ahora se puede preinscribir un club.</param>
+/// <param name="Motivo">Si no está abierta, por qué (<c>cerrada</c>, <c>sin-preinscripcion</c>).</param>
+/// <param name="ClubLibre">Torneo abierto («Alta Club AA»): el club se busca entre todos los de la FEP escribiendo su nombre. Si es
+/// <c>false</c>, cerrado («Alta Club AC»): solo los clubes de la lista del torneo.</param>
+/// <param name="Clubes">Clubes que se pueden preinscribir, por nombre.</param>
+/// <param name="Categorias">Categorías en las que se inscriben equipos, con su cuota y el máximo de equipos por club.</param>
+public sealed record PreinscripcionTorneoDto(
+    int IdTorneo, string Torneo, DateTime? FinPreinscripcion, bool Abierta, string? Motivo, bool ClubLibre,
+    IReadOnlyList<ClubPreinscribibleDto> Clubes, IReadOnlyList<CategoriaPreinscripcionDto> Categorias);
+
+/// <summary>Un club que se puede preinscribir.</summary>
+/// <param name="Id">Identificador del club (<c>IdClub</c>).</param>
+/// <param name="Nombre">Nombre del club.</param>
+public sealed record ClubPreinscribibleDto(string Id, string Nombre);
+
+/// <summary>Una categoría del torneo en la que el club inscribe equipos.</summary>
+/// <param name="Clave">Género y categoría (<c>M-ABSOLUTO</c>, <c>F-CAT40</c>…), la que se manda al preinscribirse.</param>
+/// <param name="Genero">M, F o X.</param>
+/// <param name="Nombre">Nombre para mostrar (Masculino, Femenino +40…).</param>
+/// <param name="Cuota">Precio de cada equipo, en euros.</param>
+/// <param name="MaxEquipos">Máximo de equipos por club en esta categoría.</param>
+public sealed record CategoriaPreinscripcionDto(string Clave, string Genero, string Nombre, decimal Cuota, int MaxEquipos);
+
+/// <summary>
+/// Preinscripción de un club (sin el PDF, que va aparte en el mismo formulario <c>multipart/form-data</c>).
+/// </summary>
+/// <param name="IdClub">Club de la lista (obligatorio: un club que no está dado de alta en la FEP no puede preinscribirse).</param>
+/// <param name="NombreClub">Ya no se usa (antes, el nombre de un club que no estaba en la lista).</param>
+/// <param name="Nombre">Nombre del responsable autorizado por el club.</param>
+/// <param name="Apellidos">Apellidos del responsable.</param>
+/// <param name="Dni">DNI o NIE del responsable.</param>
+/// <param name="Telefono">Teléfono del responsable.</param>
+/// <param name="Email">Email del responsable: ahí le llegan los avisos y la clave del club.</param>
+/// <param name="Equipos">Número de equipos por categoría (<see cref="CategoriaPreinscripcionDto.Clave"/>).</param>
+/// <param name="AceptaPrivacidad">Acepta la política de privacidad.</param>
+public sealed record PreinscribirClubDto(
+    string? IdClub, string? NombreClub, string? Nombre, string? Apellidos, string? Dni, string? Telefono, string? Email,
+    IReadOnlyDictionary<string, int>? Equipos, bool AceptaPrivacidad);
+
+/// <summary>Preinscripción hecha.</summary>
+/// <param name="Id">Número de la preinscripción (<c>IdAcceso</c>).</param>
+/// <param name="Club">Nombre del club.</param>
+/// <param name="Equipos">Total de equipos.</param>
+/// <param name="Importe">Importe total, en euros.</param>
+/// <param name="UrlPago">Dónde se paga con tarjeta (la pasarela de la web actual).</param>
+/// <param name="EmailEnviado">Si se ha mandado el email de confirmación al responsable.</param>
+public sealed record PreinscripcionHechaDto(int Id, string Club, int Equipos, decimal Importe, string UrlPago, bool EmailEnviado);

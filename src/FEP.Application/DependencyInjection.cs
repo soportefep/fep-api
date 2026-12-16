@@ -45,6 +45,12 @@ public static class DependencyInjection
         services.AddScoped<AutorizacionesInscripcion>();
         services.AddScoped<EliminacionInscripcion>();
         services.AddSingleton<IntentosCodigoInscripcion>();
+        services.AddScoped<EliminacionEquipo>();
+        services.AddSingleton<IntentosCodigoEquipo>();
+        services.AddScoped<ModificacionEquipo>();
+        services.AddScoped<AccesoClub>();
+        services.AddScoped<PreinscripcionClub>();
+        services.AddSingleton<IntentosClaveClub>();
         services.AddScoped<FEP.Application.Licencias.SolicitudClave>();
         services.AddSingleton<FEP.Application.Licencias.LimiteEnviosClave>();
         services.AddSingleton<IntentosClave>();

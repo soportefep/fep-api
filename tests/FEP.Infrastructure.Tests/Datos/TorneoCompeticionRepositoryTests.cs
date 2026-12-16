@@ -74,4 +74,13 @@ public sealed class TorneoCompeticionRepositoryTests(BaseDatosPruebas bd)
         Assert.Equal((1, 3), (final.Campeon?.IdPareja, final.Finalista?.IdPareja));
         Assert.Null(await Repo(r => new ConsultarCompeticionTorneo(r).CuadrosAsync(6002, default)));   // no visible
     }
+
+    [FactConDocker]
+    public async Task Cada_genero_de_un_torneo_por_equipos_lleva_el_maximo_de_jugadores_del_desglose()
+    {
+        var d = await Repo(r => new ConsultarCompeticionTorneo(r).EquiposAsync(7402, default));
+
+        Assert.NotNull(d);
+        Assert.Equal([("M", (int?)15), ("F", null)], d.Grupos.Select(g => (g.Genero, g.MaxJugadores)));   // la mayor; la borrada no cuenta
+    }
 }

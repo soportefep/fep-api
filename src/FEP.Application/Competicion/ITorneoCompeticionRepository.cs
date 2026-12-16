@@ -2,7 +2,11 @@ namespace FEP.Application.Competicion;
 
 /// <summary>Torneo no borrado con lo que decide qué se publica de él.</summary>
 /// <param name="VerCuadros">Flag del torneo: «N» oculta todos sus cuadros (NULL los deja ver, como Cat_Visibles).</param>
-public sealed record TorneoCompeticionFila(int IdPrueba, string? Visible, string? VerCuadros, string? TipoTorneo, string? ModalidadTorneo);
+/// <param name="FechaInicio">Inicio del torneo.</param>
+/// <param name="FinInscripcion"><c>FechaInscripcion</c>: en equipos, el cierre de inscribir equipos y jugadores.</param>
+public sealed record TorneoCompeticionFila(
+    int IdPrueba, string? Visible, string? VerCuadros, string? TipoTorneo, string? ModalidadTorneo,
+    DateTime? FechaInicio = null, DateTime? FinInscripcion = null);
 
 /// <summary>
 /// Fila del desglose de un torneo (<c>SFEP_Torneos_Desglose</c>) con TODAS sus columnas (los flags <c>Ver…</c>,
@@ -92,9 +96,10 @@ public sealed record JugadorEquipoPublicoFila(
 
 /// <summary>Torneo no borrado con sus equipos inscritos y sus jugadores.</summary>
 /// <param name="ClaseEquipos">Clase de la competición por equipos (<c>AUTONOMICA</c>, <c>PROVINCIAL</c>…).</param>
+/// <param name="MaxJugadores">Máximo de jugadores por equipo de cada género (M, F, X), del desglose del torneo.</param>
 public sealed record EquiposTorneoDatos(
     TorneoCompeticionFila Torneo, IReadOnlyList<EquipoInscritoFila> Equipos, IReadOnlyList<JugadorEquipoPublicoFila> Jugadores,
-    string? ClaseEquipos = null);
+    string? ClaseEquipos = null, IReadOnlyDictionary<string, int>? MaxJugadores = null);
 
 /// <summary>
 /// Lectura pública de la competición de un torneo (inscritos y cuadros). Origen: Inscritos, Cuadro y Enfrentamientos de

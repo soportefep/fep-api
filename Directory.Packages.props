@@ -21,7 +21,10 @@
     <PackageVersion Include="HtmlSanitizer" Version="11.0.74" />
     <!-- 6.1.8 o superior: la 6.1.1 arrastra System.Security.Cryptography.Pkcs 9.0.4, con vulnerabilidades conocidas. -->
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
-    <!-- Indirecto (de SqlClient). Fijado: hasta la 10.0.15 tiene una vulnerabilidad (GHSA-jhxf-6qff-p2jg, CVE-2026-128145). -->
+    <!--
+      Indirecto (lo trae Microsoft.Data.SqlClient). Fijado a 10.0.16: hasta la 10.0.15 tiene una vulnerabilidad alta de
+      denegación de servicio (CVE-2026-128145, GHSA-jhxf-6qff-p2jg, 10/12/2026) y la compilación la trata como error.
+    -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <!-- Genera docs/api/openapi.json al compilar (el contrato que compara la CI). -->
