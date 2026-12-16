@@ -846,24 +846,14 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "allOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "datos": {
-                        "type": "string"
-                      }
-                    }
+                "properties": {
+                  "datos": {
+                    "type": "string"
                   },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "justificante": {
-                        "$ref": "#/components/schemas/IFormFile"
-                      }
-                    }
+                  "justificante": {
+                    "$ref": "#/components/schemas/IFormFile"
                   }
-                ]
+                }
               }
             }
           },
@@ -1015,24 +1005,14 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "allOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "datos": {
-                        "type": "string"
-                      }
-                    }
+                "properties": {
+                  "datos": {
+                    "type": "string"
                   },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "justificante": {
-                        "$ref": "#/components/schemas/IFormFile"
-                      }
-                    }
+                  "justificante": {
+                    "$ref": "#/components/schemas/IFormFile"
                   }
-                ]
+                }
               }
             }
           },
@@ -5982,24 +5962,14 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "allOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "datos": {
-                        "type": "string"
-                      }
-                    }
+                "properties": {
+                  "datos": {
+                    "type": "string"
                   },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "justificante": {
-                        "$ref": "#/components/schemas/IFormFile"
-                      }
-                    }
+                  "justificante": {
+                    "$ref": "#/components/schemas/IFormFile"
                   }
-                ]
+                }
               }
             }
           },
@@ -7622,24 +7592,14 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "allOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "codigo": {
-                        "type": "string"
-                      }
-                    }
+                "properties": {
+                  "codigo": {
+                    "type": "string"
                   },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "justificante": {
-                        "$ref": "#/components/schemas/IFormFile"
-                      }
-                    }
+                  "justificante": {
+                    "$ref": "#/components/schemas/IFormFile"
                   }
-                ]
+                }
               }
             }
           },
@@ -7754,53 +7714,33 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "allOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "federacion": {
-                        "pattern": "^-?(?:0|[1-9]\\d*)$",
-                        "type": [
-                          "integer",
-                          "string"
-                        ],
-                        "format": "int32"
-                      }
+                "properties": {
+                  "federacion": {
+                    "pattern": "^-?(?:0|[1-9]\\d*)$",
+                    "type": [
+                      "integer",
+                      "string"
+                    ],
+                    "format": "int32"
+                  },
+                  "equipos": {
+                    "type": "array",
+                    "items": {
+                      "pattern": "^-?(?:0|[1-9]\\d*)$",
+                      "type": [
+                        "integer",
+                        "string"
+                      ],
+                      "format": "int32"
                     }
                   },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "equipos": {
-                        "type": "array",
-                        "items": {
-                          "pattern": "^-?(?:0|[1-9]\\d*)$",
-                          "type": [
-                            "integer",
-                            "string"
-                          ],
-                          "format": "int32"
-                        }
-                      }
-                    }
+                  "clave": {
+                    "type": "string"
                   },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "clave": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "justificante": {
-                        "$ref": "#/components/schemas/IFormFile"
-                      }
-                    }
+                  "justificante": {
+                    "$ref": "#/components/schemas/IFormFile"
                   }
-                ]
+                }
               }
             }
           },
@@ -8059,24 +7999,14 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "allOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "dni": {
-                        "type": "string"
-                      }
-                    }
+                "properties": {
+                  "dni": {
+                    "type": "string"
                   },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "justificante": {
-                        "$ref": "#/components/schemas/IFormFile"
-                      }
-                    }
+                  "justificante": {
+                    "$ref": "#/components/schemas/IFormFile"
                   }
-                ]
+                }
               }
             }
           },
@@ -8684,32 +8614,17 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "allOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "datos": {
-                        "type": "string"
-                      }
-                    }
+                "properties": {
+                  "datos": {
+                    "type": "string"
                   },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "autorizacion": {
-                        "$ref": "#/components/schemas/IFormFile"
-                      }
-                    }
+                  "autorizacion": {
+                    "$ref": "#/components/schemas/IFormFile"
                   },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "justificante": {
-                        "$ref": "#/components/schemas/IFormFile"
-                      }
-                    }
+                  "justificante": {
+                    "$ref": "#/components/schemas/IFormFile"
                   }
-                ]
+                }
               }
             }
           },
