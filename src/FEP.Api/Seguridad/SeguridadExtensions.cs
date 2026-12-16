@@ -59,6 +59,13 @@ internal static class SeguridadExtensions
             .AddPolicy(Politicas.UsuarioFep, p => p
                 .RequireAuthenticatedUser()
                 .RequireRole(Roles.Jugador, Roles.Tecnico, Roles.Arbitro, Roles.Club))
+            .AddPolicy(Politicas.Federado, p => p
+                .RequireAuthenticatedUser()
+                .RequireRole(Roles.Jugador, Roles.Tecnico, Roles.Arbitro))
+            .AddPolicy(Politicas.ClubSesion, p => p
+                .RequireAuthenticatedUser()
+                .RequireRole(Roles.Club)
+                .RequireClaim("club"))
             .AddPolicy(Politicas.Gestion, p => p
                 .RequireAuthenticatedUser()
                 .RequireRole(Roles.AdminFep, Roles.PersonalFep, Roles.FederacionAutonomica)

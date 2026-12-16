@@ -10,6 +10,12 @@ public static class Politicas
     /// <summary>Persona con sesión: jugador, técnico, árbitro o club.</summary>
     public const string UsuarioFep = "usuario-fep";
 
+    /// <summary>Persona federada con sesión de Mi Portal (jugador, técnico o árbitro); nunca un club.</summary>
+    public const string Federado = "federado";
+
+    /// <summary>Club con sesión de Mi Club (rol club y su código en la claim «club»).</summary>
+    public const string ClubSesion = "club-sesion";
+
     /// <summary>Personal FEP o de federación, con segundo factor (2FA).</summary>
     public const string Gestion = "gestion";
 

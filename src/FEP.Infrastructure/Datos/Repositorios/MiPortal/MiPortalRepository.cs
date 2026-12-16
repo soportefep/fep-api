@@ -126,13 +126,16 @@ internal sealed class MiPortalRepository(IDbConnectionFactory conexiones) : IMiP
     public async Task<(IReadOnlyList<InscripcionPortalFila> Inscripciones, IReadOnlyList<TorneoPortalFila> EnJuego, IReadOnlyList<TorneoPortalFila> Abiertos,
         IReadOnlyList<HistorialPortalFila> Historial)> CompeticionAsync(int licencia, int? anioNacimiento, string? genero, DateTime ahora, CancellationToken ct)
     {
-        const string torneo = """
+        var inicio = SqlTolerante.Fecha("t.FechaInicio");
+        var fin = SqlTolerante.Fecha("t.FechaFin");
+        var plazo = SqlTolerante.Fecha("t.FechaInscripcion");
+        var torneo = $"""
             CAST(t.IdPrueba AS int) AS IdPrueba, CAST(t.Torneo AS nvarchar(300)) AS Torneo, CAST(c.Club AS nvarchar(200)) AS Club,
-            CAST(p.Provincia AS nvarchar(100)) AS Provincia, t.FechaInicio, t.FechaFin, t.FechaInscripcion
+            CAST(p.Provincia AS nvarchar(100)) AS Provincia, {inicio} AS FechaInicio, {fin} AS FechaFin, {plazo} AS FechaInscripcion
             """;
-        const string sedes = """
+        var sedes = $"""
             LEFT JOIN SFEP_Clubes AS c ON t.Club = c.IdClub
-            LEFT JOIN SFEP_Provincias AS p ON p.IdProvincia = t.Provincia
+            LEFT JOIN SFEP_Provincias AS p ON p.IdProvincia = {SqlTolerante.Entero("t.Provincia")}
             """;
         const string suya = "(i.Jug1_Licencia = @Licencia OR i.Jug2_Licencia = @Licencia) AND i.Borrado = 'N'";
         // Como TorneosJugador: alguna categoría visible de su género (o X) cuyo rango de años incluye el suyo.
@@ -146,8 +149,10 @@ internal sealed class MiPortalRepository(IDbConnectionFactory conexiones) : IMiP
                       AND d.AnoMin <= @Anio AND d.AnoMax >= @Anio AND d.Borrado = 'N' AND d.Visible = 'S')))
             """;
         var sql = $"""
+            SET NOCOUNT ON;
+            SET DATEFORMAT dmy;
             SELECT CAST(t.IdPrueba AS int) AS IdPrueba, CAST(t.Torneo AS nvarchar(300)) AS Torneo, CAST(c.Club AS nvarchar(200)) AS Club,
-                   t.FechaInicio, t.FechaFin, t.FechaInscripcion, CAST(i.Categoria AS nvarchar(100)) AS Categoria, CAST(i.Genero AS nvarchar(5)) AS Genero,
+                   {inicio} AS FechaInicio, {fin} AS FechaFin, {plazo} AS FechaInscripcion, CAST(i.Categoria AS nvarchar(100)) AS Categoria, CAST(i.Genero AS nvarchar(5)) AS Genero,
                    {SqlTolerante.Entero("i.Jug1_Licencia")} AS Jug1Licencia,
                    LTRIM(RTRIM(ISNULL(CAST(i.Jug1_Nombre AS nvarchar(100)), N''))) + N' ' + LTRIM(RTRIM(ISNULL(CAST(i.Jug1_Apellido1 AS nvarchar(100)), N'') + N' ' + ISNULL(CAST(i.Jug1_Apellido2 AS nvarchar(100)), N''))) AS Jugador1,
                    LTRIM(RTRIM(ISNULL(CAST(i.Jug2_Nombre AS nvarchar(100)), N''))) + N' ' + LTRIM(RTRIM(ISNULL(CAST(i.Jug2_Apellido1 AS nvarchar(100)), N'') + N' ' + ISNULL(CAST(i.Jug2_Apellido2 AS nvarchar(100)), N''))) AS Jugador2,
@@ -155,27 +160,27 @@ internal sealed class MiPortalRepository(IDbConnectionFactory conexiones) : IMiP
             FROM SFEP_Inscripciones AS i
             INNER JOIN SFEP_Torneos AS t ON i.IdPrueba = t.IdPrueba
             LEFT JOIN SFEP_Clubes AS c ON t.Club = c.IdClub
-            WHERE {suya} AND t.FechaInscripcion > @Ahora AND t.Borrado = 'N' AND t.Visible = 'S'
-            ORDER BY t.FechaInicio, t.IdPrueba;
+            WHERE {suya} AND {plazo} > @Ahora AND t.Borrado = 'N' AND t.Visible = 'S'
+            ORDER BY {inicio}, t.IdPrueba;
 
             SELECT {torneo}
             FROM SFEP_Torneos AS t
             {sedes}
-            WHERE t.Borrado = 'N' AND t.Visible = 'S' AND t.FechaInscripcion <= @Ahora AND t.FechaFin >= @Hoy
+            WHERE t.Borrado = 'N' AND t.Visible = 'S' AND {plazo} <= @Ahora AND {fin} >= @Hoy
               AND EXISTS (SELECT 1 FROM SFEP_Inscripciones AS i WHERE i.IdPrueba = t.IdPrueba AND {suya})
-            ORDER BY t.FechaInicio, t.IdPrueba;
+            ORDER BY {inicio}, t.IdPrueba;
 
             SELECT {torneo}
             FROM SFEP_Torneos AS t
             {sedes}
-            WHERE t.IdFederacion = 0 AND t.TipoTorneo = 'PAREJAS' AND t.FechaInscripcion > @Ahora AND t.Borrado = 'N' AND t.Visible = 'S'
+            WHERE t.IdFederacion = 0 AND t.TipoTorneo = 'PAREJAS' AND {plazo} > @Ahora AND t.Borrado = 'N' AND t.Visible = 'S'
               AND {puedeApuntarse}
               AND NOT EXISTS (SELECT 1 FROM SFEP_Inscripciones AS i WHERE i.IdPrueba = t.IdPrueba AND {suya})
-            ORDER BY t.FechaInscripcion, t.IdPrueba;
+            ORDER BY {plazo}, t.IdPrueba;
 
             SELECT TOP (200) h.IdFederacion, h.Torneo, h.FechaFin, h.Categoria, h.Nivel, h.Avance
             FROM (
-                SELECT CAST(t.IdFederacion AS int) AS IdFederacion, CAST(t.Torneo AS nvarchar(300)) AS Torneo, t.FechaFin,
+                SELECT CAST(t.IdFederacion AS int) AS IdFederacion, CAST(t.Torneo AS nvarchar(300)) AS Torneo, {fin} AS FechaFin,
                        CAST(tj.Categoria AS nvarchar(100)) AS Categoria, {SqlTolerante.Entero("q.Nivel")} AS Nivel, {SqlTolerante.Entero("q.Avance")} AS Avance,
                        ROW_NUMBER() OVER (PARTITION BY t.IdFederacion, t.IdTorneo, tj.Categoria
                                           ORDER BY {SqlTolerante.Entero("q.Nivel")}, {SqlTolerante.Entero("q.Avance")}) AS n

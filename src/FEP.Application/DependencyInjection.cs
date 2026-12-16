@@ -58,6 +58,9 @@ public static class DependencyInjection
         // Mi Portal
         services.AddScoped<FEP.Application.MiPortal.InicioSesion>();
         services.AddSingleton<FEP.Application.MiPortal.IntentosSesion>();
+        services.AddScoped<FEP.Application.MiClub.InicioSesionClub>();
+        services.AddSingleton<FEP.Application.MiClub.IntentosSesionClub>();
+        services.AddScoped<FEP.Application.MiClub.MiClub>();
         services.AddScoped<FEP.Application.MiPortal.MiPortal>();
 
         // Fachada Legacy (API antigua)

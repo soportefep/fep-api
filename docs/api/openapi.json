@@ -757,6 +757,132 @@
         }
       }
     },
+    "/api/v1/sesion-club": {
+      "post": {
+        "tags": [
+          "SesionClub"
+        ],
+        "summary": "Abre una sesión de Mi Club.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InicioSesionClubDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/InicioSesionClubDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sesión abierta.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SesionClubDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SesionClubDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SesionClubDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "El código o la clave no son correctos.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados intentos fallidos para ese club o desde esa IP.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Mi Club no está configurado en este servidor.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/licencias/clave-personal": {
       "post": {
         "tags": [
@@ -6049,6 +6175,313 @@
           },
           "503": {
             "description": "Asistente no disponible ahora (sin configurar, presupuesto agotado o servicio caído): `urlContacto`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/club": {
+      "get": {
+        "tags": [
+          "MiClub"
+        ],
+        "summary": "Ficha del club.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaClubDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaClubDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FichaClubDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/club/torneos": {
+      "get": {
+        "tags": [
+          "MiClub"
+        ],
+        "summary": "Torneos por equipos con equipos del club: equipos, capitán, entrenadores, jugadores y clave de cada equipo.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TorneoClubDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TorneoClubDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TorneoClubDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/club/datos": {
+      "put": {
+        "tags": [
+          "MiClub"
+        ],
+        "summary": "Cambia los datos del club (no los bancarios, la baja, la renovación, la provincia ni los fiscales).",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatosClubDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatosClubDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/club/clave": {
+      "put": {
+        "tags": [
+          "MiClub"
+        ],
+        "summary": "Cambia la clave del club (también vale para el censo y la asamblea).",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioClaveDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioClaveDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "text/plain": {
                 "schema": {
@@ -12818,6 +13251,189 @@
         },
         "description": "Cuadro visible en `Cat_Visibles`."
       },
+      "DatosClubDto": {
+        "required": [
+          "nombre",
+          "direccion",
+          "localidad",
+          "codigoPostal",
+          "telefono",
+          "telefono2",
+          "fax",
+          "email",
+          "web",
+          "contacto",
+          "presidente",
+          "cif",
+          "numRegistro",
+          "pistasCubiertasCristal",
+          "pistasCubiertasMuro",
+          "pistasDescubiertasCristal",
+          "pistasDescubiertasMuro",
+          "pistasIndividuales",
+          "reservaWeb",
+          "reservaSms",
+          "reservaTelefono",
+          "clases",
+          "organizaPartidos",
+          "latitud",
+          "longitud"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "direccion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "localidad": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "codigoPostal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "telefono2": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fax": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "web": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contacto": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "presidente": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cif": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numRegistro": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pistasCubiertasCristal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pistasCubiertasMuro": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pistasDescubiertasCristal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pistasDescubiertasMuro": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pistasIndividuales": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "reservaWeb": {
+            "type": "boolean"
+          },
+          "reservaSms": {
+            "type": "boolean"
+          },
+          "reservaTelefono": {
+            "type": "boolean"
+          },
+          "clases": {
+            "type": "boolean"
+          },
+          "organizaPartidos": {
+            "type": "boolean"
+          },
+          "latitud": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "longitud": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Datos que el club puede cambiar él mismo (cada cambio queda en `SFEP_Clubes_HistorialCambios`)."
+      },
       "DatosClubLegacy": {
         "required": [
           "result",
@@ -14482,6 +15098,55 @@
         },
         "description": "Federación en la API antigua."
       },
+      "FichaClubDto": {
+        "required": [
+          "idClub",
+          "nombre",
+          "provincia",
+          "comunidad",
+          "baja",
+          "renovadoEsteAnio",
+          "asamblea",
+          "datos"
+        ],
+        "type": "object",
+        "properties": {
+          "idClub": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "comunidad": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "baja": {
+            "type": "boolean"
+          },
+          "renovadoEsteAnio": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "asamblea": {
+            "type": "boolean"
+          },
+          "datos": {
+            "$ref": "#/components/schemas/DatosClubDto"
+          }
+        },
+        "description": "Ficha del club: los datos que cambia el propio club y los que solo cambia la federación."
+      },
       "FichaDatosLegacy": {
         "required": [
           "licjugador",
@@ -15424,6 +16089,28 @@
           }
         },
         "description": "`/API/Produccion/Ligas_Info`."
+      },
+      "InicioSesionClubDto": {
+        "required": [
+          "club",
+          "clave"
+        ],
+        "type": "object",
+        "properties": {
+          "club": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Inicio de sesión de Mi Club: código del club (IdClub, p. ej. 0129026) y su clave."
       },
       "InicioSesionDto": {
         "required": [
@@ -20496,6 +21183,31 @@
         },
         "description": "Servicios que ofrece el club."
       },
+      "SesionClubDto": {
+        "required": [
+          "token",
+          "caduca",
+          "nombre",
+          "idClub"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "caduca": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "idClub": {
+            "type": "string"
+          }
+        },
+        "description": "Sesión de Mi Club abierta: el token (solo para el servidor de la web), cuándo caduca y qué club es."
+      },
       "SesionDto": {
         "required": [
           "token",
@@ -20725,6 +21437,72 @@
           }
         },
         "description": "`/API/Produccion/Tarifas` (clave del importe: «Importe»)."
+      },
+      "TorneoClubDto": {
+        "required": [
+          "idPrueba",
+          "torneo",
+          "sede",
+          "provincia",
+          "fechaInicio",
+          "fechaFin",
+          "finInscripcion",
+          "equipos"
+        ],
+        "type": "object",
+        "properties": {
+          "idPrueba": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string"
+          },
+          "sede": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fechaInicio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "equipos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EquipoClubDto"
+            }
+          }
+        },
+        "description": "Torneo por equipos en el que el club tiene algún equipo inscrito."
       },
       "TorneoDetalleDto": {
         "required": [
@@ -21426,6 +22204,9 @@
       "name": "Sesion"
     },
     {
+      "name": "SesionClub"
+    },
+    {
       "name": "ClavePersonal"
     },
     {
@@ -21469,6 +22250,9 @@
     },
     {
       "name": "Asistente"
+    },
+    {
+      "name": "MiClub"
     },
     {
       "name": "MiPortal"

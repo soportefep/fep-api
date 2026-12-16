@@ -211,6 +211,12 @@ responde 503 y `/me` 401. Cambiarla cierra todas las sesiones abiertas (duran 60
 provisional hasta FEP.Identity: el token solo vale para `/me` (no lleva `amr` ni `client_id`, así que no abre gestión
 ni socios). Los cambios de la ficha se apuntan en `SFEP_HistorialCambios` con `ModQuien = 48`, como en la web antigua.
 
+**Mi Club** (`POST api/v1/sesion-club` y `api/v1/me/club/*`): el club entra con su código (`SFEP_Clubes.IdClub`, con o
+sin ceros delante) y su `ClaveMod`, la misma del censo y la asamblea; 5 fallos en 15 minutos bloquean ese club. Usa la
+misma `SesionPortal:Clave`, pero su token (`sub = club:<IdClub>`, rol `club`) solo abre `/me/club` (política
+`club-sesion`) y el del federado solo abre `/me` (política `federado`). Edita los datos del club salvo banco, fiscales,
+provincia, baja, renovación y asamblea; cada cambio va a `SFEP_Clubes_HistorialCambios`.
+
 
 ## Proyectos
 

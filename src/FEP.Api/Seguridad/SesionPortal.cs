@@ -40,8 +40,6 @@ public sealed class EmisorSesionPortal(SesionPortalOptions opciones, TimeProvide
     /// <summary>Token firmado para esa persona y cuándo caduca.</summary>
     public (string Token, DateTimeOffset Caduca) Emitir(FederadoSesion f)
     {
-        var ahora = reloj.GetUtcNow();
-        var caduca = ahora.AddMinutes(Math.Clamp(opciones.Minutos, 5, 24 * 60));
         var claims = new List<Claim>
         {
             new("sub", f.IdFicha.ToString(System.Globalization.CultureInfo.InvariantCulture)),
@@ -71,6 +69,27 @@ public sealed class EmisorSesionPortal(SesionPortalOptions opciones, TimeProvide
             claims.Add(new("role", f.Tipo switch { 'T' => Roles.Tecnico, 'A' => Roles.Arbitro, _ => Roles.Jugador }));
         }
 
+        return Firmar(claims);
+    }
+
+    /// <summary>
+    /// Token de Mi Club: rol <c>club</c> y el código del club en la claim <c>club</c>. El <c>sub</c> lleva el prefijo
+    /// «club:», así nunca se confunde con una ficha de Mi Portal.
+    /// </summary>
+    public (string Token, DateTimeOffset Caduca) EmitirClub(FEP.Application.MiClub.ClubSesion club) =>
+        Firmar(
+        [
+            new("sub", "club:" + club.IdClub),
+            new("name", club.Nombre),
+            new("club", club.IdClub),
+            new("role", Roles.Club),
+            new("jti", Guid.NewGuid().ToString("N")),
+        ]);
+
+    private (string Token, DateTimeOffset Caduca) Firmar(List<Claim> claims)
+    {
+        var ahora = reloj.GetUtcNow();
+        var caduca = ahora.AddMinutes(Math.Clamp(opciones.Minutos, 5, 24 * 60));
         var descriptor = new SecurityTokenDescriptor
         {
             Issuer = SesionPortalOptions.Emisor,

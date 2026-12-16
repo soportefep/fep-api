@@ -11,6 +11,7 @@ namespace FEP.Api.Controllers.Me;
 /// ficha sale del token (<c>sub</c>), nunca de la URL.
 /// </summary>
 [Route(RutasApi.Me)]
+[Microsoft.AspNetCore.Authorization.Authorize(Policy = FEP.Api.Seguridad.Politicas.Federado)]
 public sealed class MiPortalController(MiPortal casoDeUso, IUsuarioActual usuario) : MeControllerBase
 {
     private int? IdFicha => int.TryParse(usuario.Id, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0 ? id : null;
