@@ -41,7 +41,7 @@ builder.Services.AddFepDocumentacion();
 
 builder.Services.AddFepApplication();
 builder.Services.AddFepInfrastructure(builder.Configuration);
-builder.Services.AddFepSeguridad();
+builder.Services.AddFepSeguridad(builder.Configuration);
 builder.Services.AddFepCors(builder.Configuration);
 builder.Services.AddFepLimites(builder.Configuration);
 builder.Services.AddFepCache();

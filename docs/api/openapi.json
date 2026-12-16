@@ -631,6 +631,132 @@
         }
       }
     },
+    "/api/v1/sesion": {
+      "post": {
+        "tags": [
+          "Sesion"
+        ],
+        "summary": "Abre una sesión de Mi Portal.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InicioSesionDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/InicioSesionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sesión abierta.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SesionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SesionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SesionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "La licencia o la clave no son correctas.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados intentos fallidos para esa licencia o desde esa IP.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Mi Portal no está configurado en este servidor.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/licencias/clave-personal": {
       "post": {
         "tags": [
@@ -5944,6 +6070,445 @@
         }
       }
     },
+    "/api/v1/me/perfil": {
+      "get": {
+        "tags": [
+          "MiPortal"
+        ],
+        "summary": "Ficha, contacto, licencias y sanciones.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerfilDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerfilDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerfilDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/competicion": {
+      "get": {
+        "tags": [
+          "MiPortal"
+        ],
+        "summary": "Inscripciones con plazo abierto, torneos en juego, pruebas nacionales abiertas para la persona e historial.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompeticionPortalDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompeticionPortalDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompeticionPortalDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/carnet/{tipo}": {
+      "get": {
+        "tags": [
+          "MiPortal"
+        ],
+        "summary": "Carné virtual en PDF de una licencia vigente.",
+        "parameters": [
+          {
+            "name": "tipo",
+            "in": "path",
+            "description": "J jugador, S silla, T técnico o A árbitro.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El carné.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No tiene esa licencia vigente este año.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/pdf": { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/contacto": {
+      "put": {
+        "tags": [
+          "MiPortal"
+        ],
+        "summary": "Cambia el contacto (si su federación no lo gestiona) y las comunicaciones.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioContactoDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioContactoDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/clave": {
+      "put": {
+        "tags": [
+          "MiPortal"
+        ],
+        "summary": "Cambia la clave personal.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioClaveDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioClaveDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/club-nacional": {
+      "put": {
+        "tags": [
+          "MiPortal"
+        ],
+        "summary": "Cambia el club de competición nacional de la licencia de jugador de este año.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioClubNacionalDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioClubNacionalDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/API/Produccion/Clubes_Fed": {
       "get": {
         "tags": [
@@ -9751,6 +10316,118 @@
         },
         "description": "`/API/Produccion/Ligas_Calendario` correcto (estado «100»)."
       },
+      "CambioClaveDto": {
+        "required": [
+          "actual",
+          "nueva"
+        ],
+        "type": "object",
+        "properties": {
+          "actual": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Clave actual."
+          },
+          "nueva": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Clave nueva: de 8 a 10 letras o cifras (también . _ ! * #)."
+          }
+        },
+        "description": "Cambio de la clave personal."
+      },
+      "CambioClubNacionalDto": {
+        "required": [
+          "idClub"
+        ],
+        "type": "object",
+        "properties": {
+          "idClub": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Club (de alta)."
+          }
+        },
+        "description": "Cambio del club de competición nacional."
+      },
+      "CambioContactoDto": {
+        "required": [
+          "domicilio",
+          "localidad",
+          "codigoPostal",
+          "idProvincia",
+          "telefono",
+          "movil",
+          "email",
+          "recibirComunicaciones"
+        ],
+        "type": "object",
+        "properties": {
+          "domicilio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Domicilio."
+          },
+          "localidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Localidad."
+          },
+          "codigoPostal": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código postal (5 cifras)."
+          },
+          "idProvincia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Provincia.",
+            "format": "int32"
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Teléfono fijo (opcional)."
+          },
+          "movil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Móvil."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email."
+          },
+          "recibirComunicaciones": {
+            "type": "boolean",
+            "description": "Si quiere recibir las comunicaciones de la FEP."
+          }
+        },
+        "description": "Cambio de los datos de contacto y de las comunicaciones."
+      },
       "CampeonatoJugadorLegacy": {
         "required": [
           "id",
@@ -11457,6 +12134,46 @@
         },
         "description": "Una pareja habitual y en cuántos torneos han jugado juntos."
       },
+      "CompeticionPortalDto": {
+        "required": [
+          "inscripciones",
+          "enJuego",
+          "abiertos",
+          "historial"
+        ],
+        "type": "object",
+        "properties": {
+          "inscripciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InscripcionPortalDto"
+            },
+            "description": "Inscrita con el plazo aún abierto (se pueden eliminar con el código)."
+          },
+          "enJuego": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TorneoPortalDto"
+            },
+            "description": "Torneos en los que está compitiendo ahora."
+          },
+          "abiertos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TorneoPortalDto"
+            },
+            "description": "Pruebas nacionales (FEP) con la inscripción abierta y alguna categoría de su edad y género."
+          },
+          "historial": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistorialPortalDto"
+            },
+            "description": "Torneos jugados, del más reciente al más antiguo."
+          }
+        },
+        "description": "Competición de la persona: inscripciones, torneos abiertos para ella e historial."
+      },
       "ComprobacionJugadorDto": {
         "required": [
           "licencia",
@@ -11652,6 +12369,94 @@
           }
         },
         "description": "«Contactar» con un jugador de la lista: la FEP le manda un correo con estos datos (sin publicar ninguno). `Web` es\nun campo trampa para robots: el formulario lo oculta y una persona lo deja vacío."
+      },
+      "ContactoDto": {
+        "required": [
+          "domicilio",
+          "localidad",
+          "codigoPostal",
+          "idProvincia",
+          "provincia",
+          "comunidad",
+          "telefono",
+          "movil",
+          "email",
+          "recibirComunicaciones"
+        ],
+        "type": "object",
+        "properties": {
+          "domicilio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Domicilio."
+          },
+          "localidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Localidad."
+          },
+          "codigoPostal": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código postal (5 cifras)."
+          },
+          "idProvincia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Provincia.",
+            "format": "int32"
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre de la provincia."
+          },
+          "comunidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre de la comunidad autónoma."
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Teléfono fijo."
+          },
+          "movil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Móvil."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email."
+          },
+          "recibirComunicaciones": {
+            "type": "boolean",
+            "description": "Si quiere recibir las comunicaciones de la FEP por email."
+          }
+        },
+        "description": "Contacto y preferencias de la ficha."
       },
       "ConvocatoriaDto": {
         "required": [
@@ -12642,6 +13447,17 @@
           }
         },
         "description": "Resultado global en el acta. `WOLocal`/`WOVisitante` son siempre «N», como hoy."
+      },
+      "EntityTagHeaderValue": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "$ref": "#/components/schemas/StringSegment"
+          },
+          "isWeak": {
+            "type": "boolean"
+          }
+        }
       },
       "EquipoClubDto": {
         "required": [
@@ -14024,6 +14840,47 @@
         },
         "description": "Ficha de un torneo en `Datos_Torneo`, con los campos en el MISMO orden que la API antigua. `FechaFinJugadores`\nsolo sale en torneos por equipos e `InfoAdicional` solo si hay texto y las credenciales no son de la federación 14.\n`CategoriasCuadro` es `null` si el torneo no tiene cuadros."
       },
+      "FileContentResult": {
+        "type": "object",
+        "properties": {
+          "fileContents": {
+            "type": "string",
+            "format": "byte"
+          },
+          "contentType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fileDownloadName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastModified": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "entityTag": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EntityTagHeaderValue"
+              }
+            ]
+          },
+          "enableRangeProcessing": {
+            "type": "boolean"
+          }
+        }
+      },
       "FirmaAutorizacionesDto": {
         "required": [
           "licencia",
@@ -14373,6 +15230,60 @@
         },
         "description": "`/API/Produccion/Ligas_Categorias` correcto."
       },
+      "HistorialPortalDto": {
+        "required": [
+          "torneo",
+          "fechaFin",
+          "nacional",
+          "categoria",
+          "cuadro",
+          "resultado"
+        ],
+        "type": "object",
+        "properties": {
+          "torneo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre."
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fin.",
+            "format": "date-time"
+          },
+          "nacional": {
+            "type": "boolean",
+            "description": "Si es de la FEP."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Categoría."
+          },
+          "cuadro": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cuadro (Primera, Segunda, Previa…)."
+          },
+          "resultado": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Campeón, Finalista, Semifinalista…"
+          }
+        },
+        "description": "Torneo jugado y hasta dónde llegó."
+      },
       "HorarioCuadroLegacy": {
         "required": [
           "fase",
@@ -14513,6 +15424,39 @@
           }
         },
         "description": "`/API/Produccion/Ligas_Info`."
+      },
+      "InicioSesionDto": {
+        "required": [
+          "licencia",
+          "clave"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia.",
+            "format": "int32"
+          },
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Clave personal."
+          },
+          "tipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "De qué licencia es el número: `J` jugador (por defecto), `S` silla, `T` técnico o `A` árbitro."
+          }
+        },
+        "description": "Inicio de sesión en Mi Portal con el número de licencia y la clave personal (la de «Solicita tu clave»)."
       },
       "InscripcionEquipoDto": {
         "required": [
@@ -14667,6 +15611,99 @@
           }
         },
         "description": "Pareja inscrita en un torneo, para eliminar la inscripción (antes Camp_Parejas_ModInscripcion.asp). Sin datos\npersonales ni el código de inscripción: solo lo que ya enseña la lista pública de inscritos."
+      },
+      "InscripcionPortalDto": {
+        "required": [
+          "idPrueba",
+          "torneo",
+          "club",
+          "fechaInicio",
+          "fechaFin",
+          "finInscripcion",
+          "categoria",
+          "genero",
+          "pareja",
+          "codigo"
+        ],
+        "type": "object",
+        "properties": {
+          "idPrueba": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo.",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre."
+          },
+          "club": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Club sede."
+          },
+          "fechaInicio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Inicio.",
+            "format": "date-time"
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fin.",
+            "format": "date-time"
+          },
+          "finInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fin del plazo de inscripción.",
+            "format": "date-time"
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Categoría."
+          },
+          "genero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "M, F o X."
+          },
+          "pareja": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre de la pareja."
+          },
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código de la inscripción (para eliminarla)."
+          }
+        },
+        "description": "Inscripción en un torneo."
       },
       "InscritoLegacy": {
         "required": [
@@ -15555,6 +16592,110 @@
           }
         },
         "description": "Licencia encontrada por el buscador público (como Licencias_Buscar: número, apellidos y nombre)."
+      },
+      "LicenciaPortalDto": {
+        "required": [
+          "tipo",
+          "tipoNombre",
+          "numero",
+          "temporada",
+          "tramitada",
+          "vigente",
+          "federacion",
+          "categoria",
+          "clubLicencia",
+          "clubNacional",
+          "idClubNacional",
+          "puedeCambiarClubNacional",
+          "prelicencia",
+          "carnet"
+        ],
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "description": "J jugador, S silla, T técnico, A árbitro."
+          },
+          "tipoNombre": {
+            "type": "string",
+            "description": "Jugador, Silla, Técnico/Monitor o Árbitro."
+          },
+          "numero": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia.",
+            "format": "int32"
+          },
+          "temporada": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Año de la última licencia de ese tipo (null si nunca la ha tramitado).",
+            "format": "int32"
+          },
+          "tramitada": {
+            "type": "boolean",
+            "description": "Si esa licencia está tramitada."
+          },
+          "vigente": {
+            "type": "boolean",
+            "description": "Tramitada y de la temporada actual."
+          },
+          "federacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Federación de la licencia."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Modalidad o tarifa (anual, trimestral…)."
+          },
+          "clubLicencia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Club de la licencia (competición autonómica)."
+          },
+          "clubNacional": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Club de competición nacional (solo jugador)."
+          },
+          "idClubNacional": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Su identificador."
+          },
+          "puedeCambiarClubNacional": {
+            "type": "boolean",
+            "description": "Licencia de jugador de este año tramitada y sin jugar aún con otro equipo."
+          },
+          "prelicencia": {
+            "type": "boolean",
+            "description": "Si es prelicencia (técnico y árbitro)."
+          },
+          "carnet": {
+            "type": "boolean",
+            "description": "Si se puede descargar el carné (licencia vigente)."
+          }
+        },
+        "description": "La última licencia de un tipo."
       },
       "LicenciasAnioDto": {
         "required": [
@@ -17434,6 +18575,102 @@
         },
         "description": "Patrocinador o colaborador de la FEP."
       },
+      "PerfilDto": {
+        "required": [
+          "nombre",
+          "apellido1",
+          "apellido2",
+          "dni",
+          "fechaNacimiento",
+          "genero",
+          "fotoUrl",
+          "contacto",
+          "contactoEditable",
+          "federacionGestora",
+          "licencias",
+          "sanciones"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "description": "Nombre."
+          },
+          "apellido1": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Primer apellido."
+          },
+          "apellido2": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Segundo apellido."
+          },
+          "dni": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "DNI/NIE."
+          },
+          "fechaNacimiento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fecha de nacimiento.",
+            "format": "date"
+          },
+          "genero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "M o F."
+          },
+          "fotoUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Foto de la ficha, si la tiene."
+          },
+          "contacto": {
+            "description": "Datos de contacto y preferencias.",
+            "$ref": "#/components/schemas/ContactoDto"
+          },
+          "contactoEditable": {
+            "type": "boolean",
+            "description": "Si puede cambiar el domicilio, los teléfonos y el email aquí. No, si su licencia la gestiona su federación territorial\n(`GestInd`): entonces se cambian allí. La clave, las comunicaciones y el club nacional se cambian siempre aquí."
+          },
+          "federacionGestora": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Federación territorial que gestiona la ficha cuando no es editable aquí."
+          },
+          "licencias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LicenciaPortalDto"
+            },
+            "description": "Licencias de jugador, silla, técnico y árbitro (la última de cada tipo)."
+          },
+          "sanciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SancionDto"
+            },
+            "description": "Sanciones, de la más reciente a la más antigua."
+          }
+        },
+        "description": "Ficha y licencias de la persona con sesión (antes Licencias_TuLicenciaOk.asp). Solo la ve ella."
+      },
       "PersonaEquipoDto": {
         "required": [
           "licencia",
@@ -19189,6 +20426,44 @@
         },
         "description": "Ronda de un cuadro."
       },
+      "SancionDto": {
+        "required": [
+          "fecha",
+          "torneo",
+          "sancion",
+          "inhabilitaNacional",
+          "inhabilitaProvincial"
+        ],
+        "type": "object",
+        "properties": {
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "torneo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sancion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inhabilitaNacional": {
+            "type": "boolean"
+          },
+          "inhabilitaProvincial": {
+            "type": "boolean"
+          }
+        },
+        "description": "Sanción deportiva."
+      },
       "ServiciosClubDto": {
         "required": [
           "escuela",
@@ -19220,6 +20495,45 @@
           }
         },
         "description": "Servicios que ofrece el club."
+      },
+      "SesionDto": {
+        "required": [
+          "token",
+          "caduca",
+          "nombre",
+          "licencia",
+          "tipo"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token firmado de la sesión."
+          },
+          "caduca": {
+            "type": "string",
+            "description": "Cuándo deja de valer (UTC).",
+            "format": "date-time"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre de la persona, para saludarla."
+          },
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Licencia con la que ha entrado.",
+            "format": "int32"
+          },
+          "tipo": {
+            "type": "string",
+            "description": "Tipo de esa licencia (J, S, T o A)."
+          }
+        },
+        "description": "Sesión abierta. El token se manda en `Authorization: Bearer` a `/api/v1/me`; lo guarda el servidor de la\nweb (nunca el navegador) y caduca en `caduca`."
       },
       "SolicitudClaveDto": {
         "required": [
@@ -19264,6 +20578,42 @@
           }
         },
         "description": "Petición de la clave personal de una licencia (antes Licencias_SolicitaClave.asp): la licencia y, para comprobar que\nes su titular, su DNI y su fecha de nacimiento. La clave se manda al email de la licencia, nunca en la respuesta."
+      },
+      "StringSegment": {
+        "type": "object",
+        "properties": {
+          "buffer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "offset": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "length": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasValue": {
+            "type": "boolean"
+          }
+        }
       },
       "TarifaImporteLegacy": {
         "required": [
@@ -19755,6 +21105,68 @@
         },
         "description": "Torneo en `Listado_Torneos`."
       },
+      "TorneoPortalDto": {
+        "required": [
+          "idPrueba",
+          "torneo",
+          "club",
+          "provincia",
+          "fechaInicio",
+          "fechaFin",
+          "finInscripcion"
+        ],
+        "type": "object",
+        "properties": {
+          "idPrueba": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "torneo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "club": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fechaInicio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "Torneo."
+      },
       "TorneoResumenDto": {
         "required": [
           "id",
@@ -20011,6 +21423,9 @@
       "name": "Rankings"
     },
     {
+      "name": "Sesion"
+    },
+    {
       "name": "ClavePersonal"
     },
     {
@@ -20054,6 +21469,9 @@
     },
     {
       "name": "Asistente"
+    },
+    {
+      "name": "MiPortal"
     },
     {
       "name": "ClubesLegacy"

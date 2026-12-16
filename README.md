@@ -205,6 +205,12 @@ dotnet user-secrets --project src/FEP.Api set "ConnectionStrings:FEP" "Server=lo
 En servidor, la variable de entorno `ConnectionStrings__FEP` (o Key Vault). La clave de Anthropic del asistente, igual:
 `Asistente:ApiKey` en user-secrets y `Asistente__ApiKey` en servidor (ver [asistente.md](docs/web-antigua/asistente.md)).
 
+**Mi Portal** (`POST api/v1/sesion` y `api/v1/me/*`): la API firma la sesión del federado (licencia + clave personal) con
+`SesionPortal:Clave`, una cadena aleatoria de 32 caracteres o más: `SesionPortal__Clave` en servidor. Sin ella el acceso
+responde 503 y `/me` 401. Cambiarla cierra todas las sesiones abiertas (duran 60 minutos, `SesionPortal:Minutos`). Es
+provisional hasta FEP.Identity: el token solo vale para `/me` (no lleva `amr` ni `client_id`, así que no abre gestión
+ni socios). Los cambios de la ficha se apuntan en `SFEP_HistorialCambios` con `ModQuien = 48`, como en la web antigua.
+
 
 ## Proyectos
 

@@ -1,4 +1,6 @@
 using FEP.Application.Comun;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 
 namespace FEP.Api.Seguridad;
 
@@ -6,19 +8,52 @@ namespace FEP.Api.Seguridad;
 internal static class SeguridadExtensions
 {
     /// <summary>
-    /// Políticas por superficie y por permiso de gestión. La autenticación (validar los tokens de FEP.Identity) se añade
-    /// aquí en el paso 15; hasta entonces, un endpoint protegido responde siempre 401: nada queda abierto por error.
+    /// Políticas por superficie y por permiso de gestión. Autenticación: la sesión de Mi Portal (licencia + clave
+    /// personal, ver <see cref="SesionPortalOptions"/>) si hay clave de firma configurada; si no, ninguna y todo endpoint
+    /// protegido responde 401: nada queda abierto por error. FEP.Identity (OIDC) la sustituirá más adelante.
     /// La fachada Legacy no usa estas políticas: comprueba Org_id/Secret_Key en cada operación, como la API antigua.
     /// </summary>
-    public static IServiceCollection AddFepSeguridad(this IServiceCollection services)
+    public static IServiceCollection AddFepSeguridad(this IServiceCollection services, IConfiguration configuracion)
     {
         services.AddHttpContextAccessor();
         services.AddScoped<IUsuarioActual, UsuarioActualHttp>();
 
-        // Provisional hasta FEP.Identity: nadie se autentica y lo protegido responde 401.
-        services.AddAuthentication(SinAutenticacionHandler.Esquema)
-            .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, SinAutenticacionHandler>(
-                SinAutenticacionHandler.Esquema, null);
+        var sesion = configuracion.GetSection(SesionPortalOptions.Seccion).Get<SesionPortalOptions>() ?? new SesionPortalOptions();
+        services.AddSingleton(sesion);
+        services.AddSingleton<EmisorSesionPortal>();
+
+        if (!sesion.Activa)
+        {
+            // Sin clave de sesión: nadie se autentica y lo protegido responde 401.
+            services.AddAuthentication(SinAutenticacionHandler.Esquema)
+                .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, SinAutenticacionHandler>(
+                    SinAutenticacionHandler.Esquema, null);
+        }
+        else
+        {
+            // Sesión de Mi Portal: token firmado por la propia API, de vida corta, que solo guarda el servidor de la web.
+            // Sin «amr=mfa» (nunca da acceso a gestión) ni «client_id» (nunca a partners).
+            services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                .AddJwtBearer(o =>
+                {
+                    o.MapInboundClaims = false;
+                    o.TokenValidationParameters = new TokenValidationParameters
+                    {
+                        ValidIssuer = SesionPortalOptions.Emisor,
+                        ValidAudience = SesionPortalOptions.Audiencia,
+                        IssuerSigningKey = sesion.ClaveFirma(),
+                        ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        RequireExpirationTime = true,
+                        ClockSkew = TimeSpan.FromSeconds(30),
+                        NameClaimType = "name",
+                        RoleClaimType = "role",
+                    };
+                });
+        }
 
         var autorizacion = services.AddAuthorizationBuilder()
             .AddPolicy(Politicas.UsuarioFep, p => p

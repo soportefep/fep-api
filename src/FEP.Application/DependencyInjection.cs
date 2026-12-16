@@ -55,6 +55,11 @@ public static class DependencyInjection
         services.AddSingleton<FEP.Application.Licencias.LimiteEnviosClave>();
         services.AddSingleton<IntentosClave>();
 
+        // Mi Portal
+        services.AddScoped<FEP.Application.MiPortal.InicioSesion>();
+        services.AddSingleton<FEP.Application.MiPortal.IntentosSesion>();
+        services.AddScoped<FEP.Application.MiPortal.MiPortal>();
+
         // Fachada Legacy (API antigua)
         services.AddScoped<TerritoriosLegacy>();
         services.AddScoped<ClubesLegacy>();

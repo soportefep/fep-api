@@ -43,6 +43,8 @@ public static class DependencyInjection
         services.AddScoped<IClubesRepository, ClubesRepository>();
         services.AddScoped<IRankingsRepository, RankingsRepository>();
         services.AddScoped<IEstadisticasJugadorRepository, EstadisticasJugadorRepository>();
+        services.AddScoped<FEP.Application.MiPortal.IMiPortalRepository, Datos.Repositorios.MiPortal.MiPortalRepository>();
+        services.AddHttpClient<FEP.Application.MiPortal.IFotosFicha, Datos.Repositorios.MiPortal.FotosFichaHttp>(c => c.Timeout = TimeSpan.FromSeconds(4));
         services.AddScoped<ICompeticionRepository, CompeticionRepository>();
         services.AddScoped<ICalendarioRepository, CalendarioRepository>();
         services.AddScoped<ICuadrosJugadorRepository, CuadrosJugadorRepository>();
