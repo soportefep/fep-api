@@ -38,10 +38,12 @@ public sealed record PreinscripcionPagoDto(int Id, decimal? Importe, bool Pagada
 /// <param name="Federaciones">Federaciones con equipos aceptados, por abreviatura.</param>
 /// <param name="Federacion">La elegida (<c>null</c> si no se ha elegido ninguna o no es de la lista).</param>
 /// <param name="Equipos">Los equipos aceptados de la federación elegida, por género y categoría.</param>
-/// <param name="Disponible">Si se puede pagar con tarjeta desde la web (pasarela configurada y torneo de la FEP).</param>
+/// <param name="Disponible">Si se puede pagar desde la web de alguna forma (torneo de la FEP).</param>
+/// <param name="ConTarjeta">Si se puede pagar con tarjeta (pasarela configurada).</param>
+/// <param name="Cuenta">Cuenta de la FEP para la transferencia; <c>null</c> si no se puede.</param>
 public sealed record PagoCopaDto(
     int IdTorneo, string Torneo, IReadOnlyList<FederacionCopaDto> Federaciones, FederacionCopaDto? Federacion,
-    IReadOnlyList<EquipoCopaDto> Equipos, bool Disponible);
+    IReadOnlyList<EquipoCopaDto> Equipos, bool Disponible, bool ConTarjeta = true, string? Cuenta = null);
 
 /// <summary>Federación autonómica en la Copa.</summary>
 /// <param name="Id">Federación (<c>IdFederacion</c>, el <c>Grupo2</c> de sus equipos).</param>
@@ -55,7 +57,7 @@ public sealed record FederacionCopaDto(int Id, string Nombre);
 /// <param name="Categoria">Categoría de la Copa (Primera…Sexta); <c>null</c> si no tiene.</param>
 /// <param name="Cuota">Cuota del equipo en euros; <c>null</c> si no tiene.</param>
 /// <param name="Pagado">Pagado con tarjeta o con justificante de transferencia.</param>
-/// <param name="SePuedePagar">Si se puede marcar para pagarlo con tarjeta.</param>
+/// <param name="SePuedePagar">Si se puede marcar para pagarlo.</param>
 public sealed record EquipoCopaDto(int Id, string Nombre, string Genero, string? Categoria, decimal? Cuota, bool Pagado, bool SePuedePagar);
 
 /// <summary>Los equipos de una federación que se pagan juntos con tarjeta en la Copa.</summary>

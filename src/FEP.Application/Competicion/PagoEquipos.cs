@@ -8,9 +8,10 @@ namespace FEP.Application.Competicion;
 /// <param name="CodigoPasarela">Respuesta de Redsys anotada (<c>0000</c> = pagada).</param>
 /// <param name="Fp">Forma de pago elegida: <c>P</c> pasarela, <c>T</c> transferencia.</param>
 /// <param name="Empresas"><c>S</c> si el torneo es de empresas: entonces es la inscripción de una empresa, con el precio sin IVA.</param>
+/// <param name="Cierre">Hora de cierre del torneo, solo si está sin finalizar (<c>Borrado = 'S'</c>).</param>
 public sealed record PreinscripcionPagoFila(
     int IdAcceso, int IdTorneo, string? Torneo, string? Club, decimal? Precio, string? CodigoPasarela, string? Fp, int? IdFederacion,
-    string? Empresas = null);
+    string? Empresas = null, DateTime? Cierre = null);
 
 /// <summary>Equipo inscrito (<c>SFEP_Inscripciones_Equipos</c>) con la cuota de su categoría (<c>SFEP_Torneos_Desglose</c>).</summary>
 /// <param name="ResultadoTpv">Respuesta de Redsys anotada (<c>0000</c> = pagado).</param>
@@ -35,6 +36,9 @@ public sealed record PedidoEquiposFila(
 /// <summary>Torneo no borrado con su federación organizadora (0 = FEP).</summary>
 public sealed record TorneoPagoFila(int IdTorneo, string? Torneo, int? IdFederacion);
 
+/// <summary>Clave de una federación en un torneo (<c>CodigoAcceso</c> de su acceso) y su email.</summary>
+public sealed record ClaveFederacionFila(string? Clave, string? Email);
+
 /// <summary>Federación autonómica con equipos aceptados en la Copa (<c>Grupo2</c> = <c>IdFederacion</c>).</summary>
 public sealed record FederacionCopaFila(int IdFederacion, string? Abreviatura, string? Nombre);
 
@@ -43,10 +47,10 @@ public sealed record FederacionCopaFila(int IdFederacion, string? Abreviatura, s
 public sealed record EquipoCopaFila(
     int IdEquipo, string? NombreEquipo, string? Genero, int? Categoria, decimal? Cuota, string? ResultadoTpv, string? Transferencia);
 
-/// <summary>Pagos con tarjeta de los torneos por equipos.</summary>
+/// <summary>Pagos de los torneos por equipos.</summary>
 public interface IPagosEquiposRepository
 {
-    /// <summary>La preinscripción no borrada; <c>null</c> si no existe.</summary>
+    /// <summary>La preinscripción no borrada o sin finalizar; <c>null</c> si no existe.</summary>
     Task<PreinscripcionPagoFila?> PreinscripcionAsync(int idAcceso, CancellationToken ct);
 
     /// <summary>El equipo no borrado con la cuota de su categoría; <c>null</c> si no existe.</summary>
@@ -80,7 +84,7 @@ public interface IPagosEquiposRepository
 
     /// <summary>
     /// Lo da por pagado (<c>0000</c>): la preinscripción, o todos los equipos del torneo con ese pedido (como
-    /// Camp_Copa_TPV_Pago.asp). <c>true</c> solo la primera vez.
+    /// Camp_Copa_TPV_Pago.asp). Una preinscripción sin finalizar deja de estar borrada. <c>true</c> solo la primera vez.
     /// </summary>
     Task<bool> MarcarPagadoAsync(PedidoEquiposFila p, int pedido, CancellationToken ct);
 
@@ -101,6 +105,17 @@ public interface IPagosEquiposRepository
     /// como Copa_AbonoFed_TPV.asp. En una transacción.
     /// </summary>
     Task<int> NuevoPedidoCopaAsync(int idTorneo, IReadOnlyList<(int IdEquipo, decimal Importe)> equipos, CancellationToken ct);
+
+    /// <summary>Las claves de esa federación en el torneo (sus accesos no borrados).</summary>
+    Task<IReadOnlyList<ClaveFederacionFila>> ClavesFederacionAsync(int idTorneo, int idFederacion, CancellationToken ct);
+
+    /// <summary>
+    /// Anota el justificante de transferencia de esos equipos como Copa_AbonoFed_Subir.asp (<c>importe</c>,
+    /// <c>ArchivoTransferencia</c>, <c>FechaPago</c>) y, en la misma transacción, lo guarda con <paramref name="guardar"/>.
+    /// <c>false</c> (sin guardar nada) si alguno ya estaba pagado o no existe.
+    /// </summary>
+    Task<bool> TransferenciaAsync(
+        int idTorneo, IReadOnlyList<(int IdEquipo, decimal Importe)> equipos, string archivo, DateTime ahora, Func<Task> guardar, CancellationToken ct);
 }
 
 /// <summary>URL a la que Redsys avisa de los pagos de equipos (sección <c>PagoEquipos</c>).</summary>
@@ -145,8 +160,12 @@ public sealed record RespuestaConfirmacionEquipos(EstadoPagoInscripcion Estado, 
 /// mirar nada), cada intento lleva un pedido nuevo (Redsys no admite repetirlo) y no se cobra dos veces lo ya pagado.
 /// </summary>
 public sealed class PagoEquipos(
-    IPagosEquiposRepository repositorio, OpcionesPagoInscripcion pago, OpcionesPagoEquipos opciones, OpcionesInscripcionEmpresas? empresas = null)
+    IPagosEquiposRepository repositorio, OpcionesPagoInscripcion pago, OpcionesPagoEquipos opciones, OpcionesInscripcionEmpresas? empresas = null,
+    OpcionesPreinscripcion? preinscripciones = null, IReloj? reloj = null)
 {
+    /// <summary>Cuenta de la FEP para las transferencias; <c>null</c> si no se admiten.</summary>
+    internal string? Cuenta => Texto.Limpio(preinscripciones?.Cuenta);
+
     public const string Preinscripcion = "preinscripcion";
 
     /// <summary>Inscripción de una empresa en un torneo de empresas (antes Empr_Equipos_Resumen.asp): mismo acceso, precio + IVA.</summary>
@@ -174,7 +193,7 @@ public sealed class PagoEquipos(
             return new(EstadoPagoEquipos.YaPagado, Mensaje: "Esta inscripción ya está pagada.");
         }
 
-        if (!SePuedePagar(p) || Texto.Limpio(p.Fp)?.ToUpperInvariant() == "T")
+        if (!SePuedePagar(p))   // tampoco si mandó un justificante de transferencia
         {
             return new(EstadoPagoEquipos.NoDisponible, Mensaje: NoSeCobraAqui);
         }
@@ -198,12 +217,16 @@ public sealed class PagoEquipos(
     /// <summary>Si la preinscripción consta pagada.</summary>
     public static bool PreinscripcionPagada(PreinscripcionPagoFila p) => EsPagado(p.CodigoPasarela);
 
+    /// <summary>Si el club mandó un justificante de transferencia (<c>FP = 'T'</c>): la FEP lo comprueba a mano.</summary>
+    public static bool PorTransferencia(string? fp) => Texto.Limpio(fp)?.ToUpperInvariant() == "T";
+
     /// <summary>Si el equipo consta pagado: con tarjeta o con justificante de transferencia (como Camp_Equipos_Modificar.asp).</summary>
     public static bool EquipoPagado(string? resultadoTpv, string? transferencia) =>
         EsPagado(resultadoTpv) || !string.IsNullOrWhiteSpace(transferencia);
 
     /// <summary>Si se puede pagar con tarjeta la preinscripción (sin pagar, con importe y torneo de la FEP).</summary>
-    public bool SePuedePagar(PreinscripcionPagoFila p) => SePuedePagar(pago, p.CodigoPasarela, p.Precio, p.IdFederacion);
+    public bool SePuedePagar(PreinscripcionPagoFila p) =>
+        !PorTransferencia(p.Fp) && SePuedePagar(pago, p.CodigoPasarela, p.Precio, p.IdFederacion);
 
     internal static bool SePuedePagar(OpcionesPagoInscripcion? pago, string? codigoPasarela, decimal? precio, int? idFederacion) =>
         pago is { Configurado: true } && !EsPagado(codigoPasarela) && precio is > 0 && idFederacion is 0;
@@ -221,7 +244,8 @@ public sealed class PagoEquipos(
     {
         var p = await repositorio.PreinscripcionAsync(idAcceso, ct).ConfigureAwait(false);
         IReadOnlyList<EquipoPagoFila> equipos = idEquipos.Count == 0 ? [] : await repositorio.EquiposAsync(idEquipos, ct).ConfigureAwait(false);
-        return (p is null ? null : new PreinscripcionPagoDto(p.IdAcceso, p.Precio, PreinscripcionPagada(p), SePuedePagar(p)),
+        // Quien entra ya tiene la clave, que la FEP manda tras comprobar la transferencia.
+        return (p is null ? null : new PreinscripcionPagoDto(p.IdAcceso, p.Precio, PreinscripcionPagada(p) || PorTransferencia(p.Fp), SePuedePagar(p)),
             equipos.ToDictionary(e => e.IdEquipo));
     }
 
@@ -252,6 +276,18 @@ public sealed class PagoEquipos(
         if (PreinscripcionPagada(p))
         {
             return new(EstadoPagoEquipos.YaPagado, Mensaje: "Esta preinscripción ya está pagada.");
+        }
+
+        if (PorTransferencia(p.Fp))
+        {
+            return new(EstadoPagoEquipos.NoDisponible,
+                Mensaje: "Ya tenemos el justificante de transferencia de esta preinscripción: la federación lo está comprobando. Si quieres pagar con tarjeta, ponte en contacto con la FEP.");
+        }
+
+        // Solo para empezar a pagar: si el banco ya ha cobrado, ConfirmarPagoAsync lo da por pagado sea la hora que sea.
+        if (reloj is not null && PreinscripcionClub.FueraDePlazo(p.Cierre, reloj))
+        {
+            return new(EstadoPagoEquipos.NoDisponible, Mensaje: PreinscripcionClub.PlazoPagoTerminado);
         }
 
         if (!SePuedePagar(p))
@@ -312,9 +348,11 @@ public sealed class PagoEquipos(
         var lista = federaciones.Select(f => new FederacionCopaDto(f.IdFederacion, NombreFederacion(f))).ToList();
         var elegida = lista.FirstOrDefault(f => f.Id == idFederacion);
         IReadOnlyList<EquipoCopaDto> equipos = [];
+        var conTarjeta = pago.Configurado && t.IdFederacion is 0;
+        var cuenta = t.IdFederacion is 0 ? Cuenta : null;
+        var disponible = conTarjeta || cuenta is not null;
         if (elegida is not null)
         {
-            var disponible = pago.Configurado && t.IdFederacion is 0;
             equipos = [.. (await repositorio.EquiposCopaAsync(idTorneo, elegida.Id, ct).ConfigureAwait(false)).Select(e =>
             {
                 var pagado = EquipoPagado(e.ResultadoTpv, e.Transferencia);
@@ -325,7 +363,7 @@ public sealed class PagoEquipos(
             })];
         }
 
-        return new PagoCopaDto(idTorneo, Texto.Limpio(t.Torneo) ?? "Copa", lista, elegida, equipos, pago.Configurado && t.IdFederacion is 0);
+        return new PagoCopaDto(idTorneo, Texto.Limpio(t.Torneo) ?? "Copa", lista, elegida, equipos, disponible, conTarjeta, cuenta);
     }
 
     /// <summary>
@@ -334,45 +372,65 @@ public sealed class PagoEquipos(
     /// </summary>
     public async Task<RespuestaPagoEquipos> PagarCopaAsync(int idTorneo, PagarCopaDto? peticion, CancellationToken ct)
     {
+        var (copa, marcados, fallo) = await MarcadosAsync(idTorneo, peticion, ct).ConfigureAwait(false);
+        if (copa is null)
+        {
+            return fallo!;
+        }
+
+        if (!copa.ConTarjeta)
+        {
+            return new(EstadoPagoEquipos.NoDisponible, Mensaje: NoSeCobraAqui);
+        }
+
+        var importe = marcados.Sum(e => e.Cuota!.Value);
+        var pedido = await repositorio.NuevoPedidoCopaAsync(idTorneo, [.. marcados.Select(e => (e.Id, e.Cuota!.Value))], ct).ConfigureAwait(false);
+        var concepto = Corto(ConceptoCopa(copa, marcados.Count));
+        return new(EstadoPagoEquipos.Listo, new PagoEquiposDto(
+            Copa, copa.Federacion!.Id, idTorneo, copa.Torneo, concepto, importe, Formulario(pedido, importe, concepto, false, [.. marcados.Select(e => e.Id)])));
+    }
+
+    internal static string ConceptoCopa(PagoCopaDto copa, int equipos) => string.Create(CultureInfo.InvariantCulture,
+        $"{equipos} {(equipos == 1 ? "equipo" : "equipos")} de {copa.Federacion!.Nombre} en la Copa");
+
+    /// <summary>Los equipos marcados de una federación, si se pueden pagar todos; si no, por qué no.</summary>
+    internal async Task<(PagoCopaDto? Copa, IReadOnlyList<EquipoCopaDto> Equipos, RespuestaPagoEquipos? Fallo)> MarcadosAsync(
+        int idTorneo, PagarCopaDto? peticion, CancellationToken ct)
+    {
+        static (PagoCopaDto?, IReadOnlyList<EquipoCopaDto>, RespuestaPagoEquipos?) No(EstadoPagoEquipos estado, string mensaje) =>
+            (null, [], new(estado, Mensaje: mensaje));
+
         var copa = peticion is null ? null : await CopaAsync(idTorneo, peticion.IdFederacion, ct).ConfigureAwait(false);
         if (copa is null)
         {
-            return new(EstadoPagoEquipos.NoExiste, Mensaje: "Este torneo no tiene pago de equipos por federación.");
+            return No(EstadoPagoEquipos.NoExiste, "Este torneo no tiene pago de equipos por federación.");
         }
 
         if (copa.Federacion is null)
         {
-            return new(EstadoPagoEquipos.DatosIncorrectos, Mensaje: "Elige la federación.");
+            return No(EstadoPagoEquipos.DatosIncorrectos, "Elige la federación.");
         }
 
         var marcados = (peticion!.Equipos ?? []).Distinct().ToList();
         if (marcados.Count == 0)
         {
-            return new(EstadoPagoEquipos.DatosIncorrectos, Mensaje: "Marca al menos un equipo para pagar.");
+            return No(EstadoPagoEquipos.DatosIncorrectos, "Marca al menos un equipo para pagar.");
         }
 
         var suyos = copa.Equipos.ToDictionary(e => e.Id);
         if (marcados.Any(id => !suyos.ContainsKey(id)))
         {
-            return new(EstadoPagoEquipos.DatosIncorrectos, Mensaje: "Alguno de los equipos marcados no es de esa federación en este torneo.");
+            return No(EstadoPagoEquipos.DatosIncorrectos, "Alguno de los equipos marcados no es de esa federación en este torneo.");
         }
 
         if (marcados.Any(id => suyos[id].Pagado))
         {
-            return new(EstadoPagoEquipos.YaPagado, Mensaje: "Alguno de los equipos marcados ya está pagado. Vuelve a cargar la lista.");
+            return No(EstadoPagoEquipos.YaPagado, "Alguno de los equipos marcados ya está pagado. Vuelve a cargar la lista.");
         }
 
-        if (!copa.Disponible || marcados.Any(id => !suyos[id].SePuedePagar))
-        {
-            return new(EstadoPagoEquipos.NoDisponible, Mensaje: NoSeCobraAqui);
-        }
-
-        var importe = marcados.Sum(id => suyos[id].Cuota!.Value);
-        var pedido = await repositorio.NuevoPedidoCopaAsync(idTorneo, [.. marcados.Select(id => (id, suyos[id].Cuota!.Value))], ct).ConfigureAwait(false);
-        var concepto = Corto(string.Create(CultureInfo.InvariantCulture,
-            $"{marcados.Count} {(marcados.Count == 1 ? "equipo" : "equipos")} de {copa.Federacion.Nombre} en la Copa"));
-        return new(EstadoPagoEquipos.Listo, new PagoEquiposDto(
-            Copa, copa.Federacion.Id, idTorneo, copa.Torneo, concepto, importe, Formulario(pedido, importe, concepto, false, marcados)));
+        return !copa.Disponible || marcados.Any(id => !suyos[id].SePuedePagar)
+            ? No(EstadoPagoEquipos.NoDisponible, NoSeCobraAqui)
+            : (copa, [.. marcados.Select(id => suyos[id])], null);
     }
 
     private static readonly string[] CategoriasCopa =
@@ -458,7 +516,7 @@ public sealed class PagoEquipos(
             tipo, p.Id, p.IdTorneo, Texto.Limpio(p.Torneo) ?? "Torneo por equipos", concepto, p.Importe ?? 0, pagado));
     }
 
-    private static bool EsPagado(string? respuesta) => string.Equals(respuesta?.Trim(), Pagado, StringComparison.Ordinal);
+    internal static bool EsPagado(string? respuesta) => string.Equals(respuesta?.Trim(), Pagado, StringComparison.Ordinal);
 
     /// <summary>Lo que se mandó a Redsys en <c>DS_MERCHANT_MERCHANTDATA</c>; <c>null</c> si no está o no se entiende.</summary>
     private static (bool DeAcceso, IReadOnlyCollection<int> Ids)? QueSePaga(string? dato)

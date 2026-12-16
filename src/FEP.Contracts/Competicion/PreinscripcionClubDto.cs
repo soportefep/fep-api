@@ -10,9 +10,10 @@ namespace FEP.Contracts.Competicion;
 /// <c>false</c>, cerrado («Alta Club AC»): solo los clubes de la lista del torneo.</param>
 /// <param name="Clubes">Clubes que se pueden preinscribir, por nombre.</param>
 /// <param name="Categorias">Categorías en las que se inscriben equipos, con su cuota y el máximo de equipos por club.</param>
+/// <param name="Cuenta">Cuenta de la FEP para pagar por transferencia; <c>null</c> si solo se puede con tarjeta.</param>
 public sealed record PreinscripcionTorneoDto(
     int IdTorneo, string Torneo, DateTime? FinPreinscripcion, bool Abierta, string? Motivo, bool ClubLibre,
-    IReadOnlyList<ClubPreinscribibleDto> Clubes, IReadOnlyList<CategoriaPreinscripcionDto> Categorias);
+    IReadOnlyList<ClubPreinscribibleDto> Clubes, IReadOnlyList<CategoriaPreinscripcionDto> Categorias, string? Cuenta = null);
 
 /// <summary>Un club que se puede preinscribir.</summary>
 /// <param name="Id">Identificador del club (<c>IdClub</c>).</param>
@@ -39,9 +40,14 @@ public sealed record CategoriaPreinscripcionDto(string Clave, string Genero, str
 /// <param name="Email">Email del responsable: ahí le llegan los avisos y la clave del club.</param>
 /// <param name="Equipos">Número de equipos por categoría (<see cref="CategoriaPreinscripcionDto.Clave"/>).</param>
 /// <param name="AceptaPrivacidad">Acepta la política de privacidad.</param>
+/// <param name="FormaPago"><c>P</c> (o vacío) con tarjeta; <c>T</c> por transferencia, con el justificante en el mismo envío.</param>
+/// <param name="Iniciada">
+/// Cuándo se empezó a enviar el formulario (lo pone la web al recibirlo). Si fue antes de la hora de cierre, se admite aunque
+/// los ficheros terminen de subir después, hasta 5 minutos más tarde.
+/// </param>
 public sealed record PreinscribirClubDto(
     string? IdClub, string? NombreClub, string? Nombre, string? Apellidos, string? Dni, string? Telefono, string? Email,
-    IReadOnlyDictionary<string, int>? Equipos, bool AceptaPrivacidad);
+    IReadOnlyDictionary<string, int>? Equipos, bool AceptaPrivacidad, string? FormaPago = null, DateTimeOffset? Iniciada = null);
 
 /// <summary>Preinscripción hecha.</summary>
 /// <param name="Id">Número de la preinscripción (<c>IdAcceso</c>).</param>
@@ -50,4 +56,28 @@ public sealed record PreinscribirClubDto(
 /// <param name="Importe">Importe total, en euros enteros: lo que se cobra. Con 0 no hay nada que pagar.</param>
 /// <param name="UrlPago">Dónde se paga con tarjeta.</param>
 /// <param name="EmailEnviado">Si se ha mandado el email de confirmación al responsable.</param>
-public sealed record PreinscripcionHechaDto(int Id, string Club, int Equipos, decimal Importe, string UrlPago, bool EmailEnviado);
+/// <param name="FormaPago"><c>P</c>: falta pagar con tarjeta (hasta entonces queda sin finalizar). <c>T</c>: por transferencia, con el justificante ya recibido.</param>
+public sealed record PreinscripcionHechaDto(
+    int Id, string Club, int Equipos, decimal Importe, string UrlPago, bool EmailEnviado, string FormaPago = "P");
+
+/// <summary>Cómo está el pago de una preinscripción o de la cuota de un equipo. Sin datos del responsable.</summary>
+/// <param name="Id">Preinscripción (<c>IdAcceso</c>) o equipo (<c>IdEquipo</c>).</param>
+/// <param name="IdTorneo">Torneo (<c>IdPrueba</c>).</param>
+/// <param name="Torneo">Nombre del torneo.</param>
+/// <param name="Nombre">Nombre del club o del equipo.</param>
+/// <param name="Importe">Euros.</param>
+/// <param name="Estado"><c>pendiente</c>, <c>en-verificacion</c> (ya hay justificante), <c>pagada</c> o
+/// <c>fuera-de-plazo</c> (preinscripción sin pagar 5 minutos después del cierre: ya no se puede pagar).</param>
+/// <param name="Cuenta">Cuenta de la FEP; <c>null</c> si no se puede pagar por transferencia.</param>
+/// <param name="ConTarjeta">Si se puede pagar con tarjeta.</param>
+public sealed record PagoPendienteDto(
+    int Id, int IdTorneo, string Torneo, string Nombre, decimal Importe, string Estado, string? Cuenta, bool ConTarjeta);
+
+/// <summary>Justificante de transferencia recibido.</summary>
+/// <param name="Id">Preinscripción (<c>IdAcceso</c>), equipo (<c>IdEquipo</c>) o, en la Copa, federación.</param>
+/// <param name="IdTorneo">Torneo (<c>IdPrueba</c>).</param>
+/// <param name="Torneo">Nombre del torneo.</param>
+/// <param name="Nombre">Nombre del club, del equipo o de la federación (con cuántos equipos).</param>
+/// <param name="Importe">Euros.</param>
+/// <param name="EmailEnviado">Si se ha mandado un email a quien paga.</param>
+public sealed record TransferenciaHechaDto(int Id, int IdTorneo, string Torneo, string Nombre, decimal Importe, bool EmailEnviado);

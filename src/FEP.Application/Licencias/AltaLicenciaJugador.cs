@@ -47,7 +47,7 @@ public sealed partial class AltaLicencias
         var clubes = (await repositorio.ClubesAsync(opciones.ComunidadGestionada, ct).ConfigureAwait(false))
             .Select(c => new ClubAltaDto(c.IdClub, Texto.Limpio(c.Club) ?? c.IdClub, Texto.Limpio(c.Localidad))).ToList();
         return new(Temporada, GestionAbierta && (ConTarjeta || ConTransferencia) && (tarifas.Count > 0 || opciones.Simulacro) && clubes.Count > 0,
-            ConTarjeta, Texto.Limpio(opciones.Cuenta), tarifas, clubes, tarifas.Count == 0);
+            ConTarjeta, (ConTransferencia ? Texto.Limpio(opciones.Cuenta) : null), tarifas, clubes, tarifas.Count == 0);
     }
 
     /// <summary>Da de alta la licencia: con tarjeta devuelve el formulario de Redsys; con transferencia guarda el justificante.</summary>
@@ -183,7 +183,7 @@ public sealed partial class AltaLicencias
             domicilio, opciones.ComunidadGestionada, opciones.ProvinciaGestionada, localidad, cp, telefono, email, tutor);
         Func<int, Task<string>>? guardar = fp != "T" ? null : async numero =>
         {
-            var archivo = string.Create(CultureInfo.InvariantCulture, $"licencia-{numero}-{Anio}-justificante.{extension}");
+            var archivo = NombreJustificante(numero, extension);
             await documentos.GuardarAsync(archivo, justificante!, ct).ConfigureAwait(false);
             return archivo;
         };

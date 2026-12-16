@@ -17,8 +17,137 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 [Route(RutasApi.Publico + "/competicion/equipos/pagos")]
 [OutputCache(NoStore = true)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PagosEquiposController(PagoEquipos casoDeUso, IOutputCacheStore cache) : PublicoControllerBase
+public sealed class PagosEquiposController(
+    PagoEquipos casoDeUso, PreinscripcionClub preinscripciones, TransferenciaEquipos transferencias, IOutputCacheStore cache) : PublicoControllerBase
 {
+    /// <summary>Cómo está el pago de la cuota de un equipo: importe, si se puede pagar con tarjeta y la cuenta para la transferencia.</summary>
+    /// <param name="id">Equipo inscrito (<c>IdEquipo</c>).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="404">No existe ese equipo o no tiene cuota.</response>
+    [HttpGet("equipos/{id:int}")]
+    [ProducesResponseType(typeof(PagoPendienteDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagoPendienteDto>> EquipoPendiente(int id, CancellationToken ct) =>
+        await transferencias.EquipoPendienteAsync(id, ct) is { } dto
+            ? Ok(dto)
+            : Problem(detail: "No hay ningún equipo con una cuota que pagar con ese número.", statusCode: StatusCodes.Status404NotFound, title: "No encontrado");
+
+    /// <summary>
+    /// Paga por transferencia la cuota de un equipo (<c>multipart/form-data</c>): el código del equipo y el justificante (PDF,
+    /// JPG o PNG, 5 MB como mucho), que recibe competición por email.
+    /// </summary>
+    /// <param name="id">Equipo inscrito (<c>IdEquipo</c>).</param>
+    /// <param name="codigo">Código del equipo.</param>
+    /// <param name="justificante">El justificante de la transferencia.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="201">Recibido.</response>
+    /// <response code="400">El código no es el del equipo o el justificante no vale.</response>
+    /// <response code="404">No existe ese equipo o no tiene cuota.</response>
+    /// <response code="409">Ya está pagada (<c>ya-pagado</c>) o no se puede por transferencia (<c>no-disponible</c>).</response>
+    [HttpPost("equipos/{id:int}/transferencia")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(PreinscripcionClub.MaximoPdf + (512 * 1024))]
+    [RequestFormLimits(MultipartBodyLengthLimit = PreinscripcionClub.MaximoPdf + (512 * 1024))]
+    [ProducesResponseType(typeof(TransferenciaHechaDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> TransferenciaEquipo(int id, [FromForm] string? codigo, IFormFile? justificante, CancellationToken ct) =>
+        Recibida(await transferencias.EquipoAsync(id, codigo, await PreinscripcionesController.LeerAsync(justificante, ct), ct));
+
+    /// <summary>
+    /// Paga por transferencia los equipos marcados de una federación en la Copa (<c>multipart/form-data</c>), como
+    /// Copa_AbonoFed_Subir.asp: la clave de la federación en el torneo y un justificante para todos.
+    /// </summary>
+    /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
+    /// <param name="federacion">Federación (<c>IdFederacion</c>).</param>
+    /// <param name="equipos">Equipos marcados (<c>IdEquipo</c>).</param>
+    /// <param name="clave">Clave de la federación para este torneo.</param>
+    /// <param name="justificante">El justificante de la transferencia.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="201">Recibido.</response>
+    /// <response code="400">Sin equipos, con una clave que no es la de la federación o con un justificante que no vale.</response>
+    /// <response code="404">No existe el torneo o no es de la Copa.</response>
+    /// <response code="409">Alguno ya está pagado (<c>ya-pagado</c>) o no se puede por transferencia (<c>no-disponible</c>).</response>
+    [HttpPost("copa/{idTorneo:int}/transferencia")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(PreinscripcionClub.MaximoPdf + (512 * 1024))]
+    [RequestFormLimits(MultipartBodyLengthLimit = PreinscripcionClub.MaximoPdf + (512 * 1024))]
+    [ProducesResponseType(typeof(TransferenciaHechaDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> TransferenciaCopa(
+        int idTorneo, [FromForm] int federacion, [FromForm] List<int>? equipos, [FromForm] string? clave, IFormFile? justificante, CancellationToken ct) =>
+        Recibida(await transferencias.CopaAsync(
+            idTorneo, new PagarCopaDto(federacion, equipos), clave, await PreinscripcionesController.LeerAsync(justificante, ct), ct));
+
+    /// <summary>
+    /// Cómo está el pago de una preinscripción: importe, si se puede pagar con tarjeta y la cuenta para la transferencia. Sin
+    /// datos del responsable.
+    /// </summary>
+    /// <param name="id">Preinscripción (<c>IdAcceso</c>).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="404">No existe esa preinscripción o no tiene importe.</response>
+    [HttpGet("preinscripciones/{id:int}")]
+    [ProducesResponseType(typeof(PagoPendienteDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagoPendienteDto>> Pendiente(int id, CancellationToken ct) =>
+        await preinscripciones.PendienteAsync(id, ct) is { } dto
+            ? Ok(dto)
+            : Problem(detail: "No hay ninguna preinscripción con ese número.", statusCode: StatusCodes.Status404NotFound, title: "No encontrado");
+
+    /// <summary>
+    /// Termina por transferencia una preinscripción sin pagar (<c>multipart/form-data</c>): el DNI del responsable y el
+    /// justificante (PDF, JPG o PNG, 5 MB como mucho). Queda en verificación y se avisa por email.
+    /// </summary>
+    /// <param name="id">Preinscripción (<c>IdAcceso</c>).</param>
+    /// <param name="dni">DNI o NIE del responsable que hizo la preinscripción.</param>
+    /// <param name="justificante">El justificante de la transferencia.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="201">Recibido.</response>
+    /// <response code="400">El DNI no es el del responsable o el justificante no vale.</response>
+    /// <response code="404">No existe esa preinscripción.</response>
+    /// <response code="409">Ya está pagada o con justificante (<c>ya-pagado</c>), o no se puede por transferencia (<c>no-disponible</c>).</response>
+    [HttpPost("preinscripciones/{id:int}/transferencia")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(PreinscripcionClub.MaximoPdf + (512 * 1024))]
+    [RequestFormLimits(MultipartBodyLengthLimit = PreinscripcionClub.MaximoPdf + (512 * 1024))]
+    [ProducesResponseType(typeof(TransferenciaHechaDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Transferencia(int id, [FromForm] string? dni, IFormFile? justificante, CancellationToken ct)
+    {
+        var r = await preinscripciones.TransferenciaAsync(id, dni, await PreinscripcionesController.LeerAsync(justificante, ct), ct);
+        if (r.Estado == EstadoPreinscripcion.Hecha)
+        {
+            await cache.EvictByTagAsync(PoliticasCache.Preinscritos, CancellationToken.None);
+        }
+
+        return Recibida(r);
+    }
+
+    private IActionResult Recibida(RespuestaTransferencia r)
+    {
+        switch (r.Estado)
+        {
+            case EstadoPreinscripcion.Hecha:
+                return StatusCode(StatusCodes.Status201Created, r.Valor);
+            case EstadoPreinscripcion.NoExiste:
+                return Problem(detail: r.Mensaje, statusCode: StatusCodes.Status404NotFound, title: "No encontrado");
+            case EstadoPreinscripcion.DatosIncorrectos:
+                return Problem(detail: r.Mensaje, statusCode: StatusCodes.Status400BadRequest, title: "Datos incorrectos");
+            default:
+                var problema = ProblemDetailsFactory.CreateProblemDetails(HttpContext, StatusCodes.Status409Conflict, "No se puede pagar", detail: r.Mensaje);
+                problema.Extensions["motivo"] = r.Motivo;
+                return new ObjectResult(problema) { StatusCode = StatusCodes.Status409Conflict };
+        }
+    }
+
     /// <summary>
     /// Prepara el pago con tarjeta de la inscripción de una empresa en un torneo de empresas (su precio más el IVA) con un
     /// pedido nuevo, como Empr_Equipos_Resumen.asp.
@@ -147,7 +276,7 @@ public sealed class PagosEquiposController(PagoEquipos casoDeUso, IOutputCacheSt
             : Ok();
     }
 
-    /// <summary>Confirma el pago y, si es el de una preinscripción, la lista de clubes deja ya de ofrecer pagarla.</summary>
+    /// <summary>Confirma el pago y, si es el de una preinscripción, la lista de clubes deja ya de enseñarla sin finalizar.</summary>
     private async Task<RespuestaConfirmacionEquipos> ConfirmarYRefrescarAsync(ConfirmarPagoInscripcionDto peticion, CancellationToken ct)
     {
         var r = await casoDeUso.ConfirmarPagoAsync(peticion, ct);

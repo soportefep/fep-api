@@ -21,7 +21,7 @@ public sealed class AltaLicenciasTests
         public DateOnly HoyMadrid => DateOnly.FromDateTime(madrid.DateTime);
     }
 
-    private sealed class Falso : IAltaLicenciasRepository, IDocumentosPreinscripcion, IEnvioCorreo
+    private sealed class Falso : IAltaLicenciasRepository, IDocumentosLicencias, IEnvioCorreo
     {
         public LicenciaJugadorFila? Jugador { get; set; } = new(
             500, 12345, "ANA", "PÉREZ", "RUIZ", "ana@x.es", new DateTime(1990, 5, 5), "S", "2026", 19, "FEDERACION DE LA RIOJA", "S", "S", "PA");
@@ -172,8 +172,8 @@ public sealed class AltaLicenciasTests
         UrlWeb = "https://web.ejemplo.test/",
     };
 
-    private static AltaLicencias Caso(Falso f, bool configurado = true, DateTimeOffset? hoy = null, string? cuenta = "ES00 1234", bool simulacro = false, bool oficiales = true) =>
-        new(f, f, f, Pago(configurado), new OpcionesAltaLicencias { Cuenta = cuenta, EmailAvisos = "avisos@ejemplo.test", Simulacro = simulacro, TarifasOficiales = oficiales }, new RelojFijo(hoy ?? Ahora));
+    private static AltaLicencias Caso(Falso f, bool configurado = true, DateTimeOffset? hoy = null, string? cuenta = "ES00 1234", string? carpeta = "Adjuntos", bool simulacro = false, bool oficiales = true) =>
+        new(f, f, f, Pago(configurado), new OpcionesAltaLicencias { Cuenta = cuenta, CarpetaDocumentos = carpeta, EmailAvisos = "avisos@ejemplo.test", Simulacro = simulacro, TarifasOficiales = oficiales }, new RelojFijo(hoy ?? Ahora));
 
     private static ConfirmarPagoInscripcionDto Respuesta(string pedido, string importe, string respuesta = "0000")
     {
@@ -235,7 +235,11 @@ public sealed class AltaLicenciasTests
         var r = await Caso(f).RenovarAsync(new RenovarLicenciaDto(12345, "buena", "T"), Pdf, CancellationToken.None);
         Assert.Equal(EstadoAltaLicencia.Hecha, r.Estado);
         Assert.Null(r.Valor!.Pago);
-        Assert.Equal(["licencia-12345-2027-justificante.pdf"], f.Documentos);
+        Assert.Matches("^licencia-12345-2027-justificante-[0-9a-f]{24}\\.pdf$", Assert.Single(f.Documentos));
+
+        // Sin la carpeta de la gestión no se podría abrir desde la ficha: no se admite la transferencia.
+        Assert.Equal(EstadoAltaLicencia.NoDisponible,
+            (await Caso(new Falso(), carpeta: null).RenovarAsync(new RenovarLicenciaDto(12345, "buena", "T"), Pdf, CancellationToken.None)).Estado);
     }
 
     [Fact]
@@ -288,7 +292,7 @@ public sealed class AltaLicenciasTests
         Assert.Equal(EstadoAltaLicencia.DatosIncorrectos, (await Caso(f).AltaAsync(Alta() with { FormaPago = "T" }, null, CancellationToken.None)).Estado);
         var r = await Caso(f).AltaAsync(Alta() with { FormaPago = "T" }, Pdf, CancellationToken.None);
         Assert.Null(r.Valor!.Pago);
-        Assert.Equal(["licencia-300001-2027-justificante.pdf"], f.Documentos);
+        Assert.Matches("^licencia-300001-2027-justificante-[0-9a-f]{24}\\.pdf$", Assert.Single(f.Documentos));
         Assert.Equal("Alta de licencia 300001 (La Rioja)", Assert.Single(f.Correos).Asunto);
 
         // Sin cuenta configurada no hay transferencia, tampoco al renovar.

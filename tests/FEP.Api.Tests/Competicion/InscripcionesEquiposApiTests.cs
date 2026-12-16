@@ -208,8 +208,7 @@ public sealed class InscripcionesEquiposApiTests(FabricaApi fabrica) : IClassFix
         Assert.Equal((2, 1, 0, true, "2031-03-02"), (clubes[1].GetProperty("equiposMasculinos").GetInt32(), clubes[1].GetProperty("equiposFemeninos").GetInt32(),
             clubes[1].GetProperty("equiposMixtos").GetInt32(), clubes[1].GetProperty("codigoEnviado").GetBoolean(), clubes[1].GetProperty("fecha").GetString()));
         Assert.Equal((0, 3, false), (clubes[0].GetProperty("equiposMasculinos").GetInt32(), clubes[0].GetProperty("equiposMixtos").GetInt32(), clubes[0].GetProperty("codigoEnviado").GetBoolean()));
-        Assert.Equal(8, clubes[0].EnumerateObject().Count());   // nombre, comunidad, fecha, tres números, el envío y el pago: nada más
-        Assert.All(clubes, c => Assert.Equal(JsonValueKind.Null, c.GetProperty("idPago").ValueKind));
+        Assert.Equal(8, clubes[0].EnumerateObject().Count());   // nombre, comunidad, fecha, tres números, el envío y el estado: nada más
 
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri("/api/v1/competicion/torneos/9999/clubes-preinscritos", UriKind.Relative))).StatusCode);
         falso.Clubes = falso.Clubes! with { Visible = "N" };
@@ -217,38 +216,19 @@ public sealed class InscripcionesEquiposApiTests(FabricaApi fabrica) : IClassFix
     }
 
     [Theory]
-    [InlineData(null, "P", null, 0, "N", 1, true)]        // sin pagar: se ofrece seguir
-    [InlineData("0190", "P", null, 0, "N", 1, true)]      // pago rechazado
-    [InlineData("0000", "P", null, 0, "N", 1, false)]     // pagada
-    [InlineData(null, "T", null, 0, "N", 1, false)]       // mandó el justificante de la transferencia
-    [InlineData(null, "P", "03/04/2031 9:15:00", 0, "N", 1, false)]   // la FEP ya le ha dado la clave
-    [InlineData(null, "P", null, 5, "N", 1, false)]       // la cobra su federación
-    [InlineData(null, "P", null, 0, "S", 1, false)]       // empresas: pagan por otro lado
-    [InlineData(null, "P", null, 0, "N", -1, false)]      // inscripción cerrada
-    public async Task Solo_a_quien_le_falta_pagar_se_le_da_el_numero_para_seguir_con_el_pago(
-        string? respuesta, string fp, string? mandado, int federacion, string empresas, int dias, bool seguir)
+    [InlineData(true, null, "sin-finalizar")]
+    [InlineData(true, "03/04/2031 9:15:00", "sin-finalizar")]
+    [InlineData(false, null, "en-verificacion")]
+    [InlineData(false, "03/04/2031 9:15:00", "codigo-enviado")]
+    public async Task Las_que_se_quedaron_sin_pagar_salen_sin_finalizar_y_sin_forma_de_seguir(bool sinFinalizar, string? mandado, string estado)
     {
         var falso = new Falso();
-        falso.Clubes = falso.Clubes! with
-        {
-            IdFederacion = federacion, Empresas = empresas, FinInscripcion = Ahora.AddDays(dias),
-            Clubes = [new("Club Uno", "Madrid", null, 1, 0, 0, mandado, null, 77, 120m, respuesta, fp)],
-        };
-        var cliente = fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
-        {
-            s.AddSingleton<IInscripcionesEquiposRepository>(falso);
-            s.AddSingleton<IReloj>(falso);
-            s.AddSingleton<IOutputCacheStore>(falso.Cache);
-            s.AddSingleton(new OpcionesPagoInscripcion
-            {
-                UrlRedsys = "https://sis-t.redsys.es:25443/sis/realizarPago", CodigoComercio = "999008881", Terminal = "1",
-                Clave = "sq7HjrUOBfKmC576ILgskD5srU870gJ7", UrlNotificacion = "https://api/x", UrlWeb = "https://web/",
-            });
-        })).CreateClient();
+        falso.Clubes = falso.Clubes! with { Clubes = [new("Club Uno", "Madrid", null, 1, 0, 0, mandado, null, sinFinalizar)] };
 
-        var club = (await Json(cliente, "/api/v1/competicion/torneos/7401/clubes-preinscritos")).GetProperty("clubes")[0];
+        var club = (await Json(Cliente(falso), "/api/v1/competicion/torneos/7401/clubes-preinscritos")).GetProperty("clubes")[0];
 
-        Assert.Equal(seguir ? 77 : null, club.GetProperty("idPago").Deserialize<int?>());
+        Assert.Equal(estado, club.GetProperty("estado").GetString());
+        Assert.False(club.TryGetProperty("idPago", out _));
     }
 
     [Theory]

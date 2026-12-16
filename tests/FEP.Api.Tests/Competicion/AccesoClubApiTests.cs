@@ -76,6 +76,17 @@ public sealed class AccesoClubApiTests(FabricaApi fabrica) : IClassFixture<Fabri
             Pedidos.AddRange(equipos.Select(e => "c" + e.IdEquipo));
             return Task.FromResult(4200);
         }
+
+        public Task<IReadOnlyList<ClaveFederacionFila>> ClavesFederacionAsync(int idTorneo, int idFederacion, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ClaveFederacionFila>>(idFederacion == 1 ? [new("FED-MADRID", "fed@ejemplo.test")] : []);
+
+        public async Task<bool> TransferenciaAsync(
+            int idTorneo, IReadOnlyList<(int IdEquipo, decimal Importe)> equipos, string archivo, DateTime ahora, Func<Task> guardar, CancellationToken ct)
+        {
+            await guardar();
+            Pedidos.AddRange(equipos.Select(e => "t" + e.IdEquipo));
+            return true;
+        }
     }
 
     private WebApplicationFactory<Program> Api() => fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>

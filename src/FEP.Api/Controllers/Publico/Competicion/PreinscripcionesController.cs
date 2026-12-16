@@ -11,8 +11,8 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 
 /// <summary>
 /// Preinscripción de un club en un torneo por equipos (antes Camp_Equipos_InscPrevia.asp, Camp_Equipos_AltaClubAA.asp,
-/// Camp_Equipos_AltaClubAC.asp y Camp_Equipos_AltaSubir2.asp). El pago se hace en la pasarela de la web actual y la FEP
-/// manda la clave del club a mano, como hasta ahora. Sin caché.
+/// Camp_Equipos_AltaClubAC.asp y Camp_Equipos_AltaSubir2.asp), que se paga con tarjeta o por transferencia. La FEP manda la
+/// clave del club a mano, como hasta ahora. Sin caché.
 /// </summary>
 [Route(RutasApi.Publico + "/competicion/torneos")]
 [OutputCache(NoStore = true)]
@@ -36,29 +36,32 @@ public sealed class PreinscripcionesController(PreinscripcionClub casoDeUso, IOu
 
     /// <summary>
     /// Preinscribe un club (<c>multipart/form-data</c>): <c>datos</c> con la preinscripción en JSON
-    /// (<see cref="PreinscribirClubDto"/>) y <c>autorizacion</c> con la autorización del club firmada y sellada, en PDF
-    /// (5 MB como mucho). Manda un email al responsable con copia al buzón de competición.
+    /// (<see cref="PreinscribirClubDto"/>), <c>autorizacion</c> con la autorización del club firmada y sellada, en PDF
+    /// (5 MB como mucho) y, si paga por transferencia, <c>justificante</c> (PDF, JPG o PNG, 5 MB). Manda un email al
+    /// responsable con copia al buzón de competición. Un club puede preinscribirse más de una vez: cada una es otra solicitud.
     /// </summary>
     /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>
     /// <param name="datos">La preinscripción, en JSON.</param>
     /// <param name="autorizacion">La autorización del club en PDF.</param>
+    /// <param name="justificante">El justificante de la transferencia (solo con <c>formaPago</c> <c>T</c>).</param>
     /// <param name="ct">Cancelación de la petición.</param>
     /// <response code="201">Hecha: número, importe y dónde pagar.</response>
     /// <response code="400">Faltan datos o no valen.</response>
     /// <response code="404">No existe el torneo, no es visible o no es por clubes.</response>
-    /// <response code="409">Plazo cerrado (<c>cerrada</c>), sin preinscripción (<c>sin-preinscripcion</c>) o el club ya está preinscrito (<c>ya-preinscrito</c>).</response>
+    /// <response code="409">Plazo cerrado (<c>cerrada</c>) o sin preinscripción (<c>sin-preinscripcion</c>).</response>
     /// <response code="429">Demasiadas peticiones.</response>
     [HttpPost("{id:int}/preinscripcion")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(PreinscripcionClub.MaximoPdf + 512 * 1024)]
-    [RequestFormLimits(MultipartBodyLengthLimit = PreinscripcionClub.MaximoPdf + 512 * 1024)]
+    [RequestSizeLimit((2 * PreinscripcionClub.MaximoPdf) + (512 * 1024))]
+    [RequestFormLimits(MultipartBodyLengthLimit = (2 * PreinscripcionClub.MaximoPdf) + (512 * 1024))]
     [ProducesResponseType(typeof(PreinscripcionHechaDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
-    public async Task<IActionResult> Preinscribir(int id, [FromForm] string? datos, IFormFile? autorizacion, CancellationToken ct)
+    public async Task<IActionResult> Preinscribir(
+        int id, [FromForm] string? datos, IFormFile? autorizacion, IFormFile? justificante, CancellationToken ct)
     {
         PreinscribirClubDto? peticion;
         try
@@ -70,19 +73,7 @@ public sealed class PreinscripcionesController(PreinscripcionClub casoDeUso, IOu
             peticion = null;
         }
 
-        byte[]? pdf = null;
-        if (autorizacion is { Length: > 0 and <= PreinscripcionClub.MaximoPdf })
-        {
-            using var memoria = new MemoryStream();
-            await autorizacion.CopyToAsync(memoria, ct);
-            pdf = memoria.ToArray();
-        }
-        else if (autorizacion is { Length: > PreinscripcionClub.MaximoPdf })
-        {
-            pdf = new byte[PreinscripcionClub.MaximoPdf + 1];   // que el caso de uso diga que es demasiado grande
-        }
-
-        var r = await casoDeUso.PreinscribirAsync(id, peticion, pdf, ct);
+        var r = await casoDeUso.PreinscribirAsync(id, peticion, await LeerAsync(autorizacion, ct), await LeerAsync(justificante, ct), ct);
         if (r.Estado == EstadoPreinscripcion.Hecha)
         {
             await cache.EvictByTagAsync(PoliticasCache.Preinscritos, CancellationToken.None);   // que salga ya en la lista
@@ -95,6 +86,24 @@ public sealed class PreinscripcionesController(PreinscripcionClub casoDeUso, IOu
             EstadoPreinscripcion.DatosIncorrectos => Problem(detail: r.Mensaje, statusCode: StatusCodes.Status400BadRequest, title: "Datos incorrectos"),
             _ => Conflicto(r.Mensaje, r.Motivo),
         };
+    }
+
+    /// <summary>El fichero subido; si es demasiado grande, uno de ceros que pasa del máximo, para que lo diga el caso de uso.</summary>
+    internal static async Task<byte[]?> LeerAsync(IFormFile? fichero, CancellationToken ct)
+    {
+        if (fichero is not { Length: > 0 })
+        {
+            return null;
+        }
+
+        if (fichero.Length > PreinscripcionClub.MaximoPdf)
+        {
+            return new byte[PreinscripcionClub.MaximoPdf + 1];
+        }
+
+        using var memoria = new MemoryStream();
+        await fichero.CopyToAsync(memoria, ct);
+        return memoria.ToArray();
     }
 
     private ObjectResult Conflicto(string? mensaje, string? motivo)

@@ -44,13 +44,14 @@ public sealed record ClubesPreinscritosDto(int IdTorneo, string Torneo, string? 
 /// <param name="EquiposFemeninos">Equipos de la segunda columna (femeninos; en menores, según la categoría).</param>
 /// <param name="EquiposMixtos">Equipos de la tercera columna (mixtos; en menores, según la categoría).</param>
 /// <param name="CodigoEnviado">Si la FEP ya le ha mandado por email el código para crear los equipos.</param>
-/// <param name="IdPago">
-/// Solo si le falta pagar y puede hacerlo con tarjeta: el número de la preinscripción, para
-/// <c>POST competicion/equipos/pagos/preinscripciones/{id}</c>. <c>null</c> en los demás casos.
+
+/// <param name="Estado">
+/// <c>codigo-enviado</c>; <c>en-verificacion</c> (la FEP la está revisando) o <c>sin-finalizar</c> (el club no llegó a pagar:
+/// está en la base de datos con <c>Borrado = 'S'</c> y solo se enseña; para participar tiene que hacer otra).
 /// </param>
 public sealed record ClubPreinscritoDto(
     string Nombre, string? Comunidad, DateOnly? Fecha, int EquiposMasculinos, int EquiposFemeninos, int EquiposMixtos, bool CodigoEnviado,
-    int? IdPago = null);
+    string Estado = "en-verificacion");
 
 /// <summary>Para entrar en la zona del club de un torneo por equipos: la clave que se le mandó al preinscribirse.</summary>
 /// <param name="Clave">Clave del club para este torneo (sin distinguir mayúsculas).</param>

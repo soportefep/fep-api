@@ -7453,17 +7453,78 @@
         }
       }
     },
-    "/api/v1/competicion/equipos/pagos/empresas/{id}": {
-      "post": {
+    "/api/v1/competicion/equipos/pagos/equipos/{id}": {
+      "get": {
         "tags": [
           "PagosEquipos"
         ],
-        "summary": "Prepara el pago con tarjeta de la inscripción de una empresa en un torneo de empresas (su precio más el IVA) con un\npedido nuevo, como Empr_Equipos_Resumen.asp.",
+        "summary": "Cómo está el pago de la cuota de un equipo: importe, si se puede pagar con tarjeta y la cuenta para la transferencia.",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Inscripción de la empresa (`IdAcceso`).",
+            "description": "Equipo inscrito (`IdEquipo`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoPendienteDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoPendienteDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoPendienteDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ese equipo o no tiene cuota.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "PagosEquipos"
+        ],
+        "summary": "Prepara el pago de la cuota de un equipo (la de su categoría en el desglose del torneo) con un pedido nuevo.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Equipo inscrito (`IdEquipo`, el `?Idequipo=` de Camp_Liga_TPV.asp).",
             "required": true,
             "schema": {
               "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -7494,7 +7555,7 @@
             }
           },
           "404": {
-            "description": "No existe esa inscripción de empresa.",
+            "description": "No existe ese equipo.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -7536,7 +7597,361 @@
         }
       }
     },
+    "/api/v1/competicion/equipos/pagos/equipos/{id}/transferencia": {
+      "post": {
+        "tags": [
+          "PagosEquipos"
+        ],
+        "summary": "Paga por transferencia la cuota de un equipo (`multipart/form-data`): el código del equipo y el justificante (PDF,\nJPG o PNG, 5 MB como mucho), que recibe competición por email.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Equipo inscrito (`IdEquipo`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "codigo": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "justificante": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Recibido.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferenciaHechaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferenciaHechaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferenciaHechaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El código no es el del equipo o el justificante no vale.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ese equipo o no tiene cuota.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya está pagada (`ya-pagado`) o no se puede por transferencia (`no-disponible`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/equipos/pagos/copa/{idTorneo}/transferencia": {
+      "post": {
+        "tags": [
+          "PagosEquipos"
+        ],
+        "summary": "Paga por transferencia los equipos marcados de una federación en la Copa (`multipart/form-data`), como\nCopa_AbonoFed_Subir.asp: la clave de la federación en el torneo y un justificante para todos.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "federacion": {
+                        "pattern": "^-?(?:0|[1-9]\\d*)$",
+                        "type": [
+                          "integer",
+                          "string"
+                        ],
+                        "format": "int32"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "equipos": {
+                        "type": "array",
+                        "items": {
+                          "pattern": "^-?(?:0|[1-9]\\d*)$",
+                          "type": [
+                            "integer",
+                            "string"
+                          ],
+                          "format": "int32"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "clave": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "justificante": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Recibido.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferenciaHechaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferenciaHechaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferenciaHechaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sin equipos, con una clave que no es la de la federación o con un justificante que no vale.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo o no es de la Copa.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Alguno ya está pagado (`ya-pagado`) o no se puede por transferencia (`no-disponible`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/equipos/pagos/preinscripciones/{id}": {
+      "get": {
+        "tags": [
+          "PagosEquipos"
+        ],
+        "summary": "Cómo está el pago de una preinscripción: importe, si se puede pagar con tarjeta y la cuenta para la transferencia. Sin\ndatos del responsable.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Preinscripción (`IdAcceso`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoPendienteDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoPendienteDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoPendienteDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa preinscripción o no tiene importe.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "PagosEquipos"
@@ -7619,17 +8034,149 @@
         }
       }
     },
-    "/api/v1/competicion/equipos/pagos/equipos/{id}": {
+    "/api/v1/competicion/equipos/pagos/preinscripciones/{id}/transferencia": {
       "post": {
         "tags": [
           "PagosEquipos"
         ],
-        "summary": "Prepara el pago de la cuota de un equipo (la de su categoría en el desglose del torneo) con un pedido nuevo.",
+        "summary": "Termina por transferencia una preinscripción sin pagar (`multipart/form-data`): el DNI del responsable y el\njustificante (PDF, JPG o PNG, 5 MB como mucho). Queda en verificación y se avisa por email.",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Equipo inscrito (`IdEquipo`, el `?Idequipo=` de Camp_Liga_TPV.asp).",
+            "description": "Preinscripción (`IdAcceso`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "dni": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "justificante": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Recibido.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferenciaHechaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferenciaHechaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferenciaHechaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "El DNI no es el del responsable o el justificante no vale.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa preinscripción.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya está pagada o con justificante (`ya-pagado`), o no se puede por transferencia (`no-disponible`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/equipos/pagos/empresas/{id}": {
+      "post": {
+        "tags": [
+          "PagosEquipos"
+        ],
+        "summary": "Prepara el pago con tarjeta de la inscripción de una empresa en un torneo de empresas (su precio más el IVA) con un\npedido nuevo, como Empr_Equipos_Resumen.asp.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Inscripción de la empresa (`IdAcceso`).",
             "required": true,
             "schema": {
               "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -7660,7 +8207,7 @@
             }
           },
           "404": {
-            "description": "No existe ese equipo.",
+            "description": "No existe esa inscripción de empresa.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -8117,7 +8664,7 @@
         "tags": [
           "Preinscripciones"
         ],
-        "summary": "Preinscribe un club (`multipart/form-data`): `datos` con la preinscripción en JSON\n(PreinscribirClubDto) y `autorizacion` con la autorización del club firmada y sellada, en PDF\n(5 MB como mucho). Manda un email al responsable con copia al buzón de competición.",
+        "summary": "Preinscribe un club (`multipart/form-data`): `datos` con la preinscripción en JSON\n(PreinscribirClubDto), `autorizacion` con la autorización del club firmada y sellada, en PDF\n(5 MB como mucho) y, si paga por transferencia, `justificante` (PDF, JPG o PNG, 5 MB). Manda un email al\nresponsable con copia al buzón de competición. Un club puede preinscribirse más de una vez: cada una es otra solicitud.",
         "parameters": [
           {
             "name": "id",
@@ -8150,6 +8697,14 @@
                     "type": "object",
                     "properties": {
                       "autorizacion": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "justificante": {
                         "$ref": "#/components/schemas/IFormFile"
                       }
                     }
@@ -8222,7 +8777,7 @@
             }
           },
           "409": {
-            "description": "Plazo cerrado (`cerrada`), sin preinscripción (`sin-preinscripcion`) o el club ya está preinscrito (`ya-preinscrito`).",
+            "description": "Plazo cerrado (`cerrada`) o sin preinscripción (`sin-preinscripcion`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -15080,15 +15635,10 @@
             "type": "boolean",
             "description": "Si la FEP ya le ha mandado por email el código para crear los equipos."
           },
-          "idPago": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "Solo si le falta pagar y puede hacerlo con tarjeta: el número de la preinscripción, para\n`POST competicion/equipos/pagos/preinscripciones/{id}`. `null` en los demás casos.",
-            "format": "int32"
+          "estado": {
+            "type": "string",
+            "description": "`codigo-enviado`; `en-verificacion` (la FEP la está revisando) o `sin-finalizar` (el club no llegó a pagar:\n        está en la base de datos con `Borrado = 'S'` y solo se enseña; para participar tiene que hacer otra).",
+            "default": "en-verificacion"
           }
         },
         "description": "Un club (o federación) preinscrito: solo nombre, comunidad, fecha, número de equipos y si la FEP ya le ha mandado el\ncódigo para crear los equipos y, si le falta el pago, el número con el que seguir. Nunca los datos del responsable, el\nimporte ni los documentos."
@@ -17101,7 +17651,7 @@
           },
           "sePuedePagar": {
             "type": "boolean",
-            "description": "Si se puede marcar para pagarlo con tarjeta."
+            "description": "Si se puede marcar para pagarlo."
           }
         },
         "description": "Equipo de una federación en la Copa."
@@ -19235,6 +19785,26 @@
               "string"
             ],
             "description": "Máximo de jugadores por equipo, si lo hay.",
+            "format": "int32"
+          },
+          "preinscritos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Cuántos equipos de este género preinscribió el club; `null` si no consta (sin límite).",
+            "format": "int32"
+          },
+          "creados": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Cuántos tiene ya creados; `null` si no hay límite.",
             "format": "int32"
           }
         },
@@ -22741,7 +23311,19 @@
           },
           "disponible": {
             "type": "boolean",
-            "description": "Si se puede pagar con tarjeta desde la web (pasarela configurada y torneo de la FEP)."
+            "description": "Si se puede pagar desde la web de alguna forma (torneo de la FEP)."
+          },
+          "conTarjeta": {
+            "type": "boolean",
+            "description": "Si se puede pagar con tarjeta (pasarela configurada).",
+            "default": true
+          },
+          "cuenta": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cuenta de la FEP para la transferencia; `null` si no se puede."
           }
         },
         "description": "Pago de varios equipos de una federación en la Copa (antes Copa_AbonoFed.asp): federaciones con equipos aceptados y, si se\nha elegido una, sus equipos."
@@ -22981,6 +23563,72 @@
           }
         },
         "description": "Cómo ha quedado el pago de una licencia (`jugador` o `silla`) o de un `club` tras volver de Redsys."
+      },
+      "PagoPendienteDto": {
+        "required": [
+          "id",
+          "idTorneo",
+          "torneo",
+          "nombre",
+          "importe",
+          "estado",
+          "cuenta",
+          "conTarjeta"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Preinscripción (`IdAcceso`) o equipo (`IdEquipo`).",
+            "format": "int32"
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del club o del equipo."
+          },
+          "importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Euros.",
+            "format": "double"
+          },
+          "estado": {
+            "type": "string",
+            "description": "`pendiente`, `en-verificacion` (ya hay justificante), `pagada` o\n        `fuera-de-plazo` (preinscripción sin pagar 5 minutos después del cierre: ya no se puede pagar)."
+          },
+          "cuenta": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cuenta de la FEP; `null` si no se puede pagar por transferencia."
+          },
+          "conTarjeta": {
+            "type": "boolean",
+            "description": "Si se puede pagar con tarjeta."
+          }
+        },
+        "description": "Cómo está el pago de una preinscripción o de la cuota de un equipo. Sin datos del responsable."
       },
       "PagoRedsysDto": {
         "required": [
@@ -23915,6 +24563,11 @@
           "emailEnviado": {
             "type": "boolean",
             "description": "Si se ha mandado el email de confirmación al responsable."
+          },
+          "formaPago": {
+            "type": "string",
+            "description": "`P`: falta pagar con tarjeta (hasta entonces queda sin finalizar). `T`: por transferencia, con el justificante ya recibido.",
+            "default": "P"
           }
         },
         "description": "Preinscripción hecha."
@@ -24020,6 +24673,13 @@
               "$ref": "#/components/schemas/CategoriaPreinscripcionDto"
             },
             "description": "Categorías en las que se inscriben equipos, con su cuota y el máximo de equipos por club."
+          },
+          "cuenta": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cuenta de la FEP para pagar por transferencia; `null` si solo se puede con tarjeta."
           }
         },
         "description": "Lo que hace falta para el formulario de preinscripción de un club en un torneo por equipos."
@@ -26649,6 +27309,59 @@
           }
         },
         "description": "Torneo que suma en `FCP_Rnk_FEP`."
+      },
+      "TransferenciaHechaDto": {
+        "required": [
+          "id",
+          "idTorneo",
+          "torneo",
+          "nombre",
+          "importe",
+          "emailEnviado"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Preinscripción (`IdAcceso`), equipo (`IdEquipo`) o, en la Copa, federación.",
+            "format": "int32"
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del club, del equipo o de la federación (con cuántos equipos)."
+          },
+          "importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Euros.",
+            "format": "double"
+          },
+          "emailEnviado": {
+            "type": "boolean",
+            "description": "Si se ha mandado un email a quien paga."
+          }
+        },
+        "description": "Justificante de transferencia recibido."
       },
       "UsuarioRegistradoLegacy": {
         "required": [

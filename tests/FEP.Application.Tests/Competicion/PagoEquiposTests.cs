@@ -27,7 +27,7 @@ public sealed class PagoEquiposTests
         UrlNotificacion = "https://api.ejemplo.test/api/v1/competicion/equipos/pagos/notificacion",
     };
 
-    private sealed class Falso : IPagosEquiposRepository
+    internal sealed class Falso : IPagosEquiposRepository
     {
         public PreinscripcionPagoFila? Preinscripcion { get; set; } =
             new(7, 30153, "CTO. EQUIPOS", "CLUB UNO", 120m, null, "P", 0);
@@ -114,9 +114,64 @@ public sealed class PagoEquiposTests
             PedidoCopa.AddRange(equipos);
             return Task.FromResult(4200);
         }
+
+        public List<ClaveFederacionFila> Claves { get; } = [new("FED-MAD-1", "fed@ejemplo.test")];
+        public List<(int IdEquipo, decimal Importe)> Transferidos { get; } = [];
+        public bool SeAdelantaElPago { get; init; }
+
+        public Task<IReadOnlyList<ClaveFederacionFila>> ClavesFederacionAsync(int idTorneo, int idFederacion, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ClaveFederacionFila>>(idFederacion == 1 ? Claves : []);
+
+        public async Task<bool> TransferenciaAsync(
+            int idTorneo, IReadOnlyList<(int IdEquipo, decimal Importe)> equipos, string archivo, DateTime ahora, Func<Task> guardar, CancellationToken ct)
+        {
+            if (SeAdelantaElPago)
+            {
+                return false;
+            }
+
+            await guardar();
+            Transferidos.AddRange(equipos);
+            return true;
+        }
     }
 
-    private static PagoEquipos Caso(Falso f, bool configurado = true) => new(f, Pago(configurado), Opciones);
+    internal static PagoEquipos Caso(Falso f, bool configurado = true, string? cuenta = null) =>
+        new(f, Pago(configurado), Opciones, null, new OpcionesPreinscripcion { Cuenta = cuenta });
+
+    private sealed class RelojEn(DateTime ahora) : FEP.Application.Comun.IReloj
+    {
+        public DateTimeOffset AhoraMadrid => FEP.Application.Comun.HoraMadrid.ConDesfase(ahora);
+        public DateTimeOffset AhoraUtc => AhoraMadrid.ToUniversalTime();
+        public DateOnly HoyMadrid => DateOnly.FromDateTime(ahora);
+    }
+
+    [Theory]
+    [InlineData(4, EstadoPagoEquipos.Listo)]
+    [InlineData(5, EstadoPagoEquipos.NoDisponible)]
+    public async Task Una_preinscripcion_sin_finalizar_se_paga_hasta_5_minutos_tras_el_cierre(int minutos, EstadoPagoEquipos esperado)
+    {
+        var cierre = new DateTime(2026, 12, 20, 14, 0, 0);
+        var f = new Falso { Preinscripcion = new(7, 30153, "CTO. EQUIPOS", "Club Uno", 120m, null, "P", 0, null, cierre) };
+        var caso = new PagoEquipos(f, Pago(true), Opciones, null, null, new RelojEn(cierre.AddMinutes(minutos)));
+
+        Assert.Equal(esperado, (await caso.PagarPreinscripcionAsync(7, CancellationToken.None)).Estado);
+
+        // Lo que el banco ya ha cobrado consta como pagado aunque llegue tarde.
+        Assert.True((await caso.ConfirmarPagoAsync(Respuesta("4100", "12000"), CancellationToken.None)).Valor!.Pagado);
+    }
+
+    [Fact]
+    public async Task Sin_pasarela_la_Copa_se_puede_pagar_solo_por_transferencia()
+    {
+        var f = new Falso();
+        var copa = await Caso(f, configurado: false, cuenta: "ES00").CopaAsync(28854, 1, CancellationToken.None);
+
+        Assert.Equal((true, false, "ES00", true), (copa!.Disponible, copa.ConTarjeta, copa.Cuenta, copa.Equipos[0].SePuedePagar));
+        Assert.Equal(EstadoPagoEquipos.NoDisponible,
+            (await Caso(f, configurado: false, cuenta: "ES00").PagarCopaAsync(28854, new PagarCopaDto(1, [801]), CancellationToken.None)).Estado);
+        Assert.Empty(f.PedidoCopa);
+    }
 
     private static ConfirmarPagoInscripcionDto Respuesta(string pedido, string importe, string respuesta = "0000", string clave = Clave, string datos = "")
     {
@@ -326,6 +381,16 @@ public sealed class PagoEquiposTests
         Assert.True(r.Valor!.Pagado);
         Assert.Equal(("copa", "2 equipos de la Copa", 320m), (r.Valor.Tipo, r.Valor.Concepto, r.Valor.Importe));
         Assert.Equal([("equipo", 801, "0000")], f.Anotados);
+    }
+
+    [Fact]
+    public async Task Con_justificante_de_transferencia_la_preinscripcion_no_se_paga_con_tarjeta()
+    {
+        var f = new Falso { Preinscripcion = new(7, 30153, "T", "CLUB UNO", 120m, null, "T", 0) };
+
+        Assert.Equal(EstadoPagoEquipos.NoDisponible, (await Caso(f).PagarPreinscripcionAsync(7, CancellationToken.None)).Estado);
+        Assert.Empty(f.Pedidos);
+        Assert.Equal(new PreinscripcionPagoDto(7, 120m, true, false), (await Caso(f).ClubAsync(7, [], CancellationToken.None)).Preinscripcion);
     }
 
     [Fact]

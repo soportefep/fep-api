@@ -2,10 +2,12 @@ namespace FEP.Application.Comun;
 
 /// <summary>
 /// Correo de texto plano que manda la FEP. <c>ResponderA</c>: a quién va la respuesta (p. ej. quien contacta). <c>Copia</c>:
-/// otra dirección que lo recibe a la vista (CC), si la hay. <c>Adjunto</c>: un fichero, si lo lleva.
+/// otra dirección que lo recibe a la vista (CC), si la hay. <c>Adjunto</c>: un fichero, si lo lleva. <c>OtroAdjunto</c>: un
+/// segundo fichero.
 /// </summary>
 public sealed record CorreoSaliente(
-    string Para, string? ResponderA, string Asunto, string Texto, string? Copia = null, AdjuntoCorreo? Adjunto = null);
+    string Para, string? ResponderA, string Asunto, string Texto, string? Copia = null, AdjuntoCorreo? Adjunto = null,
+    AdjuntoCorreo? OtroAdjunto = null);
 
 /// <summary>Fichero adjunto de un correo.</summary>
 /// <param name="Nombre">Nombre con el que llega.</param>

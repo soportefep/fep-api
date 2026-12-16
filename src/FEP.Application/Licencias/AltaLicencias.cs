@@ -99,6 +99,13 @@ public interface IAltaLicenciasRepository
     Task AnotarRechazoClubAsync(PedidoClubFila p, int pedido, string codigo, CancellationToken ct);
 }
 
+/// <summary>Dónde se guardan los justificantes de las licencias: los adjuntos de la ficha en la gestión (Gestion\Adjuntos).</summary>
+public interface IDocumentosLicencias
+{
+    /// <summary>Guarda el documento con ese nombre.</summary>
+    Task GuardarAsync(string nombre, byte[] contenido, CancellationToken ct);
+}
+
 /// <summary>Opciones de las licencias que se piden en la web (sección <c>AltaLicencias</c>).</summary>
 public sealed class OpcionesAltaLicencias
 {
@@ -112,6 +119,12 @@ public sealed class OpcionesAltaLicencias
 
     /// <summary>Cuenta de la FEP para la transferencia.</summary>
     public string? Cuenta { get; set; }
+
+    /// <summary>
+    /// Carpeta Gestion\Adjuntos de la web, donde la ficha de la gestión busca los adjuntos (<c>AltaLicencias__CarpetaDocumentos</c>).
+    /// Vacía: no se ofrece la transferencia.
+    /// </summary>
+    public string? CarpetaDocumentos { get; set; }
 
     /// <summary>Única federación cuyas licencias lleva la FEP (19, La Rioja); las demás las tramita cada federación autonómica.</summary>
     public int FederacionGestionada { get; set; } = 19;
@@ -166,7 +179,7 @@ public sealed record RespuestaPagoLicencia(EstadoPagoInscripcion Estado, PagoLic
 /// pago con tarjeta va por Redsys con el contador de pedidos de la FEP; la notificación se acepta solo con la firma del comercio.
 /// </summary>
 public sealed partial class AltaLicencias(
-    IAltaLicenciasRepository repositorio, IDocumentosPreinscripcion documentos, IEnvioCorreo correo, OpcionesPagoInscripcion pago,
+    IAltaLicenciasRepository repositorio, IDocumentosLicencias documentos, IEnvioCorreo correo, OpcionesPagoInscripcion pago,
     OpcionesAltaLicencias opciones, IReloj reloj)
 {
     public const string Jugador = "jugador";
@@ -176,8 +189,18 @@ public sealed partial class AltaLicencias(
 
     private bool ConTarjeta => opciones.Simulacro || pago.Configurado && Uri.TryCreate(opciones.UrlNotificacion, UriKind.Absolute, out _);
 
-    /// <summary>Sin una cuenta en la configuración no se ofrece la transferencia: no habría dónde hacerla.</summary>
-    private bool ConTransferencia => Texto.Limpio(opciones.Cuenta) is not null;
+    /// <summary>
+    /// Sin una cuenta no hay dónde hacer la transferencia, y sin la carpeta de la gestión el justificante no se podría abrir
+    /// desde la ficha: si falta alguna en la configuración, no se ofrece.
+    /// </summary>
+    private bool ConTransferencia => Texto.Limpio(opciones.Cuenta) is not null && Texto.Limpio(opciones.CarpetaDocumentos) is not null;
+
+    /// <summary>
+    /// Nombre del justificante, con una parte aleatoria: la carpeta de la gestión se ve desde internet y el nombre no se tiene
+    /// que poder adivinar con el número de licencia.
+    /// </summary>
+    private string NombreJustificante(int licencia, string? extension) => string.Create(CultureInfo.InvariantCulture,
+        $"licencia-{licencia}-{Anio}-justificante-{System.Security.Cryptography.RandomNumberGenerator.GetHexString(24, lowercase: true)}.{extension}");
 
     /// <summary>
     /// Tarifas de La Rioja en la temporada; vacío si todavía no hay precio oficial. Sin ellas no se cobra nada (en simulacro se
@@ -215,7 +238,7 @@ public sealed partial class AltaLicencias(
         var (situacion, tarifa) = await SituacionAsync(l, ct).ConfigureAwait(false);
         return new(EstadoAltaLicencia.Hecha, new LicenciaRenovableDto(
             l.Licencia, NombreDe(l.Nombre, l.Apellido1, l.Apellido2), Temporada, Entero(l.Anio), Texto.Limpio(l.NombreFederacion),
-            Texto.Limpio(tarifa?.Texto), tarifa?.Precio, situacion, ConTarjeta, Texto.Limpio(opciones.Cuenta),
+            Texto.Limpio(tarifa?.Texto), tarifa?.Precio, situacion, ConTarjeta, (ConTransferencia ? Texto.Limpio(opciones.Cuenta) : null),
             situacion == "federacion" ? AvisoFederacion(l.Federacion == opciones.FederacionGestionada)
                 : situacion == "precio-pendiente" ? AvisoPrecio : null));
     }
@@ -258,7 +281,7 @@ public sealed partial class AltaLicencias(
         Func<Task<string>>? guardar = null;
         if (fp == "T")
         {
-            var archivo = string.Create(CultureInfo.InvariantCulture, $"licencia-{l.Licencia}-{Anio}-justificante.{extension}");
+            var archivo = NombreJustificante(l.Licencia, extension);
             guardar = async () =>
             {
                 await documentos.GuardarAsync(archivo, justificante!, ct).ConfigureAwait(false);

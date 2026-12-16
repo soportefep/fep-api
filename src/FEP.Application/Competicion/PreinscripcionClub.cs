@@ -21,9 +21,11 @@ namespace FEP.Application.Competicion;
 /// (<c>Preinscripcion</c> distinto de «S»), en los que el club paga sus equipos y recibe la clave igual que en los demás.
 /// </param>
 /// <param name="Empresas">«S» si es de empresas: se inscriben en su propia página, no como clubes.</param>
+/// <param name="IdFederacion">Federación organizadora (0 = FEP, la única que cobra con su pasarela).</param>
 public sealed record TorneoPreinscripcionFila(
     int IdTorneo, string? Torneo, string? Visible, string? Preinscripcion, string? ClaseEquipos, DateTime? FinPreinscripcion,
-    IReadOnlyList<string> Participantes, bool ConClubesConcretos = false, DateTime? FinInscripcion = null, string? Empresas = null);
+    IReadOnlyList<string> Participantes, bool ConClubesConcretos = false, DateTime? FinInscripcion = null, string? Empresas = null,
+    int? IdFederacion = 0);
 
 /// <summary>Fila del desglose del torneo en la que se inscriben equipos.</summary>
 public sealed record CategoriaPreinscripcionFila(string? Genero, string? Tipo, decimal? Cuota, int? NumEquiposMax);
@@ -32,9 +34,20 @@ public sealed record CategoriaPreinscripcionFila(string? Genero, string? Tipo, d
 public sealed record ClubFila(string IdClub, string? Club);
 
 /// <summary>Lo que se guarda en <c>SFEP_TorneosEquipos_Acesso</c>, como Camp_Equipos_AltaSubir2.asp.</summary>
+/// <param name="SinFinalizar">Falta pagarla con tarjeta: se guarda con <c>Borrado = 'S'</c> hasta que Redsys confirme el pago.</param>
 public sealed record NuevaPreinscripcion(
     int IdTorneo, string IdClub, string NombreClub, string Dni, string Responsable, string Email, string Telefono, string Codigo,
-    int EquiposMasc, int EquiposFem, int EquiposMix, decimal Precio, DateTime Ahora);
+    int EquiposMasc, int EquiposFem, int EquiposMix, decimal Precio, DateTime Ahora, bool PorTransferencia = false,
+    bool SinFinalizar = false);
+
+/// <summary>Los ficheros de una preinscripción: la autorización y, si paga por transferencia, el justificante.</summary>
+public sealed record ArchivosPreinscripcion(string Autorizacion, string? Justificante = null);
+
+/// <summary>Una preinscripción guardada, para terminarla por transferencia.</summary>
+/// <param name="Cierre">Hora de cierre del torneo, solo si está sin finalizar (<c>Borrado = 'S'</c>).</param>
+public sealed record PreinscripcionPendienteFila(
+    int IdAcceso, int IdTorneo, string? Torneo, string? Club, string? Dni, string? Email, decimal? Precio,
+    string? CodigoPasarela, string? Fp, int? IdFederacion, string? Empresas = null, DateTime? Cierre = null);
 
 /// <summary>Preinscripciones de clubes en torneos por equipos.</summary>
 public interface IPreinscripcionesRepository
@@ -51,19 +64,27 @@ public interface IPreinscripcionesRepository
     /// </summary>
     Task<IReadOnlyList<ClubFila>> ClubesAsync(int idTorneo, bool todos, bool soloRenovados, int anio, CancellationToken ct);
 
-    /// <summary>Si ese club ya tiene una preinscripción (no borrada) en el torneo.</summary>
-    Task<bool> YaPreinscritoAsync(int idTorneo, string idClub, CancellationToken ct);
 
     /// <summary>Si ese código de acceso ya existe en el torneo.</summary>
     Task<bool> CodigoUsadoAsync(int idTorneo, string codigo, CancellationToken ct);
 
     /// <summary>
-    /// Guarda la preinscripción con su número de pedido de la pasarela (el contador de la FEP, sin carreras) y, dentro de la
-    /// misma transacción, el PDF con <paramref name="guardarAutorizacion"/> (recibe el <c>IdAcceso</c> y devuelve el nombre
-    /// del fichero). Si el PDF no se puede guardar, no queda nada. Devuelve el <c>IdAcceso</c>, o <c>null</c> (sin guardar
-    /// nada) si el club ya está preinscrito: se vuelve a mirar dentro de la transacción, por si llegan dos envíos a la vez.
+    /// Guarda la preinscripción y, dentro de la misma transacción, sus ficheros con <paramref name="guardarArchivos"/> (recibe
+    /// el <c>IdAcceso</c> y devuelve los nombres). Con tarjeta lleva su número de pedido de la pasarela (el contador de la
+    /// FEP, sin carreras); por transferencia, ninguno. Si un fichero no se puede guardar, no queda nada. Un club puede tener
+    /// varias en el mismo torneo: cada una es otra solicitud, como en la web antigua. Devuelve el <c>IdAcceso</c>.
     /// </summary>
-    Task<int?> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<string>> guardarAutorizacion, CancellationToken ct);
+    Task<int> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<ArchivosPreinscripcion>> guardarArchivos, CancellationToken ct);
+
+    /// <summary>La preinscripción no borrada (o sin finalizar), de un torneo no borrado; <c>null</c> si no existe.</summary>
+    Task<PreinscripcionPendienteFila?> PendienteAsync(int idAcceso, CancellationToken ct);
+
+    /// <summary>
+    /// La pasa a pago por transferencia (<c>FP = 'T'</c>, sin pedido de la pasarela) con el justificante que guarda
+    /// <paramref name="guardarJustificante"/>, en una transacción, y deja de estar sin finalizar (<c>Borrado = 'N'</c>).
+    /// <c>false</c> (sin guardar nada) si entretanto se ha pagado o ya tenía justificante.
+    /// </summary>
+    Task<bool> PorTransferenciaAsync(int idAcceso, Func<Task<string>> guardarJustificante, CancellationToken ct);
 }
 
 /// <summary>Dónde se guardan los documentos de las preinscripciones (antes la carpeta Gestion\Torneos de la web).</summary>
@@ -89,6 +110,12 @@ public sealed class OpcionesPreinscripcion
     /// está configurada (<c>PagoInscripciones:UrlWeb</c>) y, si no, la de la web antigua (Camp_Equipos_TPV.asp).
     /// </summary>
     public string? UrlPago { get; set; }
+
+    /// <summary>
+    /// Cuenta de la FEP para pagar por transferencia: por defecto, la que publica la web actual en Camp_Equipos_AltaClubAA.asp.
+    /// Vacía: solo se puede pagar con tarjeta.
+    /// </summary>
+    public string? Cuenta { get; set; } = "ES04 2100 9055 1522 0086 0752";
 }
 
 /// <summary>Qué ha pasado al preinscribirse.</summary>
@@ -105,23 +132,27 @@ public enum EstadoPreinscripcion
 
     /// <summary>Faltan datos o no valen (400).</summary>
     DatosIncorrectos,
-
-    /// <summary>El club ya está preinscrito (409, <c>motivo</c> <c>ya-preinscrito</c>).</summary>
-    YaPreinscrito,
 }
 
 /// <summary>Resultado de preinscribirse.</summary>
 public sealed record RespuestaPreinscripcion(
     EstadoPreinscripcion Estado, PreinscripcionHechaDto? Valor = null, string? Mensaje = null, string? Motivo = null);
 
+/// <summary>Resultado de terminar una preinscripción por transferencia (<c>Cerrada</c>: ya pagada o con justificante).</summary>
+public sealed record RespuestaTransferencia(
+    EstadoPreinscripcion Estado, TransferenciaHechaDto? Valor = null, string? Mensaje = null, string? Motivo = null);
+
 /// <summary>
 /// Preinscripción de un club en un torneo por equipos: sustituye a Camp_Equipos_InscPrevia.asp, Camp_Equipos_AltaClubAA.asp,
 /// Camp_Equipos_AltaClubAC.asp y Camp_Equipos_AltaSubir2.asp. Guarda la preinscripción, la autorización del club en PDF y
-/// avisa por email al responsable (con copia a competición). El pago se hace con tarjeta en la página pago-equipos de la web nueva (o en la antigua si no hay pasarela) con el número
-/// de pedido que se guarda aquí, y la FEP manda la clave del club a mano tras revisar la autorización y el pago, como
-/// hasta ahora. A diferencia del ASP: se mira el plazo, que el club pueda participar, que no esté ya preinscrito, el máximo
-/// de equipos por categoría, el tipo y tamaño del PDF, y el importe es la suma de la cuota de cada categoría. Como en el
-/// ASP, la autorización va adjunta en el email, que es como la recibe competición para revisarla.
+/// avisa por email al responsable (con copia a competición). Se paga en el mismo proceso, con tarjeta (en la página
+/// pago-equipos de la web nueva, o en la antigua si no hay pasarela) o por transferencia, con el justificante en el mismo
+/// envío. Mientras no se paga con tarjeta, la solicitud está en la base de datos con <c>Borrado = 'S'</c> (la gestión no la ve)
+/// y la lista de clubes la enseña sin finalizar; al confirmarse el pago pasa a <c>'N'</c>. La FEP manda la clave del club a
+/// mano tras revisar la autorización y el pago, como hasta ahora. Un club puede preinscribirse más de una vez: cada una es
+/// otra solicitud. A diferencia del ASP: se mira el plazo, que el club pueda participar, el máximo de equipos por
+/// categoría, el tipo y tamaño de los ficheros, y el importe es la suma de la cuota de cada categoría. Como en el ASP, los
+/// documentos van adjuntos en el email, que es como los recibe competición para revisarlos.
 /// </summary>
 public sealed class PreinscripcionClub(
     IPreinscripcionesRepository repositorio, IDocumentosPreinscripcion documentos, IEnvioCorreo correo,
@@ -160,18 +191,23 @@ public sealed class PreinscripcionClub(
             motivo is null, motivo, todos || renovados,
             [.. clubes.Select(c => new ClubPreinscribibleDto(c.IdClub.Trim(), Texto.Requerido(c.Club)))
                 .OrderBy(c => c.Nombre, StringComparer.Create(Es, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))],
-            categorias);
+            categorias, Cuenta);
     }
 
-    /// <summary>Preinscribe el club con la autorización firmada en PDF.</summary>
-    public async Task<RespuestaPreinscripcion> PreinscribirAsync(int idTorneo, PreinscribirClubDto? p, byte[]? autorizacion, CancellationToken ct)
+    private string? Cuenta => Texto.Limpio(opciones.Cuenta);
+
+    /// <summary>
+    /// Preinscribe el club con la autorización firmada en PDF y, si paga por transferencia, el justificante (PDF, JPG o PNG).
+    /// </summary>
+    public async Task<RespuestaPreinscripcion> PreinscribirAsync(
+        int idTorneo, PreinscribirClubDto? p, byte[]? autorizacion, byte[]? justificante, CancellationToken ct)
     {
         if (idTorneo < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t || !Visible(t))
         {
             return new(EstadoPreinscripcion.NoExiste, Mensaje: "No hay ningún torneo por equipos con ese número.");
         }
 
-        if (Motivo(t) is { } motivo)
+        if (Motivo(t, p?.Iniciada) is { } motivo)
         {
             return new(EstadoPreinscripcion.Cerrada, Mensaje: motivo == "cerrada"
                 ? "El plazo de preinscripción de este torneo ya ha terminado."
@@ -186,7 +222,7 @@ public sealed class PreinscripcionClub(
         // Responsable.
         var nombre = Campo(p.Nombre, 100);
         var apellidos = Campo(p.Apellidos, 150);
-        var dni = new string((p.Dni ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+        var dni = SoloDni(p.Dni);
         var telefono = Campo(p.Telefono, 30);
         var email = Campo(p.Email, 150);
         if (nombre is null || apellidos is null)
@@ -231,10 +267,6 @@ public sealed class PreinscripcionClub(
                 return Mal("Ese club no puede preinscribirse en este torneo.");
             }
 
-            if (await repositorio.YaPreinscritoAsync(idTorneo, idClub, ct).ConfigureAwait(false))
-            {
-                return YaPreinscrito;
-            }
 
             nombreClub = n;
         }
@@ -280,30 +312,161 @@ public sealed class PreinscripcionClub(
         // Euros enteros, que es como se guarda y se cobra (la gestión y la pasarela de la web actual trabajan así): lo que se
         // enseña y se manda por email es lo mismo que se paga.
         var precio = Math.Round(lineas.Sum(l => l.N * l.Categoria.Cuota), MidpointRounding.AwayFromZero);
+
+        // Cómo paga: con tarjeta o por transferencia (sin importe no hay nada que pagar).
+        var formaPago = Texto.Limpio(p.FormaPago)?.ToUpperInvariant() ?? "P";
+        if (formaPago is not ("P" or "T") || (formaPago == "T" && Cuenta is null))
+        {
+            return Mal("Elige cómo quieres pagar.");
+        }
+
+        var transferencia = formaPago == "T" && precio > 0;
+        if (transferencia && ErrorJustificante(justificante) is { } malJustificante)
+        {
+            return Mal(malJustificante);
+        }
+
+        // Sin pasarela propia (o en torneos de otra federación) nadie confirmaría el pago: queda como hasta ahora.
+        var sinFinalizar = !transferencia && PagoEquipos.SePuedePagar(pago, null, precio, t.IdFederacion);
         var codigo = await CodigoNuevoAsync(idTorneo, ct).ConfigureAwait(false);
         var ahora = reloj.AhoraMadrid.DateTime;
         int SumaDe(string g) => lineas.Where(l => l.Categoria.Genero == g).Sum(l => l.N);
         var nueva = new NuevaPreinscripcion(
             idTorneo, idClub, nombreClub, dni, $"{nombre} {apellidos}", email, telefono, codigo,
-            SumaDe("M"), SumaDe("F"), SumaDe("X"), precio, ahora);
-        var guardada = await repositorio.GuardarAsync(nueva, async idAcceso =>
+            SumaDe("M"), SumaDe("F"), SumaDe("X"), precio, ahora, transferencia, sinFinalizar);
+        var id = await repositorio.GuardarAsync(nueva, async idAcceso =>
         {
             var archivo = string.Create(CultureInfo.InvariantCulture, $"{idAcceso}-autorizacion.pdf");
             await documentos.GuardarAsync(archivo, autorizacion, ct).ConfigureAwait(false);
-            return archivo;
+            if (!transferencia)
+            {
+                return new(archivo);
+            }
+
+            var resguardo = NombreJustificante(idAcceso, justificante!);
+            await documentos.GuardarAsync(resguardo, justificante!, ct).ConfigureAwait(false);
+            return new(archivo, resguardo);
         }, ct).ConfigureAwait(false);
-        if (guardada is not { } id)
-        {
-            return YaPreinscrito;
-        }
 
         // Ya está guardada: el email sale aunque el navegador haya cortado.
         var urlPago = BaseUrlPago() + id.ToString(CultureInfo.InvariantCulture);
         var enviado = correo.Configurado && await correo.EnviarAsync(
             Aviso(Texto.Limpio(t.Torneo) ?? "el torneo", nueva, lineas.Where(l => l.N > 0).Select(l => (l.Categoria, l.N)), urlPago,
-                new AdjuntoCorreo(string.Create(CultureInfo.InvariantCulture, $"{id}-autorizacion.pdf"), autorizacion, "application/pdf")),
+                new AdjuntoCorreo(string.Create(CultureInfo.InvariantCulture, $"{id}-autorizacion.pdf"), autorizacion, "application/pdf"),
+                transferencia ? AdjuntoJustificante(id, justificante!) : null),
             CancellationToken.None).ConfigureAwait(false);
-        return new(EstadoPreinscripcion.Hecha, new PreinscripcionHechaDto(id, nombreClub, total, precio, urlPago, enviado));
+        return new(EstadoPreinscripcion.Hecha,
+            new PreinscripcionHechaDto(id, nombreClub, total, precio, urlPago, enviado, transferencia ? "T" : "P"));
+    }
+
+    /// <summary>
+    /// Cómo está el pago de una preinscripción, para terminarla; <c>null</c> si no existe, es de una empresa o no tiene importe.
+    /// Es pública (la usa la página del pago): no da ningún dato del responsable.
+    /// </summary>
+    public async Task<PagoPendienteDto?> PendienteAsync(int idAcceso, CancellationToken ct) =>
+        await PendienteFilaAsync(idAcceso, ct).ConfigureAwait(false) is { } p
+            ? new(p.IdAcceso, p.IdTorneo, Texto.Limpio(p.Torneo) ?? "Torneo por equipos", Texto.Limpio(p.Club) ?? "Club", p.Precio!.Value,
+                PagoEquipos.EsPagado(p.CodigoPasarela) ? "pagada" : PagoEquipos.PorTransferencia(p.Fp) ? "en-verificacion"
+                    : FueraDePlazo(p.Cierre, reloj) ? "fuera-de-plazo" : "pendiente",
+                p.IdFederacion is 0 && !FueraDePlazo(p.Cierre, reloj) ? Cuenta : null,
+                !FueraDePlazo(p.Cierre, reloj) && !PagoEquipos.PorTransferencia(p.Fp) && PagoEquipos.SePuedePagar(pago, p.CodigoPasarela, p.Precio, p.IdFederacion))
+            : null;
+
+    /// <summary>
+    /// Paga por transferencia una preinscripción que se iba a pagar con tarjeta (si el club cambia de idea o el banco la
+    /// rechaza): guarda el justificante y avisa al responsable y a competición. Pide el DNI del responsable, para que no pueda
+    /// hacerlo cualquiera.
+    /// </summary>
+    public async Task<RespuestaTransferencia> TransferenciaAsync(int idAcceso, string? dni, byte[]? justificante, CancellationToken ct)
+    {
+        if (await PendienteFilaAsync(idAcceso, ct).ConfigureAwait(false) is not { } p)
+        {
+            return new(EstadoPreinscripcion.NoExiste, Mensaje: "No hay ninguna preinscripción con ese número.");
+        }
+
+        if (PagoEquipos.EsPagado(p.CodigoPasarela) || PagoEquipos.PorTransferencia(p.Fp))
+        {
+            return YaTerminada;
+        }
+
+        if (FueraDePlazo(p.Cierre, reloj))
+        {
+            return new(EstadoPreinscripcion.Cerrada, Mensaje: PlazoPagoTerminado, Motivo: "fuera-de-plazo");
+        }
+
+        if (Cuenta is null || p.IdFederacion is not 0)
+        {
+            return new(EstadoPreinscripcion.Cerrada, Motivo: "no-disponible",
+                Mensaje: "Esta preinscripción no se puede pagar por transferencia desde la web. Ponte en contacto con la FEP.");
+        }
+
+        var escrito = SoloDni(dni);
+        if (escrito.Length == 0 || escrito != SoloDni(p.Dni))
+        {
+            return new(EstadoPreinscripcion.DatosIncorrectos, Mensaje: "El DNI o NIE no es el del responsable que hizo la preinscripción.");
+        }
+
+        if (ErrorJustificante(justificante) is { } mal)
+        {
+            return new(EstadoPreinscripcion.DatosIncorrectos, Mensaje: mal);
+        }
+
+        var guardada = await repositorio.PorTransferenciaAsync(idAcceso, async () =>
+        {
+            var archivo = NombreJustificante(idAcceso, justificante!);
+            await documentos.GuardarAsync(archivo, justificante!, ct).ConfigureAwait(false);
+            return archivo;
+        }, ct).ConfigureAwait(false);
+        if (!guardada)
+        {
+            return YaTerminada;
+        }
+
+        var torneo = Texto.Limpio(p.Torneo) ?? "Torneo por equipos";
+        var club = Texto.Limpio(p.Club) ?? "Club";
+        var enviado = correo.Configurado && Texto.Limpio(p.Email) is { } email && EmailValido(email)
+            && await correo.EnviarAsync(AvisoTransferencia(p, torneo, club, email, AdjuntoJustificante(idAcceso, justificante!)), CancellationToken.None).ConfigureAwait(false);
+        return new(EstadoPreinscripcion.Hecha, new TransferenciaHechaDto(idAcceso, p.IdTorneo, torneo, club, p.Precio!.Value, enviado));
+    }
+
+    private async Task<PreinscripcionPendienteFila?> PendienteFilaAsync(int idAcceso, CancellationToken ct) =>
+        idAcceso > 0 && await repositorio.PendienteAsync(idAcceso, ct).ConfigureAwait(false) is { Precio: > 0 } p
+        && Texto.Limpio(p.Empresas)?.ToUpperInvariant() != "S" ? p : null;
+
+    private static readonly RespuestaTransferencia YaTerminada = new(EstadoPreinscripcion.Cerrada,
+        Mensaje: "Esta preinscripción ya está pagada o ya tenemos su justificante. No hace falta mandarlo otra vez.", Motivo: "ya-pagado");
+
+    private static string SoloDni(string? dni) => new string((dni ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+
+    /// <summary>Qué le pasa al justificante de la transferencia; <c>null</c> si vale.</summary>
+    internal static string? ErrorJustificante(byte[]? justificante) =>
+        justificante is not { Length: > 0 } j ? "Adjunta el justificante de la transferencia."
+        : j.Length > MaximoPdf ? $"El justificante no puede pasar de {MaximoPdf / 1024 / 1024} MB."
+        : InscripcionEmpresa.ExtensionJustificante(j) is null ? "El justificante tiene que ser un PDF, JPG o PNG."
+        : null;
+
+    /// <summary>Como el <c>{IdAcceso}-pago.pdf</c> de Camp_Equipos_AltaSubir2.asp, con la extensión que sea.</summary>
+    private static string NombreJustificante(int idAcceso, byte[] justificante) =>
+        string.Create(CultureInfo.InvariantCulture, $"{idAcceso}-pago.{InscripcionEmpresa.ExtensionJustificante(justificante)}");
+
+    private static AdjuntoCorreo AdjuntoJustificante(int idAcceso, byte[] justificante) => Adjunto(NombreJustificante(idAcceso, justificante), justificante);
+
+    internal static AdjuntoCorreo Adjunto(string nombre, byte[] justificante) => new(nombre, justificante,
+        InscripcionEmpresa.ExtensionJustificante(justificante) switch { "jpg" => "image/jpeg", "png" => "image/png", _ => "application/pdf" });
+
+    private CorreoSaliente AvisoTransferencia(PreinscripcionPendienteFila p, string torneo, string club, string email, AdjuntoCorreo justificante)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var t = new StringBuilder()
+            .AppendLine(inv, $"Pago por transferencia de la preinscripción del club {club}")
+            .AppendLine(inv, $"Torneo: {torneo}")
+            .AppendLine(inv, $"Preinscripción n.º {p.IdAcceso} · Importe: {p.Precio!.Value.ToString("0.##", Es)} €")
+            .AppendLine()
+            .AppendLine("Hemos recibido el justificante, que va adjunto. La federación lo comprobará y mandará a este email la")
+            .AppendLine("clave del club, con la que podrás crear los equipos y ver los equipos de tu club.");
+        var copia = Texto.Limpio(opciones.EmailCompeticion);
+        return new CorreoSaliente(email, copia, $"Pago preinscripción Equipo {torneo}", t.ToString(),
+            copia is not null && !string.Equals(copia, email, StringComparison.OrdinalIgnoreCase) ? copia : null, justificante);
     }
 
     private string BaseUrlPago() =>
@@ -311,10 +474,6 @@ public sealed class PreinscripcionClub(
         : pago is { Configurado: true } p ? (p.UrlWeb!.EndsWith('/') ? p.UrlWeb : p.UrlWeb + "/") + "pago-equipos?preinscripcion="
         : UrlPagoAntigua;
 
-    private static readonly RespuestaPreinscripcion YaPreinscrito = new(EstadoPreinscripcion.YaPreinscrito,
-        Mensaje: "Tu club ya está preinscrito en este torneo. Si falta el pago, sigue con él desde la lista de clubes preinscritos o desde el email que mandamos al responsable. "
-            + "Si quieres cambiar el número de equipos, ponte en contacto con la federación.",
-        Motivo: "ya-preinscrito");
 
     private static RespuestaPreinscripcion Mal(string mensaje) => new(EstadoPreinscripcion.DatosIncorrectos, Mensaje: mensaje);
 
@@ -328,10 +487,24 @@ public sealed class PreinscripcionClub(
     internal static DateTime? Plazo(string? preinscripcion, DateTime? finPreinscripcion, DateTime? finInscripcion) =>
         Texto.Limpio(preinscripcion)?.ToUpperInvariant() == "S" ? finPreinscripcion : finInscripcion;
 
+    /// <summary>
+    /// Minutos tras la hora de cierre para terminar lo que ya estaba en marcha: pagar una preinscripción hecha a tiempo o acabar
+    /// de subir los ficheros de una que se empezó a enviar antes.
+    /// </summary>
+    public const int MinutosTrasElCierre = 5;
+
+    internal static readonly string PlazoPagoTerminado = string.Create(CultureInfo.InvariantCulture,
+        $"El plazo de preinscripción ya ha terminado y han pasado más de {MinutosTrasElCierre} minutos sin completar el pago: la preinscripción no es válida.");
+
+    /// <summary>Si una preinscripción sin finalizar ya no se puede pagar. Sin <paramref name="cierre"/> (no está a medias), nunca.</summary>
+    internal static bool FueraDePlazo(DateTime? cierre, IReloj reloj) =>
+        cierre is { } c && reloj.AhoraMadrid.DateTime >= c.AddMinutes(MinutosTrasElCierre);
+
     /// <summary>Por qué no se puede preinscribir ahora (<c>null</c> si se puede).</summary>
-    private string? Motivo(TorneoPreinscripcionFila t) =>
+    private string? Motivo(TorneoPreinscripcionFila t, DateTimeOffset? iniciada = null) =>
         Texto.Limpio(t.Empresas)?.ToUpperInvariant() == "S" ? "sin-preinscripcion"
-        : Plazo(t.Preinscripcion, t.FinPreinscripcion, t.FinInscripcion) is not { } fin || reloj.AhoraMadrid.DateTime >= fin ? "cerrada"
+        : Plazo(t.Preinscripcion, t.FinPreinscripcion, t.FinInscripcion) is not { } fin
+            || (reloj.AhoraMadrid.DateTime >= fin && (FueraDePlazo(fin, reloj) || !(iniciada < HoraMadrid.ConDesfase(fin)))) ? "cerrada"
         : null;
 
     /// <summary>Los clubes que pueden preinscribirse, con nombre y sin los que no son clubes («todos», «renovados», «no está»).</summary>
@@ -392,7 +565,7 @@ public sealed class PreinscripcionClub(
     }
 
     private CorreoSaliente Aviso(string torneo, NuevaPreinscripcion p, IEnumerable<(CategoriaPreinscripcionDto Categoria, int N)> lineas,
-        string urlPago, AdjuntoCorreo autorizacion)
+        string urlPago, AdjuntoCorreo autorizacion, AdjuntoCorreo? justificante)
     {
         var inv = CultureInfo.InvariantCulture;
         var t = new StringBuilder()
@@ -407,12 +580,23 @@ public sealed class PreinscripcionClub(
 
         t.AppendLine(inv, $"Importe total: {p.Precio.ToString("0.##", Es)} €")
             .AppendLine()
-            .AppendLine(inv, $"Responsable: {p.Responsable} · {p.Telefono} · {p.Email}")
-            .AppendLine("La autorización del club va adjunta.")
-            .AppendLine();
+            .AppendLine(inv, $"Responsable: {p.Responsable} · {p.Telefono} · {p.Email}");
         if (p.Precio > 0)
         {
-            t.AppendLine("Si aún no lo has hecho, paga la preinscripción con tarjeta aquí:")
+            t.AppendLine(p.PorTransferencia ? "Forma de pago: Transferencia" : "Forma de pago: Pasarela de pago (tarjeta)");
+        }
+
+        t.AppendLine(justificante is null ? "La autorización del club va adjunta." : "La autorización del club y el justificante de la transferencia van adjuntos.")
+            .AppendLine();
+        if (p.SinFinalizar)
+        {
+            t.AppendLine("IMPORTANTE: la preinscripción solo vale si has completado el pago con tarjeta. Si no lo has completado, sale en la")
+                .AppendLine("web como «Proceso no finalizado» y tienes que hacer una preinscripción nueva.")
+                .AppendLine();
+        }
+        else if (p.Precio > 0 && !p.PorTransferencia)
+        {
+            t.AppendLine("Si aún no lo has hecho, termina el pago aquí:")
                 .AppendLine(urlPago)
                 .AppendLine();
         }
@@ -423,6 +607,6 @@ public sealed class PreinscripcionClub(
             .AppendLine("podrás crear los equipos y ver los equipos de tu club.");
         var copia = Texto.Limpio(opciones.EmailCompeticion);
         return new CorreoSaliente(p.Email, copia, $"Preinscripción Equipo {torneo}", t.ToString(),
-            copia is not null && !string.Equals(copia, p.Email, StringComparison.OrdinalIgnoreCase) ? copia : null, autorizacion);
+            copia is not null && !string.Equals(copia, p.Email, StringComparison.OrdinalIgnoreCase) ? copia : null, autorizacion, justificante);
     }
 }

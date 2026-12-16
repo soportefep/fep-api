@@ -26,12 +26,14 @@ internal sealed class PagosEquiposRepository(IDbConnectionFactory conexiones) : 
     public async Task<PreinscripcionPagoFila?> PreinscripcionAsync(int idAcceso, CancellationToken ct)
     {
         var sql = $"""
+            SET DATEFORMAT dmy;
             SELECT a.IdAcceso, a.IdPrueba AS IdTorneo, {Txt("t.Torneo", 400)} AS Torneo, {Txt("a.NombreClub", 300)} AS Club,
                    {Decimal("a.Precio")} AS Precio, {Txt("a.CodigoPasarela", 20)} AS CodigoPasarela, {Txt("a.FP", 10)} AS Fp,
-                   {Entero("t.IdFederacion")} AS IdFederacion, {Txt("t.Empresas", 10)} AS Empresas
+                   {Entero("t.IdFederacion")} AS IdFederacion, {Txt("t.Empresas", 10)} AS Empresas,
+                   {AccesosSql.CierreSinFinalizar} AS Cierre
             FROM SFEP_TorneosEquipos_Acesso AS a
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = a.IdPrueba
-            WHERE a.IdAcceso = @Id AND a.Borrado = 'N' AND t.Borrado = 'N';
+            WHERE a.IdAcceso = @Id AND {AccesosSql.Vigente("a")} AND t.Borrado = 'N';
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         return await conexion.QueryFirstOrDefaultAsync<PreinscripcionPagoFila>(
@@ -81,7 +83,7 @@ internal sealed class PagosEquiposRepository(IDbConnectionFactory conexiones) : 
                        CAST(CASE WHEN {Txt("a.CodigoPasarela", 20)} = '{PagoEquipos.Pagado}' THEN 1 ELSE 0 END AS bit) AS Pagado, 1 AS Equipos
                 FROM SFEP_TorneosEquipos_Acesso AS a
                 INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = a.IdPrueba
-                WHERE {Entero("a.OrderPasarela")} = @Pedido AND a.Borrado = 'N' AND {Entero("t.IdFederacion")} = 0
+                WHERE {Entero("a.OrderPasarela")} = @Pedido AND {AccesosSql.Vigente("a")} AND {Entero("t.IdFederacion")} = 0
                 UNION ALL
                 -- Los equipos del pedido: uno, o varios de una federación en la Copa (Copa_AbonoFed_TPV.asp), que se pagan juntos.
                 SELECT '{PagoEquipos.Equipo}', MIN(e.IdEquipo), e.IdPrueba, {Txt("t.Torneo", 400)}, MIN({Txt("e.NombreEquipo", 200)}),
@@ -101,7 +103,7 @@ internal sealed class PagosEquiposRepository(IDbConnectionFactory conexiones) : 
     public async Task<bool> RecuperarPedidoAsync(bool deAcceso, IReadOnlyCollection<int> ids, int pedido, CancellationToken ct)
     {
         var sql = deAcceso
-            ? $"UPDATE SFEP_TorneosEquipos_Acesso SET OrderPasarela = @Pedido WHERE IdAcceso IN @Ids AND Borrado = 'N' AND COALESCE({Txt("CodigoPasarela", 20)}, '') <> '{PagoEquipos.Pagado}';"
+            ? $"UPDATE SFEP_TorneosEquipos_Acesso SET OrderPasarela = @Pedido WHERE IdAcceso IN @Ids AND {AccesosSql.Vigente("SFEP_TorneosEquipos_Acesso")} AND COALESCE({Txt("CodigoPasarela", 20)}, '') <> '{PagoEquipos.Pagado}';"
             : $"UPDATE SFEP_Inscripciones_Equipos SET IdTPV = @Pedido WHERE IdEquipo IN @Ids AND Borrado = 'N' AND COALESCE({Txt("ResultadoTPV", 20)}, '') <> '{PagoEquipos.Pagado}';";
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         return await conexion.ExecuteAsync(new CommandDefinition(sql, new { Pedido = pedido, Ids = ids.ToArray() }, cancellationToken: ct)).ConfigureAwait(false) > 0;
@@ -111,9 +113,9 @@ internal sealed class PagosEquiposRepository(IDbConnectionFactory conexiones) : 
     {
         ArgumentNullException.ThrowIfNull(p);
         // Como Camp_Equipos_TPV_Ok.asp (FP 'P', CodigoPasarela) y Camp_Liga/Copa_TPV_Pago.asp (ResultadoTPV de todos los
-        // equipos del torneo con ese pedido), solo lo que no lo estaba.
+        // equipos del torneo con ese pedido), solo lo que no lo estaba. La preinscripción sin finalizar pasa a Borrado 'N'.
         var sql = PagoEquipos.EsDeAcceso(p.Tipo)
-            ? $"UPDATE SFEP_TorneosEquipos_Acesso SET CodigoPasarela = '{PagoEquipos.Pagado}', FP = 'P' WHERE IdAcceso = @Id AND COALESCE({Txt("CodigoPasarela", 20)}, '') <> '{PagoEquipos.Pagado}';"
+            ? $"UPDATE SFEP_TorneosEquipos_Acesso SET CodigoPasarela = '{PagoEquipos.Pagado}', FP = 'P', Borrado = 'N' WHERE IdAcceso = @Id AND {AccesosSql.Vigente("SFEP_TorneosEquipos_Acesso")} AND COALESCE({Txt("CodigoPasarela", 20)}, '') <> '{PagoEquipos.Pagado}';"
             : $"UPDATE SFEP_Inscripciones_Equipos SET ResultadoTPV = '{PagoEquipos.Pagado}' WHERE IdPrueba = @Torneo AND {Entero("IdTPV")} = @Pedido AND Borrado = 'N' AND COALESCE({Txt("ResultadoTPV", 20)}, '') <> '{PagoEquipos.Pagado}';";
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         return await conexion.ExecuteAsync(new CommandDefinition(sql, new { p.Id, Torneo = p.IdTorneo, Pedido = pedido }, cancellationToken: ct)).ConfigureAwait(false) > 0;
@@ -190,6 +192,62 @@ internal sealed class PagosEquiposRepository(IDbConnectionFactory conexiones) : 
 
         await transaccion.CommitAsync(ct).ConfigureAwait(false);
         return pedido;
+    }
+
+    public async Task<IReadOnlyList<ClaveFederacionFila>> ClavesFederacionAsync(int idTorneo, int idFederacion, CancellationToken ct)
+    {
+        // La clave que comprueban Camp_Parejas_Copa_intro.asp y Camp_Equipos_Copa_Mandar.asp.
+        var sql = $"""
+            SELECT {Txt("a.CodigoAcceso", 100)} AS Clave, {Txt("a.Email", 200)} AS Email
+            FROM SFEP_TorneosEquipos_Acesso AS a
+            WHERE a.IdPrueba = @Torneo AND a.Borrado = 'N' AND {Entero("a.IdFederacion")} = @Federacion;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        return [.. await conexion.QueryAsync<ClaveFederacionFila>(
+            new CommandDefinition(sql, new { Torneo = idTorneo, Federacion = idFederacion }, cancellationToken: ct)).ConfigureAwait(false)];
+    }
+
+    public async Task<bool> TransferenciaAsync(
+        int idTorneo, IReadOnlyList<(int IdEquipo, decimal Importe)> equipos, string archivo, DateTime ahora, Func<Task> guardar, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(equipos);
+        ArgumentNullException.ThrowIfNull(guardar);
+
+        // FechaPago se escribe según su tipo en la BD: si es texto, como el ASP (dd/mm/aaaa hh:mm:ss); si es fecha, como fecha.
+        var donde = $"""
+            WHERE IdEquipo = @Id AND IdPrueba = @Torneo AND Borrado = 'N' AND COALESCE({Txt("ResultadoTPV", 20)}, '') <> '{PagoEquipos.Pagado}'
+              AND COALESCE({Txt("archivotransferencia", 300)}, '') = '';
+            """;
+        var sql = $"""
+            DECLARE @Tipo sysname = (SELECT TYPE_NAME(c.system_type_id) FROM sys.columns AS c
+                                     WHERE c.object_id = OBJECT_ID(N'dbo.SFEP_Inscripciones_Equipos') AND c.name = N'FechaPago');
+            IF @Tipo IN (N'char', N'nchar', N'varchar', N'nvarchar')
+                UPDATE SFEP_Inscripciones_Equipos SET importe = @Importe, archivotransferencia = @Archivo, FechaPago = @FechaTexto {donde}
+            ELSE
+                UPDATE SFEP_Inscripciones_Equipos SET importe = @Importe, archivotransferencia = @Archivo, FechaPago = @Fecha {donde}
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        await using var transaccion = await conexion.BeginTransactionAsync(ct).ConfigureAwait(false);
+        foreach (var (idEquipo, importe) in equipos)
+        {
+            var filas = await conexion.ExecuteAsync(new CommandDefinition(sql, new
+            {
+                Id = idEquipo,
+                Torneo = idTorneo,
+                Importe = importe,
+                Archivo = archivo,
+                Fecha = ahora,
+                FechaTexto = new DbString { Value = ahora.ToString("dd/MM/yyyy HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), IsAnsi = true, Length = 30 },
+            }, transaccion, cancellationToken: ct)).ConfigureAwait(false);
+            if (filas == 0)
+            {
+                return false;   // sin confirmar la transacción: no queda nada
+            }
+        }
+
+        await guardar().ConfigureAwait(false);
+        await transaccion.CommitAsync(ct).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>Sube el contador de la FEP y guarda el pedido con <paramref name="guardar"/>, en una transacción.</summary>

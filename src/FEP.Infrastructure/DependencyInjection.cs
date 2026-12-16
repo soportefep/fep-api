@@ -91,6 +91,7 @@ public static class DependencyInjection
         services.AddSingleton(configuracion.GetSection(OpcionesInscripcionEmpresas.Seccion).Get<OpcionesInscripcionEmpresas>() ?? new OpcionesInscripcionEmpresas());
         services.AddSingleton(configuracion.GetSection(OpcionesPreinscripcion.Seccion).Get<OpcionesPreinscripcion>() ?? new OpcionesPreinscripcion());
         services.AddSingleton<IDocumentosPreinscripcion, FEP.Infrastructure.Documentos.DocumentosPreinscripcionDisco>();
+        services.AddSingleton<FEP.Application.Licencias.IDocumentosLicencias, FEP.Infrastructure.Documentos.DocumentosLicenciasDisco>();
         services.AddScoped<IModificacionEquiposRepository, ModificacionEquiposRepository>();
         services.AddScoped<ICreacionEquiposRepository, ModificacionEquiposRepository>();
         services.AddScoped<IAlineacionesEquiposRepository, AlineacionesEquiposRepository>();

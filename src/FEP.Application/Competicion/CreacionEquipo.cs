@@ -8,17 +8,23 @@ namespace FEP.Application.Competicion;
 /// <summary>Desglose del torneo de un género (<c>SFEP_Torneos_Desglose</c>, visible y no borrado).</summary>
 public sealed record DesgloseGeneroFila(string? Genero, DesgloseEquipoFila Desglose);
 
+/// <summary>Equipos de un género que el club preinscribió (en todas sus solicitudes con el código enviado) y que ya ha creado.</summary>
+public sealed record CupoGeneroFila(string Genero, int Preinscritos, int Creados);
+
 /// <summary>El torneo y la preinscripción con la que se crea un equipo.</summary>
 /// <param name="OtroProceso">Selecciones, silla o las ligas con formulario propio: se crean en la web actual.</param>
 /// <param name="Equipo">A nombre de quién va el equipo: el club (<c>IdClub</c>) en los torneos de clubes o la federación en el resto.</param>
 /// <param name="DniResponsable">DNI de quien hizo la preinscripción (el ASP lo guarda en <c>Quien</c>).</param>
+/// <param name="Cupos">Cuántos equipos puede crear de cada género; <c>null</c> si alguna solicitud no dice cuántos (sin límite).</param>
+/// <param name="ClaveEnviada">Si la FEP ya ha mandado la clave («Código enviado»).</param>
 public sealed record TorneoEquipoNuevoFila(
     string? Torneo, DateTime? FinInscripcion, string? ClaseEquipos, bool Copa, bool OtroProceso, string? Empresas, string? TecnicoCapitan,
     string? Equipo, string? Club, string? Federacion, int? ComunidadFederacion, string? DniResponsable, string? EmailResponsable,
-    IReadOnlyList<DesgloseGeneroFila> Desglose);
+    IReadOnlyList<DesgloseGeneroFila> Desglose, IReadOnlyList<CupoGeneroFila>? Cupos = null, bool ClaveEnviada = true);
 
 /// <summary>Equipo nuevo ya comprobado: sus datos (con <c>Id = 0</c>), quién lo crea y el final de su código.</summary>
-public sealed record EquipoNuevo(GuardadoEquipo Datos, string? DniResponsable, int Aleatorio);
+/// <param name="Maximo">Cuántos equipos de ese género puede tener el club; <c>null</c> sin límite. Se vuelve a mirar al guardar.</param>
+public sealed record EquipoNuevo(GuardadoEquipo Datos, string? DniResponsable, int Aleatorio, int? Maximo = null);
 
 /// <summary>El equipo que se ha creado.</summary>
 public sealed record EquipoCreadoFila(int Id, string Codigo, int? NumEquipo);
@@ -31,7 +37,7 @@ public interface ICreacionEquiposRepository
 
     /// <summary>
     /// Crea el equipo con sus jugadores en una transacción; <c>null</c> si, mientras tanto, alguno ha entrado en otro equipo
-    /// del torneo (también si se envía dos veces el mismo formulario).
+    /// del torneo (también si se envía dos veces el mismo formulario) o el club ya ha creado todos los que preinscribió.
     /// </summary>
     Task<EquipoCreadoFila?> CrearAsync(EquipoNuevo equipo, CancellationToken ct);
 }
@@ -39,7 +45,7 @@ public interface ICreacionEquiposRepository
 /// <summary>
 /// Crear un equipo en un torneo por equipos con la clave del club: sustituye a Camp_Equipos_Nuevo.asp (la clave),
 /// Camp_Equipos_Equipo.asp (el formulario) y Camp_Equipos_Equipo_Intro.asp (<c>accion=crear</c>). Solo con la inscripción
-/// abierta. Las licencias se comprueban igual que al modificar (<see cref="ModificacionEquipo"/>). Diferencias con el ASP: la
+/// abierta, con la clave ya enviada por la FEP y sin pasar de los equipos de cada género que el club preinscribió. Las licencias se comprueban igual que al modificar (<see cref="ModificacionEquipo"/>). Diferencias con el ASP: la
 /// clave y todas las reglas se miran en el servidor también al guardar, el final del código del equipo sale de un generador
 /// seguro y el resguardo no lleva copias ocultas.
 /// </summary>
@@ -57,7 +63,8 @@ public sealed class CreacionEquipo(
             [.. GenerosDe(t).Select(g =>
             {
                 var d = Reglas(t, g);
-                return new GeneroEquipoNuevoDto(g, EliminacionEquipo.Genero(g)!, d.Minimo, d.Maximo);
+                var cupo = Cupo(t, g);
+                return new GeneroEquipoNuevoDto(g, EliminacionEquipo.Genero(g)!, d.Minimo, d.Maximo, cupo?.Preinscritos, cupo?.Creados);
             })]));
     }
 
@@ -77,6 +84,12 @@ public sealed class CreacionEquipo(
             return new(EstadoAccesoEquipo.DatosIncorrectos, Mensaje: "Elige el género del equipo.");
         }
 
+        var cupo = Cupo(t, genero);
+        if (cupo is not null && cupo.Creados >= cupo.Preinscritos)
+        {
+            return new(EstadoAccesoEquipo.DatosIncorrectos, Mensaje: CupoLleno(cupo));
+        }
+
         // El equipo, todavía sin número ni jugadores: las comprobaciones son las mismas que al modificarlo.
         var equipo = new EquipoEdicionFila(
             0, idTorneo, t.Torneo, t.FinInscripcion, null, genero, null, t.Club ?? club!.Club, t.Federacion, null, t.ClaseEquipos, t.Copa,
@@ -92,13 +105,13 @@ public sealed class CreacionEquipo(
 
         // Antes de crear: si la consulta falla, no se queda el equipo creado y el capitán/a sin el código.
         var emailCapitan = await modificacion.EmailCapitanAsync(datos, ct).ConfigureAwait(false);
-        var creado = await repositorio.CrearAsync(new(datos, Texto.Limpio(t.DniResponsable), RandomNumberGenerator.GetInt32(1000, 10000)), ct).ConfigureAwait(false);
+        var creado = await repositorio.CrearAsync(new(datos, Texto.Limpio(t.DniResponsable), RandomNumberGenerator.GetInt32(1000, 10000), cupo?.Preinscritos), ct).ConfigureAwait(false);
         if (creado is null)
         {
             return new(EstadoAccesoEquipo.Correcto, new(null, null, null, comprobado with
             {
                 Valido = false,
-                Errores = [.. comprobado.Errores, "Alguno de los jugadores/as acaba de entrar en otro equipo de este torneo. Pulsa «Comprobar» para ver cuál."],
+                Errores = [.. comprobado.Errores, "No se ha creado: el club acaba de completar sus equipos preinscritos de este género o alguno de los jugadores/as acaba de entrar en otro equipo de este torneo. Pulsa «Comprobar» para ver cuál."],
             }));
         }
 
@@ -138,13 +151,26 @@ public sealed class CreacionEquipo(
                 Mensaje: "La inscripción del torneo ya está cerrada: no se pueden crear equipos nuevos.", Motivo: "inscripcion-cerrada")
             : Texto.Limpio(t.Equipo) is null or "0" or "--" ? new(EstadoAccesoEquipo.Cerrada,
                 Mensaje: "A la preinscripción le falta el club o la federación. Ponte en contacto con la federación.", Motivo: "sin-club")
-            : GenerosDe(t).Count == 0 ? new(EstadoAccesoEquipo.Cerrada,
+            : !t.ClaveEnviada ? new(EstadoAccesoEquipo.Cerrada,
+                Mensaje: "La preinscripción del club todavía está en verificación. Podrás crear los equipos cuando la federación te mande el código.", Motivo: "sin-codigo")
+            : !Generos.Any(g => t.Desglose.Any(d => Igual(d.Genero, g))) ? new(EstadoAccesoEquipo.Cerrada,
                 Mensaje: "Este torneo todavía no tiene categorías publicadas para crear equipos.", Motivo: "sin-categorias")
+            : GenerosDe(t).All(g => Cupo(t, g) is { } c && c.Creados >= c.Preinscritos) ? new(EstadoAccesoEquipo.Cerrada,
+                Mensaje: "El club ya ha creado todos los equipos que preinscribió en este torneo. Para inscribir más, haz otra preinscripción si el plazo sigue abierto.", Motivo: "sin-cupo")
             : null;
         return no is null ? (t, club, null) : (null, null, no);
     }
 
-    private static List<string> GenerosDe(TorneoEquipoNuevoFila t) => [.. Generos.Where(g => t.Desglose.Any(d => Igual(d.Genero, g)))];
+    /// <summary>Los géneros del torneo; si consta lo que preinscribió el club, solo esos.</summary>
+    private static List<string> GenerosDe(TorneoEquipoNuevoFila t) =>
+        [.. Generos.Where(g => t.Desglose.Any(d => Igual(d.Genero, g)) && Cupo(t, g) is null or { Preinscritos: > 0 })];
+
+    /// <summary>Lo preinscrito y lo creado de un género; <c>null</c> si no hay límite.</summary>
+    private static CupoGeneroFila? Cupo(TorneoEquipoNuevoFila t, string genero) =>
+        t.Cupos is null ? null : t.Cupos.FirstOrDefault(c => Igual(c.Genero, genero)) ?? new(genero, 0, 0);
+
+    private static string CupoLleno(CupoGeneroFila c) => string.Create(CultureInfo.InvariantCulture,
+        $"El club preinscribió {c.Preinscritos} {(c.Preinscritos == 1 ? "equipo" : "equipos")} en {EliminacionEquipo.Genero(c.Genero)!.ToLowerInvariant()} y ya {(c.Creados == 1 ? "está creado" : "están creados")}.");
 
     private static ReglasDesglose Reglas(TorneoEquipoNuevoFila t, string genero) =>
         ReglasEquipo.Desglose(t.Desglose.Where(d => Igual(d.Genero, genero)).Select(d => d.Desglose));

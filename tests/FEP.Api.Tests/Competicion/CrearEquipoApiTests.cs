@@ -159,6 +159,32 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
     }
 
     [Fact]
+    public async Task Solo_se_crean_los_equipos_que_preinscribio_el_club()
+    {
+        var falso = new Falso();
+        falso.Torneo = falso.Torneo with { Cupos = [new("M", 4, 3), new("F", 1, 1)] };
+        var cliente = Cliente(falso);
+
+        var (_, formulario) = await Post(cliente, Ruta + "/formulario", new { clave = Clave });
+        Assert.Equal([(4, 3), (1, 1)], formulario.GetProperty("generos").EnumerateArray()
+            .Select(g => (g.GetProperty("preinscritos").GetInt32(), g.GetProperty("creados").GetInt32())));
+
+        var (lleno, json) = await Post(cliente, Ruta, Equipo(genero: "F"));
+        Assert.Equal(HttpStatusCode.BadRequest, lleno);
+        Assert.Contains("preinscribió 1 equipo en femenino", json.GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.Empty(falso.Creados);
+
+        Assert.Equal(HttpStatusCode.OK, (await Post(cliente, Ruta, Equipo())).Estado);
+        Assert.Equal(4, Assert.Single(falso.Creados).Maximo);   // se vuelve a mirar al guardar
+
+        // Un género que no preinscribió ni sale ni se puede crear.
+        falso.Torneo = falso.Torneo with { Cupos = [new("M", 4, 3), new("F", 0, 0)] };
+        (_, formulario) = await Post(cliente, Ruta + "/formulario", new { clave = Clave });
+        Assert.Equal("M", Assert.Single(formulario.GetProperty("generos").EnumerateArray()).GetProperty("genero").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(cliente, Ruta, Equipo(genero: "F"))).Estado);
+    }
+
+    [Fact]
     public async Task Comprobar_o_con_una_licencia_que_no_vale_no_crea_nada()
     {
         var falso = new Falso();
@@ -208,6 +234,8 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
     [InlineData("empresas", "otro-proceso")]
     [InlineData("sin-club", "sin-club")]
     [InlineData("sin-generos", "sin-categorias")]
+    [InlineData("en-verificacion", "sin-codigo")]
+    [InlineData("todos-creados", "sin-cupo")]
     public async Task Cuando_no_se_puede_dice_por_que(string caso, string motivo)
     {
         var falso = new Falso();
@@ -218,6 +246,8 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
             "selecciones" => falso.Torneo with { OtroProceso = true },
             "empresas" => falso.Torneo with { Empresas = "S" },
             "sin-club" => falso.Torneo with { Equipo = null },
+            "en-verificacion" => falso.Torneo with { ClaveEnviada = false },
+            "todos-creados" => falso.Torneo with { Cupos = [new("M", 4, 4), new("F", 0, 0)] },
             _ => falso.Torneo with { Desglose = [] },
         };
         var cliente = Cliente(falso);

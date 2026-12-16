@@ -18,7 +18,10 @@ public sealed record FormularioEquipoNuevoDto(
 /// <param name="Nombre">Masculino, Femenino o Mixto.</param>
 /// <param name="MinJugadores">Mínimo de jugadores para participar, si lo hay. Solo es un aviso.</param>
 /// <param name="MaxJugadores">Máximo de jugadores por equipo, si lo hay.</param>
-public sealed record GeneroEquipoNuevoDto(string Genero, string Nombre, int? MinJugadores, int? MaxJugadores);
+/// <param name="Preinscritos">Cuántos equipos de este género preinscribió el club; <c>null</c> si no consta (sin límite).</param>
+/// <param name="Creados">Cuántos tiene ya creados; <c>null</c> si no hay límite.</param>
+public sealed record GeneroEquipoNuevoDto(
+    string Genero, string Nombre, int? MinJugadores, int? MaxJugadores, int? Preinscritos = null, int? Creados = null);
 
 /// <summary>Equipo nuevo de un club, con la clave de su preinscripción.</summary>
 /// <param name="Clave">Clave del club para este torneo.</param>

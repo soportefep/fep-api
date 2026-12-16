@@ -74,6 +74,64 @@ public sealed class PagosEquiposApiTests(FabricaApi fabrica) : IClassFixture<Fab
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/1", UriKind.Relative))).StatusCode);
     }
 
+    private sealed class Extras : IInscripcionesEquiposRepository, IDocumentosPreinscripcion
+    {
+        public List<string> Documentos { get; } = [];
+
+        public Task<InscripcionEquipoFila?> EquipoAsync(int id, CancellationToken ct) => Task.FromResult<InscripcionEquipoFila?>(
+            new(id, 30153, "CTO. EQUIPOS", null, null, "COD-10", "M", "Los de prueba", null, null, 1, "CLUBES", null, false, []));
+
+        public Task<bool> EliminarAsync(int id, DateTime ahora, CancellationToken ct) => Task.FromResult(false);
+
+        public Task<ClubesPreinscritosDatos?> ClubesPreinscritosAsync(int idTorneo, CancellationToken ct) => Task.FromResult<ClubesPreinscritosDatos?>(null);
+
+        public Task GuardarAsync(string nombre, byte[] contenido, CancellationToken ct)
+        {
+            Documentos.Add(nombre);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task El_equipo_y_la_Copa_se_pagan_por_transferencia_con_su_clave()
+    {
+        var falso = new AccesoClubApiTests.PagosFalsos();
+        var extras = new Extras();
+        var cliente = fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        {
+            s.AddSingleton<IPagosEquiposRepository>(falso);
+            s.AddSingleton<IInscripcionesEquiposRepository>(extras);
+            s.AddSingleton<IDocumentosPreinscripcion>(extras);
+            s.AddSingleton(new OpcionesPreinscripcion { Cuenta = "ES00 0000 0000 0000 0000 0000" });
+        })).CreateClient();
+        async Task<HttpStatusCode> Mandar(string ruta, params (string Campo, string Valor)[] campos)
+        {
+            using var f = new MultipartFormDataContent();
+            foreach (var (campo, valor) in campos)
+            {
+                f.Add(new StringContent(valor), campo);
+            }
+
+            f.Add(new ByteArrayContent("%PDF-1.4 prueba"u8.ToArray()), "justificante", "pago.pdf");
+            return (await cliente.PostAsync(new Uri("/api/v1/competicion/equipos/pagos/" + ruta, UriKind.Relative), f)).StatusCode;
+        }
+
+        var pendiente = JsonDocument.Parse(await cliente.GetStringAsync(new Uri("/api/v1/competicion/equipos/pagos/equipos/10", UriKind.Relative))).RootElement;
+        Assert.Equal(("pendiente", "ES00 0000 0000 0000 0000 0000", "Los de prueba"),
+            (pendiente.GetProperty("estado").GetString(), pendiente.GetProperty("cuenta").GetString(), pendiente.GetProperty("nombre").GetString()));
+
+        Assert.Equal(HttpStatusCode.BadRequest, await Mandar("equipos/10/transferencia", ("codigo", "MAL")));
+        Assert.Equal(HttpStatusCode.NotFound, await Mandar("equipos/99/transferencia", ("codigo", "COD-10")));
+        Assert.Equal(HttpStatusCode.Conflict, await Mandar("equipos/11/transferencia", ("codigo", "COD-10")));
+        Assert.Equal(HttpStatusCode.BadRequest, await Mandar("copa/28854/transferencia", ("federacion", "1"), ("equipos", "801"), ("clave", "MAL")));
+        Assert.Empty(extras.Documentos);
+
+        Assert.Equal(HttpStatusCode.Created, await Mandar("equipos/10/transferencia", ("codigo", "cod-10")));
+        Assert.Equal(HttpStatusCode.Created, await Mandar("copa/28854/transferencia", ("federacion", "1"), ("equipos", "801"), ("clave", "FED-MADRID")));
+        Assert.Equal(["t10", "t801"], falso.Pedidos);
+        Assert.Equal(2, extras.Documentos.Count);
+    }
+
     [Fact]
     public async Task Una_notificacion_sin_firma_del_comercio_se_rechaza()
     {

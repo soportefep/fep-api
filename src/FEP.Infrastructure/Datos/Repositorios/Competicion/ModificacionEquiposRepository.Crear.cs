@@ -14,6 +14,23 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
     /// <summary>Ligas que en el ASP tienen su propio formulario (Camp_Equipos_Ligas_Nuevo.asp).</summary>
     private const string TorneosLiga = "20200, 21449";
 
+    /// <summary>
+    /// Los equipos no eliminados del club (o la federación) de la preinscripción <c>@Acceso</c>, con el mismo criterio que
+    /// «Equipos de mi club» (<see cref="AccesoClubRepository"/>): <c>idacceso</c> no vale, la web actual guarda otra cosa en él.
+    /// </summary>
+    private static readonly string DelClub = $"""
+        FROM SFEP_Inscripciones_Equipos AS e
+        INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = e.IdPrueba
+        INNER JOIN SFEP_TorneosEquipos_Acesso AS a ON a.IdAcceso = @Acceso AND a.IdPrueba = e.IdPrueba
+        WHERE e.IdPrueba = @Torneo AND e.Borrado = 'N'
+          AND ((t.ClaseEquipos = 'CLUBES' AND e.Equipo = a.IdClub)
+               OR (COALESCE(t.ClaseEquipos, '') <> 'CLUBES' AND {Entero("e.Equipo")} = a.IdFederacion
+                   AND (t.ClaseEquipos = 'AUTONOMICA' OR {Texto("e.Quien", 30)} = {Texto("a.DNI", 30)})))
+        """;
+
+    /// <summary>Si la gestión ya ha mandado la clave (pone la fecha del envío en <c>MandadoMail</c>).</summary>
+    private static string Enviada(string a) => $"COALESCE({Texto(a + ".MandadoMail", 60)}, N'') NOT IN (N'', N'N')";
+
     public async Task<TorneoEquipoNuevoFila?> TorneoAsync(int idTorneo, int idAcceso, CancellationToken ct)
     {
         var sql = $"""
@@ -28,7 +45,8 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
                    CASE WHEN t.ClaseEquipos = 'CLUBES' THEN {Texto("a.IdClub", 20)} ELSE {Texto("a.IdFederacion", 20)} END AS Equipo,
                    COALESCE(CAST(c.Club AS nvarchar(300)), CAST(a.NombreClub AS nvarchar(300))) AS Club,
                    CAST(fe.Federacion AS nvarchar(200)) AS Federacion, {Entero("fe.Comunidad")} AS ComunidadFederacion,
-                   {Texto("a.DNI", 30)} AS DniResponsable, CAST(a.Email AS nvarchar(300)) AS EmailResponsable
+                   {Texto("a.DNI", 30)} AS DniResponsable, CAST(a.Email AS nvarchar(300)) AS EmailResponsable,
+                   CAST(CASE WHEN {Enviada("a")} THEN 1 ELSE 0 END AS bit) AS ClaveEnviada
             FROM SFEP_Torneos AS t
             INNER JOIN SFEP_TorneosEquipos_Acesso AS a ON a.IdPrueba = t.IdPrueba
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = a.IdClub
@@ -41,16 +59,36 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
                    CAST(d.Extranjeros AS nvarchar(10)) AS Extranjeros
             FROM SFEP_Torneos_Desglose AS d
             WHERE d.IdPrueba = @Torneo AND d.Borrado = 'N' AND d.Visible = 'S';
+
+            -- Lo que preinscribió el club, sumando todas sus solicitudes con la clave enviada.
+            SELECT COALESCE({Entero("x.EquiposMasc")}, 0) AS M, COALESCE({Entero("x.EquiposFem")}, 0) AS F, COALESCE({Entero("x.EquiposMix")}, 0) AS X
+            FROM SFEP_TorneosEquipos_Acesso AS x
+            INNER JOIN SFEP_TorneosEquipos_Acesso AS a ON a.IdAcceso = @Acceso AND a.IdPrueba = x.IdPrueba
+            INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = x.IdPrueba
+            WHERE x.IdPrueba = @Torneo AND x.Borrado = 'N' AND {Enviada("x")}
+              AND (x.IdAcceso = a.IdAcceso
+                   OR (t.ClaseEquipos = 'CLUBES' AND x.IdClub = a.IdClub)
+                   OR (COALESCE(t.ClaseEquipos, '') <> 'CLUBES' AND x.IdFederacion = a.IdFederacion
+                       AND (t.ClaseEquipos = 'AUTONOMICA' OR {Texto("x.DNI", 30)} = {Texto("a.DNI", 30)})));
+
+            SELECT {Texto("e.Genero", 10)} AS Genero, COUNT(*) AS Equipos {DelClub} GROUP BY {Texto("e.Genero", 10)};
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         using var lector = await conexion.QueryMultipleAsync(
             new CommandDefinition(sql, new { Torneo = idTorneo, Acceso = idAcceso }, cancellationToken: ct)).ConfigureAwait(false);
         var f = (await lector.ReadAsync<FilaTorneoNuevo>().ConfigureAwait(false)).FirstOrDefault();
         var desglose = (await lector.ReadAsync<FilaDesgloseGenero>().ConfigureAwait(false)).ToList();
+        var solicitudes = (await lector.ReadAsync<FilaSolicitud>().ConfigureAwait(false)).ToList();
+        var creados = (await lector.ReadAsync<FilaCreados>().ConfigureAwait(false)).ToList();
+        int Creados(string g) => creados.Where(c => string.Equals(c.Genero, g, StringComparison.OrdinalIgnoreCase)).Sum(c => c.Equipos);
+        // Las que da de alta la gestión pueden no decir cuántos equipos: entonces no hay límite.
+        CupoGeneroFila[]? cupos = solicitudes.Count == 0 || solicitudes.Any(s => s.M + s.F + s.X == 0) ? null
+            : [new("M", solicitudes.Sum(s => s.M), Creados("M")), new("F", solicitudes.Sum(s => s.F), Creados("F")), new("X", solicitudes.Sum(s => s.X), Creados("X"))];
         return f is null ? null : new(
             f.Torneo, f.FinInscripcion, f.ClaseEquipos, f.Copa, f.OtroProceso, f.Empresas, f.TecnicoCapitan, f.Equipo, f.Club, f.Federacion,
             f.ComunidadFederacion, f.DniResponsable, f.EmailResponsable,
-            [.. desglose.Select(d => new DesgloseGeneroFila(d.Genero, new(d.NumJugMin, d.NumJugMax, d.NumJugadoresPuntuan, d.AnoMin, d.AnoMax, d.Comunitarios, d.Residentes, d.Extranjeros)))]);
+            [.. desglose.Select(d => new DesgloseGeneroFila(d.Genero, new(d.NumJugMin, d.NumJugMax, d.NumJugadoresPuntuan, d.AnoMin, d.AnoMax, d.Comunitarios, d.Residentes, d.Extranjeros)))],
+            cupos, f.ClaveEnviada);
     }
 
     public async Task<EquipoCreadoFila?> CrearAsync(EquipoNuevo equipo, CancellationToken ct)
@@ -71,6 +109,14 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
             INNER JOIN SFEP_Inscripciones_Equipos AS e ON e.IdEquipo = j.IdEquipo
             WHERE e.IdPrueba = @Torneo AND e.Borrado = 'N' AND j.Borrado = 'N' AND j.NumLicencia IN @Licencias;
             """, new { Torneo = g.IdTorneo, Licencias = g.Nuevos.Select(n => n.Licencia).ToArray() }, tx, cancellationToken: ct)).ConfigureAwait(false) > 0)
+        {
+            await tx.RollbackAsync(ct).ConfigureAwait(false);
+            return null;
+        }
+
+        if (equipo.Maximo is { } maximo && await conexion.ExecuteScalarAsync<int>(new CommandDefinition(
+            $"SELECT COUNT(*) {DelClub} AND {Texto("e.Genero", 10)} = @Genero;",
+            new { Torneo = g.IdTorneo, Acceso = g.IdAcceso ?? 0, Genero = g.Genero ?? string.Empty }, tx, cancellationToken: ct)).ConfigureAwait(false) >= maximo)
         {
             await tx.RollbackAsync(ct).ConfigureAwait(false);
             return null;
@@ -118,6 +164,20 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
         public int? ComunidadFederacion { get; set; }
         public string? DniResponsable { get; set; }
         public string? EmailResponsable { get; set; }
+        public bool ClaveEnviada { get; set; }
+    }
+
+    private sealed class FilaSolicitud
+    {
+        public int M { get; set; }
+        public int F { get; set; }
+        public int X { get; set; }
+    }
+
+    private sealed class FilaCreados
+    {
+        public string? Genero { get; set; }
+        public int Equipos { get; set; }
     }
 
     private sealed class FilaDesgloseGenero
