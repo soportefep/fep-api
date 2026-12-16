@@ -13,13 +13,16 @@ public sealed record ResultadoInicioSesionClub(EstadoInicioSesion Estado, ClubSe
 /// <summary>Intentos fallidos de entrar en Mi Club, por código de club (aparte de los de Mi Portal).</summary>
 public sealed class IntentosSesionClub(IReloj reloj)
 {
-    public IntentosClave Intentos { get; } = new(reloj);
+    /// <summary>Bloqueo tras <see cref="IntentosClave.Maximo"/> fallos: 1 hora, porque las claves de club antiguas son débiles.</summary>
+    public static readonly TimeSpan Bloqueo = TimeSpan.FromHours(1);
+
+    public IntentosClave Intentos { get; } = new(reloj, IntentosClave.Maximo, Bloqueo);
 }
 
 /// <summary>
 /// Entrada en Mi Club: código del club y su clave (<c>SFEP_Clubes.ClaveMod</c>, la misma del censo electoral y la
 /// asamblea). Como la web antigua, el código vale con o sin los ceros de delante. La clave se compara en la BD y nunca se
-/// lee. Tras <see cref="IntentosClave.Maximo"/> fallos, ese club queda bloqueado <see cref="IntentosClave.Ventana"/>.
+/// lee. Tras <see cref="IntentosClave.Maximo"/> fallos, ese club queda bloqueado <see cref="IntentosSesionClub.Bloqueo"/> (1 hora).
 /// </summary>
 public sealed class InicioSesionClub(IMiClubRepository repositorio, IntentosSesionClub intentos)
 {
@@ -39,7 +42,7 @@ public sealed class InicioSesionClub(IMiClubRepository repositorio, IntentosSesi
         }
         if (intentos.Intentos.Bloqueada(numero))
         {
-            return new(EstadoInicioSesion.Bloqueado, Mensaje: "Demasiados intentos fallidos. Prueba de nuevo dentro de 15 minutos.");
+            return new(EstadoInicioSesion.Bloqueado, Mensaje: "Demasiados intentos fallidos. Prueba de nuevo dentro de una hora.");
         }
 
         var codigos = new[] { codigo, codigo.PadLeft(7, '0'), "0" + codigo }.Distinct(StringComparer.Ordinal).ToList();
