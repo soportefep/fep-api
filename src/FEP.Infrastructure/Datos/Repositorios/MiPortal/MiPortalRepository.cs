@@ -90,7 +90,7 @@ internal sealed class MiPortalRepository(IDbConnectionFactory conexiones) : IMiP
                 LEFT JOIN SFEP_Clubes AS c ON c.IdClub = l.ClubLicencia
                 LEFT JOIN SFEP_Clubes AS cn ON cn.IdClub = l.ClubNacional
                 WHERE l.IdLicencia = v.Numero AND l.Tipo = v.Tipo AND l.[Año] <= @Anio
-                ORDER BY l.[Año] DESC, l.Id DESC) AS x
+                ORDER BY l.[Año] DESC, CASE WHEN l.Tramitado = 'S' THEN 0 ELSE 1 END, {SqlTolerante.Fecha("l.Modfecha")} DESC) AS x
             WHERE v.Numero IS NOT NULL;
             """;
         var parametros = new
@@ -149,8 +149,8 @@ internal sealed class MiPortalRepository(IDbConnectionFactory conexiones) : IMiP
             SELECT CAST(t.IdPrueba AS int) AS IdPrueba, CAST(t.Torneo AS nvarchar(300)) AS Torneo, CAST(c.Club AS nvarchar(200)) AS Club,
                    t.FechaInicio, t.FechaFin, t.FechaInscripcion, CAST(i.Categoria AS nvarchar(100)) AS Categoria, CAST(i.Genero AS nvarchar(5)) AS Genero,
                    {SqlTolerante.Entero("i.Jug1_Licencia")} AS Jug1Licencia,
-                   LTRIM(RTRIM(ISNULL(CAST(i.Jug1_Nombre AS nvarchar(100)), N''))) + N' ' + LTRIM(RTRIM(ISNULL(CAST(i.Jug1_Apellido AS nvarchar(200)), N''))) AS Jugador1,
-                   LTRIM(RTRIM(ISNULL(CAST(i.Jug2_Nombre AS nvarchar(100)), N''))) + N' ' + LTRIM(RTRIM(ISNULL(CAST(i.Jug2_Apellido AS nvarchar(200)), N''))) AS Jugador2,
+                   LTRIM(RTRIM(ISNULL(CAST(i.Jug1_Nombre AS nvarchar(100)), N''))) + N' ' + LTRIM(RTRIM(ISNULL(CAST(i.Jug1_Apellido1 AS nvarchar(100)), N'') + N' ' + ISNULL(CAST(i.Jug1_Apellido2 AS nvarchar(100)), N''))) AS Jugador1,
+                   LTRIM(RTRIM(ISNULL(CAST(i.Jug2_Nombre AS nvarchar(100)), N''))) + N' ' + LTRIM(RTRIM(ISNULL(CAST(i.Jug2_Apellido1 AS nvarchar(100)), N'') + N' ' + ISNULL(CAST(i.Jug2_Apellido2 AS nvarchar(100)), N''))) AS Jugador2,
                    CAST(i.Aleatorio AS nvarchar(50)) AS Aleatorio
             FROM SFEP_Inscripciones AS i
             INNER JOIN SFEP_Torneos AS t ON i.IdPrueba = t.IdPrueba
