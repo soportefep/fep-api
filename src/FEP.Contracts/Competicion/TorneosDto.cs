@@ -68,6 +68,7 @@ public sealed record TorneoResumenDto(
 /// <param name="Copa">
 /// Copa de España de Ligas Autonómicas: los equipos los crea y los paga cada federación, con su propio proceso.
 /// </param>
+/// <param name="Liga">Liga por equipos (<c>Liga='S'</c>). Sus categorías llevan la cuota que se cobra a cada equipo.</param>
 public sealed record TorneoDetalleDto(
     int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
     DateTime? FinInscripcionJugadores, string? Tipo, string? Modalidad, string? Ciudad, int? Provincia, ClubTorneoDto? Club,
@@ -76,7 +77,7 @@ public sealed record TorneoDetalleDto(
     IReadOnlyList<JuezTorneoDto> Jueces, IReadOnlyList<DocumentoTorneoDto> Documentos,
     string? VideoUrl = null, IReadOnlyList<MarcadorTorneoDto>? Marcadores = null, IReadOnlyList<VideoPartidoDto>? Videos = null,
     IReadOnlyList<int>? Retransmitidos = null, string? Notificaciones = null, bool InscripcionWeb = false, bool Empresas = false,
-    string? ClaseEquipos = null, DateTime? FinPreinscripcionClub = null, bool Copa = false);
+    string? ClaseEquipos = null, DateTime? FinPreinscripcionClub = null, bool Copa = false, bool Liga = false);
 
 /// <summary>Marcador on-line de un partido del torneo.</summary>
 /// <param name="IdPartido">Partido del cuadro (el <c>idPartido</c> de los cuadros y horarios), si se sabe.</param>
