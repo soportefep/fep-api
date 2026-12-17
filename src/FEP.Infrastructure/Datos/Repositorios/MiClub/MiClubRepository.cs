@@ -44,28 +44,36 @@ internal sealed class MiClubRepository(IDbConnectionFactory conexiones) : IMiClu
 
     public async Task<ClubFila?> ClubAsync(string idClub, int anio, CancellationToken ct)
     {
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        // Las columnas que no use ya otra consulta de producción se leen solo si existen en este servidor (si no, NULL):
+        // el catálogo no siempre acierta (SFEP_Clubes_Licencia no tiene «id» aunque el catálogo lo diga).
+        var hay = await ColumnasAsync(conexion, "SFEP_Clubes", ct).ConfigureAwait(false);
+        string T(string columna, int largo, string alias) =>
+            (hay.Contains(columna) ? $"CAST(c.[{columna}] AS nvarchar({largo.ToString(CultureInfo.InvariantCulture)}))" : "CAST(NULL AS nvarchar(1))") + " AS " + alias;
+        string N(string columna, string alias) =>
+            (hay.Contains(columna) ? SqlTolerante.Entero($"c.[{columna}]") : "CAST(NULL AS int)") + " AS " + alias;
+
         var sql = $"""
             SELECT TOP (1) LTRIM(RTRIM(CAST(c.IdClub AS nvarchar(20)))) AS IdClub, CAST(c.Club AS nvarchar(300)) AS Club,
                    CAST(p.Provincia AS nvarchar(100)) AS Provincia, CAST(co.Comunidad AS nvarchar(100)) AS Comunidad,
-                   CAST(c.Baja AS nvarchar(5)) AS Baja, CAST(c.Asamblea AS nvarchar(5)) AS Asamblea,
+                   {T("Baja", 5, "Baja")}, {T("Asamblea", 5, "Asamblea")},
                    (SELECT TOP (1) CAST(cl.Renovado AS nvarchar(5)) FROM SFEP_Clubes_Licencia AS cl
-                    WHERE cl.IdClub = c.IdClub AND CAST(cl.[Año] AS nvarchar(10)) = @Anio ORDER BY cl.id DESC) AS Renovado,
-                   CAST(c.Direccion AS nvarchar(300)) AS Direccion, CAST(c.Localidad AS nvarchar(200)) AS Localidad, CAST(c.CP AS nvarchar(20)) AS CP,
-                   CAST(c.Telefono AS nvarchar(40)) AS Telefono, CAST(c.Telefono2 AS nvarchar(40)) AS Telefono2, CAST(c.Fax AS nvarchar(40)) AS Fax,
-                   CAST(c.Email AS nvarchar(200)) AS Email, CAST(c.Web AS nvarchar(300)) AS Web, CAST(c.Contacto AS nvarchar(200)) AS Contacto,
-                   CAST(c.Presidente AS nvarchar(200)) AS Presidente, CAST(c.CIF AS nvarchar(40)) AS Cif, CAST(c.NumRegistro AS nvarchar(100)) AS NumRegistro,
-                   {SqlTolerante.Entero("c.PistasCubCristal")} AS PistasCubCristal, {SqlTolerante.Entero("c.PistasCubMuro")} AS PistasCubMuro,
-                   {SqlTolerante.Entero("c.PistasDesCristal")} AS PistasDesCristal, {SqlTolerante.Entero("c.PistasDesMuro")} AS PistasDesMuro,
-                   {SqlTolerante.Entero("c.PistasInd")} AS PistasInd,
-                   CAST(c.ReservaWeb AS nvarchar(5)) AS ReservaWeb, CAST(c.ReservaSMS AS nvarchar(5)) AS ReservaSms, CAST(c.ReservaTelf AS nvarchar(5)) AS ReservaTelf,
-                   CAST(c.Clases AS nvarchar(5)) AS Clases, CAST(c.OrganizaPartidos AS nvarchar(5)) AS OrganizaPartidos,
-                   CAST(c.Latitud AS nvarchar(40)) AS Latitud, CAST(c.Longitud AS nvarchar(40)) AS Longitud
+                    WHERE cl.IdClub = c.IdClub AND CAST(cl.[Año] AS nvarchar(10)) = @Anio
+                    ORDER BY CASE WHEN cl.Renovado = 'S' THEN 0 ELSE 1 END) AS Renovado,
+                   {T("Direccion", 300, "Direccion")}, {T("Localidad", 200, "Localidad")}, {T("CP", 20, "CP")},
+                   {T("Telefono", 40, "Telefono")}, {T("Telefono2", 40, "Telefono2")}, {T("Fax", 40, "Fax")},
+                   {T("Email", 200, "Email")}, {T("Web", 300, "Web")}, {T("Contacto", 200, "Contacto")},
+                   {T("Presidente", 200, "Presidente")}, {T("CIF", 40, "Cif")}, {T("NumRegistro", 100, "NumRegistro")},
+                   {N("PistasCubCristal", "PistasCubCristal")}, {N("PistasCubMuro", "PistasCubMuro")},
+                   {N("PistasDesCristal", "PistasDesCristal")}, {N("PistasDesMuro", "PistasDesMuro")}, {N("PistasInd", "PistasInd")},
+                   {T("ReservaWeb", 5, "ReservaWeb")}, {T("ReservaSMS", 5, "ReservaSms")}, {T("ReservaTelf", 5, "ReservaTelf")},
+                   {T("Clases", 5, "Clases")}, {T("OrganizaPartidos", 5, "OrganizaPartidos")},
+                   {T("Latitud", 40, "Latitud")}, {T("Longitud", 40, "Longitud")}
             FROM SFEP_Clubes AS c
             LEFT JOIN SFEP_Provincias AS p ON p.IdProvincia = {SqlTolerante.Entero("c.Provincia")}
             LEFT JOIN SFEP_Comunidades AS co ON co.IdComunidad = {SqlTolerante.Entero("c.Comunidad")}
             WHERE c.IdClub = @Id;
             """;
-        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var c = await conexion.QueryFirstOrDefaultAsync<FilaClub>(new CommandDefinition(sql, new
         {
             Id = new DbString { Value = idClub, IsAnsi = true, Length = 20 },
@@ -81,6 +89,11 @@ internal sealed class MiClubRepository(IDbConnectionFactory conexiones) : IMiClu
     public async Task<IReadOnlyList<EquipoClubFila>> EquiposAsync(string idClub, CancellationToken ct)
     {
         // Equipos con el código del club (Equipo) o de una preinscripción suya (idacceso), como Camp_Equipos_Equipo.asp.
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        // ResponsableEquipo no la lee ninguna otra consulta de producción: solo si existe en este servidor.
+        var responsable = (await ColumnasAsync(conexion, "SFEP_Inscripciones_Equipos", ct).ConfigureAwait(false)).Contains("ResponsableEquipo")
+            ? "CAST(e.ResponsableEquipo AS nvarchar(300))"
+            : "CAST(NULL AS nvarchar(1))";
         var sql = $"""
             SET NOCOUNT ON;
             SET DATEFORMAT dmy;
@@ -93,7 +106,7 @@ internal sealed class MiClubRepository(IDbConnectionFactory conexiones) : IMiClu
                    LTRIM(RTRIM(CAST(e.Aleatorio AS nvarchar(100)))) AS Clave, CAST(e.Aceptado AS nvarchar(5)) AS Aceptado,
                    CAST(e.Capitan AS nvarchar(300)) AS Capitan, {SqlTolerante.Entero("e.LicenciaCapitan")} AS LicenciaCapitan,
                    CAST(e.Telefono AS nvarchar(40)) AS Telefono, CAST(e.Email AS nvarchar(200)) AS Email,
-                   CAST(e.ResponsableEquipo AS nvarchar(300)) AS Responsable,
+                   {responsable} AS Responsable,
                    {SqlTolerante.Entero("e.Coach")} AS Coach1, {SqlTolerante.Entero("e.Coach2")} AS Coach2, {SqlTolerante.Entero("e.Coach3")} AS Coach3,
                    {SqlTolerante.Entero("e.Coach4")} AS Coach4, {SqlTolerante.Entero("e.Coach5")} AS Coach5
             FROM SFEP_Inscripciones_Equipos AS e
@@ -106,7 +119,6 @@ internal sealed class MiClubRepository(IDbConnectionFactory conexiones) : IMiClu
                                                             WHERE a.IdClub = @Club AND a.Borrado = 'N'))
             ORDER BY e.IdEquipo DESC;
             """;
-        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var filas = await conexion.QueryAsync<FilaEquipo>(new CommandDefinition(sql,
             new { Club = new DbString { Value = idClub, IsAnsi = true, Length = 20 } }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. filas.Select(e => new EquipoClubFila(
@@ -278,6 +290,28 @@ internal sealed class MiClubRepository(IDbConnectionFactory conexiones) : IMiClu
         }
         // Mismo nombre que pide el código, aunque en la BD cambien mayúsculas.
         return columnas.Where(tipos.ContainsKey).ToDictionary(c => c, c => tipos[c], StringComparer.Ordinal);
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlySet<string>> ColumnasTabla =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Columnas que tiene de verdad la tabla en este servidor (se lee <c>sys.columns</c> una vez por tabla mientras corre la API).
+    /// </summary>
+    private static async Task<IReadOnlySet<string>> ColumnasAsync(DbConnection conexion, string tabla, CancellationToken ct)
+    {
+        if (ColumnasTabla.TryGetValue(tabla, out var guardadas))
+        {
+            return guardadas;
+        }
+        const string sql = "SELECT c.name FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'dbo.' + @Tabla);";
+        var nombres = await conexion.QueryAsync<string>(new CommandDefinition(sql, new { Tabla = tabla }, cancellationToken: ct)).ConfigureAwait(false);
+        var columnas = new HashSet<string>(nombres, StringComparer.OrdinalIgnoreCase);
+        if (columnas.Count > 0)
+        {
+            ColumnasTabla[tabla] = columnas;
+        }
+        return columnas;
     }
 
     private static bool EsTexto(string tipo) => tipo is "char" or "nchar" or "varchar" or "nvarchar" or "text" or "ntext";
