@@ -210,16 +210,15 @@ public sealed class PreinscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsyn
             Nueva(codigo) with { IdClub = "0099999", NombreClub = club, Dni = dni }, n => Task.FromResult(new ArchivosPreinscripcion($"{n}-autorizacion.pdf")), default));
         var (uno, otro) = (await Guardar("CLUB-142031-303030", "Club Escrito Uno", "00000009X"), await Guardar("CLUB-142031-404040", "Club Escrito Dos", "00000008P"));
         await Sql($"UPDATE dbo.SFEP_TorneosEquipos_Acesso SET MandadoMail = '04/04/2031 9:15:00' WHERE IdAcceso IN ({uno}, {otro})");
-        var datos = new GuardadoEquipo(0, Torneo, "0099999", "M", true, 1000, new DateTime(2031, 4, 1, 10, 0, 0), "J", 1, "Capitan Prueba", "600000000",
-            "equipo@ejemplo.invalid", null, [0, 0, 0, 0, 0], [], [], uno);
-        var creado = await Con<ICreacionEquiposRepository, EquipoCreadoFila?>(r => r.CrearAsync(new(datos, "00000009X", 1234, 2), default));
+        const int Equipo = 745101;
         try
         {
+            await Sql($"INSERT INTO dbo.SFEP_Inscripciones_Equipos (IdEquipo, IdPrueba, Equipo, Quien, Borrado, Genero) VALUES ({Equipo}, {Torneo}, '0099999', '00000009X', 'N', 'M')");
             var deUno = await Con<ICreacionEquiposRepository, TorneoEquipoNuevoFila?>(r => r.TorneoAsync(Torneo, uno, default));
             var deOtro = await Con<ICreacionEquiposRepository, TorneoEquipoNuevoFila?>(r => r.TorneoAsync(Torneo, otro, default));
             Assert.Equal(("Club Escrito Uno", "Club Escrito Dos"), (deUno!.Club, deOtro!.Club));
             Assert.Equal((new CupoGeneroFila("M", 2, 1), new CupoGeneroFila("M", 2, 0)), (deUno.Cupos![0], deOtro.Cupos![0]));
-            Assert.Equal(creado!.Id, Assert.Single(await Con<IAccesoClubRepository, IReadOnlyList<InscripcionEquipoFila>>(r => r.EquiposAsync(Torneo, uno, default))).Id);
+            Assert.Equal(Equipo, Assert.Single(await Con<IAccesoClubRepository, IReadOnlyList<InscripcionEquipoFila>>(r => r.EquiposAsync(Torneo, uno, default))).Id);
             Assert.Empty(await Con<IAccesoClubRepository, IReadOnlyList<InscripcionEquipoFila>>(r => r.EquiposAsync(Torneo, otro, default)));
         }
         finally

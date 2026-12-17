@@ -11,3 +11,7 @@ GO
 IF COL_LENGTH('dbo.SFEP_Inscripciones_Equipos', 'Quien') IS NULL
     ALTER TABLE dbo.SFEP_Inscripciones_Equipos ADD Quien varchar(30) NULL;
 GO
+
+IF COL_LENGTH('dbo.SFEP_Inscripciones_Equipos', 'Idacceso') IS NULL
+    ALTER TABLE dbo.SFEP_Inscripciones_Equipos ADD Idacceso int NULL;
+GO
