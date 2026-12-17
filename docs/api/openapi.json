@@ -29018,6 +29018,11 @@
             "type": "boolean",
             "description": "Copa de España de Ligas Autonómicas: los equipos los crea y los paga cada federación, con su propio proceso.",
             "default": false
+          },
+          "liga": {
+            "type": "boolean",
+            "description": "Liga por equipos (`Liga='S'`). Sus categorías llevan la cuota que se cobra a cada equipo.",
+            "default": false
           }
         },
         "description": "Ficha de un torneo (sin cuadros: están en los endpoints de cuadros)."

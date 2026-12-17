@@ -75,6 +75,12 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
 
         var equipos = t.TipoTorneo?.Trim() == "EQUIPOS";
         var anio = t.Anio?.ToString(CultureInfo.InvariantCulture);
+        // En una liga por equipos se cobra la cuota del desglose del torneo (Camp_Liga_TPV.asp y PagosEquiposRepository), no la
+        // de la categoría de liga: se enseña la misma que se va a pagar.
+        var cuotas = equipos && liga
+            ? (await repositorio.CategoriasDesgloseAsync(idTorneo, ct).ConfigureAwait(false)).Where(d => d.Cuota is > 0)
+                .GroupBy(d => Genero(d.Genero)).ToDictionary(g => g.Key, g => g.Max(d => d.Cuota))
+            : [];
         return new TorneoDetalleDto(
             t.IdPrueba, t.IdFederacion, t.Torneo?.Trim() ?? string.Empty, Dia(t.FechaInicio), Dia(t.FechaFin),
             equipos ? t.FechaPreInscripcion : t.FechaInscripcion, equipos ? t.FechaInscripcion : null,
@@ -88,7 +94,7 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             TextoONulo(t.TextoInfoImagen), TextoONulo(t.TextoInfoSeguridad),
             [.. categorias.Select(c => new CategoriaInscripcionDto(
                 liga ? c.IdCat?.ToString(CultureInfo.InvariantCulture) ?? string.Empty : c.Categoria?.Trim() ?? string.Empty,
-                c.Categoria?.Trim() ?? string.Empty, TextoONulo(c.Genero), c.Cuota, c.AnoMin, c.AnoMax, c.RankingIni, c.RankingFin,
+                c.Categoria?.Trim() ?? string.Empty, TextoONulo(c.Genero), cuotas.GetValueOrDefault(Genero(c.Genero)) ?? c.Cuota, c.AnoMin, c.AnoMax, c.RankingIni, c.RankingFin,
                 c.SunpadMin, c.SunpadMax,
                 c.ResidenciaAutonomia is 0 ? null : TextoONulo(c.ResidenciaAutonomiaNombre),
                 c.ClubAutonomia is 0 ? null : TextoONulo(c.ClubAutonomiaNombre),
@@ -113,6 +119,9 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             equipos ? TextoONulo(t.ClaseEquipos)?.ToUpperInvariant() : null,
             equipos && TextoONulo(t.Empresas) != "S" && string.Equals(TextoONulo(t.ClaseEquipos), "CLUBES", StringComparison.OrdinalIgnoreCase)
                 ? PreinscripcionClub.Plazo(t.Preinscripcion, t.FechaPreInscripcion, t.FechaInscripcion) : null,
-            equipos && TorneosCopa.Es(t.IdPrueba, t.Circuito));
+            equipos && TorneosCopa.Es(t.IdPrueba, t.Circuito),
+            equipos && TextoONulo(t.Liga) == "S");
+
+        static string Genero(string? genero) => TextoONulo(genero)?.ToUpperInvariant() ?? string.Empty;
     }
 }

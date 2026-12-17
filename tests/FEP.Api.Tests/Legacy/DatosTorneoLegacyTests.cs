@@ -36,6 +36,10 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
                 4002, 1, 2027, "Liga Equipos", new DateTime(2027, 2, 1), new DateTime(2027, 5, 1), "41", "Sevilla", "N",
                 "EQUIPOS", "PADEL", null, new DateTime(2027, 1, 20, 12, 0, 0), new DateTime(2027, 1, 15, 12, 0, 0),
                 null, null, null, null, null, null, "S", null, "N", "S", null, null, null, null, 2),
+            4003 => new TorneoDatosFila(
+                4003, 0, 2027, "Liga de federaciones", new DateTime(2027, 2, 1), new DateTime(2027, 5, 1), "41", "Sevilla", "S",
+                "EQUIPOS", "ABSOLUTO", null, new DateTime(2027, 1, 20, 12, 0, 0), new DateTime(2027, 1, 15, 12, 0, 0),
+                null, null, null, null, null, null, "S", null, "S", "N", null, null, null, null, 2, ClaseEquipos: "AUTONOMICA"),
             _ => (TorneoDatosFila?)null,
         });
 
@@ -50,7 +54,7 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
 
         public Task<IReadOnlyList<CategoriaInscripcionFila>> CategoriasLigaAsync(int idPrueba, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<CategoriaInscripcionFila>>([new(
-                7, "Primera Equipos", "X", "N", 100m, 1900, 2012, 0, 0, 0m, 7m,
+                7, "Primera Equipos", idPrueba == 4003 ? "M " : "X", "N", 100m, 1900, 2012, 0, 0, 0m, 7m,
                 1, "Andalucía", 0, null, 41, "Sevilla", 0, null, "S", "S", "N")]);
 
         public Task<IReadOnlyList<JuezFila>> JuecesAsync(int idPrueba, CancellationToken ct) =>
@@ -180,6 +184,16 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
     }
 
     // ── Cara nueva ────────────────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task La_ficha_de_una_liga_por_equipos_dice_la_cuota_que_se_cobra()
+    {
+        var ficha = await Api().CreateClient().GetFromJsonAsync<JsonElement>(new Uri("/api/v1/competicion/torneos/4003", UriKind.Relative));
+
+        Assert.True(ficha.GetProperty("liga").GetBoolean());
+        Assert.Equal("Primera Equipos", ficha.GetProperty("categorias")[0].GetProperty("nombre").GetString());
+        Assert.Equal(15.5m, ficha.GetProperty("categorias")[0].GetProperty("cuota").GetDecimal());   // la del desglose, no los 100 de la liga
+    }
 
     [Fact]
     public async Task La_ficha_nueva_trae_los_datos_tal_cual_y_los_jueces_sin_movil()
