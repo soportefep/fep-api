@@ -44,7 +44,8 @@ internal sealed class AccesoClubRepository(IDbConnectionFactory conexiones) : IA
         // De quién es cada equipo: del club de la preinscripción (o de su federación; en los provinciales, donde una federación
         // tiene varias, de quien la hizo). No vale idacceso: la web actual guarda en él el número del intento de acceso
         // (SFEP_Inscripciones_Equipos_Accesos), que puede coincidir con la preinscripción de otro club. Solo en los de empresas,
-        // que comparten club, se guarda ahí la preinscripción.
+        // que comparten club, se guarda ahí la preinscripción. Los clubes escritos a mano («no lo encuentro») también comparten
+        // código: cada uno ve solo los equipos que creó su responsable.
         var sql = $"""
             SET NOCOUNT ON;
             SELECT e.IdEquipo AS Id, CAST(e.Genero AS nvarchar(10)) AS Genero, CAST(e.NombreEquipo AS nvarchar(200)) AS NombreEquipo,
@@ -60,7 +61,8 @@ internal sealed class AccesoClubRepository(IDbConnectionFactory conexiones) : IA
             INNER JOIN SFEP_TorneosEquipos_Acesso AS a ON a.IdAcceso = @Acceso AND a.IdPrueba = e.IdPrueba
             WHERE e.IdPrueba = @Torneo AND e.Borrado = 'N' AND t.Borrado = 'N'
               AND ((t.Empresas = 'S' AND {Entero("e.idacceso")} = @Acceso)
-                   OR (COALESCE(t.Empresas, 'N') <> 'S' AND t.ClaseEquipos = 'CLUBES' AND e.Equipo = a.IdClub)
+                   OR (COALESCE(t.Empresas, 'N') <> 'S' AND t.ClaseEquipos = 'CLUBES' AND e.Equipo = a.IdClub
+                       AND (a.IdClub <> '{PreinscripcionClub.ClubNoEsta}' OR {Texto("e.Quien")} = {Texto("a.DNI")}))
                    OR (COALESCE(t.Empresas, 'N') <> 'S' AND COALESCE(t.ClaseEquipos, '') <> 'CLUBES' AND {Entero("e.Equipo")} = a.IdFederacion
                        AND (t.ClaseEquipos = 'AUTONOMICA' OR {Texto("e.Quien")} = {Texto("a.DNI")})));
 

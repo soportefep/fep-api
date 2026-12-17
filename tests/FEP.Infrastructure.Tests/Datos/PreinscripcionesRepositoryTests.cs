@@ -95,6 +95,14 @@ public sealed class PreinscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsyn
 
         Assert.True((await Repo(r => r.TorneoAsync(Torneo, default)))!.ConClubesConcretos);
         Assert.Equal(["0280001"], (await Repo(r => r.ClubesAsync(Torneo, false, false, 2031, default))).Select(c => c.IdClub));
+
+        // La localidad y la provincia salen en las tres listas (distinguen los clubes que se llaman igual).
+        var deLaLista = (await Repo(r => r.ClubesAsync(Torneo, false, false, 2031, default))).Single();
+        var deTodos = (await Repo(r => r.ClubesAsync(Torneo, true, false, 2031, default))).Single(c => c.IdClub == "0280001");
+        Assert.Equal(deTodos, deLaLista);
+        Assert.False(string.IsNullOrWhiteSpace(deTodos.Localidad));
+        Assert.False(string.IsNullOrWhiteSpace(deTodos.Provincia));
+        _ = await Repo(r => r.ClubesAsync(Torneo, false, true, 2031, default));
     }
 
     [FactConDocker]
@@ -193,6 +201,31 @@ public sealed class PreinscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsyn
         // Una solicitud de la gestión que no dice cuántos: sin límite.
         await Sql($"UPDATE dbo.SFEP_TorneosEquipos_Acesso SET EquiposMasc = NULL, EquiposFem = '', EquiposMix = NULL WHERE IdAcceso = {otra}");
         Assert.Null((await Leer())!.Cupos);
+    }
+
+    [FactConDocker]
+    public async Task Los_clubes_escritos_a_mano_no_comparten_nombre_cupo_ni_equipos_aunque_compartan_codigo()
+    {
+        Task<int> Guardar(string codigo, string club, string dni) => Repo(r => r.GuardarAsync(
+            Nueva(codigo) with { IdClub = "0099999", NombreClub = club, Dni = dni }, n => Task.FromResult(new ArchivosPreinscripcion($"{n}-autorizacion.pdf")), default));
+        var (uno, otro) = (await Guardar("CLUB-142031-303030", "Club Escrito Uno", "00000009X"), await Guardar("CLUB-142031-404040", "Club Escrito Dos", "00000008P"));
+        await Sql($"UPDATE dbo.SFEP_TorneosEquipos_Acesso SET MandadoMail = '04/04/2031 9:15:00' WHERE IdAcceso IN ({uno}, {otro})");
+        var datos = new GuardadoEquipo(0, Torneo, "0099999", "M", true, 1000, new DateTime(2031, 4, 1, 10, 0, 0), "J", 1, "Capitan Prueba", "600000000",
+            "equipo@ejemplo.invalid", null, [0, 0, 0, 0, 0], [], [], uno);
+        var creado = await Con<ICreacionEquiposRepository, EquipoCreadoFila?>(r => r.CrearAsync(new(datos, "00000009X", 1234, 2), default));
+        try
+        {
+            var deUno = await Con<ICreacionEquiposRepository, TorneoEquipoNuevoFila?>(r => r.TorneoAsync(Torneo, uno, default));
+            var deOtro = await Con<ICreacionEquiposRepository, TorneoEquipoNuevoFila?>(r => r.TorneoAsync(Torneo, otro, default));
+            Assert.Equal(("Club Escrito Uno", "Club Escrito Dos"), (deUno!.Club, deOtro!.Club));
+            Assert.Equal((new CupoGeneroFila("M", 2, 1), new CupoGeneroFila("M", 2, 0)), (deUno.Cupos![0], deOtro.Cupos![0]));
+            Assert.Equal(creado!.Id, Assert.Single(await Con<IAccesoClubRepository, IReadOnlyList<InscripcionEquipoFila>>(r => r.EquiposAsync(Torneo, uno, default))).Id);
+            Assert.Empty(await Con<IAccesoClubRepository, IReadOnlyList<InscripcionEquipoFila>>(r => r.EquiposAsync(Torneo, otro, default)));
+        }
+        finally
+        {
+            await Sql($"DELETE FROM dbo.SFEP_Inscripciones_Equipos WHERE IdPrueba = {Torneo}");
+        }
     }
 
     [FactConDocker]

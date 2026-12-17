@@ -16594,6 +16594,20 @@
           "nombre": {
             "type": "string",
             "description": "Nombre del club."
+          },
+          "localidad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Localidad, para distinguir los clubes que se llaman igual."
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Provincia."
           }
         },
         "description": "Un club que se puede preinscribir."

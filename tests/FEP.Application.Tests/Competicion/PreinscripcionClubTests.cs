@@ -50,7 +50,7 @@ public sealed class PreinscripcionClubTests
 
         public Task<IReadOnlyList<ClubFila>> ClubesAsync(int idTorneo, bool todos, bool soloRenovados, int anio, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<ClubFila>>(todos
-                ? [new("0012345", "Club Ñandú"), new("0011111", "club alfa"), new("1111111", "TODOS")]
+                ? [new("0012345", "Club Ñandú", " Elda ", "Alicante"), new("0011111", "club alfa", " ", null), new("1111111", "TODOS")]
                 : soloRenovados ? [new("0011111", "club alfa")] : [new("0012345", "Club Ñandú")]);
 
 
@@ -119,6 +119,7 @@ public sealed class PreinscripcionClubTests
         Assert.True(dto.Abierta);
         Assert.True(dto.ClubLibre);
         Assert.Equal(["club alfa", "Club Ñandú"], dto.Clubes.Select(c => c.Nombre));   // sin el marcador 1111111
+        Assert.Equal([(null, null), ("Elda", "Alicante")], dto.Clubes.Select(c => (c.Localidad, c.Provincia)));
         Assert.Equal(["M-CAT40", "F-CAT35"], dto.Categorias.Select(c => c.Clave));      // sin la de máximo 0 ni repetidas
         Assert.Equal(3, dto.Categorias[0].MaxEquipos);
     }
@@ -388,14 +389,46 @@ public sealed class PreinscripcionClubTests
     }
 
     [Fact]
-    public async Task En_un_torneo_abierto_un_club_sin_alta_en_la_FEP_no_se_preinscribe_y_se_le_manda_a_su_federacion()
+    public async Task En_un_torneo_abierto_hay_que_elegir_club_o_decir_que_no_esta()
     {
         var f = new Falso();
         var r = await Caso(f).PreinscribirAsync(30153, Datos(club: null, libre: "Club Nuevo"), Pdf, null, default);
 
         Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, r.Estado);
         Assert.Equal(PreinscripcionClub.ClubSinAlta, r.Mensaje);
+        var sinNombre = await Caso(f).PreinscribirAsync(30153, Datos(club: "0099999", libre: " - "), Pdf, null, default);
+        Assert.Equal((EstadoPreinscripcion.DatosIncorrectos, PreinscripcionClub.FaltaNombreClub), (sinNombre.Estado, sinNombre.Mensaje));
         Assert.Empty(f.Guardadas);
+    }
+
+    [Fact]
+    public async Task Un_club_que_no_esta_en_la_lista_se_preinscribe_con_su_nombre_y_competicion_recibe_un_email_para_revisarlo()
+    {
+        var f = new Falso();
+
+        var r = await Caso(f).PreinscribirAsync(30153, Datos(club: "0099999", libre: " C.D. Pádel Nandu "), Pdf, null, default);
+
+        Assert.Equal((EstadoPreinscripcion.Hecha, "C.D. Pádel Nandu"), (r.Estado, r.Valor!.Club));
+        var g = Assert.Single(f.Guardadas);
+        Assert.Equal(("0099999", "C.D. Pádel Nandu"), (g.IdClub, g.NombreClub));
+        Assert.Equal(2, f.Correos.Count);
+        Assert.Equal("ana@ejemplo.test", f.Correos[0].Para);
+        Assert.Contains("El club no estaba en la lista", f.Correos[0].Texto, StringComparison.Ordinal);
+        var aviso = f.Correos[1];
+        Assert.Equal(("competicion@ejemplo.test", "ana@ejemplo.test"), (aviso.Para, aviso.ResponderA));
+        Assert.StartsWith("REVISAR CLUB: C.D. Pádel Nandu", aviso.Asunto, StringComparison.Ordinal);
+        Assert.Contains("0012345 · Club Ñandú (Elda, Alicante)", aviso.Texto, StringComparison.Ordinal);   // el que se parece
+        Assert.DoesNotContain("club alfa", aviso.Texto, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Con_un_club_de_la_lista_competicion_no_recibe_el_aviso_de_revisarlo()
+    {
+        var f = new Falso();
+
+        await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default);
+
+        Assert.DoesNotContain("no estaba en la lista", Assert.Single(f.Correos).Texto, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -418,6 +451,7 @@ public sealed class PreinscripcionClubTests
 
         Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, Datos(club: null, libre: "Club Nuevo"), Pdf, null, default)).Estado);
         Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, Datos(club: "0011111"), Pdf, null, default)).Estado);
+        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, Datos(club: "0099999", libre: "Club Nuevo"), Pdf, null, default)).Estado);
         Assert.Empty(f.Guardadas);
     }
 

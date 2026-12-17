@@ -31,7 +31,7 @@ public sealed record TorneoPreinscripcionFila(
 public sealed record CategoriaPreinscripcionFila(string? Genero, string? Tipo, decimal? Cuota, int? NumEquiposMax);
 
 /// <summary>Club de la lista (<c>SFEP_Clubes</c>).</summary>
-public sealed record ClubFila(string IdClub, string? Club);
+public sealed record ClubFila(string IdClub, string? Club, string? Localidad = null, string? Provincia = null);
 
 /// <summary>Lo que se guarda en <c>SFEP_TorneosEquipos_Acesso</c>, como Camp_Equipos_AltaSubir2.asp.</summary>
 /// <param name="SinFinalizar">Falta pagarla con tarjeta: se guarda con <c>Borrado = 'S'</c> hasta que Redsys confirme el pago.</param>
@@ -167,9 +167,11 @@ public sealed class PreinscripcionClub(
     /// <summary>Tamaño máximo del PDF de la autorización.</summary>
     public const int MaximoPdf = 5 * 1024 * 1024;
 
-    /// <summary>Torneo abierto y club que no está en la lista de la FEP.</summary>
-    public const string ClubSinAlta =
-        "Elige tu club de la lista. Si tu club no está dado de alta en la FEP, ponte en contacto con la federación autonómica correspondiente.";
+    /// <summary>Torneo abierto, sin club elegido.</summary>
+    public const string ClubSinAlta = "Elige tu club de la lista o, si no aparece, marca «Mi club no está en la lista» y escribe su nombre.";
+
+    /// <summary>Torneo abierto y club que no está en la lista, sin decir cuál.</summary>
+    public const string FaltaNombreClub = "Escribe el nombre de tu club.";
 
     private const string CualquierClub = "1111111";
     private const string ClubesRenovados = "1111110";
@@ -189,7 +191,8 @@ public sealed class PreinscripcionClub(
         var categorias = await CategoriasAsync(idTorneo, ct).ConfigureAwait(false);
         return new(idTorneo, Texto.Limpio(t.Torneo) ?? "Torneo", Plazo(t.Preinscripcion, t.FinPreinscripcion, t.FinInscripcion),
             motivo is null, motivo, todos || renovados,
-            [.. clubes.Select(c => new ClubPreinscribibleDto(c.IdClub.Trim(), Texto.Requerido(c.Club)))
+            [.. clubes.Select(c => new ClubPreinscribibleDto(
+                    c.IdClub.Trim(), Texto.Requerido(c.Club), Texto.Limpio(c.Localidad), Texto.Limpio(c.Provincia)))
                 .OrderBy(c => c.Nombre, StringComparer.Create(Es, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))],
             categorias, Cuenta);
     }
@@ -254,12 +257,23 @@ public sealed class PreinscripcionClub(
         var (todos, renovados) = Acceso(t);
         var idClub = Texto.Limpio(p.IdClub);
         string nombreClub;
-        // Solo clubes dados de alta en la FEP: uno que no está tiene que hablar antes con su federación autonómica.
-        if (idClub is null || idClub == ClubNoEsta)
+        var noEsta = idClub == ClubNoEsta && (todos || renovados);
+        if (idClub is null || (idClub == ClubNoEsta && !noEsta))
         {
             return Mal(todos || renovados ? ClubSinAlta : "Elige tu club de la lista.");
         }
 
+        if (noEsta)
+        {
+            // «NO LO ENCUENTRO»: se guarda con el nombre escrito y competición comprueba si está en la base de datos.
+            if (Campo(p.NombreClub, 150) is not { } escrito || escrito.Count(char.IsLetterOrDigit) < 3)
+            {
+                return Mal(FaltaNombreClub);
+            }
+
+            nombreClub = escrito;
+        }
+        else
         {
             var clubes = await ClubesAsync(idTorneo, todos, renovados, ct).ConfigureAwait(false);
             if (clubes.FirstOrDefault(c => c.IdClub.Trim() == idClub) is not { } club || Texto.Limpio(club.Club) is not { } n)
@@ -334,6 +348,8 @@ public sealed class PreinscripcionClub(
         var nueva = new NuevaPreinscripcion(
             idTorneo, idClub, nombreClub, dni, $"{nombre} {apellidos}", email, telefono, codigo,
             SumaDe("M"), SumaDe("F"), SumaDe("X"), precio, ahora, transferencia, sinFinalizar);
+        // Antes de guardar: si la consulta falla, no queda nada a medias.
+        var parecidos = noEsta ? Parecidos(nombreClub, await ClubesAsync(idTorneo, true, false, ct).ConfigureAwait(false)) : [];
         var id = await repositorio.GuardarAsync(nueva, async idAcceso =>
         {
             var archivo = string.Create(CultureInfo.InvariantCulture, $"{idAcceso}-autorizacion.pdf");
@@ -355,6 +371,11 @@ public sealed class PreinscripcionClub(
                 new AdjuntoCorreo(string.Create(CultureInfo.InvariantCulture, $"{id}-autorizacion.pdf"), autorizacion, "application/pdf"),
                 transferencia ? AdjuntoJustificante(id, justificante!) : null),
             CancellationToken.None).ConfigureAwait(false);
+        if (noEsta && correo.Configurado && Texto.Limpio(opciones.EmailCompeticion) is { } competicion)
+        {
+            await correo.EnviarAsync(AvisoRevisarClub(competicion, Texto.Limpio(t.Torneo) ?? "el torneo", id, nueva, parecidos), CancellationToken.None).ConfigureAwait(false);
+        }
+
         return new(EstadoPreinscripcion.Hecha,
             new PreinscripcionHechaDto(id, nombreClub, total, precio, urlPago, enviado, transferencia ? "T" : "P"));
     }
@@ -564,6 +585,61 @@ public sealed class PreinscripcionClub(
         return inicio.Contains("%PDF-", StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Los clubes de la FEP cuyo nombre se parece al escrito (todas las palabras de uno están en el otro, sin contar las que
+    /// llevan casi todos), para que competición los mire primero.
+    /// </summary>
+    internal static IReadOnlyList<ClubFila> Parecidos(string nombre, IReadOnlyList<ClubFila> clubes)
+    {
+        var escritas = Palabras(nombre);
+        return escritas.Count == 0 ? []
+            : [.. clubes.Where(c => Palabras(c.Club) is { Count: > 0 } suyas && (suyas.IsSubsetOf(escritas) || escritas.IsSubsetOf(suyas))).Take(10)];
+
+        static HashSet<string> Palabras(string? texto) =>
+            [.. string.Concat((texto ?? "").Normalize(NormalizationForm.FormD)
+                    .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                    .Select(c => char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' '))
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(w => w.Length > 1 && w is not ("club" or "padel" or "de" or "del" or "la" or "las" or "el" or "los" or "cd" or "deportivo"))];
+    }
+
+    /// <summary>Para competición: hay que comprobar si el club escrito a mano está en la base de datos.</summary>
+    private static CorreoSaliente AvisoRevisarClub(string competicion, string torneo, int id, NuevaPreinscripcion p, IReadOnlyList<ClubFila> parecidos)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var t = new StringBuilder()
+            .AppendLine("Un club se ha preinscrito diciendo que no está en la lista. Hay que comprobar si está en la base de datos.")
+            .AppendLine()
+            .AppendLine(inv, $"Club (escrito a mano): {p.NombreClub}")
+            .AppendLine(inv, $"Torneo: {torneo} (n.º {p.IdTorneo})")
+            .AppendLine(inv, $"Preinscripción n.º {id}")
+            .AppendLine(inv, $"Responsable: {p.Responsable} · {p.Telefono} · {p.Email}");
+        if (p.SinFinalizar)
+        {
+            t.AppendLine("Está pendiente del pago con tarjeta: si no se completa, la preinscripción no vale.");
+        }
+
+        t.AppendLine();
+        if (parecidos.Count == 0)
+        {
+            t.AppendLine("No hay ningún club de alta con un nombre parecido.");
+        }
+        else
+        {
+            t.AppendLine("Clubes de alta con un nombre parecido:");
+            foreach (var c in parecidos)
+            {
+                var lugar = string.Join(", ", new[] { Texto.Limpio(c.Localidad), Texto.Limpio(c.Provincia) }.Where(x => x is not null));
+                t.AppendLine(inv, $"  - {c.IdClub.Trim()} · {Texto.Limpio(c.Club)}{(lugar.Length > 0 ? $" ({lugar})" : "")}");
+            }
+        }
+
+        t.AppendLine()
+            .AppendLine(inv, $"La preinscripción está guardada con el club {ClubNoEsta} («no lo encuentro»). Antes de mandar la clave, ponle su")
+            .AppendLine("club si está en la base de datos o dalo de alta si no está.");
+        return new CorreoSaliente(competicion, p.Email, $"REVISAR CLUB: {p.NombreClub} · {torneo}", t.ToString());
+    }
+
     private CorreoSaliente Aviso(string torneo, NuevaPreinscripcion p, IEnumerable<(CategoriaPreinscripcionDto Categoria, int N)> lineas,
         string urlPago, AdjuntoCorreo autorizacion, AdjuntoCorreo? justificante)
     {
@@ -571,8 +647,14 @@ public sealed class PreinscripcionClub(
         var t = new StringBuilder()
             .AppendLine(inv, $"Preinscripción del club {p.NombreClub}")
             .AppendLine(inv, $"Torneo: {torneo}")
-            .AppendLine()
-            .AppendLine("Equipos:");
+            .AppendLine();
+        if (p.IdClub == ClubNoEsta)
+        {
+            t.AppendLine("El club no estaba en la lista: la federación comprobará si está dado de alta antes de mandar la clave.")
+                .AppendLine();
+        }
+
+        t.AppendLine("Equipos:");
         foreach (var (c, n) in lineas)
         {
             t.AppendLine(inv, $"  - {c.Nombre}: {n} × {c.Cuota.ToString("0.##", Es)} €");

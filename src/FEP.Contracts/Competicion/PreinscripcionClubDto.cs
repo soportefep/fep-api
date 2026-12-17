@@ -18,7 +18,9 @@ public sealed record PreinscripcionTorneoDto(
 /// <summary>Un club que se puede preinscribir.</summary>
 /// <param name="Id">Identificador del club (<c>IdClub</c>).</param>
 /// <param name="Nombre">Nombre del club.</param>
-public sealed record ClubPreinscribibleDto(string Id, string Nombre);
+/// <param name="Localidad">Localidad, para distinguir los clubes que se llaman igual.</param>
+/// <param name="Provincia">Provincia.</param>
+public sealed record ClubPreinscribibleDto(string Id, string Nombre, string? Localidad = null, string? Provincia = null);
 
 /// <summary>Una categoría del torneo en la que el club inscribe equipos.</summary>
 /// <param name="Clave">Género y categoría (<c>M-ABSOLUTO</c>, <c>F-CAT40</c>…), la que se manda al preinscribirse.</param>
@@ -31,8 +33,8 @@ public sealed record CategoriaPreinscripcionDto(string Clave, string Genero, str
 /// <summary>
 /// Preinscripción de un club (sin el PDF, que va aparte en el mismo formulario <c>multipart/form-data</c>).
 /// </summary>
-/// <param name="IdClub">Club de la lista (obligatorio: un club que no está dado de alta en la FEP no puede preinscribirse).</param>
-/// <param name="NombreClub">Ya no se usa (antes, el nombre de un club que no estaba en la lista).</param>
+/// <param name="IdClub">Club de la lista o, en un torneo abierto, <c>0099999</c> si no está en ella: competición recibe un email para comprobarlo.</param>
+/// <param name="NombreClub">Nombre del club si no está en la lista (<c>IdClub</c> <c>0099999</c>); si no, no se mira.</param>
 /// <param name="Nombre">Nombre del responsable autorizado por el club.</param>
 /// <param name="Apellidos">Apellidos del responsable.</param>
 /// <param name="Dni">DNI o NIE del responsable.</param>

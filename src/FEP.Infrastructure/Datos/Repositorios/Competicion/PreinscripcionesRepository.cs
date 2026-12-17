@@ -69,25 +69,32 @@ internal sealed class PreinscripcionesRepository(IDbConnectionFactory conexiones
         // Como Camp_Equipos_AltaClubAC.asp: todos los activos, los de licencia de club renovada este año o la lista del torneo.
         var sql = todos
             ? """
-              SELECT LTRIM(RTRIM(CAST(c.IdClub AS nvarchar(20)))) AS IdClub, CAST(c.Club AS nvarchar(300)) AS Club
-              FROM SFEP_Clubes AS c WHERE c.Independiente = 'N' AND c.Baja = 'N';
+              SELECT LTRIM(RTRIM(CAST(c.IdClub AS nvarchar(20)))) AS IdClub, CAST(c.Club AS nvarchar(300)) AS Club,
+                     CAST(c.Localidad AS nvarchar(200)) AS Localidad, CAST(pr.Provincia AS nvarchar(100)) AS Provincia
+              FROM SFEP_Clubes AS c
+              LEFT JOIN SFEP_Provincias AS pr ON pr.IdProvincia = c.Provincia
+              WHERE c.Independiente = 'N' AND c.Baja = 'N';
               """
             : soloRenovados
             ? """
-              SELECT DISTINCT LTRIM(RTRIM(CAST(c.IdClub AS nvarchar(20)))) AS IdClub, CAST(c.Club AS nvarchar(300)) AS Club
+              SELECT DISTINCT LTRIM(RTRIM(CAST(c.IdClub AS nvarchar(20)))) AS IdClub, CAST(c.Club AS nvarchar(300)) AS Club,
+                     CAST(c.Localidad AS nvarchar(200)) AS Localidad, CAST(pr.Provincia AS nvarchar(100)) AS Provincia
               FROM SFEP_Clubes AS c INNER JOIN SFEP_Clubes_Licencia AS l ON l.IdClub = c.IdClub
+              LEFT JOIN SFEP_Provincias AS pr ON pr.IdProvincia = c.Provincia
               WHERE c.Independiente = 'N' AND c.Baja = 'N' AND LTRIM(RTRIM(CAST(l.[Año] AS nvarchar(10)))) = @Anio AND l.Renovado = 'S';
               """
             : """
-              SELECT DISTINCT LTRIM(RTRIM(CAST(c.IdClub AS nvarchar(20)))) AS IdClub, CAST(c.Club AS nvarchar(300)) AS Club
+              SELECT DISTINCT LTRIM(RTRIM(CAST(c.IdClub AS nvarchar(20)))) AS IdClub, CAST(c.Club AS nvarchar(300)) AS Club,
+                     CAST(c.Localidad AS nvarchar(200)) AS Localidad, CAST(pr.Provincia AS nvarchar(100)) AS Provincia
               FROM SFEP_Torneos_Equipos_Participantes AS p INNER JOIN SFEP_Clubes AS c ON c.IdClub = p.Equipo
+              LEFT JOIN SFEP_Provincias AS pr ON pr.IdProvincia = c.Provincia
               WHERE p.IdPrueba = @Id;
               """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var filas = await conexion.QueryAsync<FilaClub>(new CommandDefinition(sql,
             new { Id = idTorneo, Anio = new DbString { Value = anio.ToString(CultureInfo.InvariantCulture), IsAnsi = false, Length = 10 } },
             cancellationToken: ct)).ConfigureAwait(false);
-        return [.. filas.Where(f => !string.IsNullOrWhiteSpace(f.IdClub)).Select(f => new ClubFila(f.IdClub!, f.Club))];
+        return [.. filas.Where(f => !string.IsNullOrWhiteSpace(f.IdClub)).Select(f => new ClubFila(f.IdClub!, f.Club, f.Localidad, f.Provincia))];
     }
 
     public async Task<PreinscripcionPendienteFila?> PendienteAsync(int idAcceso, CancellationToken ct)
@@ -232,5 +239,7 @@ internal sealed class PreinscripcionesRepository(IDbConnectionFactory conexiones
     {
         public string? IdClub { get; set; }
         public string? Club { get; set; }
+        public string? Localidad { get; set; }
+        public string? Provincia { get; set; }
     }
 }

@@ -23,7 +23,8 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
         INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = e.IdPrueba
         INNER JOIN SFEP_TorneosEquipos_Acesso AS a ON a.IdAcceso = @Acceso AND a.IdPrueba = e.IdPrueba
         WHERE e.IdPrueba = @Torneo AND e.Borrado = 'N'
-          AND ((t.ClaseEquipos = 'CLUBES' AND e.Equipo = a.IdClub)
+          AND ((t.ClaseEquipos = 'CLUBES' AND e.Equipo = a.IdClub
+                AND (a.IdClub <> '{PreinscripcionClub.ClubNoEsta}' OR {Texto("e.Quien", 30)} = {Texto("a.DNI", 30)}))
                OR (COALESCE(t.ClaseEquipos, '') <> 'CLUBES' AND {Entero("e.Equipo")} = a.IdFederacion
                    AND (t.ClaseEquipos = 'AUTONOMICA' OR {Texto("e.Quien", 30)} = {Texto("a.DNI", 30)})))
         """;
@@ -49,7 +50,7 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
                    CAST(CASE WHEN {Enviada("a")} THEN 1 ELSE 0 END AS bit) AS ClaveEnviada
             FROM SFEP_Torneos AS t
             INNER JOIN SFEP_TorneosEquipos_Acesso AS a ON a.IdPrueba = t.IdPrueba
-            LEFT JOIN SFEP_Clubes AS c ON c.IdClub = a.IdClub
+            LEFT JOIN SFEP_Clubes AS c ON c.IdClub = a.IdClub AND c.IdClub <> '{PreinscripcionClub.ClubNoEsta}'   -- ese no es un club: vale el nombre escrito
             LEFT JOIN SFEP_Federaciones AS fe ON fe.IdFederacion = {Entero("a.IdFederacion")}
             WHERE t.IdPrueba = @Torneo AND t.Borrado = 'N' AND a.IdAcceso = @Acceso AND a.Borrado = 'N';
 
@@ -67,7 +68,8 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = x.IdPrueba
             WHERE x.IdPrueba = @Torneo AND x.Borrado = 'N' AND {Enviada("x")}
               AND (x.IdAcceso = a.IdAcceso
-                   OR (t.ClaseEquipos = 'CLUBES' AND x.IdClub = a.IdClub)
+                   OR (t.ClaseEquipos = 'CLUBES' AND x.IdClub = a.IdClub
+                       AND (a.IdClub <> '{PreinscripcionClub.ClubNoEsta}' OR {Texto("x.DNI", 30)} = {Texto("a.DNI", 30)}))
                    OR (COALESCE(t.ClaseEquipos, '') <> 'CLUBES' AND x.IdFederacion = a.IdFederacion
                        AND (t.ClaseEquipos = 'AUTONOMICA' OR {Texto("x.DNI", 30)} = {Texto("a.DNI", 30)})));
 
