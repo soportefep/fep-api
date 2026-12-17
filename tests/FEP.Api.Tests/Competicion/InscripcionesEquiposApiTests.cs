@@ -108,7 +108,11 @@ public sealed class InscripcionesEquiposApiTests(FabricaApi fabrica) : IClassFix
         Assert.Equal("Club de Pádel Ejemplo - Equipo 2", json.GetProperty("nombre").GetString());
         Assert.Equal("Masculino", json.GetProperty("genero").GetString());
         Assert.Equal("CAPITAN PRUEBA", json.GetProperty("capitan").GetString());
-        Assert.Equal(2, json.GetProperty("jugadores").GetArrayLength());
+        Assert.Equal(0, json.GetProperty("jugadores").GetArrayLength());   // con la inscripción abierta, solo con el código
+        Assert.True(json.GetProperty("jugadoresOcultos").GetBoolean());
+        var cerrado = await Json(cliente, Base + "503");
+        Assert.Equal(2, cerrado.GetProperty("jugadores").GetArrayLength());
+        Assert.False(cerrado.GetProperty("jugadoresOcultos").GetBoolean());
         Assert.DoesNotContain("501-M-1234", json.GetRawText(), StringComparison.Ordinal);
 
         Assert.Equal("Club de Pádel Ejemplo", (await Json(cliente, Base + "502")).GetProperty("nombre").GetString());
@@ -204,10 +208,59 @@ public sealed class InscripcionesEquiposApiTests(FabricaApi fabrica) : IClassFix
         Assert.Equal((2, 1, 0, true, "2031-03-02"), (clubes[1].GetProperty("equiposMasculinos").GetInt32(), clubes[1].GetProperty("equiposFemeninos").GetInt32(),
             clubes[1].GetProperty("equiposMixtos").GetInt32(), clubes[1].GetProperty("codigoEnviado").GetBoolean(), clubes[1].GetProperty("fecha").GetString()));
         Assert.Equal((0, 3, false), (clubes[0].GetProperty("equiposMasculinos").GetInt32(), clubes[0].GetProperty("equiposMixtos").GetInt32(), clubes[0].GetProperty("codigoEnviado").GetBoolean()));
-        Assert.Equal(7, clubes[0].EnumerateObject().Count());   // nombre, comunidad, fecha, tres números y el envío: nada más
+        Assert.Equal(8, clubes[0].EnumerateObject().Count());   // nombre, comunidad, fecha, tres números, el envío y el estado: nada más
 
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri("/api/v1/competicion/torneos/9999/clubes-preinscritos", UriKind.Relative))).StatusCode);
         falso.Clubes = falso.Clubes! with { Visible = "N" };
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri("/api/v1/competicion/torneos/7401/clubes-preinscritos", UriKind.Relative))).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(true, null, "sin-finalizar")]
+    [InlineData(true, "03/04/2031 9:15:00", "sin-finalizar")]
+    [InlineData(false, null, "en-verificacion")]
+    [InlineData(false, "03/04/2031 9:15:00", "codigo-enviado")]
+    public async Task Las_que_se_quedaron_sin_pagar_salen_sin_finalizar_y_sin_forma_de_seguir(bool sinFinalizar, string? mandado, string estado)
+    {
+        var falso = new Falso();
+        falso.Clubes = falso.Clubes! with { Clubes = [new("Club Uno", "Madrid", null, 1, 0, 0, mandado, null, sinFinalizar)] };
+
+        var club = (await Json(Cliente(falso), "/api/v1/competicion/torneos/7401/clubes-preinscritos")).GetProperty("clubes")[0];
+
+        Assert.Equal(estado, club.GetProperty("estado").GetString());
+        Assert.False(club.TryGetProperty("idPago", out _));
+    }
+
+    [Theory]
+    [InlineData("03/04/2031 9:15:00", true)]   // la gestión escribe la fecha del envío
+    [InlineData("S", true)]
+    [InlineData("N", false)]
+    [InlineData("  ", false)]
+    [InlineData(null, false)]
+    public async Task El_codigo_esta_enviado_si_la_gestion_ha_puesto_la_fecha(string? mandadoMail, bool enviado)
+    {
+        var falso = new Falso();
+        falso.Clubes = falso.Clubes! with { Clubes = [new("Club Uno", "Madrid", null, 1, 0, 0, mandadoMail)] };
+
+        var json = await Json(Cliente(falso), "/api/v1/competicion/torneos/7401/clubes-preinscritos");
+
+        Assert.Equal(enviado, json.GetProperty("clubes")[0].GetProperty("codigoEnviado").GetBoolean());
+    }
+
+    [Fact]
+    public async Task En_un_torneo_por_federaciones_salen_las_que_la_gestion_da_de_alta_sin_nombre()
+    {
+        var falso = new Falso();
+        falso.Clubes = falso.Clubes! with
+        {
+            ClaseEquipos = "AUTONOMICA",
+            Clubes = [new(null, "Federación Prueba", null, 1, 1, 0, "03/04/2031 9:15:00", "Federación Prueba"), new(null, null, null, 1, 0, 0, null)],
+        };
+
+        var json = await Json(Cliente(falso), "/api/v1/competicion/torneos/7401/clubes-preinscritos");
+
+        Assert.True(json.GetProperty("porFederacion").GetBoolean());
+        var unica = Assert.Single(json.GetProperty("clubes").EnumerateArray());   // sin nombre ni federación no se puede enseñar
+        Assert.Equal("Federación Prueba", unica.GetProperty("nombre").GetString());
     }
 }

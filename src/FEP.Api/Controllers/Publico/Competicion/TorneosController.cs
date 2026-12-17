@@ -108,13 +108,13 @@ public sealed class TorneosController(ConsultarTorneos casoDeUso, ConsultarFicha
     /// <summary>
     /// Clubes (o federaciones) preinscritos en un torneo por equipos, por comunidad (antes Camp_Equipos_Clubes.asp): nombre,
     /// fecha, número de equipos y si la FEP ya les ha mandado el código para crear los equipos. Nunca los datos del
-    /// responsable, el pago ni los documentos. Lista vacía si no hay ninguno.
+    /// responsable, el importe ni los documentos. Si a un club le falta pagar, el número con el que seguir. Lista vacía si no hay ninguno.
     /// </summary>
     /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>
     /// <param name="equipos">Caso de uso de las inscripciones de equipos.</param>
     /// <param name="ct">Cancelación de la petición.</param>
     [HttpGet("{id:int}/clubes-preinscritos")]
-    [OutputCache(PolicyName = PoliticasCache.Publico)]
+    [OutputCache(PolicyName = PoliticasCache.Publico, Tags = [PoliticasCache.Preinscritos])]
     [ProducesResponseType(typeof(ClubesPreinscritosDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<ActionResult<ClubesPreinscritosDto>> ClubesPreinscritos(int id, [FromServices] EliminacionEquipo equipos, CancellationToken ct) =>

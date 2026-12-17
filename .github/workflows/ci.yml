@@ -79,6 +79,13 @@ jobs:
       - name: Ejecutar tests
         run: dotnet test FEP.Api.sln --no-build -c Release --logger "trx;LogFilePrefix=resultados" --results-directory resultados-tests
 
+      # El registro solo se ve con la sesión iniciada; esto deja a la vista el nombre y el error de cada test que falla.
+      - name: Enseñar los tests que han fallado
+        if: failure()
+        run: |
+          shopt -s nullglob
+          perl .github/scripts/pruebas-fallidas.pl resultados-tests/*.trx
+
       - name: Guardar resultados de los tests
         if: always()
         uses: actions/upload-artifact@v7

@@ -6,7 +6,8 @@ public sealed record TorneoDatosFila(
     string? Ciudad, string? Visible, string? TipoTorneo, string? ModalidadTorneo, string? InfoAdicional, DateTime? FechaInscripcion,
     DateTime? FechaPreInscripcion, string? Club, string? Direccion, string? IdClub, string? Latitud, string? Longitud, string? Web,
     string? Liga, string? FotoCartel, string? PagoTpv, string? Wildcard, string? InfoInscripcion, string? TextoInfoObservaciones,
-    string? TextoInfoImagen, string? TextoInfoSeguridad, int? NumCoach);
+    string? TextoInfoImagen, string? TextoInfoSeguridad, int? NumCoach, string? Notificaciones = null, string? Circuito = null,
+    string? Empresas = null, string? Preinscripcion = null, string? ClaseEquipos = null);
 
 /// <summary>
 /// Categoría de inscripción (del desglose o de las categorías de liga) con los nombres de sus comunidades y provincias

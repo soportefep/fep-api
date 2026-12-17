@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using FEP.Application.Contenidos;
 using FEP.Contracts.Competicion;
 
 namespace FEP.Application.Competicion;
@@ -8,7 +9,7 @@ namespace FEP.Application.Competicion;
 /// Ficha de un torneo para la cara nueva. Origen: Datos_Torneo de la API antigua, pero solo de torneos visibles, con los
 /// textos sin alterar, coordenadas y cuotas numéricas, fechas ISO y los jueces SIN datos de contacto.
 /// </summary>
-public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository repositorio, TimeProvider? reloj = null)
+public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository repositorio, IHtmlSeguro html, TimeProvider? reloj = null, OpcionesPagoInscripcion? pago = null)
 {
     private const string UrlArchivos = "https://www.padelfederacion.es/Paginas/Torneos/";
 
@@ -104,6 +105,14 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             [.. (directo?.Marcadores ?? []).Where(m => m.IdPartido is > 0)
                 .Select(m => (m.IdPartido, Url: VideoYoutube(m.Video))).Where(v => v.Url is not null)
                 .DistinctBy(v => v.IdPartido).Select(v => new VideoPartidoDto(v.IdPartido!.Value, v.Url!))],
-            [.. (directo?.Marcadores ?? []).Select(m => m.IdPartido).OfType<int>().Where(id => id > 0).Distinct().Order()]);
+            [.. (directo?.Marcadores ?? []).Select(m => m.IdPartido).OfType<int>().Where(id => id > 0).Distinct().Order()],
+            html.Sanear(t.Notificaciones),
+            pago is not null && AltaInscripcionPareja.SeInscribeAqui(pago, t.IdFederacion, t.TipoTorneo, t.ModalidadTorneo, t.Circuito, t.Liga)
+                && categorias.Any(c => string.Equals(c.Categoria?.Trim(), "ABSOLUTO", StringComparison.OrdinalIgnoreCase) && c.Cuota is > 0),   // como el formulario: con cuota
+            TextoONulo(t.Empresas) == "S" && equipos && TextoONulo(t.ModalidadTorneo) != "MENORES",
+            equipos ? TextoONulo(t.ClaseEquipos)?.ToUpperInvariant() : null,
+            equipos && TextoONulo(t.Empresas) != "S" && string.Equals(TextoONulo(t.ClaseEquipos), "CLUBES", StringComparison.OrdinalIgnoreCase)
+                ? PreinscripcionClub.Plazo(t.Preinscripcion, t.FechaPreInscripcion, t.FechaInscripcion) : null,
+            equipos && TorneosCopa.Es(t.IdPrueba, t.Circuito));
     }
 }

@@ -1,0 +1,318 @@
+using System.Text.Json;
+using FEP.Application.Comun;
+using FEP.Application.Competicion;
+using FEP.Application.Contenidos;
+using FEP.Contracts.Competicion;
+
+namespace FEP.Application.Tests.Competicion;
+
+/// <summary>Inscripción de una pareja con pago por Redsys (antes Camp_Parejas.asp, Camp_Parejas_intro.asp y Camp_Parejas_TPV*.asp).</summary>
+public sealed class AltaInscripcionParejaTests
+{
+    private static readonly DateTimeOffset Ahora = new(2026, 12, 10, 12, 0, 0, TimeSpan.FromHours(1));
+
+    /// <summary>Clave inventada (24 bytes en base64), solo para los tests.</summary>
+    private const string Clave = "MDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1u";
+
+    private static OpcionesPagoInscripcion Pago(bool configurado = true) => new()
+    {
+        UrlRedsys = "https://sis-t.redsys.es:25443/sis/realizarPago",
+        CodigoComercio = configurado ? "999008881" : null,
+        Terminal = "001",
+        Clave = configurado ? Clave : null,
+        UrlNotificacion = "https://api.ejemplo.test/api/v1/competicion/inscripciones/parejas/pago/notificacion",
+        UrlWeb = "https://web.ejemplo.test/",
+    };
+
+    private sealed class RelojFijo(DateTimeOffset madrid) : IReloj
+    {
+        public DateTimeOffset AhoraUtc => madrid.ToUniversalTime();
+        public DateTimeOffset AhoraMadrid => madrid;
+        public DateOnly HoyMadrid => DateOnly.FromDateTime(madrid.DateTime);
+    }
+
+    private sealed class HtmlTal : IHtmlSeguro
+    {
+        public string? Sanear(string? html) => html;
+
+        public string? Texto(string? html) => html;
+    }
+
+    private sealed class Falso : IAltaInscripcionesRepository, IEnvioCorreo
+    {
+        public string Modalidad { get; init; } = "ABSOLUTO";
+        public DateTime Fin { get; init; } = new(2026, 12, 20, 14, 0, 0);
+        public string Solo { get; init; } = "N";
+        public int? ClubAutonomia { get; init; }
+        public HashSet<int> YaInscritos { get; } = [];
+        public List<NuevaInscripcionPareja> Guardadas { get; } = [];
+        public List<CorreoSaliente> Correos { get; } = [];
+        public List<string> Rechazos { get; } = [];
+        public bool Pagada { get; set; }
+
+        public Task<TorneoAltaFila?> TorneoAsync(int idTorneo, CancellationToken ct) => Task.FromResult(idTorneo == 31400
+            ? new TorneoAltaFila(31400, "OPEN PRUEBA ", "S", 0, 2026, "PAREJAS", Modalidad, "", "N", Fin, Solo, "S", 50, "<p>Info</p>", "<p>&nbsp;</p>")
+            : null);
+
+        public Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<DesgloseAltaFila>>([
+                new("M", "ABSOLUTO", 25m, 0, 2010, 0, 0, ClubAutonomia, 0, "S", "S", "S", 7),
+                new("X", "ABSOLUTO", 20m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0)]);
+
+        public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(licencia switch
+        {
+            1001 => new JugadorAltaFila(1001, "ANA", "PRUEBA", "UNO", new DateTime(1990, 5, 3), "12345678Z", "M", 13, 28, "S", "0012345", 13, 28, "S", "N", "N"),
+            1002 => new JugadorAltaFila(1002, "BEA", "PRUEBA", "DOS", new DateTime(1992, 1, 9), "X1234567L", "M", 13, 28, "S", "0012345", 9, 8, "S", "N", "N"),
+            1003 => new JugadorAltaFila(1003, "CAR", "PRUEBA", null, new DateTime(1991, 2, 2), "11111111H", "F", 13, 28, "S", null, null, null, "S", "N", "N"),
+            1005 => new JugadorAltaFila(1005, "EVA", "PRUEBA", null, new DateTime(2012, 4, 4), "33333333P", "M", 13, 28, "S", null, null, null, "S", "N", "N"),
+            1004 => new JugadorAltaFila(1004, "DAN", "PRUEBA", null, new DateTime(1993, 3, 3), "22222222J", "M", 13, 28, "N", null, null, null, "S", "N", "N"),
+            _ => (JugadorAltaFila?)null,
+        });
+
+        public Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(licencia == 777);
+
+        public Task<bool> YaInscritoAsync(int idTorneo, int licencia, string genero, CancellationToken ct) => Task.FromResult(YaInscritos.Contains(licencia));
+
+        public Task<bool> SancionadoAsync(int licencia, CancellationToken ct) => Task.FromResult(false);
+
+        public Task<decimal> PuntosAsync(int licencia, int idFederacion, int tipoRanking, CancellationToken ct) => Task.FromResult(licencia == 1001 ? 150.4m : 90m);
+
+        public Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct)
+        {
+            Guardadas.Add(p);
+            return Task.FromResult(new InscripcionGuardada(5001, 42, $"31400-5001-{p.Sufijo}"));
+        }
+
+        public Task<InscripcionPagoFila?> PorPedidoAsync(int pedido, CancellationToken ct) => Task.FromResult(pedido == 42
+            ? new InscripcionPagoFila(5001, 31400, "OPEN PRUEBA", "31400-5001-1234", "M", "ABSOLUTO", ["Ana Prueba Uno", "Bea Prueba Dos"],
+                ["ana@ejemplo.test", "bea@ejemplo.test"], 25m, Pagada)
+            : null);
+
+        public Task<bool> MarcarPagadaAsync(int id, string respuesta, CancellationToken ct)
+        {
+            var antes = Pagada;
+            Pagada = true;
+            return Task.FromResult(!antes);
+        }
+
+        public Task AnotarRechazoAsync(int id, string respuesta, CancellationToken ct)
+        {
+            Rechazos.Add(respuesta);
+            return Task.CompletedTask;
+        }
+
+        public bool Configurado => true;
+
+        public Task<bool> EnviarAsync(CorreoSaliente correo, CancellationToken ct)
+        {
+            Correos.Add(correo);
+            return Task.FromResult(true);
+        }
+    }
+
+    private static AltaInscripcionPareja Caso(Falso f, bool configurado = true, DateTimeOffset? ahora = null) =>
+        new(f, f, new HtmlTal(), Pago(configurado), new RelojFijo(ahora ?? Ahora));
+
+    private static JugadorAltaDto Ana(string dni = "12.345.678-z", DateOnly? nac = null) =>
+        new(1001, dni, nac ?? new DateOnly(1990, 5, 3), "600000000", "ana@ejemplo.test");
+
+    private static readonly JugadorAltaDto Bea = new(1002, "x1234567l", new DateOnly(1992, 1, 9), null, "bea@ejemplo.test");
+
+    private static InscribirParejaDto Pareja(JugadorAltaDto? j1 = null, JugadorAltaDto? j2 = null, int? coach = null) =>
+        new(j1 ?? Ana(), j2 ?? Bea, coach, "Preferimos jugar por la tarde", true);
+
+    /// <summary>Lo que Redsys devolvería, firmado con la clave del comercio.</summary>
+    private static ConfirmarPagoInscripcionDto Respuesta(string respuesta = "0000", string importe = "5000", string pedido = "0042", string clave = Clave)
+    {
+        var parametros = FirmaRedsys.Parametros(new Dictionary<string, string>
+        {
+            ["Ds_Order"] = pedido, ["Ds_Response"] = respuesta, ["Ds_Amount"] = importe, ["Ds_MerchantCode"] = "999008881",
+            ["Ds_Date"] = "10%2F12%2F2026",
+        });
+        // Redsys devuelve la firma en base64 «URL».
+        var firma = FirmaRedsys.Firmar(clave, pedido, parametros).Replace('+', '-').Replace('/', '_');
+        return new(FirmaRedsys.Version, parametros, firma);
+    }
+
+    [Fact]
+    public void La_firma_de_Redsys_se_verifica_y_no_vale_si_se_toca_algo()
+    {
+        var r = Respuesta();
+        var valores = FirmaRedsys.Verificar(Clave, r.VersionFirma, r.Parametros, r.Firma);
+        Assert.NotNull(valores);
+        Assert.Equal("0042", FirmaRedsys.Valor(valores!, "DS_ORDER"));
+        Assert.Equal("10/12/2026", FirmaRedsys.Valor(valores!, "Ds_Date"));
+
+        Assert.Null(FirmaRedsys.Verificar("YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4", r.VersionFirma, r.Parametros, r.Firma));   // otra clave
+        var tocados = Respuesta(importe: "1");
+        Assert.Null(FirmaRedsys.Verificar(Clave, r.VersionFirma, tocados.Parametros, r.Firma));                          // otros parámetros
+        Assert.Null(FirmaRedsys.Verificar(Clave, "HMAC_SHA512_V2", r.Parametros, r.Firma));
+        Assert.Null(FirmaRedsys.Verificar(Clave, r.VersionFirma, "no-es-base64!", r.Firma));
+        Assert.True(FirmaRedsys.Autorizado("0000"));
+        Assert.True(FirmaRedsys.Autorizado("0099"));
+        Assert.False(FirmaRedsys.Autorizado("0190"));
+        Assert.False(FirmaRedsys.Autorizado(""));
+    }
+
+    [Fact]
+    public async Task El_formulario_dice_si_se_puede_inscribir_aqui()
+    {
+        var f = new Falso();
+        var dto = await Caso(f).FormularioAsync(31400, default);
+        Assert.NotNull(dto);
+        Assert.True(dto!.Abierta);
+        Assert.Equal("OPEN PRUEBA", dto.Torneo);
+        Assert.Equal(50, dto.MaxObservaciones);
+        Assert.Equal(2010, dto.AnioMax);
+        Assert.Null(dto.AnioMin);
+        Assert.Equal("<p>Info</p>", dto.Informacion);
+        Assert.Null(dto.Condiciones);   // solo un &nbsp; del editor
+        Assert.Equal(["M", "X"], dto.Cuotas.Select(c => c.Genero));
+        Assert.Equal(25m, dto.Cuotas[0].Cuota);
+
+        Assert.Equal("sin-pago", (await Caso(f, configurado: false).FormularioAsync(31400, default))!.Motivo);
+        Assert.Equal("web-actual", (await Caso(new Falso { Modalidad = "MENORES" }).FormularioAsync(31400, default))!.Motivo);
+        Assert.Equal("cerrada", (await Caso(f, ahora: new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.FromHours(1))).FormularioAsync(31400, default))!.Motivo);
+        Assert.Null(await Caso(f).FormularioAsync(1, default));
+    }
+
+    [Fact]
+    public async Task Inscribe_la_pareja_pendiente_de_pago_y_da_el_pago_de_Redsys_firmado()
+    {
+        var f = new Falso();
+        var r = await Caso(f).InscribirAsync(31400, Pareja(coach: 777), default);
+
+        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+        var g = Assert.Single(f.Guardadas);
+        Assert.Equal("M", g.Genero);
+        Assert.Equal("ABSOLUTO", g.Categoria);
+        Assert.Equal(777, g.Coach);
+        Assert.Equal(150.4m, g.Jugador1.Puntos);
+        Assert.Equal("ana@ejemplo.test", g.Jugador1.Email);
+        Assert.Equal("Preferimos jugar por la tarde", g.Observaciones);
+        Assert.InRange(g.Sufijo, 1000, 9999);
+
+        var dto = r.Valor!;
+        Assert.Equal(50m, dto.Importe);   // 25 € × 2
+        Assert.Equal(["ANA PRUEBA UNO", "BEA PRUEBA DOS"], dto.Jugadores);
+        Assert.Equal("https://sis-t.redsys.es:25443/sis/realizarPago", dto.Pago.Url);
+        var parametros = JsonDocument.Parse(Convert.FromBase64String(dto.Pago.Parametros)).RootElement;
+        Assert.Equal("5000", parametros.GetProperty("DS_MERCHANT_AMOUNT").GetString());
+        Assert.Equal("0042", parametros.GetProperty("DS_MERCHANT_ORDER").GetString());
+        Assert.Equal("https://web.ejemplo.test/inscripcion-pago", parametros.GetProperty("DS_MERCHANT_URLOK").GetString());
+        Assert.Equal(FirmaRedsys.Firmar(Clave, "0042", dto.Pago.Parametros), dto.Pago.Firma);
+    }
+
+    [Theory]
+    [InlineData("99999999R", null, "el DNI no coincide")]
+    [InlineData(null, "1990-05-04", "la fecha de nacimiento no coincide")]
+    public async Task Si_el_DNI_o_la_fecha_no_son_los_de_la_ficha_no_se_inscribe(string? dni, string? nac, string error)
+    {
+        var f = new Falso();
+        var r = await Caso(f).InscribirAsync(31400, Pareja(Ana(dni ?? "12345678Z", nac is null ? null : DateOnly.Parse(nac, System.Globalization.CultureInfo.InvariantCulture))), default);
+        Assert.Equal(EstadoAltaInscripcion.DatosIncorrectos, r.Estado);
+        Assert.Contains("Jugador/a 1: " + error, r.Mensaje, StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Fact]
+    public async Task Comprueba_lo_que_comprobaba_el_ASP_y_algo_mas()
+    {
+        var f = new Falso();
+        async Task<string?> Error(InscribirParejaDto p, Falso? otro = null) => (await Caso(otro ?? f).InscribirAsync(31400, p, default)).Mensaje;
+
+        Assert.Contains("no encontramos su licencia", await Error(Pareja(j2: Bea with { Licencia = 9999 })), StringComparison.Ordinal);
+        Assert.Contains("incidencia en la renovación", await Error(Pareja(j2: new(1004, "22222222J", new DateOnly(1993, 3, 3), null, null))), StringComparison.Ordinal);
+        Assert.Contains("misma licencia", await Error(Pareja(j2: Ana())), StringComparison.Ordinal);
+        Assert.Contains("email del jugador/a 1", await Error(Pareja(Ana() with { Email = null })), StringComparison.Ordinal);
+        Assert.Contains("no es de un técnico", await Error(Pareja(coach: 123)), StringComparison.Ordinal);
+        Assert.Contains("Jugador/a 2: su año de nacimiento", await Error(Pareja(j2: new(1005, "33333333P", new DateOnly(2012, 4, 4), null, null))), StringComparison.Ordinal);
+
+        var ya = new Falso();
+        ya.YaInscritos.Add(1002);
+        Assert.Contains("Jugador/a 2: ya está inscrito", await Error(Pareja(), ya), StringComparison.Ordinal);
+
+        // Restricción de comunidad del club: Bea es de un club de otra comunidad.
+        Assert.Contains("Jugador/a 2: el club de su licencia no es de la comunidad", await Error(Pareja(), new Falso { ClubAutonomia = 13 }), StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Fact]
+    public async Task Una_pareja_mixta_va_a_la_categoria_mixta_con_su_cuota()
+    {
+        var f = new Falso();
+        var r = await Caso(f).InscribirAsync(31400, Pareja(j2: new(1003, "11111111H", new DateOnly(1991, 2, 2), null, null)), default);
+        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+        Assert.Equal("X", f.Guardadas[0].Genero);
+        Assert.Equal(40m, r.Valor!.Importe);
+    }
+
+    [Fact]
+    public async Task Fuera_de_plazo_o_sin_pasarela_no_se_guarda_nada()
+    {
+        var f = new Falso();
+        var cerrada = await Caso(f, ahora: new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.FromHours(1))).InscribirAsync(31400, Pareja(), default);
+        Assert.Equal((EstadoAltaInscripcion.NoDisponible, "cerrada"), (cerrada.Estado, cerrada.Motivo));
+        var sinPago = await Caso(f, configurado: false).InscribirAsync(31400, Pareja(), default);
+        Assert.Equal((EstadoAltaInscripcion.NoDisponible, "sin-pago"), (sinPago.Estado, sinPago.Motivo));
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Fact]
+    public async Task Un_pago_autorizado_con_la_firma_del_comercio_da_de_alta_la_inscripcion_y_manda_el_resguardo_una_vez()
+    {
+        var f = new Falso();
+        var caso = Caso(f);
+        var r = await caso.ConfirmarPagoAsync(Respuesta(), default);
+
+        Assert.Equal(EstadoPagoInscripcion.Valida, r.Estado);
+        Assert.True(r.Valor!.Pagada);
+        Assert.Equal("31400-5001-1234", r.Valor.Codigo);
+        Assert.Equal(50m, r.Valor.Importe);
+        var correo = Assert.Single(f.Correos);
+        Assert.Equal("ana@ejemplo.test", correo.Para);
+        Assert.Equal("bea@ejemplo.test", correo.Copia);
+        Assert.Contains("31400-5001-1234", correo.Texto, StringComparison.Ordinal);
+        Assert.Contains("https://web.ejemplo.test/eliminar-inscripcion?pareja=5001", correo.Texto, StringComparison.Ordinal);
+
+        // La notificación y la vuelta llegan las dos: el resguardo sale una vez.
+        var otra = await caso.ConfirmarPagoAsync(Respuesta(), default);
+        Assert.True(otra.Valor!.Pagada);
+        Assert.Single(f.Correos);
+    }
+
+    [Fact]
+    public async Task Sin_firma_valida_con_otro_importe_o_denegado_no_se_da_por_pagada()
+    {
+        var f = new Falso();
+        var caso = Caso(f);
+
+        Assert.Equal(EstadoPagoInscripcion.FirmaIncorrecta, (await caso.ConfirmarPagoAsync(Respuesta(clave: "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4"), default)).Estado);
+        Assert.Equal(EstadoPagoInscripcion.FirmaIncorrecta, (await caso.ConfirmarPagoAsync(new(null, null, null), default)).Estado);
+        Assert.Equal(EstadoPagoInscripcion.NoExiste, (await caso.ConfirmarPagoAsync(Respuesta(pedido: "0043"), default)).Estado);
+
+        var otroImporte = await caso.ConfirmarPagoAsync(Respuesta(importe: "100"), default);
+        Assert.False(otroImporte.Valor!.Pagada);
+        Assert.Null(otroImporte.Valor.Codigo);
+
+        var denegado = await caso.ConfirmarPagoAsync(Respuesta(respuesta: "0190"), default);
+        Assert.False(denegado.Valor!.Pagada);
+        Assert.Equal(["IMPORTE", "0190"], f.Rechazos);
+        Assert.False(f.Pagada);
+        Assert.Empty(f.Correos);
+    }
+
+    [Fact]
+    public void La_ficha_lleva_al_formulario_nuevo_solo_en_los_torneos_de_Camp_Parejas_y_con_pasarela()
+    {
+        Assert.True(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "ABSOLUTO", null, "N"));
+        Assert.True(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "absoluto ", "", null));
+        Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "VETERANOS", "", null));   // Camp_Parejas_Veteranos.asp
+        Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(false), 0, "PAREJAS", "ABSOLUTO", null, "N"));
+        Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 13, "PAREJAS", "ABSOLUTO", null, "N"));
+        Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "EQUIPOS", "ABSOLUTO", null, "N"));
+        Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "MENORES", null, "N"));
+        Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "ABSOLUTO", "INCLUSIVO", "N"));
+        Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "ABSOLUTO", null, "S"));
+    }
+}

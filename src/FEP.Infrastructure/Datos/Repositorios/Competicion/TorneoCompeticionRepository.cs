@@ -96,6 +96,18 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             FROM SFEP_Inscripciones AS i
             WHERE i.IdPrueba = @Id AND i.Borrado = 'N'
             ORDER BY i.IdInsc;
+
+            -- Coach de las inscripciones (Camp_Parejas_Inscritos.asp?tipo=C): licencia de técnico tramitada del año del
+            -- torneo y su ficha (como Coach_Autorizados). Una fila por licencia; acepta si lo hizo en alguna inscripción.
+            SELECT CAST(l.IdLicencia AS int) AS IdLicencia, MAX(CAST(fi.NombreCompleto AS nvarchar(300))) AS Nombre,
+                   CAST(MAX(CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(CAST(i.AceptaLOPDCoach AS nvarchar(10)), N'')))) = N'S'
+                                   OR LTRIM(RTRIM(ISNULL(CAST(i.AceptaCOVIDCoach AS nvarchar(50)), N''))) <> N'' THEN 1 ELSE 0 END) AS bit) AS AceptaClausulas
+            FROM SFEP_Inscripciones AS i
+            INNER JOIN SFEP_Licencia AS l ON i.Coach = l.IdLicencia
+            INNER JOIN SFEP_Fichas AS fi ON l.IdFicha = fi.IdFicha
+            WHERE i.IdPrueba = @Id AND i.Borrado = 'N' AND i.Coach <> 0 AND l.Tipo = 'T' AND l.Tramitado = 'S'
+              AND l.[Año] = (SELECT TOP (1) t.[Año] FROM SFEP_Torneos AS t WHERE t.IdPrueba = @Id)
+            GROUP BY l.IdLicencia;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
@@ -105,7 +117,16 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             f.IdInsc, f.Genero, f.Categoria, f.CatLiga, f.CategoriaLiga, f.PtPareja, f.FechaInscripcion,
             f.Jug1Nombre, f.Jug1Apellido1, f.Jug1Apellido2, f.Jug1Fed, f.PtJug1,
             f.Jug2Licencia, f.Jug2Nombre, f.Jug2Apellido1, f.Jug2Apellido2, f.Jug2Fed, f.PtJug2, f.Jug1Firmado, f.Jug2Firmado)).ToList();
-        return torneo is null ? null : new InscritosTorneoDatos(torneo.ARecord(), desgloses, inscritos);
+        var coaches = (await lector.ReadAsync<FilaCoachInscrito>().ConfigureAwait(false))
+            .Select(f => new CoachInscritoFila(f.IdLicencia, f.Nombre, f.AceptaClausulas)).ToList();
+        return torneo is null ? null : new InscritosTorneoDatos(torneo.ARecord(), desgloses, inscritos, coaches);
+    }
+
+    private sealed class FilaCoachInscrito
+    {
+        public int IdLicencia { get; set; }
+        public string? Nombre { get; set; }
+        public bool AceptaClausulas { get; set; }
     }
 
     /// <summary>
@@ -159,6 +180,28 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             INNER JOIN SFEP_Inscripciones_Equipos AS e ON j.IdEquipo = e.IdEquipo
             WHERE e.IdPrueba = @Id AND e.Borrado = 'N' AND j.Borrado = 'N'
             ORDER BY j.IdEquipo, j.IdTj;
+
+            -- Coach de cada equipo (Coach a Coach5), como Camp_Equipos_Integrantes.asp: nombre de la ficha de técnico,
+            -- licencia de técnico tramitada del año del torneo, Registro Nacional de Técnicos y si ha firmado.
+            SELECT {Entero("e.IdEquipo")} AS IdEquipo, x.Orden,
+                   (SELECT TOP (1) CAST(f.NombreCompleto AS nvarchar(300)) FROM SFEP_Fichas AS f WHERE f.LicenciaTecnico = x.Lic) AS Nombre,
+                   CAST(CASE WHEN EXISTS (SELECT 1 FROM SFEP_Licencia AS l
+                                          WHERE l.IdLicencia = x.Lic AND l.Tipo = 'T' AND l.Tramitado = 'S'
+                                            AND l.[Año] = (SELECT TOP (1) t.[Año] FROM SFEP_Torneos AS t WHERE t.IdPrueba = @Id))
+                             THEN 1 ELSE 0 END AS bit) AS LicenciaAlDia,
+                   CAST(CASE WHEN EXISTS (SELECT 1 FROM SFEP_Fichas AS f
+                                          WHERE f.LicenciaTecnico = x.Lic AND UPPER(LTRIM(RTRIM(CAST(f.AutorizacionLOPDTecnico AS nvarchar(10))))) = N'S')
+                             THEN 1 ELSE 0 END AS bit) AS RegistroTecnicos,
+                   CAST(CASE WHEN x.Firma IS NULL OR LTRIM(RTRIM(x.Firma)) = N'' THEN 0 ELSE 1 END AS bit) AS Firmado
+            FROM SFEP_Inscripciones_Equipos AS e
+            CROSS APPLY (VALUES
+                (1, {Entero("e.Coach")}, CAST(e.FechaAceptacionCoach AS nvarchar(60))),
+                (2, {Entero("e.Coach2")}, CAST(e.FechaAceptacionCoach2 AS nvarchar(60))),
+                (3, {Entero("e.Coach3")}, CAST(e.FechaAceptacionCoach3 AS nvarchar(60))),
+                (4, {Entero("e.Coach4")}, CAST(e.FechaAceptacionCoach4 AS nvarchar(60))),
+                (5, {Entero("e.Coach5")}, CAST(e.FechaAceptacionCoach5 AS nvarchar(60)))) AS x (Orden, Lic, Firma)
+            WHERE e.IdPrueba = @Id AND e.Borrado = 'N' AND x.Lic > 0
+            ORDER BY e.IdEquipo, x.Orden;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
@@ -177,7 +220,20 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         var jugadores = (await lector.ReadAsync<FilaJugadorEquipo>().ConfigureAwait(false))
             .Where(j => j.IdEquipo is not null)
             .Select(j => new JugadorEquipoPublicoFila(j.IdEquipo!.Value, j.Nombre, j.Apellido1, j.Apellido2, j.Federacion, j.Puntos, j.Licencia, j.Categoria, j.IdTJ, j.Firmado)).ToList();
-        return torneo is null ? null : new EquiposTorneoDatos(torneo.ARecord(), equipos, jugadores, clase, maximos);
+        var coaches = (await lector.ReadAsync<FilaCoachEquipo>().ConfigureAwait(false))
+            .Where(c => c.IdEquipo is not null)
+            .Select(c => new CoachEquipoFila(c.IdEquipo!.Value, c.Orden, c.Nombre, c.LicenciaAlDia, c.RegistroTecnicos, c.Firmado)).ToList();
+        return torneo is null ? null : new EquiposTorneoDatos(torneo.ARecord(), equipos, jugadores, clase, maximos, coaches);
+    }
+
+    private sealed class FilaCoachEquipo
+    {
+        public int? IdEquipo { get; set; }
+        public int Orden { get; set; }
+        public string? Nombre { get; set; }
+        public bool LicenciaAlDia { get; set; }
+        public bool RegistroTecnicos { get; set; }
+        public bool Firmado { get; set; }
     }
 
     private sealed class FilaMaxJugadores
@@ -294,6 +350,26 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             FROM SFEP_Torneos_Resultados AS r
             WHERE r.IdPrueba = @Id
             ORDER BY r.Genero, r.Categoria, r.Cuadro, r.Nivel, r.Avance, r.Posicion, r.IdPartido DESC;
+
+            -- Partidos de cada eliminatoria por equipos (EquiposEnfrentamientos.asp): parejas y sets. Solo el nombre de cada
+            -- jugador (de su ficha; sin ficha, sin nombre), nunca la licencia. En los torneos por parejas no hay filas.
+            SELECT CAST(p.Genero AS nvarchar(10)) AS Genero, CAST(p.Categoria AS nvarchar(100)) AS Categoria,
+                   CAST(p.Cuadro AS nvarchar(50)) AS Cuadro, {SqlTolerante.Entero("p.Nivel")} AS Nivel,
+                   {SqlTolerante.Entero("p.Avance")} AS Avance, {SqlTolerante.Entero("p.Posicion")} AS Posicion,
+                   {SqlTolerante.Entero("p.Partido")} AS Partido, {SqlTolerante.Entero("p.Equipo1")} AS Equipo1, {SqlTolerante.Entero("p.Equipo2")} AS Equipo2,
+                   f1.Jugador AS Jugador1Equipo1, f2.Jugador AS Jugador2Equipo1, f3.Jugador AS Jugador1Equipo2, f4.Jugador AS Jugador2Equipo2,
+                   {SqlTolerante.Entero("p.Set1_Equipo1")} AS Set1Equipo1, {SqlTolerante.Entero("p.Set1_Equipo2")} AS Set1Equipo2,
+                   {SqlTolerante.Entero("p.Set2_Equipo1")} AS Set2Equipo1, {SqlTolerante.Entero("p.Set2_Equipo2")} AS Set2Equipo2,
+                   {SqlTolerante.Entero("p.Set3_Equipo1")} AS Set3Equipo1, {SqlTolerante.Entero("p.Set3_Equipo2")} AS Set3Equipo2,
+                   CAST(p.Obs_Equipo1 AS nvarchar(200)) AS ObsEquipo1, CAST(p.Obs_Equipo2 AS nvarchar(200)) AS ObsEquipo2,
+                   CAST(p.GanaPareja1 AS nvarchar(10)) AS GanaPareja1, CAST(p.GanaPareja2 AS nvarchar(10)) AS GanaPareja2
+            FROM SFEP_Torneos_ResultadosEquipos AS p
+            {FichaDe("f1", "p.Equipo1_Lic1")}
+            {FichaDe("f2", "p.Equipo1_Lic2")}
+            {FichaDe("f3", "p.Equipo2_Lic1")}
+            {FichaDe("f4", "p.Equipo2_Lic2")}
+            WHERE p.IdPrueba = @Id
+            ORDER BY p.Genero, p.Categoria, p.Cuadro, p.Nivel, p.Avance, p.Posicion, p.Partido;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
@@ -316,10 +392,22 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         var resultados = (await lector.ReadAsync<FilaResultado>().ConfigureAwait(false)).Select(f => new ResultadoTorneoFila(
             f.Genero, f.Categoria, f.Cuadro, f.Nivel, f.Avance, f.Posicion, f.IdPartido, f.Resultado, f.GanaPareja1, f.GanaPareja2,
             f.ObsEquipo1, f.ObsEquipo2)).ToList();
+        var partidosEquipos = (await lector.ReadAsync<FilaPartidoEquipos>().ConfigureAwait(false)).Select(f => new PartidoEquiposFila(
+            f.Genero, f.Categoria, f.Cuadro, f.Nivel, f.Avance, f.Posicion, f.Partido, f.Equipo1, f.Equipo2,
+            f.Jugador1Equipo1, f.Jugador2Equipo1, f.Jugador1Equipo2, f.Jugador2Equipo2,
+            f.Set1Equipo1, f.Set1Equipo2, f.Set2Equipo1, f.Set2Equipo2, f.Set3Equipo1, f.Set3Equipo2,
+            f.ObsEquipo1, f.ObsEquipo2, f.GanaPareja1, f.GanaPareja2)).ToList();
 
         return torneo is null ? null : new CuadrosTorneoDatos(
-            torneo.ARecord(), desgloses, cuadros, lineas, jugadores, equipos, nombres, categoriasLiga, horarios, resultados);
+            torneo.ARecord(), desgloses, cuadros, lineas, jugadores, equipos, nombres, categoriasLiga, horarios, resultados, partidosEquipos);
     }
+
+    /// <summary>Nombre completo de la ficha de una licencia (la primera si está repetida); sin ficha, NULL.</summary>
+    private static string FichaDe(string alias, string licencia) => $"""
+        OUTER APPLY (SELECT TOP (1) LTRIM(RTRIM(ISNULL(CAST(fi.Nombre AS nvarchar(100)), N'') + N' ' + ISNULL(CAST(fi.Apellido1 AS nvarchar(100)), N'')
+                                + N' ' + ISNULL(CAST(fi.Apellido2 AS nvarchar(100)), N''))) AS Jugador
+                     FROM SFEP_Fichas AS fi WHERE fi.LicenciaJugador = {SqlTolerante.Entero(licencia)} ORDER BY fi.IdFicha) AS {alias}
+        """;
 
     private static async Task<IReadOnlyList<DesgloseFila>> LeerDesglosesAsync(SqlMapper.GridReader lector)
     {
@@ -447,5 +535,32 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         public string? GanaPareja2 { get; set; }
         public string? ObsEquipo1 { get; set; }
         public string? ObsEquipo2 { get; set; }
+    }
+
+    private sealed class FilaPartidoEquipos
+    {
+        public string? Genero { get; set; }
+        public string? Categoria { get; set; }
+        public string? Cuadro { get; set; }
+        public int? Nivel { get; set; }
+        public int? Avance { get; set; }
+        public int? Posicion { get; set; }
+        public int? Partido { get; set; }
+        public int? Equipo1 { get; set; }
+        public int? Equipo2 { get; set; }
+        public string? Jugador1Equipo1 { get; set; }
+        public string? Jugador2Equipo1 { get; set; }
+        public string? Jugador1Equipo2 { get; set; }
+        public string? Jugador2Equipo2 { get; set; }
+        public int? Set1Equipo1 { get; set; }
+        public int? Set1Equipo2 { get; set; }
+        public int? Set2Equipo1 { get; set; }
+        public int? Set2Equipo2 { get; set; }
+        public int? Set3Equipo1 { get; set; }
+        public int? Set3Equipo2 { get; set; }
+        public string? ObsEquipo1 { get; set; }
+        public string? ObsEquipo2 { get; set; }
+        public string? GanaPareja1 { get; set; }
+        public string? GanaPareja2 { get; set; }
     }
 }

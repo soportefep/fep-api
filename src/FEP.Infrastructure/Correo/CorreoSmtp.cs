@@ -78,6 +78,12 @@ internal sealed partial class CorreoSmtp(OpcionesCorreo opciones, ILogger<Correo
                 mensaje.ReplyToList.Add(responder);
             }
 
+            foreach (var adjunto in new[] { correo.Adjunto, correo.OtroAdjunto }.OfType<AdjuntoCorreo>())
+            {
+                // Lo cierra el mensaje al liberarse.
+                mensaje.Attachments.Add(new Attachment(new MemoryStream(adjunto.Contenido, writable: false), adjunto.Nombre, adjunto.Tipo));
+            }
+
             using var smtp = new SmtpClient(opciones.Servidor, opciones.Puerto)
             {
                 EnableSsl = opciones.Ssl,

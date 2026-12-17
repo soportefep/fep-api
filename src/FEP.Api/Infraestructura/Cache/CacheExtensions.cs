@@ -11,6 +11,9 @@ public static class PoliticasCache
 
     /// <summary>Etiqueta de los inscritos de los torneos: al eliminar una inscripción se borran de la caché.</summary>
     public const string Inscritos = "inscritos";
+
+    /// <summary>Etiqueta de los clubes preinscritos: se borran de la caché al preinscribirse un club y al confirmarse su pago.</summary>
+    public const string Preinscritos = "preinscritos";
 }
 
 /// <summary>

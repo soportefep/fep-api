@@ -15,9 +15,6 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
     /// <summary>Lo que escribía el ASP en <c>QuienMod</c> al eliminar desde la web.</summary>
     private const int QuienModWeb = 48;
 
-    /// <summary>Los torneos de la Copa que el ASP mandaba a su propio proceso (Camp_Equipos_Copa_Modificar.asp).</summary>
-    private const string TorneosCopa = "28676, 28677, 28854";
-
     private static string Fecha(string columna) =>
         $"(CASE WHEN ISDATE(CAST({columna} AS nvarchar(60))) = 1 THEN CONVERT(datetime, {columna}, 103) END)";
 
@@ -35,7 +32,7 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
                    CAST(e.NombreEquipo AS nvarchar(200)) AS NombreEquipo, CAST(c.Club AS nvarchar(300)) AS Club,
                    CAST(fe.Federacion AS nvarchar(200)) AS Federacion, {Entero("e.NumEquipo")} AS NumEquipo,
                    CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos, CAST(e.Capitan AS nvarchar(300)) AS Capitan,
-                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa}) OR LTRIM(RTRIM(CAST(e.Grupo2 AS nvarchar(60)))) <> '' THEN 1 ELSE 0 END AS bit) AS Copa
+                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR LTRIM(RTRIM(CAST(e.Grupo2 AS nvarchar(60)))) <> '' THEN 1 ELSE 0 END AS bit) AS Copa
             FROM SFEP_Inscripciones_Equipos AS e
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = e.IdPrueba
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = e.Equipo
@@ -99,7 +96,7 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
     public async Task<ClubesPreinscritosDatos?> ClubesPreinscritosAsync(int idTorneo, CancellationToken ct)
     {
         // Como Camp_Equipos_Clubes.asp: los no borrados, con la comunidad del club (o, si la preinscripción es de una
-        // federación, la federación). Solo nombre, fecha, número de equipos y si ya se le ha mandado el código.
+        // federación, la federación). Solo nombre, fecha, número de equipos y cuándo se le mandó el código (vacío: aún no).
         var sql = $"""
             SET NOCOUNT ON;
             SET DATEFORMAT dmy;
@@ -110,12 +107,14 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
 
             SELECT CAST(a.NombreClub AS nvarchar(300)) AS Nombre, CAST(COALESCE(co.Comunidad, fe.Federacion) AS nvarchar(200)) AS Comunidad,
                    {Fecha("a.FechaMod")} AS Fecha, {Entero("a.EquiposMasc")} AS EquiposMasc, {Entero("a.EquiposFem")} AS EquiposFem,
-                   {Entero("a.EquiposMix")} AS EquiposMix, CAST(a.MandadoMail AS nvarchar(10)) AS MandadoMail
+                   {Entero("a.EquiposMix")} AS EquiposMix, CAST(a.MandadoMail AS nvarchar(60)) AS MandadoMail,
+                   CAST(fe.Federacion AS nvarchar(200)) AS Federacion,
+                   CAST(CASE WHEN a.Borrado = 'S' THEN 1 ELSE 0 END AS bit) AS SinFinalizar
             FROM SFEP_TorneosEquipos_Acesso AS a
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = a.IdClub
             LEFT JOIN SFEP_Comunidades AS co ON co.IdComunidad = {Entero("c.Comunidad")}
             LEFT JOIN SFEP_Federaciones AS fe ON fe.IdFederacion = {Entero("a.IdFederacion")}
-            WHERE a.IdPrueba = @Id AND a.Borrado = 'N';
+            WHERE a.IdPrueba = @Id AND {AccesosSql.Vigente("a")};
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idTorneo }, cancellationToken: ct)).ConfigureAwait(false);

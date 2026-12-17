@@ -62,7 +62,7 @@ public sealed record RespuestaAccesoClub(EstadoAccesoClub Estado, EquiposClubDto
 /// no se vea. Solo los suyos. Para modificar o eliminar uno sigue haciendo falta el código de ese equipo.
 /// </summary>
 public sealed class AccesoClub(
-    IAccesoClubRepository repositorio, IntentosClaveClub intentos, IReloj reloj)
+    IAccesoClubRepository repositorio, IntentosClaveClub intentos, IReloj reloj, PagoEquipos? pagos = null)
 {
     /// <summary>Longitud máxima de la clave.</summary>
     public const int MaximoClave = 50;
@@ -70,22 +70,55 @@ public sealed class AccesoClub(
     /// <summary>Los equipos del club cuya clave es esa.</summary>
     public async Task<RespuestaAccesoClub> EquiposAsync(int idTorneo, AccesoClubDto? peticion, CancellationToken ct)
     {
+        var (torneo, club, fallo) = await EntrarAsync(idTorneo, peticion?.Clave, ct).ConfigureAwait(false);
+        if (torneo is null || club is null)
+        {
+            return fallo!;
+        }
+
+        var cierre = torneo.FinInscripcion;
+        var abierta = cierre is { } c && reloj.AhoraMadrid.DateTime < c;
+        var equipos = await repositorio.EquiposAsync(idTorneo, club.IdAcceso, ct).ConfigureAwait(false);
+        PreinscripcionPagoDto? preinscripcion = null;
+        IReadOnlyDictionary<int, EquipoPagoFila> cuotas = new Dictionary<int, EquipoPagoFila>();
+        if (pagos is not null)
+        {
+            (preinscripcion, cuotas) = await pagos.ClubAsync(club.IdAcceso, [.. equipos.Select(e => e.Id)], ct).ConfigureAwait(false);
+        }
+
+        return new(EstadoAccesoClub.Correcto, new EquiposClubDto(
+            idTorneo, Texto.Limpio(torneo.Torneo) ?? "Torneo", Texto.Limpio(club.Club) ?? "Club", cierre, abierta,
+            [.. equipos.Select(e => new EquipoClubDto(
+                e.Id,
+                EliminacionEquipo.NombreEquipo(e.Id, e.NombreEquipo, e.ClaseEquipos, e.Club, e.Federacion, e.NumEquipo),
+                EliminacionEquipo.Genero(e.Genero), Texto.Limpio(e.Capitan),
+                [.. e.Jugadores.Select(Texto.Limpio).OfType<string>()], abierta && !e.Copa,
+                cuotas.GetValueOrDefault(e.Id)?.Cuota is > 0 and var cuota ? cuota : null,
+                cuotas.GetValueOrDefault(e.Id) is { } f && PagoEquipos.EquipoPagado(f.ResultadoTpv, f.Transferencia),
+                cuotas.GetValueOrDefault(e.Id) is { } g && pagos!.SePuedePagar(g)))],
+            preinscripcion));
+    }
+
+    /// <summary>De qué club es esa clave en el torneo, o por qué no vale (con el límite de claves equivocadas).</summary>
+    internal async Task<(PreinscripcionesTorneo? Torneo, PreinscripcionClubFila? Club, RespuestaAccesoClub? Fallo)> EntrarAsync(
+        int idTorneo, string? escrita, CancellationToken ct)
+    {
         var torneo = idTorneo > 0 ? await repositorio.PreinscripcionesAsync(idTorneo, ct).ConfigureAwait(false) : null;
         if (torneo is null || Texto.Limpio(torneo.Visible)?.ToUpperInvariant() != "S")
         {
-            return new(EstadoAccesoClub.NoExiste, Mensaje: "No hay ningún torneo con ese número.");
+            return (null, null, new(EstadoAccesoClub.NoExiste, Mensaje: "No hay ningún torneo con ese número."));
         }
 
-        var clave = peticion?.Clave?.Trim();
+        var clave = escrita?.Trim();
         if (string.IsNullOrEmpty(clave) || clave.Length > MaximoClave)
         {
-            return new(EstadoAccesoClub.DatosIncorrectos, Mensaje: "Escribe la clave que te mandamos al preinscribir el club.");
+            return (null, null, new(EstadoAccesoClub.DatosIncorrectos, Mensaje: "Escribe la clave que te mandamos al preinscribir el club."));
         }
 
         if (intentos.Intentos.Bloqueada(idTorneo))
         {
-            return new(EstadoAccesoClub.Bloqueado,
-                Mensaje: $"Demasiados intentos con una clave equivocada. Vuelve a probar dentro de {IntentosClave.Ventana.TotalMinutes:0} minutos.");
+            return (null, null, new(EstadoAccesoClub.Bloqueado,
+                Mensaje: $"Demasiados intentos con una clave equivocada. Vuelve a probar dentro de {IntentosClave.Ventana.TotalMinutes:0} minutos."));
         }
 
         // Se comparan todas (en tiempo constante cada una) para no dar pistas por el tiempo de respuesta.
@@ -101,19 +134,10 @@ public sealed class AccesoClub(
         if (club is null)
         {
             intentos.Intentos.Fallo(idTorneo);
-            return new(EstadoAccesoClub.ClaveIncorrecta, Mensaje: "Esa clave no es la de ningún club preinscrito en este torneo.");
+            return (null, null, new(EstadoAccesoClub.ClaveIncorrecta, Mensaje: "Esa clave no es la de ningún club preinscrito en este torneo."));
         }
 
-        var cierre = torneo.FinInscripcion;
-        var abierta = cierre is { } c && reloj.AhoraMadrid.DateTime < c;
-        var equipos = await repositorio.EquiposAsync(idTorneo, club.IdAcceso, ct).ConfigureAwait(false);
-        return new(EstadoAccesoClub.Correcto, new EquiposClubDto(
-            idTorneo, Texto.Limpio(torneo.Torneo) ?? "Torneo", Texto.Limpio(club.Club) ?? "Club", cierre, abierta,
-            [.. equipos.Select(e => new EquipoClubDto(
-                e.Id,
-                EliminacionEquipo.NombreEquipo(e.Id, e.NombreEquipo, e.ClaseEquipos, e.Club, e.Federacion, e.NumEquipo),
-                EliminacionEquipo.Genero(e.Genero), Texto.Limpio(e.Capitan),
-                [.. e.Jugadores.Select(Texto.Limpio).OfType<string>()], abierta && !e.Copa))]));
+        return (torneo, club, null);
     }
 
     /// <summary>Misma clave, sin distinguir mayúsculas ni espacios a los lados, en tiempo constante.</summary>

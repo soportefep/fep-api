@@ -20,6 +20,15 @@ public static class PoliticasLimite
     /// <c>Limites:BuscoParejaPorMinuto</c> por IP. Los contactos tienen además su propio límite por licencia y email.
     /// </summary>
     public const string BuscoPareja = "busco-pareja";
+
+    /// <summary>Formularios que mandan un correo a la FEP (Portal de atención al federado/a): <c>Limites:ConsultasPorMinuto</c> por IP.</summary>
+    public const string Consultas = "consultas";
+
+    /// <summary>
+    /// Alineaciones de los equipos: por equipo y no por IP, porque las piden desde el servidor de la web y todos los capitanes/as
+    /// llegan con la misma IP justo antes de los partidos. Los códigos equivocados se cuentan aparte, también por equipo.
+    /// </summary>
+    public const string Alineaciones = "alineaciones";
 }
 
 /// <summary>
@@ -48,6 +57,8 @@ internal static class LimitesExtensions
 
             o.AddPolicy(PoliticasLimite.BusquedaSensible, http => PorMinuto(Ip(http), l.BusquedasSensiblesPorMinuto));
             o.AddPolicy(PoliticasLimite.BuscoPareja, http => PorMinuto(Ip(http), l.BuscoParejaPorMinuto));
+            o.AddPolicy(PoliticasLimite.Consultas, http => PorMinuto(Ip(http), l.ConsultasPorMinuto));
+            o.AddPolicy(PoliticasLimite.Alineaciones, http => PorMinuto("equipo-" + http.Request.RouteValues["id"], l.BusquedasSensiblesPorMinuto));
             o.AddPolicy(PoliticasLimite.Asistente, http =>
             {
                 var a = http.RequestServices.GetRequiredService<OpcionesAsistente>();

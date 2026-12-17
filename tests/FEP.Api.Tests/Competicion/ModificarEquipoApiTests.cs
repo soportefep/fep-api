@@ -31,7 +31,7 @@ public sealed class ModificarEquipoApiTests(FabricaApi fabrica) : IClassFixture<
             new DateTime(1980, 1, 1), genero, "611111111", "nuevo@ejemplo.test", "ESP", "S", "N", "N", "N", 2031, "S", club, null, 9,
             false, null, false, false, null);
 
-    private sealed class Falso : IModificacionEquiposRepository, IEnvioCorreo, IReloj
+    private sealed class Falso : IModificacionEquiposRepository, FEP.Application.Licencias.ISolicitudClaveRepository, IEnvioCorreo, IReloj
     {
         public Dictionary<int, EquipoEdicionFila> Equipos { get; } = new()
         {
@@ -62,6 +62,14 @@ public sealed class ModificarEquipoApiTests(FabricaApi fabrica) : IClassFixture<
         public List<GuardadoEquipo> Guardados { get; } = [];
 
         public List<CorreoSaliente> Correos { get; } = [];
+
+        /// <summary>Email de la licencia del capitán/a.</summary>
+        public string? EmailCapitan { get; set; }
+
+        public Task<FEP.Application.Licencias.FichaClaveFila?> FichaAsync(char tipo, int licencia, CancellationToken ct) =>
+            Task.FromResult<FEP.Application.Licencias.FichaClaveFila?>(new(1, "CAPITAN", null, null, EmailCapitan));
+
+        public Task<string> ClaveAsync(int idFicha, string nueva, CancellationToken ct) => throw new NotSupportedException();
 
         public CacheQueApunta Cache { get; } = new();
 
@@ -114,6 +122,7 @@ public sealed class ModificarEquipoApiTests(FabricaApi fabrica) : IClassFixture<
     {
         s.AddSingleton<IModificacionEquiposRepository>(falso);
         s.AddSingleton<IEnvioCorreo>(falso);
+        s.AddSingleton<FEP.Application.Licencias.ISolicitudClaveRepository>(falso);
         s.AddSingleton<IReloj>(falso);
         s.AddSingleton(new IntentosCodigoEquipo(falso));
         s.AddSingleton<IOutputCacheStore>(falso.Cache);
@@ -171,6 +180,23 @@ public sealed class ModificarEquipoApiTests(FabricaApi fabrica) : IClassFixture<
             var r = await Edicion(c, id, Codigo);
             Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
             Assert.Equal(motivo, (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("motivo").GetString());
+        }
+    }
+
+    [Theory]
+    [InlineData("capitan@ejemplo.test", 2)]
+    [InlineData("NUEVO-EQUIPO@ejemplo.test", 1)]   // ya es el del equipo
+    [InlineData("responsable@ejemplo.test", 1)]    // ya lo recibe en copia
+    public async Task El_resguardo_con_el_codigo_llega_tambien_al_email_del_capitan(string email, int correos)
+    {
+        var falso = new Falso { EmailCapitan = email };
+        await Modificar(Cliente(falso), 601, Cambios());
+
+        Assert.Equal(correos, falso.Correos.Count);
+        if (correos == 2)
+        {
+            Assert.Equal((email, null), (falso.Correos[1].Para, falso.Correos[1].Copia));
+            Assert.Contains("601-M-1234", falso.Correos[1].Texto, StringComparison.Ordinal);
         }
     }
 

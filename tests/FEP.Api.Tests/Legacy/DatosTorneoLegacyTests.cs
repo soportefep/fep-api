@@ -30,7 +30,8 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
                 4001, 1, 2027, "Open Pádel/Top", new DateTime(2027, 1, 10), new DateTime(2027, 1, 12), "28", "Madrid ", "S",
                 "PAREJAS   ", "padel", "Línea 1\r\nPremios 2022 \"top\"", new DateTime(2027, 1, 5, 21, 0, 0), null,
                 "Club de Pádel", "C/ Mayor 1", "0280001", "40.4168 ", "-3.7038", "https://club.example/", "N", "cartel.jpg",
-                "S", "N", null, "Obs", null, "Seg\tA", null),
+                "S", "N", null, "Obs", null, "Seg\tA", null,
+                "<p><strong>Cambio de horario</strong> <a href=\"https://www.padelfederacion.es/x.pdf\" onclick=\"robar()\">aqu&iacute;</a></p><script>alert(1)</script><a href=\"javascript:alert(2)\">mal</a>"),
             4002 => new TorneoDatosFila(
                 4002, 1, 2027, "Liga Equipos", new DateTime(2027, 2, 1), new DateTime(2027, 5, 1), "41", "Sevilla", "N",
                 "EQUIPOS", "PADEL", null, new DateTime(2027, 1, 20, 12, 0, 0), new DateTime(2027, 1, 15, 12, 0, 0),
@@ -187,6 +188,13 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
 
         Assert.Equal("Open Pádel/Top", ficha.GetProperty("nombre").GetString());
         Assert.Equal("Línea 1\r\nPremios 2022 \"top\"", ficha.GetProperty("infoAdicional").GetString());
+        // Notificaciones de la gestión: HTML saneado (sin script, onclick ni javascript:), el enlace al PDF se queda.
+        var notificaciones = ficha.GetProperty("notificaciones").GetString()!;
+        Assert.Contains("<strong>Cambio de horario</strong>", notificaciones, StringComparison.Ordinal);
+        Assert.Contains("href=\"https://www.padelfederacion.es/x.pdf\"", notificaciones, StringComparison.Ordinal);
+        Assert.DoesNotContain("script", notificaciones, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onclick", notificaciones, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("javascript", notificaciones, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(40.4168m, ficha.GetProperty("club").GetProperty("latitud").GetDecimal());
         Assert.Equal("ABSOLUTO", ficha.GetProperty("categorias")[0].GetProperty("id").GetString());
         Assert.True(ficha.GetProperty("categorias")[0].GetProperty("exigeLicenciaRenovada").GetBoolean());

@@ -16,10 +16,11 @@ public sealed class PreinscripcionesApiTests(FabricaApi fabrica) : IClassFixture
     private sealed class Falso : IPreinscripcionesRepository, IDocumentosPreinscripcion, IEnvioCorreo
     {
         public Dictionary<string, byte[]> Documentos { get; } = [];
+        public DateTime Fin { get; init; } = DateTime.Now.AddDays(10);
 
         public Task<TorneoPreinscripcionFila?> TorneoAsync(int idTorneo, CancellationToken ct) =>
             Task.FromResult(idTorneo == 30153
-                ? new TorneoPreinscripcionFila(30153, "CTO. EQUIPOS", "S", "S", "CLUBES", DateTime.Now.AddDays(10), ["1111111"])
+                ? new TorneoPreinscripcionFila(30153, "CTO. EQUIPOS", "S", "S", "CLUBES", Fin, ["1111111"])
                 : null);
 
         public Task<IReadOnlyList<CategoriaPreinscripcionFila>> CategoriasAsync(int idTorneo, CancellationToken ct) =>
@@ -28,14 +29,22 @@ public sealed class PreinscripcionesApiTests(FabricaApi fabrica) : IClassFixture
         public Task<IReadOnlyList<ClubFila>> ClubesAsync(int idTorneo, bool todos, bool soloRenovados, int anio, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<ClubFila>>([new("0012345", "Club Prueba")]);
 
-        public Task<bool> YaPreinscritoAsync(int idTorneo, string idClub, CancellationToken ct) => Task.FromResult(false);
 
         public Task<bool> CodigoUsadoAsync(int idTorneo, string codigo, CancellationToken ct) => Task.FromResult(false);
 
-        public async Task<int> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<string>> guardarAutorizacion, CancellationToken ct)
+        public async Task<int> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<ArchivosPreinscripcion>> guardarArchivos, CancellationToken ct)
         {
-            await guardarAutorizacion(77);
+            await guardarArchivos(77);
             return 77;
+        }
+
+        public Task<PreinscripcionPendienteFila?> PendienteAsync(int idAcceso, CancellationToken ct) =>
+            Task.FromResult(idAcceso == 77 ? new PreinscripcionPendienteFila(77, 30153, "CTO. EQUIPOS", "Club Prueba", "12345678Z", "ana@ejemplo.test", 370m, null, "P", 0) : null);
+
+        public async Task<bool> PorTransferenciaAsync(int idAcceso, Func<Task<string>> guardarJustificante, CancellationToken ct)
+        {
+            await guardarJustificante();
+            return true;
         }
 
         public Task GuardarAsync(string nombre, byte[] contenido, CancellationToken ct)
@@ -55,6 +64,13 @@ public sealed class PreinscripcionesApiTests(FabricaApi fabrica) : IClassFixture
         s.AddSingleton<IDocumentosPreinscripcion>(f);
         s.AddSingleton<IEnvioCorreo>(f);
     }));
+
+    private static void Adjuntar(MultipartFormDataContent form, string campo, byte[] contenido)
+    {
+        var fichero = new ByteArrayContent(contenido);
+        fichero.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        form.Add(fichero, campo, campo + ".pdf");
+    }
 
     private static MultipartFormDataContent Formulario(string datos, byte[]? pdf)
     {
@@ -84,6 +100,21 @@ public sealed class PreinscripcionesApiTests(FabricaApi fabrica) : IClassFixture
         Assert.Equal("M-CAT40", json.GetProperty("categorias")[0].GetProperty("clave").GetString());
     }
 
+    [Theory]
+    [InlineData(-2, HttpStatusCode.Created)]
+    [InlineData(0, HttpStatusCode.Conflict)]
+    public async Task Tras_el_cierre_solo_entra_el_envio_que_empezo_antes(int minutos, HttpStatusCode esperado)
+    {
+        var madrid = HoraMadrid.ConDesfase(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Europe/Madrid").AddMinutes(-1));
+        var datos = Datos.Replace("\"aceptaPrivacidad\":true", $"\"aceptaPrivacidad\":true,\"iniciada\":\"{madrid.AddMinutes(minutos).ToUniversalTime():O}\"", StringComparison.Ordinal);
+        using var form = Formulario(datos, Encoding.ASCII.GetBytes("%PDF-1.4 prueba"));
+
+        var r = await Api(new Falso { Fin = madrid.DateTime }).CreateClient()
+            .PostAsync(new Uri("/api/v1/competicion/torneos/30153/preinscripcion", UriKind.Relative), form);
+
+        Assert.Equal(esperado, r.StatusCode);
+    }
+
     [Fact]
     public async Task Preinscribe_con_el_pdf()
     {
@@ -98,6 +129,45 @@ public sealed class PreinscripcionesApiTests(FabricaApi fabrica) : IClassFixture
         Assert.Equal(370m, json.GetProperty("importe").GetDecimal());
         Assert.False(json.GetProperty("emailEnviado").GetBoolean());
         Assert.True(f.Documentos.ContainsKey("77-autorizacion.pdf"));
+    }
+
+    [Fact]
+    public async Task Preinscribe_por_transferencia_con_los_dos_ficheros()
+    {
+        var f = new Falso();
+        using var form = Formulario(Datos.Replace("\"aceptaPrivacidad\"", "\"formaPago\":\"T\",\"aceptaPrivacidad\"", StringComparison.Ordinal), Encoding.ASCII.GetBytes("%PDF-1.4 prueba"));
+        Adjuntar(form, "justificante", Encoding.ASCII.GetBytes("%PDF-1.4 pago"));
+
+        var r = await Api(f).CreateClient().PostAsync(new Uri("/api/v1/competicion/torneos/30153/preinscripcion", UriKind.Relative), form);
+
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        Assert.Equal("T", JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.GetProperty("formaPago").GetString());
+        Assert.Equal(["77-autorizacion.pdf", "77-pago.pdf"], f.Documentos.Keys.Order());
+    }
+
+    [Fact]
+    public async Task Una_pendiente_se_consulta_sin_datos_del_responsable_y_se_termina_por_transferencia()
+    {
+        var f = new Falso();
+        var http = Api(f).CreateClient();
+        var ruta = new Uri("/api/v1/competicion/equipos/pagos/preinscripciones/77", UriKind.Relative);
+
+        var texto = await http.GetStringAsync(ruta);
+        Assert.Equal("pendiente", JsonDocument.Parse(texto).RootElement.GetProperty("estado").GetString());
+        Assert.DoesNotContain("12345678Z", texto, StringComparison.Ordinal);
+        Assert.DoesNotContain("ana@", texto, StringComparison.Ordinal);
+
+        using var malo = new MultipartFormDataContent { { new StringContent("00000000T"), "dni" } };
+        Adjuntar(malo, "justificante", Encoding.ASCII.GetBytes("%PDF-1.4 pago"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync(new Uri(ruta + "/transferencia", UriKind.Relative), malo)).StatusCode);
+        Assert.Empty(f.Documentos);
+
+        using var bueno = new MultipartFormDataContent { { new StringContent("12345678z"), "dni" } };
+        Adjuntar(bueno, "justificante", Encoding.ASCII.GetBytes("%PDF-1.4 pago"));
+        Assert.Equal(HttpStatusCode.Created, (await http.PostAsync(new Uri(ruta + "/transferencia", UriKind.Relative), bueno)).StatusCode);
+        Assert.True(f.Documentos.ContainsKey("77-pago.pdf"));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(new Uri("/api/v1/competicion/equipos/pagos/preinscripciones/78", UriKind.Relative))).StatusCode);
     }
 
     [Theory]

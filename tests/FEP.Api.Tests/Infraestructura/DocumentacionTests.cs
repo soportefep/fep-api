@@ -47,6 +47,19 @@ public sealed class DocumentacionTests(FabricaApi fabrica) : IClassFixture<Fabri
     }
 
     [Fact]
+    public async Task Los_campos_de_un_formulario_con_ficheros_van_en_un_solo_objeto()
+    {
+        var cliente = fabrica.Con(("Documentacion:Publicar", "true")).CreateClient();
+
+        var documento = await cliente.GetFromJsonAsync<JsonElement>(OpenApi);
+
+        var formulario = documento.GetProperty("paths").GetProperty("/api/v1/competicion/torneos/{id}/preinscripcion").GetProperty("post")
+            .GetProperty("requestBody").GetProperty("content").GetProperty("multipart/form-data").GetProperty("schema");
+        Assert.Equal(["autorizacion", "datos", "justificante"], formulario.GetProperty("properties").EnumerateObject().Select(p => p.Name).Order());
+        Assert.False(formulario.TryGetProperty("allOf", out _));
+    }
+
+    [Fact]
     public async Task El_contrato_no_depende_del_sistema_operativo()
     {
         // Si un texto llevara \r\n (Windows), el contrato generado en la CI (Linux) no coincidiría con el subido.

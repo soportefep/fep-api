@@ -1,0 +1,92 @@
+namespace FEP.Contracts.Competicion;
+
+/// <summary>
+/// Formulario de inscripción de una pareja en un torneo (<c>GET /api/v1/competicion/inscripciones/parejas/torneos/{id}/formulario</c>).
+/// Antes, el formulario de Camp_Parejas.asp.
+/// </summary>
+/// <param name="IdTorneo">Torneo (<c>IdPrueba</c>).</param>
+/// <param name="Torneo">Nombre del torneo.</param>
+/// <param name="FinInscripcion">Cierre de la inscripción (hora de Madrid).</param>
+/// <param name="Abierta">Se puede inscribir ahora (plazo abierto, torneo de parejas que se inscribe aquí y pago disponible).</param>
+/// <param name="Motivo">
+/// Por qué no se puede, si no se puede: <c>cerrada</c> (fuera de plazo), <c>web-actual</c> (este tipo de torneo se
+/// inscribe en la web actual) o <c>sin-pago</c> (la pasarela de pago no está configurada en el servidor).
+/// </param>
+/// <param name="SoloUnJugador">Inscripción individual (<c>InscripcionSolo</c>): sin jugador/a 2.</param>
+/// <param name="MaxObservaciones">Caracteres máximos de las observaciones; 0 si el torneo no las pide.</param>
+/// <param name="AnioMin">Año de nacimiento más antiguo admitido; <c>null</c> sin límite.</param>
+/// <param name="AnioMax">Año de nacimiento más reciente admitido; <c>null</c> sin límite.</param>
+/// <param name="Informacion">«Información para la inscripción» (HTML saneado).</param>
+/// <param name="Condiciones">«Condiciones de inscripción» (HTML saneado).</param>
+/// <param name="Cuotas">Cuota por jugador/a de cada género del torneo.</param>
+public sealed record FormularioInscripcionParejaDto(
+    int IdTorneo, string Torneo, DateTime? FinInscripcion, bool Abierta, string? Motivo, bool SoloUnJugador, int MaxObservaciones,
+    int? AnioMin, int? AnioMax, string? Informacion, string? Condiciones, IReadOnlyList<CuotaInscripcionParejaDto> Cuotas);
+
+/// <summary>Cuota por jugador/a de un género.</summary>
+/// <param name="Genero">M, F o X.</param>
+/// <param name="Nombre">«Absoluta masculina»…</param>
+/// <param name="Cuota">Euros por jugador/a.</param>
+public sealed record CuotaInscripcionParejaDto(string Genero, string Nombre, decimal Cuota);
+
+/// <summary>Jugador/a que se inscribe: licencia y, para comprobar que es quien dice, DNI y fecha de nacimiento.</summary>
+/// <param name="Licencia">Número de licencia FEP.</param>
+/// <param name="Dni">DNI o NIE (tiene que ser el de su ficha).</param>
+/// <param name="FechaNacimiento">Fecha de nacimiento (tiene que ser la de su ficha).</param>
+/// <param name="Movil">Móvil de contacto (opcional).</param>
+/// <param name="Email">Email de contacto: obligatorio en el jugador/a 1 (ahí llega el resguardo).</param>
+public sealed record JugadorAltaDto(int? Licencia, string? Dni, DateOnly? FechaNacimiento, string? Movil, string? Email);
+
+/// <summary>Inscribir una pareja (<c>POST /api/v1/competicion/inscripciones/parejas/torneos/{id}</c>).</summary>
+/// <param name="Jugador1">Jugador/a 1.</param>
+/// <param name="Jugador2">Jugador/a 2: obligatorio salvo en torneos de inscripción individual.</param>
+/// <param name="LicenciaCoach">Licencia de técnico del coach (opcional).</param>
+/// <param name="Observaciones">Observaciones, si el torneo las pide.</param>
+/// <param name="AceptaPrivacidad">Acepta la política de privacidad.</param>
+public sealed record InscribirParejaDto(
+    JugadorAltaDto? Jugador1, JugadorAltaDto? Jugador2, int? LicenciaCoach, string? Observaciones, bool AceptaPrivacidad);
+
+/// <summary>
+/// Inscripción guardada, pendiente de pago: no cuenta (no sale en los inscritos) hasta que Redsys confirma el pago.
+/// </summary>
+/// <param name="IdInscripcion">Inscripción (<c>IdInsc</c>).</param>
+/// <param name="IdTorneo">Torneo.</param>
+/// <param name="Torneo">Nombre del torneo.</param>
+/// <param name="Categoria">«Absoluta masculina»…</param>
+/// <param name="Jugadores">Nombres de los jugadores según su ficha.</param>
+/// <param name="Importe">Euros (cuota × jugadores).</param>
+/// <param name="Pago">Lo que hay que mandar por POST a Redsys para pagar.</param>
+public sealed record InscripcionParejaCreadaDto(
+    int IdInscripcion, int IdTorneo, string Torneo, string Categoria, IReadOnlyList<string> Jugadores, decimal Importe, PagoRedsysDto Pago);
+
+/// <summary>
+/// Formulario de pago de Redsys: se manda por POST a <c>Url</c> con los campos <c>Ds_SignatureVersion</c>,
+/// <c>Ds_MerchantParameters</c> y <c>Ds_Signature</c>.
+/// </summary>
+/// <param name="Url">Página de pago de Redsys.</param>
+/// <param name="VersionFirma">Ds_SignatureVersion.</param>
+/// <param name="Parametros">Ds_MerchantParameters.</param>
+/// <param name="Firma">Ds_Signature.</param>
+public sealed record PagoRedsysDto(string Url, string VersionFirma, string Parametros, string Firma);
+
+/// <summary>
+/// Respuesta firmada de Redsys que llega a la página de vuelta del pago (los <c>Ds_*</c> de la URL), para confirmarla
+/// (<c>POST /api/v1/competicion/inscripciones/parejas/pago/confirmacion</c>).
+/// </summary>
+/// <param name="VersionFirma">Ds_SignatureVersion.</param>
+/// <param name="Parametros">Ds_MerchantParameters.</param>
+/// <param name="Firma">Ds_Signature.</param>
+public sealed record ConfirmarPagoInscripcionDto(string? VersionFirma, string? Parametros, string? Firma);
+
+/// <summary>Estado del pago de una inscripción tras volver de Redsys.</summary>
+/// <param name="IdInscripcion">Inscripción (<c>IdInsc</c>).</param>
+/// <param name="IdTorneo">Torneo.</param>
+/// <param name="Torneo">Nombre del torneo.</param>
+/// <param name="Pagada">Redsys ha autorizado el pago: la inscripción ya cuenta.</param>
+/// <param name="Codigo">Código de inscripción (para eliminarla hasta el cierre); solo si está pagada.</param>
+/// <param name="Jugadores">Nombres de los jugadores.</param>
+/// <param name="Categoria">«Absoluta masculina»…</param>
+/// <param name="Importe">Euros de la inscripción.</param>
+public sealed record PagoInscripcionParejaDto(
+    int IdInscripcion, int IdTorneo, string Torneo, bool Pagada, string? Codigo, IReadOnlyList<string> Jugadores, string? Categoria,
+    decimal? Importe);

@@ -18,8 +18,10 @@ namespace FEP.Infrastructure.Datos.Repositorios.Rankings;
 /// </remarks>
 internal sealed class RankingsRepository(IDbConnectionFactory conexiones, ILogger<RankingsRepository>? log = null) : IRankingsRepository
 {
-    private const string ColumnasTipoBasicas = """
-        CAST(t.TipoRanking AS int) AS TipoRanking, CAST(t.IdFederacion AS int) AS IdFederacion,
+    // TipoRanking se lee con SqlTolerante: en producción la lista de rankings de la FEP (federación 0) daba 500 también
+    // sin los datos nuevos, y solo ahí; lo más probable es un TipoRanking que no es un número. Esas filas no salen.
+    private static readonly string ColumnasTipoBasicas = $"""
+        {SqlTolerante.Entero("t.TipoRanking")} AS TipoRanking, CAST(t.IdFederacion AS int) AS IdFederacion,
         t.Ranking, t.Modalidad, t.Genero, t.Categoria
         """;
 
@@ -36,7 +38,8 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones, ILogge
         CAST(fi.Foto AS nvarchar(5)) AS Foto,
         """;
 
-    private const string FiltroTipoVisible = "t.Visible = 'S' AND t.Borrado = 'N' AND t.SumaDeRankings = 'N'";
+    private static readonly string FiltroTipoVisible =
+        $"t.Visible = 'S' AND t.Borrado = 'N' AND t.SumaDeRankings = 'N' AND {SqlTolerante.Entero("t.TipoRanking")} IS NOT NULL";
 
     private const string ColumnasPuntos = """
         CAST(rf.TorneosJugador AS int) AS TorneosJugador, CAST(rf.PuntosTotal AS decimal(18, 4)) AS PuntosTotal,

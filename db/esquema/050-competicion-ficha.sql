@@ -13,7 +13,8 @@ ALTER TABLE dbo.SFEP_Torneos ADD
     FotoCartel              varchar(200)  NULL,
     PagoTPV                 char(1)       NULL,
     Wildcard                char(1)       NULL,
-    NumCoach                int           NULL;
+    NumCoach                int           NULL,
+    Notificaciones          nvarchar(max) NULL;
 GO
 
 -- Requisitos de cada categoría del desglose y los flags «Ver…» que deciden qué cuadros se muestran.

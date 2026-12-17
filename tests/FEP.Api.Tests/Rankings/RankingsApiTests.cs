@@ -107,7 +107,36 @@ public sealed class RankingsApiTests(FabricaApi fabrica) : IClassFixture<Fabrica
         Assert.Equal(0, (await Get("/13/101?licencia=123")).GetProperty("total").GetInt32());
     }
 
+    [Fact]
+    public async Task Buscar_en_todos_los_rankings_de_la_federacion_da_el_puesto_en_cada_uno_sin_repetir_rankings()
+    {
+        var veteranos = await Get("/0/buscar?texto=" + Uri.EscapeDataString("JAVIER veterano"));
+
+        var r = Assert.Single(veteranos.EnumerateArray());
+        Assert.Equal(10100, r.GetProperty("ranking").GetProperty("tipo").GetInt32());
+        Assert.Equal(1, r.GetProperty("total").GetInt32());
+        Assert.Equal(2, r.GetProperty("puestos")[0].GetProperty("posicion").GetInt32());   // empate a 120: puesto calculado por puntos
+
+        // El absoluto está dos veces en la lista de rankings: sale una vez, con el puesto de la BD.
+        var ana = Assert.Single((await Get("/0/buscar?texto=" + Uri.EscapeDataString("peña"))).EnumerateArray());
+        Assert.Equal("Absoluto Masculino", ana.GetProperty("ranking").GetProperty("nombre").GetString());
+        Assert.Equal(2, ana.GetProperty("puestos")[0].GetProperty("posicion").GetInt32());
+        Assert.Equal(JsonValueKind.Undefined, ana.GetProperty("puestos")[0].TryGetProperty("dni", out _) ? JsonValueKind.String : JsonValueKind.Undefined);
+
+        // Las dos palabras de «veterano» salen en los 4 de veteranos; el límite recorta la lista, no el total.
+        var limitado = Assert.Single((await Get("/0/buscar?texto=veterano&limite=2")).EnumerateArray());
+        Assert.Equal((4, 2), (limitado.GetProperty("total").GetInt32(), limitado.GetProperty("puestos").GetArrayLength()));
+
+        Assert.Equal(1, (await Get("/0/buscar?licencia=900002")).GetArrayLength());
+        Assert.Equal(0, (await Get("/0/buscar?texto=nadie")).GetArrayLength());
+    }
+
     [Theory]
+    [InlineData("/0/buscar")]
+    [InlineData("/0/buscar?texto=ab")]
+    [InlineData("/0/buscar?licencia=0")]
+    [InlineData("/0/buscar?texto=ana&limite=0")]
+    [InlineData("/100/buscar?texto=ana")]
     [InlineData("/tipos?federacion=100")]
     [InlineData("/13/101?texto=ab")]
     [InlineData("/13/101?licencia=0")]

@@ -48,10 +48,21 @@ public static class DependencyInjection
         services.AddScoped<EliminacionEquipo>();
         services.AddSingleton<IntentosCodigoEquipo>();
         services.AddScoped<ModificacionEquipo>();
+        services.AddScoped<AlineacionesEquipo>();
+        services.AddScoped<EmailCapitan>();
+        services.AddSingleton<IntentosCodigoAlineacion>();
         services.AddScoped<AccesoClub>();
+        services.AddScoped<CreacionEquipo>();
         services.AddScoped<PreinscripcionClub>();
+        services.AddScoped<InscripcionEmpresa>();
+        services.AddScoped<FEP.Application.Licencias.AltaLicencias>();
+        services.AddScoped<PagoEquipos>();
+        services.AddScoped<TransferenciaEquipos>();
+        services.AddScoped<AltaInscripcionPareja>();
         services.AddSingleton<IntentosClaveClub>();
         services.AddScoped<FEP.Application.Licencias.SolicitudClave>();
+        services.AddScoped<FEP.Application.Licencias.ConsultaLicencia>();
+        services.AddScoped<FEP.Application.Licencias.SolicitudCertificado>();
         services.AddSingleton<FEP.Application.Licencias.LimiteEnviosClave>();
         services.AddSingleton<IntentosClave>();
 
@@ -62,6 +73,10 @@ public static class DependencyInjection
         services.AddSingleton<FEP.Application.MiClub.IntentosSesionClub>();
         services.AddScoped<FEP.Application.MiClub.MiClub>();
         services.AddScoped<FEP.Application.MiPortal.MiPortal>();
+
+        // Federación: Portal de atención al federado/a
+        services.AddScoped<FEP.Application.Federacion.ConsultaFederado>();
+        services.AddSingleton<FEP.Application.Federacion.LimiteConsultasFederado>();
 
         // Fachada Legacy (API antigua)
         services.AddScoped<TerritoriosLegacy>();

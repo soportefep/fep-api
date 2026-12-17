@@ -25,6 +25,13 @@ public sealed class LimitesOptions
     [Range(1, 10_000)]
     public int BuscoParejaPorMinuto { get; init; } = 60;
 
+    /// <summary>
+    /// Consultas del Portal de atención al federado/a por minuto y por IP. La web nueva las manda desde su servidor y
+    /// aplica antes su propio límite por visitante; la API limita además por email y en total.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int ConsultasPorMinuto { get; init; } = 20;
+
     /// <summary>Tamaño máximo del cuerpo de una petición (por defecto 1 MB; las subidas de fotos lo amplían en su endpoint).</summary>
     [Range(1_024, 50 * 1_024 * 1_024)]
     public long TamanoMaximoPeticionBytes { get; init; } = 1_024 * 1_024;

@@ -10,6 +10,7 @@ public sealed class PreinscripcionClubTests
 {
     private static readonly DateTimeOffset Ahora = new(2026, 12, 10, 12, 0, 0, TimeSpan.FromHours(1));
     private static readonly byte[] Pdf = Encoding.ASCII.GetBytes("%PDF-1.7\n%prueba\n");
+    private static readonly byte[] Jpg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
 
     private sealed class RelojFijo(DateTimeOffset madrid) : IReloj
     {
@@ -23,36 +24,61 @@ public sealed class PreinscripcionClubTests
         public DateTime? Fin { get; init; } = new(2026, 12, 20, 14, 0, 0);
         public string Preinscripcion { get; init; } = "S";
         public string[] Participantes { get; init; } = ["1111111"];
-        public HashSet<string> YaPreinscritos { get; } = [];
+        public PreinscripcionPendienteFila? Pendiente { get; set; } =
+            new(900, 30153, "CTO. EQUIPOS VETERANOS", "Club Ñandú", "12345678Z", "ana@ejemplo.test", 555m, null, "P", 0);
+        public bool SeAdelantaElPago { get; init; }
         public List<NuevaPreinscripcion> Guardadas { get; } = [];
         public Dictionary<string, byte[]> Documentos { get; } = [];
         public List<CorreoSaliente> Correos { get; } = [];
         public bool FallaDocumento { get; init; }
+        public DateTime? FinInscripcion { get; init; } = new(2026, 12, 31, 12, 0, 0);
+        public string? Empresas { get; init; }
+        public int IdFederacion { get; init; }
+        public decimal? Cuota { get; init; } = 185m;
+
 
         public Task<TorneoPreinscripcionFila?> TorneoAsync(int idTorneo, CancellationToken ct) =>
             Task.FromResult(idTorneo == 30153
                 ? new TorneoPreinscripcionFila(30153, "CTO. EQUIPOS VETERANOS", "S", Preinscripcion, "CLUBES ", Fin, Participantes,
-                    Participantes.Any(p => p is "0012345" or "0011111"))   // como la BD: algún participante es un club
+                    Participantes.Any(p => p is "0012345" or "0011111"),   // como la BD: algún participante es un club
+                    FinInscripcion, Empresas, IdFederacion)
                 : idTorneo == 30154 ? new TorneoPreinscripcionFila(30154, "LIGA", "S", "S", "AUTONOMICA", Fin, []) : null);
 
         public Task<IReadOnlyList<CategoriaPreinscripcionFila>> CategoriasAsync(int idTorneo, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<CategoriaPreinscripcionFila>>([
-                new("F", "Cat35", 185m, 2), new("M", "CAT40", 185m, 3), new("F", "Cat35", 185m, 2), new("M", "CAT45", 150m, 0)]);
+                new("F", "Cat35", Cuota, 2), new("M", "CAT40", Cuota, 3), new("F", "Cat35", Cuota, 2), new("M", "CAT45", 150m, 0)]);
 
         public Task<IReadOnlyList<ClubFila>> ClubesAsync(int idTorneo, bool todos, bool soloRenovados, int anio, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<ClubFila>>(todos
                 ? [new("0012345", "Club Ñandú"), new("0011111", "club alfa"), new("1111111", "TODOS")]
                 : soloRenovados ? [new("0011111", "club alfa")] : [new("0012345", "Club Ñandú")]);
 
-        public Task<bool> YaPreinscritoAsync(int idTorneo, string idClub, CancellationToken ct) => Task.FromResult(YaPreinscritos.Contains(idClub));
 
         public Task<bool> CodigoUsadoAsync(int idTorneo, string codigo, CancellationToken ct) => Task.FromResult(false);
 
-        public async Task<int> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<string>> guardarAutorizacion, CancellationToken ct)
+        public List<ArchivosPreinscripcion> Archivos { get; } = [];
+
+        public async Task<int> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<ArchivosPreinscripcion>> guardarArchivos, CancellationToken ct)
         {
-            await guardarAutorizacion(900).ConfigureAwait(false);
+            var id = 900 + Guardadas.Count;
+            Archivos.Add(await guardarArchivos(id).ConfigureAwait(false));
             Guardadas.Add(p);
-            return 900;
+            return id;
+        }
+
+        public Task<PreinscripcionPendienteFila?> PendienteAsync(int idAcceso, CancellationToken ct) =>
+            Task.FromResult(idAcceso == Pendiente?.IdAcceso ? Pendiente : null);
+
+        public async Task<bool> PorTransferenciaAsync(int idAcceso, Func<Task<string>> guardarJustificante, CancellationToken ct)
+        {
+            if (SeAdelantaElPago)
+            {
+                return false;
+            }
+
+            await guardarJustificante().ConfigureAwait(false);
+            Pendiente = Pendiente! with { Fp = "T" };
+            return true;
         }
 
         public Task GuardarAsync(string nombre, byte[] contenido, CancellationToken ct)
@@ -75,8 +101,10 @@ public sealed class PreinscripcionClubTests
         }
     }
 
-    private static PreinscripcionClub Caso(Falso f, DateTimeOffset? ahora = null) =>
-        new(f, f, f, new OpcionesPreinscripcion { EmailCompeticion = "competicion@ejemplo.test", UrlPago = "https://pago.test/?Id=" }, new RelojFijo(ahora ?? Ahora));
+    private const string Cuenta = "ES00 0000 0000 0000 0000 0000";
+
+    private static PreinscripcionClub Caso(Falso f, DateTimeOffset? ahora = null, string? cuenta = Cuenta) =>
+        new(f, f, f, new OpcionesPreinscripcion { EmailCompeticion = "competicion@ejemplo.test", UrlPago = "https://pago.test/?Id=", Cuenta = cuenta }, new RelojFijo(ahora ?? Ahora));
 
     private static PreinscribirClubDto Datos(string? club = "0012345", string? libre = null, Dictionary<string, int>? equipos = null, bool privacidad = true) =>
         new(club, libre, "Ana", "Prueba Ejemplo", "12.345.678-z", "600 000 000", "ana@ejemplo.test",
@@ -114,16 +142,47 @@ public sealed class PreinscripcionClubTests
         Assert.Equal("cerrada", dto.Motivo);
         Assert.Empty(dto.Clubes);
 
-        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, default);
+        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default);
         Assert.Equal(EstadoPreinscripcion.Cerrada, r.Estado);
         Assert.Empty(f.Guardadas);
+    }
+
+    [Theory]
+    [InlineData(-1, 2, true)]     // se empezó a enviar antes del cierre y termina de subir después
+    [InlineData(-1, 5, false)]    // han pasado los 5 minutos
+    [InlineData(0, 1, false)]     // se empezó a enviar a la hora de cierre
+    [InlineData(null, 1, false)]
+    public async Task A_la_hora_de_cierre_solo_se_admite_lo_que_ya_se_estaba_enviando(int? iniciada, int ahora, bool seAdmite)
+    {
+        var f = new Falso();
+        var cierre = FEP.Application.Comun.HoraMadrid.ConDesfase(f.Fin!.Value);
+        var datos = Datos() with { FormaPago = "T", Iniciada = iniciada is { } i ? cierre.AddMinutes(i).ToUniversalTime() : null };
+
+        var r = await Caso(f, cierre.AddMinutes(ahora)).PreinscribirAsync(30153, datos, Pdf, Pdf, default);
+
+        Assert.Equal(seAdmite ? EstadoPreinscripcion.Hecha : EstadoPreinscripcion.Cerrada, r.Estado);
+        Assert.Equal(seAdmite ? 1 : 0, f.Guardadas.Count);
+    }
+
+    [Theory]
+    [InlineData(4, "pendiente", EstadoPreinscripcion.Hecha)]
+    [InlineData(5, "fuera-de-plazo", EstadoPreinscripcion.Cerrada)]
+    public async Task Sin_finalizar_se_termina_por_transferencia_hasta_5_minutos_tras_el_cierre(int minutos, string estado, EstadoPreinscripcion esperado)
+    {
+        var f = new Falso();
+        f.Pendiente = f.Pendiente! with { Cierre = f.Fin };
+        var caso = Caso(f, FEP.Application.Comun.HoraMadrid.ConDesfase(f.Fin!.Value).AddMinutes(minutos));
+
+        var p = await caso.PendienteAsync(900, default);
+        Assert.Equal((estado, minutos < 5), (p!.Estado, p.Cuenta is not null));
+        Assert.Equal(esperado, (await caso.TransferenciaAsync(900, "12345678Z", Pdf, default)).Estado);
     }
 
     [Fact]
     public async Task Un_torneo_que_no_es_por_clubes_no_existe_para_la_preinscripcion()
     {
         Assert.Null(await Caso(new Falso()).FormularioAsync(30154, default));
-        Assert.Equal(EstadoPreinscripcion.NoExiste, (await Caso(new Falso()).PreinscribirAsync(30154, Datos(), Pdf, default)).Estado);
+        Assert.Equal(EstadoPreinscripcion.NoExiste, (await Caso(new Falso()).PreinscribirAsync(30154, Datos(), Pdf, null, default)).Estado);
     }
 
     [Fact]
@@ -131,7 +190,7 @@ public sealed class PreinscripcionClubTests
     {
         var f = new Falso();
 
-        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, default);
+        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default);
 
         Assert.Equal(EstadoPreinscripcion.Hecha, r.Estado);
         Assert.Equal(900, r.Valor!.Id);
@@ -152,13 +211,187 @@ public sealed class PreinscripcionClubTests
         Assert.Contains("Importe total: 555 €", correo.Texto, StringComparison.Ordinal);
         Assert.Contains("https://pago.test/?Id=900", correo.Texto, StringComparison.Ordinal);
         Assert.DoesNotContain(g.Codigo, correo.Texto, StringComparison.Ordinal);   // la clave la manda la FEP tras revisar
+        Assert.Equal(("900-autorizacion.pdf", "application/pdf"), (correo.Adjunto!.Nombre, correo.Adjunto.Tipo));   // como el ASP: la FEP la revisa ahí
+        Assert.Equal(Pdf, correo.Adjunto.Contenido);
+    }
+
+    [Theory]
+    [InlineData("N")]
+    [InlineData(null)]
+    public async Task Sin_preinscripcion_aparte_el_club_paga_sus_equipos_mientras_esta_abierta_la_inscripcion(string? preinscripcion)
+    {
+        var f = new Falso { Preinscripcion = preinscripcion!, Fin = null };
+
+        var dto = await Caso(f).FormularioAsync(30153, default);
+        Assert.True(dto!.Abierta);
+        Assert.Equal(f.FinInscripcion, dto.FinPreinscripcion);
+        Assert.Equal(EstadoPreinscripcion.Hecha, (await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default)).Estado);
+
+        var cerrado = await Caso(f, new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.FromHours(1))).FormularioAsync(30153, default);
+        Assert.Equal("cerrada", cerrado!.Motivo);
+    }
+
+    [Fact]
+    public async Task Con_preinscripcion_manda_su_plazo_aunque_siga_abierta_la_inscripcion()
+    {
+        var dto = await Caso(new Falso { Fin = new DateTime(2026, 12, 1) }).FormularioAsync(30153, default);
+
+        Assert.Equal(("cerrada", new DateTime(2026, 12, 1)), (dto!.Motivo, dto.FinPreinscripcion!.Value));
+    }
+
+    [Fact]
+    public async Task En_un_torneo_de_empresas_no_se_preinscriben_clubes()
+    {
+        var f = new Falso { Empresas = "S" };
+
+        Assert.Equal("sin-preinscripcion", (await Caso(f).FormularioAsync(30153, default))!.Motivo);
+        Assert.Equal(EstadoPreinscripcion.Cerrada, (await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default)).Estado);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Theory]
+    [InlineData("1111111")]   // «todos los equipos»
+    [InlineData("0099999")]   // «no lo encuentro»
+    public async Task Los_marcadores_no_son_clubes_que_se_puedan_preinscribir(string marcador)
+    {
+        var f = new Falso();
+
+        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, Datos(club: marcador), Pdf, null, default)).Estado);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Theory]
+    [InlineData("P", 185, 0, true, true)]       // con tarjeta: sin finalizar (Borrado S) hasta que Redsys lo confirme
+    [InlineData("T", 185, 0, true, false)]      // con el justificante ya recibido
+    [InlineData("P", 0, 0, true, false)]        // sin nada que pagar
+    [InlineData("P", 185, 3, true, false)]      // la cobra otra federación
+    [InlineData("P", 185, 0, false, false)]     // sin pasarela nadie lo confirmaría
+    public async Task Solo_queda_sin_finalizar_lo_que_se_va_a_pagar_con_tarjeta_aqui(string forma, int cuota, int federacion, bool pasarela, bool sinFinalizar)
+    {
+        var f = new Falso { Cuota = cuota, IdFederacion = federacion };
+        var pago = new OpcionesPagoInscripcion
+        {
+            UrlRedsys = "https://sis-t.redsys.es:25443/sis/realizarPago", CodigoComercio = pasarela ? "999008881" : null, Terminal = "1",
+            Clave = "MDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1u", UrlNotificacion = "https://api.test/x", UrlWeb = "https://web.test/",
+        };
+        var caso = new PreinscripcionClub(f, f, f, new OpcionesPreinscripcion { EmailCompeticion = "competicion@ejemplo.test", Cuenta = Cuenta }, new RelojFijo(Ahora), pago);
+
+        var r = await caso.PreinscribirAsync(30153, Datos() with { FormaPago = forma }, Pdf, forma == "T" ? Pdf : null, default);
+
+        Assert.Equal(EstadoPreinscripcion.Hecha, r.Estado);
+        Assert.Equal(sinFinalizar, Assert.Single(f.Guardadas).SinFinalizar);
+        Assert.Equal(sinFinalizar, Assert.Single(f.Correos).Texto.Contains("Proceso no finalizado", StringComparison.Ordinal));
+        if (sinFinalizar)
+        {
+            Assert.DoesNotContain("https://web.test", f.Correos[0].Texto, StringComparison.Ordinal);   // no se retoma: se hace otra
+        }
+    }
+
+    [Fact]
+    public async Task Por_transferencia_guarda_el_justificante_y_lo_adjunta_sin_pedir_el_pago()
+    {
+        var f = new Falso();
+        Assert.Equal(Cuenta, (await Caso(f).FormularioAsync(30153, default))!.Cuenta);
+
+        var r = await Caso(f).PreinscribirAsync(30153, Datos() with { FormaPago = "t" }, Pdf, Jpg, default);
+
+        Assert.Equal((EstadoPreinscripcion.Hecha, "T", 555m), (r.Estado, r.Valor!.FormaPago, r.Valor.Importe));
+        Assert.True(Assert.Single(f.Guardadas).PorTransferencia);
+        Assert.Equal(new ArchivosPreinscripcion("900-autorizacion.pdf", "900-pago.jpg"), Assert.Single(f.Archivos));
+        Assert.Equal(Jpg, f.Documentos["900-pago.jpg"]);
+        var correo = Assert.Single(f.Correos);
+        Assert.Contains("Forma de pago: Transferencia", correo.Texto, StringComparison.Ordinal);
+        Assert.DoesNotContain("pago.test", correo.Texto, StringComparison.Ordinal);
+        Assert.Equal(("900-autorizacion.pdf", "900-pago.jpg", "image/jpeg"), (correo.Adjunto!.Nombre, correo.OtroAdjunto!.Nombre, correo.OtroAdjunto.Tipo));
+    }
+
+    [Fact]
+    public async Task Por_transferencia_hace_falta_un_justificante_que_valga()
+    {
+        var f = new Falso();
+        var transferencia = Datos() with { FormaPago = "T" };
+        foreach (var justificante in new[] { null, Encoding.ASCII.GetBytes("MZ ejecutable"), new byte[PreinscripcionClub.MaximoPdf + 1] })
+        {
+            Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, transferencia, Pdf, justificante, default)).Estado);
+        }
+
+        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, Datos() with { FormaPago = "X" }, Pdf, Pdf, default)).Estado);
+        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f, cuenta: "").PreinscribirAsync(30153, transferencia, Pdf, Pdf, default)).Estado);
+        Assert.Empty(f.Guardadas);
+        Assert.Empty(f.Documentos);
+    }
+
+    [Fact]
+    public async Task Una_pendiente_se_termina_por_transferencia_con_el_dni_del_responsable()
+    {
+        var f = new Falso();
+        var pendiente = await Caso(f).PendienteAsync(900, default);
+        Assert.Equal(("pendiente", 555m, Cuenta, "Club Ñandú"), (pendiente!.Estado, pendiente.Importe, pendiente.Cuenta, pendiente.Nombre));
+
+        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).TransferenciaAsync(900, "00000000T", Pdf, default)).Estado);
+        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).TransferenciaAsync(900, null, Pdf, default)).Estado);
+        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).TransferenciaAsync(900, "12345678Z", null, default)).Estado);
+        Assert.Empty(f.Documentos);
+
+        var r = await Caso(f).TransferenciaAsync(900, "12.345.678-z", Pdf, default);
+
+        Assert.Equal((EstadoPreinscripcion.Hecha, 555m, true), (r.Estado, r.Valor!.Importe, r.Valor.EmailEnviado));
+        Assert.Equal(Pdf, f.Documentos["900-pago.pdf"]);
+        var correo = Assert.Single(f.Correos);
+        Assert.Equal(("ana@ejemplo.test", "competicion@ejemplo.test", "900-pago.pdf"), (correo.Para, correo.Copia, correo.Adjunto!.Nombre));
+        Assert.Equal("en-verificacion", (await Caso(f).PendienteAsync(900, default))!.Estado);
+        Assert.Equal("ya-pagado", (await Caso(f).TransferenciaAsync(900, "12345678Z", Pdf, default)).Motivo);   // no se cambia el que ya hay
+    }
+
+    [Fact]
+    public async Task Una_pagada_o_de_empresa_o_de_otra_federacion_no_se_termina_por_transferencia()
+    {
+        async Task<EstadoPreinscripcion> Con(Func<PreinscripcionPendienteFila, PreinscripcionPendienteFila> cambio, bool adelantado = false)
+        {
+            var f = new Falso { SeAdelantaElPago = adelantado };
+            f.Pendiente = cambio(f.Pendiente!);
+            var r = await Caso(f).TransferenciaAsync(900, "12345678Z", Pdf, default);
+            Assert.Empty(f.Documentos);
+            Assert.Empty(f.Correos);
+            return r.Estado;
+        }
+
+        Assert.Equal(EstadoPreinscripcion.Cerrada, await Con(p => p with { CodigoPasarela = "0000" }));
+        Assert.Equal(EstadoPreinscripcion.Cerrada, await Con(p => p, adelantado: true));
+        Assert.Equal(EstadoPreinscripcion.Cerrada, await Con(p => p with { IdFederacion = 3 }));
+        Assert.Equal(EstadoPreinscripcion.NoExiste, await Con(p => p with { Empresas = "S" }));
+        Assert.Equal(EstadoPreinscripcion.NoExiste, await Con(p => p with { Precio = 0 }));
+        Assert.Equal(EstadoPreinscripcion.NoExiste, (await Caso(new Falso()).TransferenciaAsync(1, "12345678Z", Pdf, default)).Estado);
+    }
+
+    [Fact]
+    public async Task Sin_cuota_no_se_pide_el_pago()
+    {
+        var f = new Falso { Cuota = 0m };
+
+        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default);
+
+        Assert.Equal(0m, r.Valor!.Importe);
+        Assert.DoesNotContain("pago.test", Assert.Single(f.Correos).Texto, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task El_importe_que_se_ensena_es_el_que_se_guarda_y_se_cobra_en_euros_enteros()
+    {
+        var f = new Falso { Cuota = 92.5m };
+
+        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default);   // 3 × 92,50 = 277,50
+
+        Assert.Equal(278m, r.Valor!.Importe);
+        Assert.Equal(278m, Assert.Single(f.Guardadas).Precio);
+        Assert.Contains("Importe total: 278 €", Assert.Single(f.Correos).Texto, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task En_un_torneo_abierto_un_club_sin_alta_en_la_FEP_no_se_preinscribe_y_se_le_manda_a_su_federacion()
     {
         var f = new Falso();
-        var r = await Caso(f).PreinscribirAsync(30153, Datos(club: null, libre: "Club Nuevo"), Pdf, default);
+        var r = await Caso(f).PreinscribirAsync(30153, Datos(club: null, libre: "Club Nuevo"), Pdf, null, default);
 
         Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, r.Estado);
         Assert.Equal(PreinscripcionClub.ClubSinAlta, r.Mensaje);
@@ -183,22 +416,22 @@ public sealed class PreinscripcionClubTests
     {
         var f = new Falso { Participantes = ["0012345"] };
 
-        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, Datos(club: null, libre: "Club Nuevo"), Pdf, default)).Estado);
-        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, Datos(club: "0011111"), Pdf, default)).Estado);
+        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, Datos(club: null, libre: "Club Nuevo"), Pdf, null, default)).Estado);
+        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, Datos(club: "0011111"), Pdf, null, default)).Estado);
         Assert.Empty(f.Guardadas);
     }
 
     [Fact]
-    public async Task Un_club_ya_preinscrito_no_se_preinscribe_otra_vez()
+    public async Task Un_club_puede_preinscribirse_otra_vez_y_es_otra_solicitud_con_su_clave()
     {
         var f = new Falso();
-        f.YaPreinscritos.Add("0012345");
 
-        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, default);
+        var una = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default);
+        var otra = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default);
 
-        Assert.Equal(EstadoPreinscripcion.YaPreinscrito, r.Estado);
-        Assert.Equal("ya-preinscrito", r.Motivo);
-        Assert.Empty(f.Guardadas);
+        Assert.Equal((900, 901), (una.Valor!.Id, otra.Valor!.Id));
+        Assert.Equal(["0012345", "0012345"], f.Guardadas.Select(g => g.IdClub));
+        Assert.Equal(["900-autorizacion.pdf", "901-autorizacion.pdf"], f.Documentos.Keys.Order());
     }
 
     public static TheoryData<string, PreinscribirClubDto, byte[]?> DatosQueNoValen => new()
@@ -220,7 +453,7 @@ public sealed class PreinscripcionClubTests
     {
         var f = new Falso();
 
-        var r = await Caso(f).PreinscribirAsync(30153, datos, pdf, default);
+        var r = await Caso(f).PreinscribirAsync(30153, datos, pdf, null, default);
 
         Assert.True(r.Estado == EstadoPreinscripcion.DatosIncorrectos, caso);
         Assert.False(string.IsNullOrWhiteSpace(r.Mensaje));
@@ -233,7 +466,7 @@ public sealed class PreinscripcionClubTests
     {
         var f = new Falso { FallaDocumento = true };
 
-        await Assert.ThrowsAsync<IOException>(() => Caso(f).PreinscribirAsync(30153, Datos(), Pdf, default));
+        await Assert.ThrowsAsync<IOException>(() => Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default));
 
         Assert.Empty(f.Guardadas);
         Assert.Empty(f.Correos);

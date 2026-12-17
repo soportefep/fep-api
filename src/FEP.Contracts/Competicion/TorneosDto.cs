@@ -52,6 +52,22 @@ public sealed record TorneoResumenDto(
 /// <param name="Retransmitidos">
 /// Partidos del cuadro (<c>idPartido</c>) con marcador en el arbitraje activo, publicado o no: todos se retransmiten en directo.
 /// </param>
+/// <param name="Notificaciones">
+/// Notificaciones del torneo que escribe la FEP en la gestión (Torneos_Notificaciones.asp), en HTML saneado (lista blanca:
+/// sin scripts, eventos ni estilos); <c>null</c> si no hay. Los adjuntos van en <paramref name="Documentos"/>.
+/// </param>
+/// <param name="InscripcionWeb">
+/// La pareja se inscribe (y paga) en la web nueva: torneo de parejas de la FEP que antes se inscribía en Camp_Parejas.asp
+/// y la pasarela de pago está configurada. Si no, «Inscribirme» sigue llevando a la web actual.
+/// </param>
+/// <param name="Empresas">Torneo de empresas (<c>Empresas='S'</c>): las empresas se inscriben en la página inscribir-empresa.</param>
+/// <param name="ClaseEquipos">Solo torneos por equipos: de quién son los equipos (CLUBES, AUTONOMICA…).</param>
+/// <param name="FinPreinscripcionClub">
+/// Hasta cuándo puede un club preinscribirse (hora de Madrid); <c>null</c> si en este torneo no se preinscriben clubes.
+/// </param>
+/// <param name="Copa">
+/// Copa de España de Ligas Autonómicas: los equipos los crea y los paga cada federación, con su propio proceso.
+/// </param>
 public sealed record TorneoDetalleDto(
     int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
     DateTime? FinInscripcionJugadores, string? Tipo, string? Modalidad, string? Ciudad, int? Provincia, ClubTorneoDto? Club,
@@ -59,7 +75,8 @@ public sealed record TorneoDetalleDto(
     string? Observaciones, string? InfoImagen, string? InfoSeguridad, IReadOnlyList<CategoriaInscripcionDto> Categorias,
     IReadOnlyList<JuezTorneoDto> Jueces, IReadOnlyList<DocumentoTorneoDto> Documentos,
     string? VideoUrl = null, IReadOnlyList<MarcadorTorneoDto>? Marcadores = null, IReadOnlyList<VideoPartidoDto>? Videos = null,
-    IReadOnlyList<int>? Retransmitidos = null);
+    IReadOnlyList<int>? Retransmitidos = null, string? Notificaciones = null, bool InscripcionWeb = false, bool Empresas = false,
+    string? ClaseEquipos = null, DateTime? FinPreinscripcionClub = null, bool Copa = false);
 
 /// <summary>Marcador on-line de un partido del torneo.</summary>
 /// <param name="IdPartido">Partido del cuadro (el <c>idPartido</c> de los cuadros y horarios), si se sabe.</param>

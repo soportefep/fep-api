@@ -16,8 +16,15 @@ public sealed record InscripcionEquipoFila(
     IReadOnlyList<string> Jugadores);
 
 /// <summary>Club (o federación) preinscrito en un torneo por equipos (<c>SFEP_TorneosEquipos_Acesso</c>).</summary>
+/// <param name="MandadoMail">Cuándo se le mandó la clave (la fecha, como la escribe la gestión); vacío si aún no.</param>
+/// <param name="Federacion">La federación de la preinscripción (<c>IdFederacion</c>), para los torneos por federaciones.</param>
+/// <param name="SinFinalizar">
+/// La hizo el club en la web y no la pagó: está con <c>Borrado = 'S'</c> y el usuario de la web en <c>QuienMod</c> (las que
+/// borra la gestión llevan el de quien las borra, y esas no se enseñan).
+/// </param>
 public sealed record ClubPreinscritoFila(
-    string? Nombre, string? Comunidad, DateTime? Fecha, int? EquiposMasc, int? EquiposFem, int? EquiposMix, string? MandadoMail);
+    string? Nombre, string? Comunidad, DateTime? Fecha, int? EquiposMasc, int? EquiposFem, int? EquiposMix, string? MandadoMail,
+    string? Federacion = null, bool SinFinalizar = false);
 
 /// <summary>Torneo por equipos con sus clubes preinscritos.</summary>
 public sealed record ClubesPreinscritosDatos(
@@ -35,7 +42,10 @@ public interface IInscripcionesEquiposRepository
     /// </summary>
     Task<bool> EliminarAsync(int id, DateTime ahora, CancellationToken ct);
 
-    /// <summary>Los clubes preinscritos (no borrados) de un torneo no borrado; <c>null</c> si el torneo no existe.</summary>
+    /// <summary>
+    /// Los clubes preinscritos (no borrados) y las solicitudes de la web sin pagar de un torneo no borrado; <c>null</c> si el
+    /// torneo no existe.
+    /// </summary>
     Task<ClubesPreinscritosDatos?> ClubesPreinscritosAsync(int idTorneo, CancellationToken ct);
 }
 
@@ -55,7 +65,8 @@ public sealed class IntentosCodigoEquipo(IReloj reloj)
 /// límite a los códigos equivocados; aquí se mira todo al eliminar y hay un máximo de códigos equivocados por equipo.
 /// En la Copa (su propio proceso de inscripción) no se elimina desde la web, como en el ASP.
 /// </summary>
-public sealed class EliminacionEquipo(IInscripcionesEquiposRepository repositorio, IntentosCodigoEquipo intentos, IReloj reloj)
+public sealed class EliminacionEquipo(
+    IInscripcionesEquiposRepository repositorio, IntentosCodigoEquipo intentos, IReloj reloj)
 {
     /// <summary>Longitud máxima del código.</summary>
     public const int MaximoCodigo = 50;
@@ -120,23 +131,38 @@ public sealed class EliminacionEquipo(IInscripcionesEquiposRepository repositori
             return null;
         }
 
+        // En los torneos por federaciones el nombre es el de la federación, como en el ASP (la gestión las da de alta sin
+        // NombreClub); en los provinciales, una federación lleva varias: manda el nombre, si lo tiene.
+        var federaciones = PorFederacion(d.ClaseEquipos);
+        var autonomica = Texto.Limpio(d.ClaseEquipos)?.ToUpperInvariant() == "AUTONOMICA";
         var clubes = d.Clubes
-            .Where(c => Texto.Limpio(c.Nombre) is not null)
+            .Select(c => (Fila: c, Nombre: autonomica ? Texto.Limpio(c.Federacion) ?? Texto.Limpio(c.Nombre)
+                : Texto.Limpio(c.Nombre) ?? (federaciones ? Texto.Limpio(c.Federacion) : null)))
+            .Where(c => c.Nombre is not null)
             .Select(c => new ClubPreinscritoDto(
-                Texto.Requerido(c.Nombre), Texto.Limpio(c.Comunidad), c.Fecha is { } f ? DateOnly.FromDateTime(f) : null,
-                Math.Max(c.EquiposMasc ?? 0, 0), Math.Max(c.EquiposFem ?? 0, 0), Math.Max(c.EquiposMix ?? 0, 0),
-                Texto.Limpio(c.MandadoMail)?.ToUpperInvariant() == "S"))
+                c.Nombre!, Texto.Limpio(c.Fila.Comunidad), c.Fila.Fecha is { } f ? DateOnly.FromDateTime(f) : null,
+                Math.Max(c.Fila.EquiposMasc ?? 0, 0), Math.Max(c.Fila.EquiposFem ?? 0, 0), Math.Max(c.Fila.EquiposMix ?? 0, 0),
+                Enviado(c.Fila.MandadoMail),
+                c.Fila.SinFinalizar ? "sin-finalizar" : Enviado(c.Fila.MandadoMail) ? "codigo-enviado" : "en-verificacion"))
             .OrderBy(c => c.Comunidad ?? "￿", StringComparer.CurrentCulture).ThenBy(c => c.Nombre, StringComparer.CurrentCulture)
+            .ThenBy(c => c.Fecha)   // un club puede tener varias solicitudes
             .ToList();
-        return new(idTorneo, Texto.Requerido(d.Torneo), Texto.Limpio(d.Modalidad)?.ToUpperInvariant(), PorFederacion(d.ClaseEquipos), clubes);
+        return new(idTorneo, Texto.Requerido(d.Torneo), Texto.Limpio(d.Modalidad)?.ToUpperInvariant(), federaciones, clubes);
     }
+
+    /// <summary>
+    /// Si ya se ha mandado la clave: la gestión (Torneos_AccesoEquipos_MandarMail.asp) escribe en <c>MandadoMail</c> la fecha
+    /// del envío y Camp_Equipos_Clubes.asp da por enviado todo lo que no esté vacío.
+    /// </summary>
+    private static bool Enviado(string? mandadoMail) => Texto.Limpio(mandadoMail) is { } m && !string.Equals(m, "N", StringComparison.OrdinalIgnoreCase);
+
 
     private bool Abierta(InscripcionEquipoFila e) => e.FinInscripcion is { } fin && reloj.AhoraMadrid.DateTime < fin;
 
     internal static bool PorFederacion(string? clase) => Texto.Limpio(clase)?.ToUpperInvariant() is "AUTONOMICA" or "PROVINCIAL";
 
     /// <summary>Mismo código, sin distinguir mayúsculas ni espacios a los lados, en tiempo constante.</summary>
-    private static bool Igual(string escrito, string? guardado) =>
+    internal static bool Igual(string escrito, string? guardado) =>
         !string.IsNullOrWhiteSpace(guardado) && CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(escrito.ToUpperInvariant()), Encoding.UTF8.GetBytes(guardado.Trim().ToUpperInvariant()));
 
@@ -168,5 +194,5 @@ public sealed class EliminacionEquipo(IInscripcionesEquiposRepository repositori
     private InscripcionEquipoDto Dto(InscripcionEquipoFila e) =>
         new(e.Id, e.IdTorneo, Texto.Requerido(e.Torneo), e.FechaInicio is { } f ? DateOnly.FromDateTime(f) : null, e.FinInscripcion,
             Abierta(e), Nombre(e), Genero(e.Genero), Texto.Limpio(e.Capitan),
-            [.. e.Jugadores.Select(Texto.Limpio).OfType<string>()], !e.Copa);
+            Abierta(e) ? [] : [.. e.Jugadores.Select(Texto.Limpio).OfType<string>()], !e.Copa, JugadoresOcultos: Abierta(e));
 }

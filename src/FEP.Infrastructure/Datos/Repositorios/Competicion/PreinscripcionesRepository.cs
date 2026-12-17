@@ -13,7 +13,7 @@ namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
 internal sealed class PreinscripcionesRepository(IDbConnectionFactory conexiones) : IPreinscripcionesRepository
 {
     /// <summary>Lo que escribía el ASP en <c>QuienMod</c> desde la web.</summary>
-    private const int QuienModWeb = 48;
+    internal const int QuienModWeb = 48;
 
     private static string Entero(string columna) =>
         $"(CASE WHEN LTRIM(RTRIM(CAST({columna} AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST({columna} AS nvarchar(60))))) <= 9 AND LTRIM(RTRIM(CAST({columna} AS nvarchar(60)))) NOT LIKE '%[^0-9]%' THEN CONVERT(int, LTRIM(RTRIM(CAST({columna} AS nvarchar(60))))) END)";
@@ -28,23 +28,27 @@ internal sealed class PreinscripcionesRepository(IDbConnectionFactory conexiones
             SET DATEFORMAT dmy;
             SELECT t.IdPrueba AS IdTorneo, CAST(t.Torneo AS nvarchar(400)) AS Torneo, CAST(t.Visible AS nvarchar(10)) AS Visible,
                    CAST(t.Preinscripcion AS nvarchar(10)) AS Preinscripcion, CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos,
-                   (CASE WHEN ISDATE(CAST(t.FechaPreInscripcion AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaPreInscripcion, 103) END) AS FinPreinscripcion
+                   (CASE WHEN ISDATE(CAST(t.FechaPreInscripcion AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaPreInscripcion, 103) END) AS FinPreinscripcion,
+                   (CASE WHEN ISDATE(CAST(t.FechaInscripcion AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaInscripcion, 103) END) AS FinInscripcion,
+                   CAST(t.Empresas AS nvarchar(10)) AS Empresas, CAST(t.IdFederacion AS nvarchar(20)) AS IdFederacion
             FROM SFEP_Torneos AS t
             WHERE t.IdPrueba = @Id AND t.Borrado = 'N';
 
             SELECT LTRIM(RTRIM(CAST(p.Equipo AS nvarchar(60)))) FROM SFEP_Torneos_Equipos_Participantes AS p WHERE p.IdPrueba = @Id;
 
-            -- Cerrado si algún participante es un club de verdad (la misma unión que la lista de clubes del torneo).
+            -- Cerrado si algún participante es un club de verdad (la misma unión que la lista de clubes del torneo). «1111111»
+            -- (todos) y «1111110» (renovados) no lo son, aunque la gestión tuviera una fila de club con ese número.
             SELECT CASE WHEN EXISTS (
                 SELECT 1 FROM SFEP_Torneos_Equipos_Participantes AS p INNER JOIN SFEP_Clubes AS c ON c.IdClub = p.Equipo
-                WHERE p.IdPrueba = @Id) THEN 1 ELSE 0 END;
+                WHERE p.IdPrueba = @Id AND LTRIM(RTRIM(CAST(p.Equipo AS nvarchar(60)))) NOT IN (N'1111111', N'1111110')) THEN 1 ELSE 0 END;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         using var lector = await conexion.QueryMultipleAsync(new CommandDefinition(sql, new { Id = idTorneo }, cancellationToken: ct)).ConfigureAwait(false);
         var t = (await lector.ReadAsync<FilaTorneo>().ConfigureAwait(false)).FirstOrDefault();
         var participantes = (await lector.ReadAsync<string?>().ConfigureAwait(false)).OfType<string>().ToList();
         var cerrado = await lector.ReadSingleAsync<int>().ConfigureAwait(false) == 1;
-        return t is null ? null : new(t.IdTorneo, t.Torneo, t.Visible, t.Preinscripcion, t.ClaseEquipos, t.FinPreinscripcion, participantes, cerrado);
+        return t is null ? null : new(t.IdTorneo, t.Torneo, t.Visible, t.Preinscripcion, t.ClaseEquipos, t.FinPreinscripcion, participantes, cerrado,
+            t.FinInscripcion, t.Empresas, int.TryParse(t.IdFederacion, NumberStyles.Integer, CultureInfo.InvariantCulture, out var f) ? f : null);
     }
 
     public async Task<IReadOnlyList<CategoriaPreinscripcionFila>> CategoriasAsync(int idTorneo, CancellationToken ct)
@@ -86,14 +90,48 @@ internal sealed class PreinscripcionesRepository(IDbConnectionFactory conexiones
         return [.. filas.Where(f => !string.IsNullOrWhiteSpace(f.IdClub)).Select(f => new ClubFila(f.IdClub!, f.Club))];
     }
 
-    public async Task<bool> YaPreinscritoAsync(int idTorneo, string idClub, CancellationToken ct)
+    public async Task<PreinscripcionPendienteFila?> PendienteAsync(int idAcceso, CancellationToken ct)
     {
-        const string sql = """
-            SELECT COUNT(*) FROM SFEP_TorneosEquipos_Acesso AS a
-            WHERE a.IdPrueba = @Id AND a.Borrado = 'N' AND LTRIM(RTRIM(CAST(a.IdClub AS nvarchar(20)))) = @Club;
+        var sql = $"""
+            SET DATEFORMAT dmy;
+            SELECT a.IdAcceso, a.IdPrueba AS IdTorneo, CAST(t.Torneo AS nvarchar(400)) AS Torneo, CAST(a.NombreClub AS nvarchar(300)) AS Club,
+                   CAST(a.DNI AS nvarchar(40)) AS Dni, CAST(a.Email AS nvarchar(200)) AS Email, {SqlTolerante.Decimal("a.Precio")} AS Precio,
+                   CAST(a.CodigoPasarela AS nvarchar(20)) AS CodigoPasarela, CAST(a.FP AS nvarchar(10)) AS Fp,
+                   {Entero("t.IdFederacion")} AS IdFederacion, CAST(t.Empresas AS nvarchar(10)) AS Empresas,
+                   {AccesosSql.CierreSinFinalizar} AS Cierre
+            FROM SFEP_TorneosEquipos_Acesso AS a
+            INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = a.IdPrueba
+            WHERE a.IdAcceso = @Id AND {AccesosSql.Vigente("a")} AND t.Borrado = 'N';
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
-        return await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { Id = idTorneo, Club = idClub }, cancellationToken: ct)).ConfigureAwait(false) > 0;
+        return await conexion.QueryFirstOrDefaultAsync<PreinscripcionPendienteFila>(
+            new CommandDefinition(sql, new { Id = idAcceso }, cancellationToken: ct)).ConfigureAwait(false);
+    }
+
+    public async Task<bool> PorTransferenciaAsync(int idAcceso, Func<Task<string>> guardarJustificante, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(guardarJustificante);
+
+        // Sin pedido ni respuesta de la pasarela, como las transferencias de Camp_Equipos_AltaSubir2.asp: con un intento de
+        // tarjeta a medias, la gestión la enseñaría como «ERROR». Si ese intento acaba cobrándose, se recupera por sus datos.
+        var sql = $"""
+            UPDATE SFEP_TorneosEquipos_Acesso SET FP = 'T', OrderPasarela = NULL, CodigoPasarela = NULL, Borrado = 'N'
+            WHERE IdAcceso = @Id AND {AccesosSql.Vigente("SFEP_TorneosEquipos_Acesso")} AND COALESCE(CAST(FP AS nvarchar(10)), '') <> 'T'
+              AND COALESCE(LTRIM(RTRIM(CAST(CodigoPasarela AS nvarchar(20)))), '') <> '{PagoEquipos.Pagado}';
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        await using var transaccion = await conexion.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct).ConfigureAwait(false);
+        if (await conexion.ExecuteAsync(new CommandDefinition(sql, new { Id = idAcceso }, transaccion, cancellationToken: ct)).ConfigureAwait(false) == 0)
+        {
+            return false;
+        }
+
+        var archivo = await guardarJustificante().ConfigureAwait(false);
+        await conexion.ExecuteAsync(new CommandDefinition(
+            "UPDATE SFEP_TorneosEquipos_Acesso SET Resguardo1 = @Archivo WHERE IdAcceso = @Id;",
+            new { Archivo = archivo, Id = idAcceso }, transaccion, cancellationToken: ct)).ConfigureAwait(false);
+        await transaccion.CommitAsync(ct).ConfigureAwait(false);
+        return true;
     }
 
     public async Task<bool> CodigoUsadoAsync(int idTorneo, string codigo, CancellationToken ct)
@@ -106,18 +144,21 @@ internal sealed class PreinscripcionesRepository(IDbConnectionFactory conexiones
         return await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { Id = idTorneo, Codigo = codigo }, cancellationToken: ct)).ConfigureAwait(false) > 0;
     }
 
-    public async Task<int> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<string>> guardarAutorizacion, CancellationToken ct)
+    public async Task<int> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<ArchivosPreinscripcion>> guardarArchivos, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(p);
-        ArgumentNullException.ThrowIfNull(guardarAutorizacion);
+        ArgumentNullException.ThrowIfNull(guardarArchivos);
 
-        // Como Camp_Equipos_AltaSubir2.asp con la pasarela (FP 'P'): número de pedido = contador de la FEP + 1 (aquí en una
-        // sola sentencia, sin carreras), QuienMod 48, Borrado 'N' y la comunidad del club en idFederacion (0 si no la tiene).
+        // Como Camp_Equipos_AltaSubir2.asp: con la pasarela (FP 'P'), número de pedido = contador de la FEP + 1 (aquí en una
+        // sola sentencia, sin carreras); por transferencia (FP 'T'), sin pedido. QuienMod 48 y la comunidad del club en
+        // idFederacion (0 si no la tiene). Borrado 'S' mientras falte el pago con tarjeta (así no la ve la gestión, que solo
+        // enseña las 'N'); al confirmarlo pasa a 'N'. El mismo club puede tener varias: cada una es otra solicitud.
         // FechaMod se escribe según su tipo en la BD: si es texto, como el ASP (dd/mm/aaaa hh:mm:ss); si es fecha, como fecha.
         var sql = $"""
             SET NOCOUNT ON;
             DECLARE @Pedido int;
-            UPDATE SFEP_Federaciones SET @Pedido = ContadorPasarela = {Entero("ContadorPasarela")} + 1 WHERE IdFederacion = 0;
+            IF @Fp = 'P'
+                UPDATE SFEP_Federaciones SET @Pedido = ContadorPasarela = {Entero("ContadorPasarela")} + 1 WHERE IdFederacion = 0;
             DECLARE @Comunidad int = COALESCE((SELECT TOP (1) {Entero("c.Comunidad")} FROM SFEP_Clubes AS c WHERE c.IdClub = @IdClub), 0);
             DECLARE @Tipo sysname = (SELECT TYPE_NAME(c.system_type_id) FROM sys.columns AS c
                                      WHERE c.object_id = OBJECT_ID(N'dbo.SFEP_TorneosEquipos_Acesso') AND c.name = N'FechaMod');
@@ -125,12 +166,12 @@ internal sealed class PreinscripcionesRepository(IDbConnectionFactory conexiones
                 INSERT INTO SFEP_TorneosEquipos_Acesso (IdClub, NombreClub, IdPrueba, DNI, Responsable, Email, Telefono, CodigoAcceso, QuienMod,
                     FechaMod, Borrado, idFederacion, EquiposMasc, EquiposFem, EquiposMix, Resguardo1, Resguardo2, FP, Precio, OrderPasarela)
                 VALUES (@IdClub, @NombreClub, @IdPrueba, @Dni, @Responsable, @Email, @Telefono, @Codigo, @Quien,
-                    @FechaTexto, 'N', @Comunidad, @Masc, @Fem, @Mix, '', '', 'P', @Precio, @Pedido);
+                    @FechaTexto, @Borrado, @Comunidad, @Masc, @Fem, @Mix, '', '', @Fp, @Precio, @Pedido);
             ELSE
                 INSERT INTO SFEP_TorneosEquipos_Acesso (IdClub, NombreClub, IdPrueba, DNI, Responsable, Email, Telefono, CodigoAcceso, QuienMod,
                     FechaMod, Borrado, idFederacion, EquiposMasc, EquiposFem, EquiposMix, Resguardo1, Resguardo2, FP, Precio, OrderPasarela)
                 VALUES (@IdClub, @NombreClub, @IdPrueba, @Dni, @Responsable, @Email, @Telefono, @Codigo, @Quien,
-                    @Fecha, 'N', @Comunidad, @Masc, @Fem, @Mix, '', '', 'P', @Precio, @Pedido);
+                    @Fecha, @Borrado, @Comunidad, @Masc, @Fem, @Mix, '', '', @Fp, @Precio, @Pedido);
             SELECT CONVERT(int, SCOPE_IDENTITY());
             """;
         var parametros = new
@@ -149,17 +190,19 @@ internal sealed class PreinscripcionesRepository(IDbConnectionFactory conexiones
             Masc = p.EquiposMasc,
             Fem = p.EquiposFem,
             Mix = p.EquiposMix,
-            // La pasarela de la web actual cobra Precio & "00": euros enteros.
+            Fp = new DbString { Value = p.PorTransferencia ? "T" : "P", IsAnsi = true, Length = 1 },
+            Borrado = new DbString { Value = p.SinFinalizar ? "S" : "N", IsAnsi = true, Length = 1 },
+            // La pasarela de la web actual cobra Precio & "00": euros enteros (el caso de uso ya lo manda redondeado).
             Precio = (int)Math.Round(p.Precio, MidpointRounding.AwayFromZero),
         };
 
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         await using var transaccion = await conexion.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct).ConfigureAwait(false);
         var id = await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql, parametros, transaccion, cancellationToken: ct)).ConfigureAwait(false);
-        var archivo = await guardarAutorizacion(id).ConfigureAwait(false);
+        var archivos = await guardarArchivos(id).ConfigureAwait(false);
         await conexion.ExecuteAsync(new CommandDefinition(
-            "UPDATE SFEP_TorneosEquipos_Acesso SET Resguardo2 = @Archivo WHERE IdAcceso = @Id;",
-            new { Archivo = archivo, Id = id }, transaccion, cancellationToken: ct)).ConfigureAwait(false);
+            "UPDATE SFEP_TorneosEquipos_Acesso SET Resguardo1 = @Justificante, Resguardo2 = @Autorizacion WHERE IdAcceso = @Id;",
+            new { Justificante = archivos.Justificante ?? "", archivos.Autorizacion, Id = id }, transaccion, cancellationToken: ct)).ConfigureAwait(false);
         await transaccion.CommitAsync(ct).ConfigureAwait(false);
         return id;
     }
@@ -172,6 +215,9 @@ internal sealed class PreinscripcionesRepository(IDbConnectionFactory conexiones
         public string? Preinscripcion { get; set; }
         public string? ClaseEquipos { get; set; }
         public DateTime? FinPreinscripcion { get; set; }
+        public DateTime? FinInscripcion { get; set; }
+        public string? Empresas { get; set; }
+        public string? IdFederacion { get; set; }
     }
 
     private sealed class FilaCategoria

@@ -41,6 +41,11 @@ internal static class DocumentacionExtensions
                 respuesta.Description = Lf(respuesta.Description);
             }
 
+            foreach (var contenido in operacion.RequestBody?.Content?.Where(c => c.Key == "multipart/form-data") ?? [])
+            {
+                UnirCampos(contenido.Value.Schema as OpenApiSchema);
+            }
+
             return Task.CompletedTask;
         })
         .AddSchemaTransformer((esquema, _, _) =>
@@ -49,6 +54,32 @@ internal static class DocumentacionExtensions
             return Task.CompletedTask;
         }));
         return services;
+    }
+
+    /// <summary>
+    /// ASP.NET describe cada campo de un formulario como un trozo (<c>allOf</c>) distinto. Se juntan en un solo objeto: es lo
+    /// mismo, pero añadir un campo opcional no parece una condición nueva al comparar el contrato con el anterior (oasdiff).
+    /// </summary>
+    private static void UnirCampos(OpenApiSchema? formulario)
+    {
+        if (formulario?.AllOf is not { Count: > 0 } trozos || !trozos.All(t => t is OpenApiSchema { Properties.Count: > 0, AllOf: null or { Count: 0 } }))
+        {
+            return;
+        }
+
+        formulario.Properties ??= new Dictionary<string, IOpenApiSchema>();
+        formulario.Required ??= new HashSet<string>();
+        foreach (var trozo in trozos)
+        {
+            foreach (var (campo, esquema) in trozo.Properties!)
+            {
+                formulario.Properties[campo] = esquema;
+            }
+
+            formulario.Required.UnionWith(trozo.Required ?? new HashSet<string>());
+        }
+
+        formulario.AllOf = null;
     }
 
     private static string? Lf(string? texto) => texto?.Replace("\r\n", "\n", StringComparison.Ordinal);

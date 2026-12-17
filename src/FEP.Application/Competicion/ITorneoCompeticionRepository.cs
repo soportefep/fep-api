@@ -37,8 +37,18 @@ public sealed record InscritoPublicoFila(
     int? Jug2Licencia, string? Jug2Nombre, string? Jug2Apellido1, string? Jug2Apellido2, string? Jug2Fed, decimal? PtJug2,
     bool Jug1Firmado = false, bool Jug2Firmado = false);
 
-/// <summary>Torneo, desglose e inscripciones (una ida a la BD).</summary>
-public sealed record InscritosTorneoDatos(TorneoCompeticionFila Torneo, IReadOnlyList<DesgloseFila> Desgloses, IReadOnlyList<InscritoPublicoFila> Inscritos);
+/// <summary>
+/// Coach (técnico/a) que una inscripción no borrada ha pedido acreditar (<c>SFEP_Inscripciones.Coach</c>), con licencia de
+/// técnico (tipo T) tramitada en el año del torneo, como el listado «Coach» de Camp_Parejas_Inscritos.asp. Solo el nombre:
+/// la licencia sirve para no repetirlo y no sale de la API.
+/// </summary>
+/// <param name="AceptaClausulas">Ha aceptado las cláusulas (Aceptar_Coach_Clausulas.asp: <c>AceptaLOPDCoach</c> o <c>AceptaCOVIDCoach</c>).</param>
+public sealed record CoachInscritoFila(int IdLicencia, string? Nombre, bool AceptaClausulas);
+
+/// <summary>Torneo, desglose, inscripciones y sus coach (una ida a la BD).</summary>
+public sealed record InscritosTorneoDatos(
+    TorneoCompeticionFila Torneo, IReadOnlyList<DesgloseFila> Desgloses, IReadOnlyList<InscritoPublicoFila> Inscritos,
+    IReadOnlyList<CoachInscritoFila>? Coaches = null);
 
 /// <summary>Línea de cualquier cuadro del torneo (<c>SFEP_Torneos_Cuadros</c>).</summary>
 public sealed record LineaTorneoFila(
@@ -60,6 +70,17 @@ public sealed record ResultadoTorneoFila(
     string? Genero, string? Categoria, string? Cuadro, int? Nivel, int? Avance, int? Posicion, int? IdPartido, string? Resultado,
     string? GanaPareja1, string? GanaPareja2, string? ObsEquipo1, string? ObsEquipo2);
 
+/// <summary>
+/// Partido de una eliminatoria por equipos (<c>SFEP_Torneos_ResultadosEquipos</c>), con la misma clave que su resultado
+/// (género, categoría, cuadro, nivel, avance y posición) y el número de partido. Los jugadores, solo con su nombre.
+/// </summary>
+/// <param name="Equipo1">Número del equipo de la columna «Equipo1», para colocar cada pareja en su lado del cruce.</param>
+public sealed record PartidoEquiposFila(
+    string? Genero, string? Categoria, string? Cuadro, int? Nivel, int? Avance, int? Posicion, int? Partido, int? Equipo1, int? Equipo2,
+    string? Jugador1Equipo1, string? Jugador2Equipo1, string? Jugador1Equipo2, string? Jugador2Equipo2,
+    int? Set1Equipo1, int? Set1Equipo2, int? Set2Equipo1, int? Set2Equipo2, int? Set3Equipo1, int? Set3Equipo2,
+    string? ObsEquipo1, string? ObsEquipo2, string? GanaPareja1, string? GanaPareja2);
+
 /// <summary>Cuadro distinto del torneo en su orden de presentación (categoría, género, orden del cuadro, nivel).</summary>
 public sealed record CuadroTorneoClaveFila(string? Genero, string? Categoria, string? Cuadro, int? Nivel);
 
@@ -69,7 +90,8 @@ public sealed record CuadrosTorneoDatos(
     TorneoCompeticionFila Torneo, IReadOnlyList<DesgloseFila> Desgloses, IReadOnlyList<CuadroTorneoClaveFila> Cuadros,
     IReadOnlyList<LineaTorneoFila> Lineas, IReadOnlyList<JugadorCuadroFila> Jugadores, IReadOnlyList<EquipoFila> Equipos,
     IReadOnlyList<NombreCuadroFila> Nombres, IReadOnlyDictionary<int, string> CategoriasLiga,
-    IReadOnlyList<HorarioTorneoFila> Horarios, IReadOnlyList<ResultadoTorneoFila> Resultados);
+    IReadOnlyList<HorarioTorneoFila> Horarios, IReadOnlyList<ResultadoTorneoFila> Resultados,
+    IReadOnlyList<PartidoEquiposFila>? PartidosEquipos = null);
 
 /// <summary>
 /// Equipo inscrito (<c>SFEP_Inscripciones_Equipos</c>) con el nombre de su club o de su federación (en las ligas
@@ -94,12 +116,23 @@ public sealed record JugadorEquipoPublicoFila(
     int IdEquipo, string? Nombre, string? Apellido1, string? Apellido2, string? Federacion, decimal? Puntos, int? Licencia = null,
     string? Categoria = null, int? IdTJ = null, bool Firmado = false);
 
+/// <summary>
+/// Coach de un equipo inscrito (<c>Coach</c> a <c>Coach5</c> de <c>SFEP_Inscripciones_Equipos</c>), como lo enseñaba
+/// Camp_Equipos_Integrantes.asp: el nombre de su ficha de técnico y las tres comprobaciones. Sin el número de licencia.
+/// </summary>
+/// <param name="Orden">De 1 a 5: la columna en la que está (Coach, Coach2…).</param>
+/// <param name="LicenciaAlDia">Tiene licencia de técnico (tipo T) tramitada del año del torneo.</param>
+/// <param name="RegistroTecnicos">Está en el Registro Nacional de Técnicos (<c>AutorizacionLOPDTecnico</c> de su ficha).</param>
+/// <param name="Firmado">Ha firmado las autorizaciones del equipo (<c>FechaAceptacionCoach</c>, <c>FechaAceptacionCoach2</c>…).</param>
+public sealed record CoachEquipoFila(int IdEquipo, int Orden, string? Nombre, bool LicenciaAlDia, bool RegistroTecnicos, bool Firmado);
+
 /// <summary>Torneo no borrado con sus equipos inscritos y sus jugadores.</summary>
 /// <param name="ClaseEquipos">Clase de la competición por equipos (<c>AUTONOMICA</c>, <c>PROVINCIAL</c>…).</param>
 /// <param name="MaxJugadores">Máximo de jugadores por equipo de cada género (M, F, X), del desglose del torneo.</param>
+/// <param name="Coaches">Coach de los equipos, por equipo y en su orden.</param>
 public sealed record EquiposTorneoDatos(
     TorneoCompeticionFila Torneo, IReadOnlyList<EquipoInscritoFila> Equipos, IReadOnlyList<JugadorEquipoPublicoFila> Jugadores,
-    string? ClaseEquipos = null, IReadOnlyDictionary<string, int>? MaxJugadores = null);
+    string? ClaseEquipos = null, IReadOnlyDictionary<string, int>? MaxJugadores = null, IReadOnlyList<CoachEquipoFila>? Coaches = null);
 
 /// <summary>
 /// Lectura pública de la competición de un torneo (inscritos y cuadros). Origen: Inscritos, Cuadro y Enfrentamientos de

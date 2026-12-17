@@ -75,7 +75,12 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             .OrderBy(g => g.Orden).ThenBy(g => g.Categoria, Igual).ThenBy(g => OrdenGenero(g.Genero))
             .Select(g => new CategoriaInscritosDto(g.Categoria, g.Genero, g.Nombre, [.. g.Filas
                 .OrderByDescending(f => f.PtPareja ?? decimal.MinValue).ThenBy(f => f.FechaInscripcion ?? DateTime.MaxValue).ThenBy(f => f.IdInsc)
-                .Select(Pareja)]))]);
+                .Select(Pareja)]))],
+            [.. (datos.Coaches ?? [])
+                .Select(c => (Nombre: Texto.Limpio(c.Nombre), c.IdLicencia, c.AceptaClausulas)).Where(c => c.Nombre is not null)
+                .DistinctBy(c => c.IdLicencia)
+                .OrderBy(c => c.Nombre, StringComparer.Create(CultureInfo.GetCultureInfo("es-ES"), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))
+                .Select(c => new CoachInscritoDto(c.Nombre!, c.AceptaClausulas))]);
     }
 
     private static int OrdenGenero(string genero) => genero.ToUpperInvariant() switch { "M" => 0, "F" => 1, "X" => 2, _ => 3 };
@@ -146,8 +151,8 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
     /// y puntos. Reglas de la web, sin sus listas fijas de torneos: si los equipos representan a comunidades (copas,
     /// <c>Grupo2</c>), van por categoría (<c>PuntosInicio</c> 1–6) y solo los aceptados (si ya hay alguno); los de menores, por
     /// grupo (infantil, cadete, junior); en ligas autonómicas o provinciales el equipo es su federación.
-    /// Solo cuando ha cerrado la inscripción de equipos o ha empezado el torneo (<see cref="PublicacionInscritos"/>): antes, sin
-    /// equipos y con <c>Publicado = false</c>.
+    /// Hasta que cierra la inscripción de equipos o empieza el torneo (<see cref="PublicacionInscritos"/>), solo qué equipos hay,
+    /// sin sus jugadores ni sus puntos y con <c>Publicado = false</c>.
     /// </summary>
     public async Task<EquiposInscritosDto?> EquiposAsync(int idTorneo, CancellationToken ct)
     {
@@ -157,17 +162,19 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             return null;
         }
 
-        // Mientras la inscripción de equipos está abierta no se publican: cada club ve los suyos con su clave (AccesoClub).
-        if (reloj is not null && !PublicacionInscritos.Publicados(
-                datos.Torneo.FinInscripcion, datos.Torneo.FechaInicio is { } inicio ? DateOnly.FromDateTime(inicio) : null, reloj.AhoraMadrid.DateTime))
+        // Mientras la inscripción de equipos está abierta, de cada equipo solo se dice cuál es: ni jugadores ni puntos.
+        var publicado = reloj is null || PublicacionInscritos.Publicados(
+            datos.Torneo.FinInscripcion, datos.Torneo.FechaInicio is { } inicio ? DateOnly.FromDateTime(inicio) : null, reloj.AhoraMadrid.DateTime);
+        if (!publicado)
         {
-            return new EquiposInscritosDto(idTorneo, [], Publicado: false);
+            datos = datos with { Equipos = [.. datos.Equipos.Select(e => e with { Puntos = null, Capitan = null })], Jugadores = [], Coaches = [] };
         }
 
         var copa = datos.Equipos.Any(e => e.Grupo2 is not null);
         var equipos = copa && datos.Equipos.Any(Aceptado) ? datos.Equipos.Where(Aceptado).ToList() : datos.Equipos;
         var porFederacion = Texto.Limpio(datos.ClaseEquipos)?.ToUpperInvariant() is "AUTONOMICA" or "PROVINCIAL" && !copa;
         var porEquipo = datos.Jugadores.ToLookup(j => j.IdEquipo);
+        var coachesDe = (datos.Coaches ?? []).Where(c => Texto.Limpio(c.Nombre) is not null).ToLookup(c => c.IdEquipo);
         var grupos = equipos
             .Select(e => (Fila: e, Genero: Texto.Requerido(e.Genero).ToUpperInvariant(), Categoria: CategoriaEquipo(e, copa)))
             .GroupBy(x => (x.Genero, x.Categoria.Orden, x.Categoria.Nombre))
@@ -190,10 +197,12 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                                 NombreCompleto(j.Nombre, j.Apellido1, j.Apellido2), Fed(j.Federacion), null, j.Puntos, j.Licencia is > 0 ? j.Licencia : null,
                                 Texto.Limpio(j.Categoria), j.IdTJ is > 0 ? j.IdTJ : null, j.IdTJ is > 0 ? j.Firmado : null))
                             .OrderByDescending(j => j.Puntos ?? decimal.MinValue).ThenBy(j => j.Nombre, StringComparer.CurrentCulture)],
-                        Texto.Limpio(e.Capitan)))],
+                        Texto.Limpio(e.Capitan),
+                        [.. coachesDe[e.IdEquipo].OrderBy(c => c.Orden)
+                            .Select(c => new CoachEquipoDto(Texto.Requerido(c.Nombre), c.LicenciaAlDia, c.RegistroTecnicos, c.Firmado))]))],
                 datos.MaxJugadores?.GetValueOrDefault(g.Key.Genero) is > 0 and var max ? max : null))
             .ToList();
-        return new EquiposInscritosDto(idTorneo, grupos);
+        return new EquiposInscritosDto(idTorneo, grupos, publicado);
 
         static bool Aceptado(EquipoInscritoFila e) => Texto.Limpio(e.Aceptado)?.ToUpperInvariant() == "S";
     }
@@ -268,6 +277,10 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         var resultados = datos.Resultados.GroupBy(r => (Clave(r.Genero, r.Categoria, r.Cuadro, r.Nivel), r.Avance, r.Posicion))
             .ToDictionary(g => g.Key, g => g.First());
         var jugadores = datos.Jugadores.ToLookup(j => (Clave(j.Genero, j.Categoria, null, null), j.NumPareja));
+        var partidosEquipos = equipos
+            ? (datos.PartidosEquipos ?? []).Where(p => p.Partido is > 0)
+                .ToLookup(p => (Clave(p.Genero, p.Categoria, p.Cuadro, p.Nivel), p.Avance, p.Posicion))
+            : null;
 
         var cuadros = new List<CuadroDto>();
         foreach (var c in datos.Cuadros)
@@ -289,6 +302,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             var delCuadro = lineas[clave].Where(l => l.Avance is not null && l.Posicion is not null).ToList();
             var grupo = EsGrupo(fase);
             var parejasDistintas = delCuadro.Select(l => l.Pareja ?? 0).Distinct().Count();
+            var triangulo = EsTriangulo(fase, delCuadro.Select(l => (l.Avance, l.Posicion, l.Pareja)));
             var rondas = new List<RondaDto>();
             foreach (var avance in (grupo ? delCuadro.Select(l => l.Avance!.Value).Where(a => a >= 1).Distinct().Order()
                                           : delCuadro.Select(l => l.Avance!.Value).Where(a => a >= 1).Distinct().OrderDescending()))
@@ -301,17 +315,22 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                     horarios.TryGetValue((clave, avance, posicion), out var h);
                     resultados.TryGetValue((clave, avance, posicion), out var r);
                     var idPartido = h?.IdPartido is > 0 ? h.IdPartido : r?.IdPartido is > 0 ? r.IdPartido : null;
+                    var arriba = ParejaDe(enRonda.GetValueOrDefault(2 * posicion - 1));
+                    var abajo = ParejaDe(enRonda.GetValueOrDefault(2 * posicion));
                     partidos.Add(new PartidoDto(
-                        idPartido, posicion, ParejaDe(enRonda.GetValueOrDefault(2 * posicion - 1)), ParejaDe(enRonda.GetValueOrDefault(2 * posicion)),
+                        idPartido, posicion, arriba, abajo,
                         Ganador(r), Texto.Limpio(r?.Resultado), h?.Dia is { } dia ? HoraMadrid.ConDesfase(dia) : null,
-                        Texto.Limpio(h?.Lugar), Texto.Limpio(h?.Pista), null, Texto.Limpio(h?.Vs) == "S", Incidencia(r)));
+                        Texto.Limpio(h?.Lugar), Texto.Limpio(h?.Pista), null, Texto.Limpio(h?.Vs) == "S", Incidencia(r),
+                        partidosEquipos is null || !AlineacionesPublicas(r, partidosEquipos[(clave, avance, posicion)], h?.Dia)
+                            ? null : Enfrentamiento(partidosEquipos[(clave, avance, posicion)], abajo?.IdPareja)));
                 }
 
-                rondas.Add(new RondaDto(avance, grupo ? NombreJornada(avance, parejasDistintas) : NombreRonda(avance), partidos));
+                rondas.Add(new RondaDto(avance, grupo ? NombreJornada(avance, parejasDistintas)
+                    : triangulo ? NombreTriangulo(avance, delCuadro.Max(l => l.Avance!.Value)) : NombreRonda(avance), partidos));
             }
 
             ParejaCuadroDto? campeon = null, finalista = null;
-            if (!grupo && delCuadro.FirstOrDefault(l => l.Avance == 0 && l.Pareja is > 0) is { } ganadora)
+            if (!grupo && !triangulo && delCuadro.FirstOrDefault(l => l.Avance == 0 && l.Pareja is > 0) is { } ganadora)
             {
                 campeon = ParejaDe(ganadora);
                 finalista = ParejaDe(delCuadro.FirstOrDefault(l => l.Avance == 1 && l.Pareja is > 0 && l.Pareja != ganadora.Pareja));
@@ -325,13 +344,35 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         return cuadros;
     }
 
-    private static string Clave(string? genero, string? categoria, string? cuadro, int? nivel) =>
+    internal static string Clave(string? genero, string? categoria, string? cuadro, int? nivel) =>
         string.Join('|', Texto.Requerido(genero).ToUpperInvariant(), Texto.Requerido(categoria).ToUpperInvariant(),
             Texto.Requerido(cuadro).ToUpperInvariant(), nivel?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
 
     /// <summary>Liguilla o grupo: el nombre del cuadro empieza por «LIG» o «GRU» (sin distinguir mayúsculas).</summary>
     public static bool EsGrupo(string fase) =>
         fase.StartsWith("LIG", StringComparison.OrdinalIgnoreCase) || fase.StartsWith("GRU", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Descenso a tres equipos: todos contra todos, apuntado en las casillas de un cuadro (un solo partido en cuartos, otro en
+    /// semifinales y otro en la final). No son rondas: se juegan en cualquier orden y alguno puede no jugarse.
+    /// </summary>
+    internal static bool EsTriangulo(string fase, IEnumerable<(int? Avance, int? Posicion, int? Pareja)> lineas)
+    {
+        if (!fase.StartsWith("DESC", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var lista = lineas.Where(l => l.Avance is >= 1).ToList();
+        return lista.Any(l => l.Avance >= 3) && lista.Where(l => l.Pareja is > 0).All(l => l.Posicion <= 2);
+    }
+
+    /// <summary>«Partido 1», «Partido 2»… de un descenso a tres: el nombre de la ronda engañaría.</summary>
+    internal static string NombreTriangulo(int avance, int primero) =>
+        "Partido " + (primero - avance + 1).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Plaza libre apuntada como si fuera un equipo, con el nombre «EXENTO» o «BYE».</summary>
+    internal static bool EsExento(string? equipo) => Texto.Limpio(equipo) is { } n && (Igual.Equals(n, "EXENTO") || Igual.Equals(n, "BYE"));
 
     /// <summary>
     /// Si un cuadro se publica según la fila del desglose de su categoría y género (sin fila, sí). En los torneos por
@@ -397,7 +438,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         _ => null,
     };
 
-    private static string Titulo(CuadrosTorneoDatos datos, DesgloseFila? desglose, CuadroTorneoClaveFila c, string categoria, string genero, string fase, int nivel)
+    internal static string Titulo(CuadrosTorneoDatos datos, DesgloseFila? desglose, CuadroTorneoClaveFila c, string categoria, string genero, string fase, int nivel)
     {
         // Categoría de liga (por su id) si la categoría es un número que existe; si no, la categoría tal cual.
         var nombreCategoria = int.TryParse(categoria, NumberStyles.Integer, CultureInfo.InvariantCulture, out var idCat)
@@ -426,8 +467,65 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         var nombres = equipos
             ? listaEquipos.Where(e => e.NumEquipo == l.Pareja).Select(e => Texto.Limpio(e.Equipo)).OfType<string>().Take(1).ToList()
             : jugadores.OrderBy(j => j.OrdenPareja == 1 ? 0 : 1).ThenBy(j => j.OrdenPareja).Select(j => Texto.Limpio(j.Jugador)).OfType<string>().ToList();
+        if (equipos && EsExento(nombres.FirstOrDefault()))
+        {
+            return new ParejaCuadroDto(null, ["BYE"], cabeza);
+        }
+
         return new ParejaCuadroDto(l.Pareja, nombres, cabeza);
     }
+
+    /// <summary>
+    /// Partidos de una eliminatoria por equipos, por número (si un número está repetido, el último). Si la columna Equipo1
+    /// es el equipo de abajo del cuadro, se dan la vuelta para que la pareja 1 sea siempre la del equipo de arriba.
+    /// </summary>
+    internal static IReadOnlyList<PartidoEliminatoriaDto>? Enfrentamiento(IEnumerable<PartidoEquiposFila> filas, int? equipoDeAbajo)
+    {
+        var lista = new List<PartidoEliminatoriaDto>();
+        foreach (var p in filas.GroupBy(f => f.Partido!.Value).OrderBy(g => g.Key).Select(g => g.Last()))
+        {
+            var alReves = equipoDeAbajo is > 0 && p.Equipo1 == equipoDeAbajo && p.Equipo2 != equipoDeAbajo;
+            IReadOnlyList<string> Nombres(string? a, string? b) => [.. new[] { a, b }.Select(Texto.Limpio).OfType<string>()];
+            var j1 = Nombres(p.Jugador1Equipo1, p.Jugador2Equipo1);
+            var j2 = Nombres(p.Jugador1Equipo2, p.Jugador2Equipo2);
+            var sets = new[] { (p.Set1Equipo1, p.Set1Equipo2), (p.Set2Equipo1, p.Set2Equipo2), (p.Set3Equipo1, p.Set3Equipo2) }
+                .Where(s => s.Item1 is not null && s.Item2 is not null && (s.Item1 > 0 || s.Item2 > 0))
+                .Select(s => alReves ? (s.Item2!.Value, s.Item1!.Value) : (s.Item1!.Value, s.Item2!.Value)).ToList();
+            int? ganador = SiONo(p.GanaPareja1) ? 1 : SiONo(p.GanaPareja2) ? 2 : null;
+            if (alReves && ganador is { } g)
+            {
+                ganador = 3 - g;
+            }
+            static string? Obs(string? valor) => Texto.Limpio(valor?.Replace("--", string.Empty, StringComparison.Ordinal));
+            var obs = Obs(p.ObsEquipo1) ?? Obs(p.ObsEquipo2);
+            if (j1.Count == 0 && j2.Count == 0 && sets.Count == 0 && obs is null)
+            {
+                continue;   // partido aún sin alinear ni jugar
+            }
+            lista.Add(new PartidoEliminatoriaDto(
+                p.Partido!.Value, alReves ? j2 : j1, alReves ? j1 : j2, ganador,
+                sets.Count == 0 ? null : string.Join('-', sets.Select(s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}/{s.Item2}"))),
+                obs));
+        }
+        return lista.Count == 0 ? null : lista;
+    }
+
+    /// <summary>
+    /// Si ya se pueden enseñar las parejas de una eliminatoria: cuando ningún capitán/a puede cambiar la suya (30 minutos antes
+    /// del partido) o ya se ha jugado. Antes no: el rival vería la alineación a tiempo de preparar la suya.
+    /// </summary>
+    private bool AlineacionesPublicas(ResultadoTorneoFila? resultado, IEnumerable<PartidoEquiposFila> partidos, DateTime? horario) =>
+        Jugada(resultado, partidos)
+        || (ReglasAlineacion.ConHora(horario) is { } dia && ReglasAlineacion.Cerrada(dia, (reloj?.AhoraMadrid ?? DateTimeOffset.Now).DateTime));
+
+    /// <summary>Si una eliminatoria por equipos ya tiene algún resultado (global o de alguno de sus partidos).</summary>
+    internal static bool Jugada(ResultadoTorneoFila? resultado, IEnumerable<PartidoEquiposFila> partidos) =>
+        Ganador(resultado) is not null || Texto.Limpio(resultado?.Resultado) is not null || Incidencia(resultado) is not null
+        || partidos.Any(p => SiONo(p.GanaPareja1) || SiONo(p.GanaPareja2)
+            || new[] { p.Set1Equipo1, p.Set1Equipo2, p.Set2Equipo1, p.Set2Equipo2, p.Set3Equipo1, p.Set3Equipo2 }.Any(s => s is > 0));
+
+    /// <summary>GanaPareja1/2 de ResultadosEquipos: 1 (la gestión) o «S».</summary>
+    private static bool SiONo(string? valor) => Texto.Limpio(valor) is "1" or "S" or "s";
 
     private static int? Ganador(ResultadoTorneoFila? r) =>
         r is null ? null : Texto.Limpio(r.GanaPareja2) == "S" ? 2 : Texto.Limpio(r.GanaPareja1) == "S" ? 1 : null;

@@ -114,6 +114,71 @@ public sealed class ConsultarRankings(IRankingsRepository repositorio)
         return Resultado<PaginaDto<PuestoRankingDto>>.Ok(new PaginaDto<PuestoRankingDto>(todos.Count, pagina, limite, items));
     }
 
+    /// <summary>
+    /// Buscador de jugador en todos los rankings visibles de una federación a la vez (el de la portada de la web): por
+    /// nombre (<paramref name="texto"/>, todas sus palabras, sin distinguir mayúsculas ni tildes) o por
+    /// <paramref name="licencia"/>. Lee todas las clasificaciones en UNA consulta (antes la web hacía una por ranking, 34 a
+    /// la vez en la FEP) y cada jugador conserva su puesto real en cada ranking. Solo salen los rankings con resultados,
+    /// en el orden de la lista de rankings; un ranking repetido en la BD sale una vez.
+    /// </summary>
+    public async Task<Resultado<IReadOnlyList<BusquedaRankingDto>>> BuscarAsync(
+        int federacion, string? texto, int? licencia, int limite, CancellationToken ct)
+    {
+        if (Validar(federacion, 1) is { } error)
+        {
+            return Error<IReadOnlyList<BusquedaRankingDto>>(error);
+        }
+
+        var palabras = (texto ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(TextoBusqueda.Normalizar).ToList();
+        if (licencia is null && (palabras.Sum(p => p.Length) < 3 || palabras.Count > 5))
+        {
+            return Resultado<IReadOnlyList<BusquedaRankingDto>>.Invalido(nameof(texto), "Escribe entre 3 letras y 5 palabras del nombre, o la licencia.");
+        }
+
+        if (licencia is < 1)
+        {
+            return Resultado<IReadOnlyList<BusquedaRankingDto>>.Invalido(nameof(licencia), "La licencia debe ser mayor que 0.");
+        }
+
+        if (limite is < 1 or > 200)
+        {
+            return Resultado<IReadOnlyList<BusquedaRankingDto>>.Invalido(nameof(limite), "El límite debe estar entre 1 y 200.");
+        }
+
+        var rankings = (await repositorio.TiposAsync(federacion, ct).ConfigureAwait(false))
+            .DistinctBy(t => t.TipoRanking).ToList();
+        if (rankings.Count == 0)
+        {
+            return Resultado<IReadOnlyList<BusquedaRankingDto>>.Ok([]);
+        }
+
+        var tiposDe = rankings.ToDictionary(r => r.TipoRanking, r => ReglasRankings.Tipos(federacion, r.TipoRanking));
+        var todos = await repositorio.ClasificacionAsync(federacion, [.. tiposDe.Values.SelectMany(t => t).Distinct()], null, null, ct)
+            .ConfigureAwait(false);
+
+        var resultado = new List<BusquedaRankingDto>();
+        foreach (var r in rankings)
+        {
+            var suyos = tiposDe[r.TipoRanking];
+            var (ordenados, posiciones) = ReglasRankings.Ordenar([.. todos.Where(p => suyos.Contains(p.TipoRanking))], provincial: false);
+            var encontrados = ordenados
+                .Select((p, i) => (p, i))
+                .Where(x => licencia is { } l ? x.p.NumLicencia == l
+                    : palabras.TrueForAll(TextoBusqueda.Normalizar(Texto(x.p.NombreCompleto)).Contains))
+                .Select(x => new PuestoRankingDto(
+                    posiciones[x.i], x.p.NumLicencia, Texto(x.p.NombreCompleto), x.p.TorneosJugador, x.p.PuntosTotal, x.p.Torneos, x.p.Puntos,
+                    x.p.Sube, x.p.JornadasPuesto, FotosJugador.De(x.p.NumLicencia, x.p.Foto)))
+                .ToList();
+            if (encontrados.Count > 0)
+            {
+                resultado.Add(new BusquedaRankingDto(Ranking(r), encontrados.Count, [.. encontrados.Take(limite)]));
+            }
+        }
+
+        return Resultado<IReadOnlyList<BusquedaRankingDto>>.Ok(resultado);
+    }
+
     /// <summary>Puesto de un jugador en una clasificación completa; <c>null</c> si no aparece (lo usa el asistente).</summary>
     public async Task<Resultado<PuestoRankingDto?>> PuestoAsync(int federacion, int tipo, int licencia, CancellationToken ct)
     {

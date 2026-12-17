@@ -63,8 +63,10 @@ public sealed class InscripcionesEquiposRepositoryTests(BaseDatosPruebas bd)
         // Orden ordinal (el de la comparación): las mayúsculas van antes, «Club Sin…» antes que «Club de…».
         Assert.Equal(["Club Sin Código", "Club de Pádel Ejemplo"], d.Clubes.Select(c => c.Nombre).Order(StringComparer.Ordinal));
         var c = d.Clubes.Single(x => x.Nombre == "Club de Pádel Ejemplo");
-        Assert.Equal((2, 1, (int?)null, "S", new DateTime(2031, 3, 2, 10, 0, 0)), (c.EquiposMasc, c.EquiposFem, c.EquiposMix, c.MandadoMail, c.Fecha!.Value));
+        Assert.Equal((2, 1, (int?)null, "04/03/2031 9:15:00", new DateTime(2031, 3, 2, 10, 0, 0)), (c.EquiposMasc, c.EquiposFem, c.EquiposMix, c.MandadoMail, c.Fecha!.Value));
         Assert.NotNull(c.Comunidad);
+        Assert.NotNull(c.Federacion);
+        Assert.True(string.IsNullOrWhiteSpace(d.Clubes.Single(x => x.Nombre == "Club Sin Código").MandadoMail));
         Assert.Null(await Repo(r => r.ClubesPreinscritosAsync(-1, default)));
     }
 }

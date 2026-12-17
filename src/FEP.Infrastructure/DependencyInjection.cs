@@ -82,13 +82,31 @@ public static class DependencyInjection
         services.AddScoped<IBuscoParejaRepository, BuscoParejaRepository>();
         services.AddScoped<ICertificadosRepository, CertificadosRepository>();
         services.AddScoped<IInscripcionesParejasRepository, InscripcionesParejasRepository>();
+        services.AddScoped<IAltaInscripcionesRepository, AltaInscripcionesRepository>();
+        // Pasarela Redsys de las inscripciones: la clave del comercio, solo en la configuración del servidor. Se lee al resolverla.
+        services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(OpcionesPagoInscripcion.Seccion).Get<OpcionesPagoInscripcion>() ?? new OpcionesPagoInscripcion());
         services.AddScoped<IInscripcionesEquiposRepository, InscripcionesEquiposRepository>();
         services.AddScoped<IAccesoClubRepository, AccesoClubRepository>();
         services.AddScoped<IPreinscripcionesRepository, PreinscripcionesRepository>();
+        services.AddScoped<IInscripcionesEmpresaRepository, InscripcionesEmpresaRepository>();
+        services.AddScoped<FEP.Application.Licencias.IAltaLicenciasRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.AltaLicenciasRepository>();
+        services.AddSingleton(configuracion.GetSection(FEP.Application.Licencias.OpcionesAltaLicencias.Seccion).Get<FEP.Application.Licencias.OpcionesAltaLicencias>() ?? new FEP.Application.Licencias.OpcionesAltaLicencias());
+        services.AddSingleton(configuracion.GetSection(OpcionesInscripcionEmpresas.Seccion).Get<OpcionesInscripcionEmpresas>() ?? new OpcionesInscripcionEmpresas());
         services.AddSingleton(configuracion.GetSection(OpcionesPreinscripcion.Seccion).Get<OpcionesPreinscripcion>() ?? new OpcionesPreinscripcion());
         services.AddSingleton<IDocumentosPreinscripcion, FEP.Infrastructure.Documentos.DocumentosPreinscripcionDisco>();
+        services.AddSingleton<FEP.Application.Licencias.IDocumentosLicencias, FEP.Infrastructure.Documentos.DocumentosLicenciasDisco>();
         services.AddScoped<IModificacionEquiposRepository, ModificacionEquiposRepository>();
+        services.AddScoped<ICreacionEquiposRepository, ModificacionEquiposRepository>();
+        services.AddScoped<IAlineacionesEquiposRepository, AlineacionesEquiposRepository>();
+        // Pago con tarjeta de la preinscripción y de la cuota de los equipos: misma pasarela que las inscripciones; su notificación, en PagoEquipos.
+        services.AddScoped<IPagosEquiposRepository, PagosEquiposRepository>();
+        services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(OpcionesPagoEquipos.Seccion).Get<OpcionesPagoEquipos>() ?? new OpcionesPagoEquipos());
         services.AddScoped<FEP.Application.Licencias.ISolicitudClaveRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.SolicitudClaveRepository>();
+        services.AddScoped<FEP.Application.Licencias.IConsultaLicenciaRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.ConsultaLicenciaRepository>();
+        // Certificados (Certificados.asp): misma pasarela que las inscripciones; su notificación y su aviso, en PagoCertificados.
+        services.AddScoped<FEP.Application.Licencias.ICertificadosLicenciaRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.CertificadosLicenciaRepository>();
+        services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(FEP.Application.Licencias.OpcionesPagoCertificados.Seccion).Get<FEP.Application.Licencias.OpcionesPagoCertificados>() ?? new FEP.Application.Licencias.OpcionesPagoCertificados());
+        services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(FEP.Application.Federacion.OpcionesPortalFederado.Seccion).Get<FEP.Application.Federacion.OpcionesPortalFederado>() ?? new FEP.Application.Federacion.OpcionesPortalFederado());
         services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(FEP.Infrastructure.Correo.OpcionesCorreo.Seccion)
             .Get<FEP.Infrastructure.Correo.OpcionesCorreo>() ?? new FEP.Infrastructure.Correo.OpcionesCorreo());
         services.AddSingleton<IEnvioCorreo, FEP.Infrastructure.Correo.CorreoSmtp>();
