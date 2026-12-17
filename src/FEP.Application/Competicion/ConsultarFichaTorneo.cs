@@ -112,6 +112,7 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             TextoONulo(t.Empresas) == "S" && equipos && TextoONulo(t.ModalidadTorneo) != "MENORES",
             equipos ? TextoONulo(t.ClaseEquipos)?.ToUpperInvariant() : null,
             equipos && TextoONulo(t.Empresas) != "S" && string.Equals(TextoONulo(t.ClaseEquipos), "CLUBES", StringComparison.OrdinalIgnoreCase)
-                ? PreinscripcionClub.Plazo(t.Preinscripcion, t.FechaPreInscripcion, t.FechaInscripcion) : null);
+                ? PreinscripcionClub.Plazo(t.Preinscripcion, t.FechaPreInscripcion, t.FechaInscripcion) : null,
+            equipos && TorneosCopa.Es(t.IdPrueba, t.Circuito));
     }
 }

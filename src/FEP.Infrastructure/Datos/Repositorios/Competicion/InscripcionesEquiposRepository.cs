@@ -15,9 +15,6 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
     /// <summary>Lo que escribía el ASP en <c>QuienMod</c> al eliminar desde la web.</summary>
     private const int QuienModWeb = 48;
 
-    /// <summary>Los torneos de la Copa que el ASP mandaba a su propio proceso (Camp_Equipos_Copa_Modificar.asp).</summary>
-    private const string TorneosCopa = "28676, 28677, 28854";
-
     private static string Fecha(string columna) =>
         $"(CASE WHEN ISDATE(CAST({columna} AS nvarchar(60))) = 1 THEN CONVERT(datetime, {columna}, 103) END)";
 
@@ -35,7 +32,7 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
                    CAST(e.NombreEquipo AS nvarchar(200)) AS NombreEquipo, CAST(c.Club AS nvarchar(300)) AS Club,
                    CAST(fe.Federacion AS nvarchar(200)) AS Federacion, {Entero("e.NumEquipo")} AS NumEquipo,
                    CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos, CAST(e.Capitan AS nvarchar(300)) AS Capitan,
-                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa}) OR LTRIM(RTRIM(CAST(e.Grupo2 AS nvarchar(60)))) <> '' THEN 1 ELSE 0 END AS bit) AS Copa
+                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR LTRIM(RTRIM(CAST(e.Grupo2 AS nvarchar(60)))) <> '' THEN 1 ELSE 0 END AS bit) AS Copa
             FROM SFEP_Inscripciones_Equipos AS e
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = e.IdPrueba
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = e.Equipo

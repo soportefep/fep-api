@@ -16,9 +16,6 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
     /// <summary>Lo que escribía el ASP en <c>QuienMod</c> al modificar desde la web.</summary>
     private const int QuienModWeb = 48;
 
-    /// <summary>Los torneos de la Copa que el ASP mandaba a su propio proceso (Camp_Equipos_Copa_Modificar.asp).</summary>
-    private const string TorneosCopa = "28676, 28677, 28854";
-
     private static string Fecha(string columna) =>
         $"(CASE WHEN ISDATE(CAST({columna} AS nvarchar(60))) = 1 THEN CONVERT(datetime, {columna}, 103) END)";
 
@@ -49,7 +46,7 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
                    CAST(e.Genero AS nvarchar(10)) AS Genero, CAST(e.NombreEquipo AS nvarchar(200)) AS NombreEquipo,
                    CAST(c.Club AS nvarchar(300)) AS Club, CAST(fe.Federacion AS nvarchar(200)) AS Federacion,
                    {Entero("e.NumEquipo")} AS NumEquipo, CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos,
-                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa}) OR {Texto("e.Grupo2", 60)} <> '' THEN 1 ELSE 0 END AS bit) AS Copa,
+                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR {Texto("e.Grupo2", 60)} <> '' THEN 1 ELSE 0 END AS bit) AS Copa,
                    CAST(CASE WHEN {Texto("t.ModalidadTorneo", 100)} IN (N'SEL_ABS', N'SEL_MEN', N'SEL_VET') THEN 1 ELSE 0 END AS bit) AS OtroProceso,
                    CAST(t.Empresas AS nvarchar(10)) AS Empresas, CAST(t.TecnicoCapitan AS nvarchar(10)) AS TecnicoCapitan,
                    {Texto("e.Equipo", 20)} AS Equipo, {Entero("fe.Comunidad")} AS ComunidadFederacion, {Entero("e.IdAcceso")} AS IdAcceso,

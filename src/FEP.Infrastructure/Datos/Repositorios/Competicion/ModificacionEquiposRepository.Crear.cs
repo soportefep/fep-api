@@ -38,7 +38,7 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
             SET DATEFORMAT dmy;
             SELECT TOP (1) CAST(t.Torneo AS nvarchar(400)) AS Torneo, {Fecha("t.FechaInscripcion")} AS FinInscripcion,
                    CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos,
-                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa}) OR {Texto("t.Circuito", 60)} = N'COPA' THEN 1 ELSE 0 END AS bit) AS Copa,
+                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR {Texto("t.Circuito", 60)} = N'COPA' THEN 1 ELSE 0 END AS bit) AS Copa,
                    CAST(CASE WHEN {Texto("t.ModalidadTorneo", 100)} IN (N'SEL_ABS', N'SEL_MEN', N'SEL_VET', N'SILLA')
                                   OR {Texto("t.Circuito", 60)} = N'SILLA' OR t.IdPrueba IN ({TorneosLiga}) THEN 1 ELSE 0 END AS bit) AS OtroProceso,
                    CAST(t.Empresas AS nvarchar(10)) AS Empresas, CAST(t.TecnicoCapitan AS nvarchar(10)) AS TecnicoCapitan,
