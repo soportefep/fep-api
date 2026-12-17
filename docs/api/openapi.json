@@ -26757,7 +26757,7 @@
           },
           "clubLibre": {
             "type": "boolean",
-            "description": "Torneo abierto («Alta Club AA»): el club se busca entre todos los de la FEP escribiendo su nombre. Si es\n            `false`, cerrado («Alta Club AC»): solo los clubes de la lista del torneo."
+            "description": "Torneo abierto («Alta Club AA»): el club se busca entre todos los de la FEP escribiendo su nombre. Si es\n            `false`, cerrado («Alta Club AC»): solo los clubes de la lista del torneo o los que han renovado."
           },
           "clubes": {
             "type": "array",
@@ -26779,6 +26779,11 @@
               "string"
             ],
             "description": "Cuenta de la FEP para pagar por transferencia; `null` si solo se puede con tarjeta."
+          },
+          "soloRenovados": {
+            "type": "boolean",
+            "description": "Cerrado a los clubes que han renovado su licencia de club este año.",
+            "default": false
           }
         },
         "description": "Lo que hace falta para el formulario de preinscripción de un club en un torneo por equipos."

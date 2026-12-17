@@ -445,6 +445,26 @@ public sealed class PreinscripcionClubTests
     }
 
     [Fact]
+    public async Task Solo_para_renovados_es_cerrado_y_no_deja_otro_club_ni_escribirlo()
+    {
+        var f = new Falso { Participantes = ["1111110"] };
+
+        var dto = await Caso(f).FormularioAsync(30153, default);
+        Assert.False(dto!.ClubLibre);
+        Assert.True(dto.SoloRenovados);
+        Assert.Equal(["club alfa"], dto.Clubes.Select(c => c.Nombre));
+
+        var otro = await Caso(f).PreinscribirAsync(30153, Datos("0012345"), Pdf, null, default);
+        Assert.Equal((EstadoPreinscripcion.DatosIncorrectos, PreinscripcionClub.ClubSinRenovar), (otro.Estado, otro.Mensaje));
+        var escrito = await Caso(f).PreinscribirAsync(30153, Datos(PreinscripcionClub.ClubNoEsta, "Club Sin Renovar"), Pdf, null, default);
+        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, escrito.Estado);
+        Assert.Empty(f.Guardadas);
+        Assert.Empty(f.Correos);
+
+        Assert.Equal(EstadoPreinscripcion.Hecha, (await Caso(f).PreinscribirAsync(30153, Datos("0011111"), Pdf, null, default)).Estado);
+    }
+
+    [Fact]
     public async Task En_un_torneo_cerrado_no_vale_un_club_de_fuera_de_la_lista()
     {
         var f = new Falso { Participantes = ["0012345"] };

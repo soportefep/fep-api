@@ -7,13 +7,15 @@ namespace FEP.Contracts.Competicion;
 /// <param name="Abierta">Si ahora se puede preinscribir un club.</param>
 /// <param name="Motivo">Si no está abierta, por qué (<c>cerrada</c>; <c>sin-preinscripcion</c> en los torneos de empresas).</param>
 /// <param name="ClubLibre">Torneo abierto («Alta Club AA»): el club se busca entre todos los de la FEP escribiendo su nombre. Si es
-/// <c>false</c>, cerrado («Alta Club AC»): solo los clubes de la lista del torneo.</param>
+/// <c>false</c>, cerrado («Alta Club AC»): solo los clubes de la lista del torneo o los que han renovado.</param>
 /// <param name="Clubes">Clubes que se pueden preinscribir, por nombre.</param>
 /// <param name="Categorias">Categorías en las que se inscriben equipos, con su cuota y el máximo de equipos por club.</param>
 /// <param name="Cuenta">Cuenta de la FEP para pagar por transferencia; <c>null</c> si solo se puede con tarjeta.</param>
+/// <param name="SoloRenovados">Cerrado a los clubes que han renovado su licencia de club este año.</param>
 public sealed record PreinscripcionTorneoDto(
     int IdTorneo, string Torneo, DateTime? FinPreinscripcion, bool Abierta, string? Motivo, bool ClubLibre,
-    IReadOnlyList<ClubPreinscribibleDto> Clubes, IReadOnlyList<CategoriaPreinscripcionDto> Categorias, string? Cuenta = null);
+    IReadOnlyList<ClubPreinscribibleDto> Clubes, IReadOnlyList<CategoriaPreinscripcionDto> Categorias, string? Cuenta = null,
+    bool SoloRenovados = false);
 
 /// <summary>Un club que se puede preinscribir.</summary>
 /// <param name="Id">Identificador del club (<c>IdClub</c>).</param>

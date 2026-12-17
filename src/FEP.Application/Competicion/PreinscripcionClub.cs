@@ -173,6 +173,9 @@ public sealed class PreinscripcionClub(
     /// <summary>Torneo abierto y club que no está en la lista, sin decir cuál.</summary>
     public const string FaltaNombreClub = "Escribe el nombre de tu club.";
 
+    /// <summary>Torneo solo para clubes con la licencia de club renovada y uno que no la tiene.</summary>
+    public const string ClubSinRenovar = "Ese club no puede preinscribirse: en este torneo solo entran los clubes que han renovado su licencia de club este año.";
+
     private const string CualquierClub = "1111111";
     private const string ClubesRenovados = "1111110";
     private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-ES");
@@ -190,11 +193,11 @@ public sealed class PreinscripcionClub(
         var clubes = motivo is null ? await ClubesAsync(idTorneo, todos, renovados, ct).ConfigureAwait(false) : [];
         var categorias = await CategoriasAsync(idTorneo, ct).ConfigureAwait(false);
         return new(idTorneo, Texto.Limpio(t.Torneo) ?? "Torneo", Plazo(t.Preinscripcion, t.FinPreinscripcion, t.FinInscripcion),
-            motivo is null, motivo, todos || renovados,
+            motivo is null, motivo, todos,
             [.. clubes.Select(c => new ClubPreinscribibleDto(
                     c.IdClub.Trim(), Texto.Requerido(c.Club), Texto.Limpio(c.Localidad), Texto.Limpio(c.Provincia)))
                 .OrderBy(c => c.Nombre, StringComparer.Create(Es, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))],
-            categorias, Cuenta);
+            categorias, Cuenta, renovados);
     }
 
     private string? Cuenta => Texto.Limpio(opciones.Cuenta);
@@ -257,10 +260,10 @@ public sealed class PreinscripcionClub(
         var (todos, renovados) = Acceso(t);
         var idClub = Texto.Limpio(p.IdClub);
         string nombreClub;
-        var noEsta = idClub == ClubNoEsta && (todos || renovados);
+        var noEsta = idClub == ClubNoEsta && todos;
         if (idClub is null || (idClub == ClubNoEsta && !noEsta))
         {
-            return Mal(todos || renovados ? ClubSinAlta : "Elige tu club de la lista.");
+            return Mal(todos ? ClubSinAlta : "Elige tu club de la lista.");
         }
 
         if (noEsta)
@@ -278,7 +281,7 @@ public sealed class PreinscripcionClub(
             var clubes = await ClubesAsync(idTorneo, todos, renovados, ct).ConfigureAwait(false);
             if (clubes.FirstOrDefault(c => c.IdClub.Trim() == idClub) is not { } club || Texto.Limpio(club.Club) is not { } n)
             {
-                return Mal("Ese club no puede preinscribirse en este torneo.");
+                return Mal(renovados ? ClubSinRenovar : "Ese club no puede preinscribirse en este torneo.");
             }
 
 
@@ -535,7 +538,8 @@ public sealed class PreinscripcionClub(
 
     /// <summary>
     /// Cerrado («Alta Club AC») si algún participante es un club de <c>SFEP_Clubes</c>: solo esos clubes. Si no, abierto
-    /// («Alta Club AA»): todos los clubes de la FEP o, con «1111110» (y sin «1111111»), solo los de licencia de club renovada.
+    /// («Alta Club AA»): todos los clubes de la FEP. Con «1111110» (y sin «1111111») también es cerrado: solo los de licencia de
+    /// club renovada este año, sin la opción de escribir un club que no está en la lista.
     /// </summary>
     private static (bool Todos, bool SoloRenovados) Acceso(TorneoPreinscripcionFila t)
     {
