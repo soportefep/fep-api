@@ -45,6 +45,19 @@ public sealed class CompeticionTorneoReglasTests
         Assert.False(ConsultarCompeticionTorneo.Visible(Desglose(("VerCuadros", "N")), "Final", 1));
     }
 
+    /// <summary>Equipos: grupos sin cuadro final (27761, masculino). Camp_Equipos.asp los enseña solo con su VerGrupo….</summary>
+    [Fact]
+    public void Por_equipos_los_grupos_no_dependen_del_cuadro_final()
+    {
+        var d = Desglose(("VerPrimera", "N"), ("VerGrupoA", "S"), ("VerGrupoB", "N"), ("VerLiguilla", "N"));
+
+        Assert.True(ConsultarCompeticionTorneo.Visible(d, "GrupoA", 1, equipos: true));
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "GrupoB", 1, equipos: true));
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Final", 1, equipos: true));
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Liguilla", 1, equipos: true));
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "GrupoA", 1));   // parejas: como Cuadro.asp
+    }
+
     /// <summary>Copa de Ligas de Veteranos (28854): liguillas de los niveles 2–4 y consolaciones por equipos con Ver…C.</summary>
     [Fact]
     public void Por_equipos_salen_las_liguillas_de_cada_nivel_y_las_consolaciones_con_su_VerC()

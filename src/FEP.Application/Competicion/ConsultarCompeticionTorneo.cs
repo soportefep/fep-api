@@ -398,15 +398,19 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             return ColumnaConsolacionEquipos(nivel) is not { } ver || desglose.Texto(ver) != "N";
         }
 
+        // Por equipos, un grupo solo depende de su VerGrupo… (aunque el cuadro final esté oculto o no exista).
+        var liguilla = Igual.Equals(fase.Trim(), "LIGUILLA");
+        var soloDelGrupo = equipos && EsGrupo(fase) && !liguilla;
+
         // Columna Ver… de su nivel (Cuadro.asp: solo «LIGUILLA» usa las de liguilla) y la Ver<Grupo> de Datos_Torneo.
-        if (CuadroLegacy.ColumnaVisible(nivel, fase.ToUpperInvariant()) is { } columna && desglose.Texto(columna) == "N")
+        if (!soloDelGrupo && CuadroLegacy.ColumnaVisible(nivel, fase.ToUpperInvariant()) is { } columna && desglose.Texto(columna) == "N")
         {
             return false;
         }
 
         // Ver<Grupo> (VerGrupoA…). «LIGUILLA» exacto ya va por nivel arriba (VerLiguilla, VerLiguilla2…): si no, la
         // VerLiguilla del nivel 1 escondía las liguillas de los demás niveles (Copa de Ligas de Veteranos, 28854).
-        if (EsGrupo(fase) && !Igual.Equals(fase.Trim(), "LIGUILLA") && desglose.Texto("Ver" + fase.Trim()) == "N")
+        if (EsGrupo(fase) && !liguilla && desglose.Texto("Ver" + fase.Trim()) == "N")
         {
             return false;
         }
