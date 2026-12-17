@@ -1,5 +1,5 @@
 # Dependabot revisa cada semana si hay versiones nuevas de los paquetes NuGet (Directory.Packages.props) y de las
-# acciones de GitHub, y abre PRs hacia angela-v. Las de seguridad las abre en cuanto se publican.
+# acciones de GitHub, y abre PRs hacia main. Las de seguridad las abre en cuanto se publican.
 # La CI se ejecuta en esos PRs: no fusionar ninguno con la CI en rojo.
 version: 2
 updates:
@@ -8,7 +8,6 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    target-branch: angela-v
     open-pull-requests-limit: 5
     # Las librerías de la plataforma van con la versión mayor de .NET del proyecto (10). Un salto de versión mayor
     # (p. ej. 10 → 11) significa cambiar de .NET y se hace a propósito, nunca desde un PR automático.
@@ -28,4 +27,3 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    target-branch: angela-v

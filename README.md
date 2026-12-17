@@ -142,11 +142,11 @@ Si la configuración no es válida, **la API no arranca** (mejor fallar al despl
 
 ## Integración continua
 
-- `.github/workflows/ci.yml`: en cada push a `main` o `angela-v` y en cada PR a `main`, GitHub Actions restaura,
+- `.github/workflows/ci.yml`: en cada push a `main` y en cada PR a `main`, GitHub Actions restaura,
   compila (advertencias y paquetes vulnerables = error) y ejecuta todos los tests. Guarda los resultados 14 días.
-- `.github/dependabot.yml`: cada lunes propone PRs a `angela-v` con versiones nuevas de los paquetes NuGet y de
+- `.github/dependabot.yml`: cada lunes propone PRs a `main` con versiones nuevas de los paquetes NuGet y de
   las acciones de GitHub.
-- Flujo de trabajo: se trabaja en `angela-v` y se fusiona en `main` mediante PR, con la CI en verde.
+- Flujo de trabajo: se trabaja directamente en `main`, con las normas de `CLAUDE.md` (revisar GitHub antes de subir y de publicar).
 
 ## Tests
 
