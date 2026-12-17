@@ -10110,6 +10110,174 @@
         }
       }
     },
+    "/api/v1/me/club/pruebas": {
+      "get": {
+        "tags": [
+          "MiClub"
+        ],
+        "summary": "Torneos por equipos de clubes con el plazo de preinscripción o de inscripción abierto en los que el club puede\nparticipar, con sus preinscripciones (el código, solo si la federación ya lo ha mandado).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PruebaAbiertaClubDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PruebaAbiertaClubDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PruebaAbiertaClubDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/club/responsable": {
+      "put": {
+        "tags": [
+          "MiClub"
+        ],
+        "summary": "Cambia el responsable del club para los torneos por equipos (nombre, apellidos, DNI, teléfono y email).",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponsableClubDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponsableClubDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/club/datos": {
       "put": {
         "tags": [
@@ -20077,6 +20245,20 @@
           },
           "datos": {
             "$ref": "#/components/schemas/DatosClubDto"
+          },
+          "responsable": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ResponsableClubDto"
+              }
+            ]
+          },
+          "responsableDisponible": {
+            "type": "boolean",
+            "default": false
           }
         },
         "description": "Ficha del club: los datos que cambia el propio club y los que solo cambia la federación."
@@ -26425,6 +26607,70 @@
         },
         "description": "Preinscripción hecha."
       },
+      "PreinscripcionMiClubDto": {
+        "required": [
+          "idAcceso",
+          "estado",
+          "codigo",
+          "equiposMasculinos",
+          "equiposFemeninos",
+          "equiposMixtos",
+          "equiposCreados"
+        ],
+        "type": "object",
+        "properties": {
+          "idAcceso": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "estado": {
+            "type": "string"
+          },
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "equiposMasculinos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "equiposFemeninos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "equiposMixtos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "equiposCreados": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Preinscripción del club en un torneo. `Estado`: `validada` (la federación ya mandó el código y con él se crean\nlos equipos), `en-revision` (pagada, gratis o por transferencia: falta que la federación la revise) o\n`pendiente-pago`. El `Codigo` solo va si está validada."
+      },
       "PreinscripcionPagoDto": {
         "required": [
           "id",
@@ -26661,6 +26907,88 @@
           }
         },
         "description": "`/API/Produccion/provincias`."
+      },
+      "PruebaAbiertaClubDto": {
+        "required": [
+          "idPrueba",
+          "torneo",
+          "sede",
+          "provincia",
+          "fechaInicio",
+          "fechaFin",
+          "finPreinscripcion",
+          "finInscripcion",
+          "sePuedePreinscribir",
+          "sePuedenCrearEquipos",
+          "preinscripciones"
+        ],
+        "type": "object",
+        "properties": {
+          "idPrueba": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string"
+          },
+          "sede": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provincia": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fechaInicio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finPreinscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "sePuedePreinscribir": {
+            "type": "boolean"
+          },
+          "sePuedenCrearEquipos": {
+            "type": "boolean"
+          },
+          "preinscripciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreinscripcionMiClubDto"
+            }
+          }
+        },
+        "description": "Torneo por equipos de clubes, con algún plazo abierto, en el que el club puede participar, con sus preinscripciones.\n`FinPreinscripcion`: hasta cuándo puede preinscribirse (hora de Madrid); `FinInscripcion`: hasta cuándo se\npueden crear equipos. `SePuedePreinscribir` y `SePuedenCrearEquipos`: si cada plazo está abierto ahora."
       },
       "PruebaCalendarioDto": {
         "required": [
@@ -27617,6 +27945,49 @@
           }
         },
         "description": "Renovación de un club. No cambia los datos del club: el contacto es para la FEP."
+      },
+      "ResponsableClubDto": {
+        "required": [
+          "nombre",
+          "apellidos",
+          "dni",
+          "telefono",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "apellidos": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dni": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Responsable del club para los torneos por equipos (columnas `Resp*` de `SFEP_Clubes`, docs/sql/responsable-club.sql):\nrellena sus preinscripciones. bool FichaClubDto.ResponsableDisponible es `false` mientras la BD no tenga esas columnas."
       },
       "RespuestaChatDto": {
         "required": [

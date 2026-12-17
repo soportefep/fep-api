@@ -22,6 +22,7 @@ internal sealed class MiClubRepository(IDbConnectionFactory conexiones) : IMiClu
         "Club", "Direccion", "Localidad", "CP", "Telefono", "Telefono2", "Fax", "Email", "Web", "Contacto", "Presidente", "CIF", "NumRegistro",
         "PistasCubCristal", "PistasCubMuro", "PistasDesCristal", "PistasDesMuro", "PistasInd",
         "ReservaWeb", "ReservaSMS", "ReservaTelf", "Clases", "OrganizaPartidos", "Latitud", "Longitud",
+        "RespNombre", "RespApellidos", "RespDni", "RespTelefono", "RespEmail",
     };
 
     public async Task<ClubSesion?> AccesoAsync(IReadOnlyList<string> codigos, IReadOnlyList<string> claves, CancellationToken ct)
@@ -68,7 +69,9 @@ internal sealed class MiClubRepository(IDbConnectionFactory conexiones) : IMiClu
                    {N("PistasDesCristal", "PistasDesCristal")}, {N("PistasDesMuro", "PistasDesMuro")}, {N("PistasInd", "PistasInd")},
                    {T("ReservaWeb", 5, "ReservaWeb")}, {T("ReservaSMS", 5, "ReservaSms")}, {T("ReservaTelf", 5, "ReservaTelf")},
                    {T("Clases", 5, "Clases")}, {T("OrganizaPartidos", 5, "OrganizaPartidos")},
-                   {T("Latitud", 40, "Latitud")}, {T("Longitud", 40, "Longitud")}
+                   {T("Latitud", 40, "Latitud")}, {T("Longitud", 40, "Longitud")},
+                   {T("RespNombre", 200, "RespNombre")}, {T("RespApellidos", 300, "RespApellidos")}, {T("RespDni", 30, "RespDni")},
+                   {T("RespTelefono", 60, "RespTelefono")}, {T("RespEmail", 300, "RespEmail")}
             FROM SFEP_Clubes AS c
             LEFT JOIN SFEP_Provincias AS p ON p.IdProvincia = {SqlTolerante.Entero("c.Provincia")}
             LEFT JOIN SFEP_Comunidades AS co ON co.IdComunidad = {SqlTolerante.Entero("c.Comunidad")}
@@ -83,7 +86,84 @@ internal sealed class MiClubRepository(IDbConnectionFactory conexiones) : IMiClu
             c.IdClub ?? idClub, c.Club, c.Provincia, c.Comunidad, c.Baja, c.Renovado, c.Asamblea, c.Direccion, c.Localidad, c.CP, c.Telefono,
             c.Telefono2, c.Fax, c.Email, c.Web, c.Contacto, c.Presidente, c.Cif, c.NumRegistro, c.PistasCubCristal, c.PistasCubMuro,
             c.PistasDesCristal, c.PistasDesMuro, c.PistasInd, c.ReservaWeb, c.ReservaSms, c.ReservaTelf, c.Clases, c.OrganizaPartidos,
-            c.Latitud, c.Longitud);
+            c.Latitud, c.Longitud,
+            global::FEP.Application.MiClub.MiClub.ColumnasResponsable.All(hay.Contains)
+                ? new ResponsableFila(c.RespNombre, c.RespApellidos, c.RespDni, c.RespTelefono, c.RespEmail)
+                : null);
+    }
+
+    public async Task<IReadOnlyList<PruebaAbiertaFila>> PruebasAbiertasAsync(string idClub, int anio, DateTime desde, CancellationToken ct)
+    {
+        // Torneos por equipos de clubes (como la preinscripción: visibles, CLUBES y no de empresas). Participa, como
+        // PreinscripcionClub.Acceso: si algún participante es un club de verdad, solo esos; con «1111110» y sin «1111111», los
+        // renovados este año; si no, todos.
+        var sql = $"""
+            SET NOCOUNT ON;
+            SET DATEFORMAT dmy;
+            SELECT x.* FROM (
+                SELECT CAST(t.IdPrueba AS int) AS IdPrueba, CAST(t.Torneo AS nvarchar(400)) AS Torneo,
+                       CAST(cs.Club AS nvarchar(300)) AS Sede, CAST(p.Provincia AS nvarchar(100)) AS Provincia,
+                       {SqlTolerante.Fecha("t.FechaInicio")} AS FechaInicio, {SqlTolerante.Fecha("t.FechaFin")} AS FechaFin,
+                       CAST(t.Preinscripcion AS nvarchar(10)) AS Preinscripcion,
+                       {SqlTolerante.Fecha("t.FechaPreInscripcion")} AS FinPreinscripcion, {SqlTolerante.Fecha("t.FechaInscripcion")} AS FinInscripcion,
+                       CASE
+                           WHEN EXISTS (SELECT 1 FROM SFEP_Torneos_Equipos_Participantes AS pa INNER JOIN SFEP_Clubes AS cp ON cp.IdClub = pa.Equipo
+                                        WHERE pa.IdPrueba = t.IdPrueba AND LTRIM(RTRIM(CAST(pa.Equipo AS nvarchar(60)))) NOT IN (N'1111111', N'1111110'))
+                               THEN CASE WHEN EXISTS (SELECT 1 FROM SFEP_Torneos_Equipos_Participantes AS pa
+                                                      WHERE pa.IdPrueba = t.IdPrueba AND LTRIM(RTRIM(CAST(pa.Equipo AS nvarchar(60)))) = @Club) THEN 1 ELSE 0 END
+                           WHEN EXISTS (SELECT 1 FROM SFEP_Torneos_Equipos_Participantes AS pa
+                                        WHERE pa.IdPrueba = t.IdPrueba AND LTRIM(RTRIM(CAST(pa.Equipo AS nvarchar(60)))) = N'1111110')
+                                AND NOT EXISTS (SELECT 1 FROM SFEP_Torneos_Equipos_Participantes AS pa
+                                                WHERE pa.IdPrueba = t.IdPrueba AND LTRIM(RTRIM(CAST(pa.Equipo AS nvarchar(60)))) = N'1111111')
+                               THEN CASE WHEN EXISTS (SELECT 1 FROM SFEP_Clubes_Licencia AS l
+                                                      WHERE l.IdClub = @Club AND LTRIM(RTRIM(CAST(l.[Año] AS nvarchar(10)))) = @Anio AND l.Renovado = 'S') THEN 1 ELSE 0 END
+                           ELSE 1
+                       END AS Participa
+                FROM SFEP_Torneos AS t
+                LEFT JOIN SFEP_Clubes AS cs ON cs.IdClub = t.Club
+                LEFT JOIN SFEP_Provincias AS p ON p.IdProvincia = {SqlTolerante.Entero("t.Provincia")}
+                WHERE t.Borrado = 'N' AND t.Visible = 'S' AND LTRIM(RTRIM(CAST(t.ClaseEquipos AS nvarchar(100)))) = N'CLUBES'
+                  AND ISNULL(LTRIM(RTRIM(CAST(t.Empresas AS nvarchar(10)))), N'') <> N'S'
+            ) AS x
+            WHERE x.FinPreinscripcion >= @Desde OR x.FinInscripcion >= @Desde;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var filas = await conexion.QueryAsync<FilaPrueba>(new CommandDefinition(sql, new
+        {
+            Club = new DbString { Value = idClub, IsAnsi = false, Length = 60 },
+            Anio = anio.ToString(CultureInfo.InvariantCulture),
+            Desde = desde,
+        }, cancellationToken: ct)).ConfigureAwait(false);
+        return [.. filas.Select(f => new PruebaAbiertaFila(
+            f.IdPrueba, f.Torneo, f.Sede, f.Provincia, f.FechaInicio, f.FechaFin, f.Preinscripcion, f.FinPreinscripcion, f.FinInscripcion, f.Participa == 1))];
+    }
+
+    public async Task<IReadOnlyList<PreinscripcionClubFila>> PreinscripcionesAsync(string idClub, IReadOnlyList<int> idsPrueba, CancellationToken ct)
+    {
+        if (idsPrueba.Count == 0)
+        {
+            return [];
+        }
+        var sql = $"""
+            SELECT CAST(a.IdAcceso AS int) AS IdAcceso, CAST(a.IdPrueba AS int) AS IdPrueba,
+                   LTRIM(RTRIM(CAST(a.CodigoAcceso AS nvarchar(100)))) AS Codigo, CAST(a.MandadoMail AS nvarchar(60)) AS MandadoMail,
+                   CAST(a.CodigoPasarela AS nvarchar(100)) AS CodigoPasarela, CAST(a.FP AS nvarchar(10)) AS Fp,
+                   {SqlTolerante.Decimal("a.Precio")} AS Precio,
+                   {SqlTolerante.Entero("a.EquiposMasc")} AS EquiposMasc, {SqlTolerante.Entero("a.EquiposFem")} AS EquiposFem,
+                   {SqlTolerante.Entero("a.Equiposmix")} AS EquiposMix,
+                   (SELECT COUNT(*) FROM SFEP_Inscripciones_Equipos AS e
+                    WHERE e.Borrado = 'N' AND {SqlTolerante.Entero("e.idacceso")} = a.IdAcceso) AS EquiposCreados
+            FROM SFEP_TorneosEquipos_Acesso AS a
+            WHERE a.IdClub = @Club AND a.Borrado = 'N' AND a.IdPrueba IN @Ids;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var filas = await conexion.QueryAsync<FilaPreinscripcion>(new CommandDefinition(sql, new
+        {
+            Club = new DbString { Value = idClub, IsAnsi = true, Length = 20 },
+            Ids = idsPrueba,
+        }, cancellationToken: ct)).ConfigureAwait(false);
+        return [.. filas.Select(f => new PreinscripcionClubFila(
+            f.IdAcceso, f.IdPrueba, f.Codigo, f.MandadoMail, f.CodigoPasarela, f.Fp, f.Precio, f.EquiposMasc, f.EquiposFem, f.EquiposMix, f.EquiposCreados))];
     }
 
     public async Task<IReadOnlyList<EquipoClubFila>> EquiposAsync(string idClub, CancellationToken ct)
@@ -292,24 +372,27 @@ internal sealed class MiClubRepository(IDbConnectionFactory conexiones) : IMiClu
         return columnas.Where(tipos.ContainsKey).ToDictionary(c => c, c => tipos[c], StringComparer.Ordinal);
     }
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlySet<string>> ColumnasTabla =
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (IReadOnlySet<string> Columnas, DateTime Hasta)> ColumnasTabla =
         new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Cada cuánto se vuelve a mirar <c>sys.columns</c>: así se notan las columnas nuevas sin reiniciar la API.</summary>
+    private static readonly TimeSpan DuracionColumnas = TimeSpan.FromMinutes(10);
+
     /// <summary>
-    /// Columnas que tiene de verdad la tabla en este servidor (se lee <c>sys.columns</c> una vez por tabla mientras corre la API).
+    /// Columnas que tiene de verdad la tabla en este servidor (se lee <c>sys.columns</c> como mucho cada 10 minutos por tabla).
     /// </summary>
     private static async Task<IReadOnlySet<string>> ColumnasAsync(DbConnection conexion, string tabla, CancellationToken ct)
     {
-        if (ColumnasTabla.TryGetValue(tabla, out var guardadas))
+        if (ColumnasTabla.TryGetValue(tabla, out var guardadas) && guardadas.Hasta > DateTime.UtcNow)
         {
-            return guardadas;
+            return guardadas.Columnas;
         }
         const string sql = "SELECT c.name FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'dbo.' + @Tabla);";
         var nombres = await conexion.QueryAsync<string>(new CommandDefinition(sql, new { Tabla = tabla }, cancellationToken: ct)).ConfigureAwait(false);
         var columnas = new HashSet<string>(nombres, StringComparer.OrdinalIgnoreCase);
         if (columnas.Count > 0)
         {
-            ColumnasTabla[tabla] = columnas;
+            ColumnasTabla[tabla] = (columnas, DateTime.UtcNow + DuracionColumnas);
         }
         return columnas;
     }
@@ -406,6 +489,40 @@ internal sealed class MiClubRepository(IDbConnectionFactory conexiones) : IMiClu
         public string? OrganizaPartidos { get; set; }
         public string? Latitud { get; set; }
         public string? Longitud { get; set; }
+        public string? RespNombre { get; set; }
+        public string? RespApellidos { get; set; }
+        public string? RespDni { get; set; }
+        public string? RespTelefono { get; set; }
+        public string? RespEmail { get; set; }
+    }
+
+    private sealed class FilaPrueba
+    {
+        public int IdPrueba { get; set; }
+        public string? Torneo { get; set; }
+        public string? Sede { get; set; }
+        public string? Provincia { get; set; }
+        public DateTime? FechaInicio { get; set; }
+        public DateTime? FechaFin { get; set; }
+        public string? Preinscripcion { get; set; }
+        public DateTime? FinPreinscripcion { get; set; }
+        public DateTime? FinInscripcion { get; set; }
+        public int Participa { get; set; }
+    }
+
+    private sealed class FilaPreinscripcion
+    {
+        public int IdAcceso { get; set; }
+        public int IdPrueba { get; set; }
+        public string? Codigo { get; set; }
+        public string? MandadoMail { get; set; }
+        public string? CodigoPasarela { get; set; }
+        public string? Fp { get; set; }
+        public decimal? Precio { get; set; }
+        public int? EquiposMasc { get; set; }
+        public int? EquiposFem { get; set; }
+        public int? EquiposMix { get; set; }
+        public int EquiposCreados { get; set; }
     }
 
     private sealed class FilaEquipo

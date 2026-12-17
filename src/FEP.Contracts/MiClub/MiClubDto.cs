@@ -15,7 +15,41 @@ public sealed record FichaClubDto(
     bool Baja,
     bool? RenovadoEsteAnio,
     bool Asamblea,
-    DatosClubDto Datos);
+    DatosClubDto Datos,
+    ResponsableClubDto? Responsable = null,
+    bool ResponsableDisponible = false);
+
+/// <summary>
+/// Responsable del club para los torneos por equipos (columnas <c>Resp*</c> de <c>SFEP_Clubes</c>, docs/sql/responsable-club.sql):
+/// rellena sus preinscripciones. <see cref="FichaClubDto.ResponsableDisponible"/> es <c>false</c> mientras la BD no tenga esas columnas.
+/// </summary>
+public sealed record ResponsableClubDto(string? Nombre, string? Apellidos, string? Dni, string? Telefono, string? Email);
+
+/// <summary>
+/// Torneo por equipos de clubes, con algún plazo abierto, en el que el club puede participar, con sus preinscripciones.
+/// <c>FinPreinscripcion</c>: hasta cuándo puede preinscribirse (hora de Madrid); <c>FinInscripcion</c>: hasta cuándo se
+/// pueden crear equipos. <c>SePuedePreinscribir</c> y <c>SePuedenCrearEquipos</c>: si cada plazo está abierto ahora.
+/// </summary>
+public sealed record PruebaAbiertaClubDto(
+    int IdPrueba,
+    string Torneo,
+    string? Sede,
+    string? Provincia,
+    DateTime? FechaInicio,
+    DateTime? FechaFin,
+    DateTime? FinPreinscripcion,
+    DateTime? FinInscripcion,
+    bool SePuedePreinscribir,
+    bool SePuedenCrearEquipos,
+    IReadOnlyList<PreinscripcionMiClubDto> Preinscripciones);
+
+/// <summary>
+/// Preinscripción del club en un torneo. <c>Estado</c>: <c>validada</c> (la federación ya mandó el código y con él se crean
+/// los equipos), <c>en-revision</c> (pagada, gratis o por transferencia: falta que la federación la revise) o
+/// <c>pendiente-pago</c>. El <c>Codigo</c> solo va si está validada.
+/// </summary>
+public sealed record PreinscripcionMiClubDto(
+    int IdAcceso, string Estado, string? Codigo, int EquiposMasculinos, int EquiposFemeninos, int EquiposMixtos, int EquiposCreados);
 
 /// <summary>Datos que el club puede cambiar él mismo (cada cambio queda en <c>SFEP_Clubes_HistorialCambios</c>).</summary>
 public sealed record DatosClubDto(

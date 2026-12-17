@@ -76,7 +76,128 @@ public sealed class MiClub(IMiClubRepository repositorio, IReloj reloj)
         }
         return new FichaClubDto(
             c.IdClub.Trim(), Limpio(c.Club) ?? c.IdClub.Trim(), Limpio(c.Provincia), Limpio(c.Comunidad), Si(c.Baja),
-            c.Renovado is null ? null : Si(c.Renovado), Si(c.Asamblea), Datos(c));
+            c.Renovado is null ? null : Si(c.Renovado), Si(c.Asamblea), Datos(c),
+            c.Responsable is { } r ? new ResponsableClubDto(Limpio(r.Nombre), Limpio(r.Apellidos), Limpio(r.Dni)?.ToUpperInvariant(), Limpio(r.Telefono), Limpio(r.Email)?.ToLowerInvariant()) : null,
+            c.Responsable is not null);
+    }
+
+    /// <summary>Columnas del responsable en <c>SFEP_Clubes</c> (docs/sql/responsable-club.sql).</summary>
+    public static readonly IReadOnlyList<string> ColumnasResponsable = ["RespNombre", "RespApellidos", "RespDni", "RespTelefono", "RespEmail"];
+
+    /// <summary>
+    /// Cambia el responsable del club para los torneos por equipos (rellena sus preinscripciones). Cada cambio queda en el
+    /// historial del club, como los demás datos.
+    /// </summary>
+    public async Task<ResultadoCambio> CambiarResponsableAsync(string idClub, ResponsableClubDto d, CancellationToken ct)
+    {
+        if (await repositorio.ClubAsync(idClub, reloj.AhoraMadrid.Year, ct).ConfigureAwait(false) is not { } c)
+        {
+            return new(EstadoCambio.NoEncontrado);
+        }
+        if (c.Responsable is not { } antes)
+        {
+            return new(EstadoCambio.NoPermitido, null, "Todavía no se puede guardar el responsable: la federación está preparando este apartado.");
+        }
+
+        var nombre = Texto(d.Nombre);
+        var apellidos = Texto(d.Apellidos);
+        if (nombre.Length is < 2 or > 100)
+        {
+            return ResultadoCambio.Mal("nombre", "Escribe el nombre del responsable.");
+        }
+        if (apellidos.Length is < 2 or > 150)
+        {
+            return ResultadoCambio.Mal("apellidos", "Escribe los apellidos del responsable.");
+        }
+        var dni = string.Concat(Texto(d.Dni).Where(char.IsAsciiLetterOrDigit)).ToUpperInvariant();
+        if (!DniONie(dni))
+        {
+            return ResultadoCambio.Mal("dni", "Escribe un DNI o NIE válido, con su letra (p. ej. 12345678Z).");
+        }
+        var telefono = Texto(d.Telefono);
+        if (Cifras(telefono).Length is < 9 or > 15 || telefono.Length > 30)
+        {
+            return ResultadoCambio.Mal("telefono", "El teléfono tiene de 9 a 15 cifras.");
+        }
+        var email = Texto(d.Email).ToLowerInvariant();
+        if (email.Length > 150 || !MiPortal.MiPortal.EmailValido(email))
+        {
+            return ResultadoCambio.Mal("email", "Escribe un email válido del responsable.");
+        }
+
+        var nuevo = new (string Columna, string Etiqueta, string Anterior, string Nuevo)[]
+        {
+            ("RespNombre", "Responsable equipos: nombre", Texto(antes.Nombre), nombre),
+            ("RespApellidos", "Responsable equipos: apellidos", Texto(antes.Apellidos), apellidos),
+            ("RespDni", "Responsable equipos: DNI", Texto(antes.Dni).ToUpperInvariant(), dni),
+            ("RespTelefono", "Responsable equipos: teléfono", Texto(antes.Telefono), telefono),
+            ("RespEmail", "Responsable equipos: email", Texto(antes.Email).ToLowerInvariant(), email),
+        };
+        var cambios = nuevo.Where(n => !string.Equals(n.Anterior, n.Nuevo, StringComparison.Ordinal)).ToList();
+        if (cambios.Count == 0)
+        {
+            return ResultadoCambio.Hecho;
+        }
+
+        await repositorio.GuardarDatosAsync(
+            idClub,
+            new DatosClubNuevos(cambios.ToDictionary(n => n.Columna, n => (object?)n.Nuevo, StringComparer.Ordinal)),
+            [.. cambios.Select(n => new CambioHistorial(n.Etiqueta, n.Anterior, n.Nuevo))],
+            reloj.AhoraMadrid.DateTime, ct).ConfigureAwait(false);
+        return ResultadoCambio.Hecho;
+    }
+
+    /// <summary>
+    /// Torneos por equipos de clubes en los que el club puede participar y que tienen abierto el plazo de preinscripción o
+    /// el de inscripción de equipos, con sus preinscripciones. El código de una preinscripción solo sale cuando la federación
+    /// ya lo ha mandado (<c>MandadoMail</c>): antes revisa la autorización y el pago.
+    /// </summary>
+    public async Task<IReadOnlyList<PruebaAbiertaClubDto>> PruebasAbiertasAsync(string idClub, CancellationToken ct)
+    {
+        var ahora = reloj.AhoraMadrid.DateTime;
+        var pruebas = (await repositorio.PruebasAbiertasAsync(idClub, ahora.Year, ahora, ct).ConfigureAwait(false))
+            .Where(p => p.Participa)
+            .Select(p => (Fila: p, FinPre: PreinscripcionClub.Plazo(p.Preinscripcion, p.FinPreinscripcion, p.FinInscripcion)))
+            .Select(p => (p.Fila, p.FinPre, Pre: p.FinPre > ahora, Crear: p.Fila.FinInscripcion > ahora))
+            .Where(p => p.Pre || p.Crear)
+            .ToList();
+        if (pruebas.Count == 0)
+        {
+            return [];
+        }
+
+        var preinscripciones = (await repositorio.PreinscripcionesAsync(idClub, [.. pruebas.Select(p => p.Fila.IdPrueba).Distinct()], ct).ConfigureAwait(false))
+            .ToLookup(p => p.IdPrueba);
+        return [.. pruebas
+            .OrderBy(p => p.Fila.FechaInicio ?? DateTime.MaxValue).ThenBy(p => p.Fila.IdPrueba)
+            .Select(p => new PruebaAbiertaClubDto(
+                p.Fila.IdPrueba, Limpio(p.Fila.Torneo) ?? "Torneo " + p.Fila.IdPrueba.ToString(CultureInfo.InvariantCulture),
+                Limpio(p.Fila.Sede), Limpio(p.Fila.Provincia), p.Fila.FechaInicio, p.Fila.FechaFin, p.FinPre, p.Fila.FinInscripcion,
+                p.Pre, p.Crear,
+                [.. preinscripciones[p.Fila.IdPrueba].OrderBy(x => x.IdAcceso).Select(x =>
+                {
+                    var estado = EstadoPreinscripcion(x);
+                    return new PreinscripcionMiClubDto(x.IdAcceso, estado, estado == "validada" ? Limpio(x.Codigo) : null,
+                        Math.Max(x.EquiposMasc ?? 0, 0), Math.Max(x.EquiposFem ?? 0, 0), Math.Max(x.EquiposMix ?? 0, 0), x.EquiposCreados);
+                })]))];
+    }
+
+    /// <summary>Validada si la federación ya mandó el código; si no, en revisión si está pagada (o es gratis o por transferencia).</summary>
+    internal static string EstadoPreinscripcion(PreinscripcionClubFila p) =>
+        Limpio(p.MandadoMail) is not null && Limpio(p.Codigo) is not null ? "validada"
+        : PagoEquipos.EsPagado(p.CodigoPasarela) || PagoEquipos.PorTransferencia(p.Fp) || p.Precio is not > 0 ? "en-revision"
+        : "pendiente-pago";
+
+    /// <summary>DNI (8 cifras y letra) o NIE (X, Y o Z, 7 cifras y letra), con la letra correcta.</summary>
+    public static bool DniONie(string documento)
+    {
+        if (documento.Length != 9 || !char.IsAsciiLetterUpper(documento[8]))
+        {
+            return false;
+        }
+        var inicio = "XYZ".IndexOf(documento[0], StringComparison.Ordinal);
+        var numero = inicio >= 0 ? inicio.ToString(CultureInfo.InvariantCulture) + documento[1..8] : documento[..8];
+        return numero.All(char.IsAsciiDigit) && "TRWAGMYFPDXBNJZSQVHLCKE"[int.Parse(numero, CultureInfo.InvariantCulture) % 23] == documento[8];
     }
 
     public async Task<IReadOnlyList<TorneoClubDto>?> TorneosAsync(string idClub, CancellationToken ct)

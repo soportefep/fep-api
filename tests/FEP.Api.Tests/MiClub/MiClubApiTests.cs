@@ -32,10 +32,44 @@ public sealed class MiClubApiTests(FabricaApi fabrica) : IClassFixture<FabricaAp
             return Task.FromResult(codigos.Contains("0129026") && claves.Contains(Clave) ? new ClubSesion("0129026", "CLUB PADEL EJEMPLO") : null);
         }
 
+        /// <summary>La BD tiene las columnas del responsable (docs/sql/responsable-club.sql).</summary>
+        public bool ConResponsable { get; set; } = true;
+
         public Task<ClubFila?> ClubAsync(string idClub, int anio, CancellationToken ct) => Task.FromResult(idClub == "0129026"
             ? new ClubFila("0129026", "CLUB PADEL EJEMPLO", "MADRID", "MADRID", "N", "S", "S", "Calle 1", "MADRID", "28001", "910000000", null, null,
-                "INFO@EJEMPLO.ES", "www.ejemplo.es", "Ana", "Luis", "G00000000", "123", 2, 0, 1, 0, 0, "S", "N", "S", "S", "S", "40.4", "-3.7")
+                "INFO@EJEMPLO.ES", "www.ejemplo.es", "Ana", "Luis", "G00000000", "123", 2, 0, 1, 0, 0, "S", "N", "S", "S", "S", "40.4", "-3.7",
+                ConResponsable ? new ResponsableFila("Ana", "Pérez López", "12345678z", "600000000", "ANA@EJEMPLO.ES") : null)
             : null);
+
+        public DateTime? Desde { get; private set; }
+
+        public Task<IReadOnlyList<PruebaAbiertaFila>> PruebasAbiertasAsync(string idClub, int anio, DateTime desde, CancellationToken ct)
+        {
+            Desde = desde;
+            var hoy = DateTime.UtcNow.Date;
+            return Task.FromResult<IReadOnlyList<PruebaAbiertaFila>>(
+            [
+                // Preinscripción abierta (S) e inscripción también.
+                new(8001, "Liga Clubes 2027", "Club Sede", "MADRID", hoy.AddDays(40), hoy.AddDays(42), "S", hoy.AddDays(5), hoy.AddDays(20), true),
+                // Sin preinscripción aparte: el plazo es el de inscripción.
+                new(8002, "Cto. Equipos Menores", null, null, hoy.AddDays(30), hoy.AddDays(31), "N", null, hoy.AddDays(10), true),
+                // Preinscripción ya cerrada, inscripción abierta: solo se crean equipos.
+                new(8003, "Cto. Equipos Veteranos", null, null, hoy.AddDays(20), hoy.AddDays(21), "S", hoy.AddDays(-2), hoy.AddDays(3), true),
+                // El club no puede participar.
+                new(8004, "Torneo de otros clubes", null, null, hoy.AddDays(20), hoy.AddDays(21), "S", hoy.AddDays(5), hoy.AddDays(9), false),
+                // Todo cerrado.
+                new(8005, "Torneo cerrado", null, null, hoy.AddDays(2), hoy.AddDays(3), "S", hoy.AddDays(-9), hoy.AddDays(-1), true),
+            ]);
+        }
+
+        public Task<IReadOnlyList<PreinscripcionClubFila>> PreinscripcionesAsync(string idClub, IReadOnlyList<int> idsPrueba, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<PreinscripcionClubFila>>([.. new PreinscripcionClubFila[]
+            {
+                new(91, 8003, "CLUB-01022027-111", "01/02/2027 10:00:00", "0000", "P", 120m, 2, 1, 0, 1),
+                new(92, 8001, "CLUB-01022027-222", null, null, "P", 60m, 1, 0, 0, 0),
+                new(93, 8001, "CLUB-01022027-333", "", null, "T", 60m, 0, 1, 0, 0),
+                new(94, 8004, "CLUB-01022027-444", "01/02/2027", null, null, 0m, 1, 0, 0, 0),
+            }.Where(p => idsPrueba.Contains(p.IdPrueba))]);
 
         public Task<IReadOnlyList<EquipoClubFila>> EquiposAsync(string idClub, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<EquipoClubFila>>(idClub != "0129026" ? [] :
@@ -282,4 +316,97 @@ public sealed class MiClubApiTests(FabricaApi fabrica) : IClassFixture<FabricaAp
         Assert.Equal("Nueva1234", falsas.Clave);
         await TokenAsync(Fabrica(falsas).CreateClient(), clave: "Nueva1234");
     }
+
+    [Fact]
+    public async Task La_ficha_trae_el_responsable_y_si_la_bd_aun_no_lo_tiene_lo_dice()
+    {
+        var http = Fabrica(new Falsas()).CreateClient();
+        var ficha = await (await ConToken(http, await TokenAsync(http)).GetAsync(new Uri("/api/v1/me/club", UriKind.Relative))).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(ficha.GetProperty("responsableDisponible").GetBoolean());
+        var r = ficha.GetProperty("responsable");
+        Assert.Equal("Pérez López", r.GetProperty("apellidos").GetString());
+        Assert.Equal("12345678Z", r.GetProperty("dni").GetString());
+        Assert.Equal("ana@ejemplo.es", r.GetProperty("email").GetString());
+
+        var sin = Fabrica(new Falsas { ConResponsable = false }).CreateClient();
+        var fichaSin = await (await ConToken(sin, await TokenAsync(sin)).GetAsync(new Uri("/api/v1/me/club", UriKind.Relative))).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(fichaSin.GetProperty("responsableDisponible").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, fichaSin.GetProperty("responsable").ValueKind);
+    }
+
+    [Fact]
+    public async Task Cambiar_el_responsable_comprueba_el_dni_y_apunta_cada_cambio_en_el_historial()
+    {
+        var falsas = new Falsas();
+        var http = Fabrica(falsas).CreateClient();
+        ConToken(http, await TokenAsync(http));
+        object Resp(string dni) => new { nombre = "Ana", apellidos = "Pérez  López", dni, telefono = "611 111 111", email = "Ana@Ejemplo.es" };
+
+        var mal = await http.PutAsJsonAsync(new Uri("/api/v1/me/club/responsable", UriKind.Relative), Resp("12345678A"));
+        var nie = await http.PutAsJsonAsync(new Uri("/api/v1/me/club/responsable", UriKind.Relative), Resp("x-1234567-l"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, mal.StatusCode);
+        Assert.Contains("dni", await mal.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NoContent, nie.StatusCode);
+        Assert.Equal("X1234567L", falsas.Columnas["RespDni"]);
+        Assert.Equal("611 111 111", falsas.Columnas["RespTelefono"]);
+        Assert.False(falsas.Columnas.ContainsKey("RespNombre"));   // no ha cambiado
+        Assert.False(falsas.Columnas.ContainsKey("RespEmail"));    // igual, solo en minúsculas
+        Assert.Contains("Responsable equipos: DNI:12345678Z>X1234567L", falsas.Guardado);
+    }
+
+    [Fact]
+    public async Task Sin_las_columnas_en_la_bd_el_responsable_no_se_guarda()
+    {
+        var falsas = new Falsas { ConResponsable = false };
+        var http = Fabrica(falsas).CreateClient();
+        ConToken(http, await TokenAsync(http));
+
+        var r = await http.PutAsJsonAsync(new Uri("/api/v1/me/club/responsable", UriKind.Relative),
+            new { nombre = "Ana", apellidos = "Pérez", dni = "12345678Z", telefono = "611111111", email = "ana@ejemplo.es" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        Assert.Empty(falsas.Columnas);
+    }
+
+    [Fact]
+    public async Task Las_pruebas_abiertas_traen_los_plazos_y_el_codigo_solo_de_las_preinscripciones_validadas()
+    {
+        var http = Fabrica(new Falsas()).CreateClient();
+        ConToken(http, await TokenAsync(http));
+
+        var pruebas = await (await http.GetAsync(new Uri("/api/v1/me/club/pruebas", UriKind.Relative))).Content.ReadFromJsonAsync<JsonElement>();
+
+        var ids = pruebas.EnumerateArray().Select(p => p.GetProperty("idPrueba").GetInt32()).ToList();
+        Assert.Equal([8003, 8002, 8001], ids);   // por fecha de inicio; ni la de otros clubes ni la cerrada
+        var p8001 = pruebas.EnumerateArray().Single(p => p.GetProperty("idPrueba").GetInt32() == 8001);
+        Assert.True(p8001.GetProperty("sePuedePreinscribir").GetBoolean());
+        Assert.True(p8001.GetProperty("sePuedenCrearEquipos").GetBoolean());
+        var pre8001 = p8001.GetProperty("preinscripciones").EnumerateArray().ToList();
+        Assert.Equal(["pendiente-pago", "en-revision"], pre8001.Select(x => x.GetProperty("estado").GetString()));
+        Assert.All(pre8001, x => Assert.Equal(JsonValueKind.Null, x.GetProperty("codigo").ValueKind));
+
+        var p8002 = pruebas.EnumerateArray().Single(p => p.GetProperty("idPrueba").GetInt32() == 8002);
+        Assert.True(p8002.GetProperty("sePuedePreinscribir").GetBoolean());   // sin preinscripción aparte: hasta el cierre de la inscripción
+
+        var p8003 = pruebas.EnumerateArray().Single(p => p.GetProperty("idPrueba").GetInt32() == 8003);
+        Assert.False(p8003.GetProperty("sePuedePreinscribir").GetBoolean());
+        Assert.True(p8003.GetProperty("sePuedenCrearEquipos").GetBoolean());
+        var validada = Assert.Single(p8003.GetProperty("preinscripciones").EnumerateArray());
+        Assert.Equal("validada", validada.GetProperty("estado").GetString());
+        Assert.Equal("CLUB-01022027-111", validada.GetProperty("codigo").GetString());
+        Assert.Equal(2, validada.GetProperty("equiposMasculinos").GetInt32());
+        Assert.Equal(1, validada.GetProperty("equiposCreados").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("12345678Z", true)]
+    [InlineData("12345678A", false)]
+    [InlineData("X1234567L", true)]
+    [InlineData("Y1234567X", true)]
+    [InlineData("Z1234567R", true)]
+    [InlineData("1234567Z", false)]
+    [InlineData("ABCDEFGHZ", false)]
+    public void Dni_y_nie_con_su_letra(string documento, bool valido) =>
+        Assert.Equal(valido, FEP.Application.MiClub.MiClub.DniONie(documento));
 }

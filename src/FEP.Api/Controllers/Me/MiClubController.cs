@@ -36,6 +36,30 @@ public sealed class MiClubController(FEP.Application.MiClub.MiClub casoDeUso, IU
     public async Task<ActionResult<IReadOnlyList<TorneoClubDto>>> Torneos(CancellationToken ct) =>
         IdClub is { } id && await casoDeUso.TorneosAsync(id, ct) is { } t ? Ok(t) : NoEncontrado();
 
+    /// <summary>
+    /// Torneos por equipos de clubes con el plazo de preinscripción o de inscripción abierto en los que el club puede
+    /// participar, con sus preinscripciones (el código, solo si la federación ya lo ha mandado).
+    /// </summary>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("pruebas")]
+    [ProducesResponseType(typeof(IReadOnlyList<PruebaAbiertaClubDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<PruebaAbiertaClubDto>>> Pruebas(CancellationToken ct) =>
+        IdClub is { } id ? Ok(await casoDeUso.PruebasAbiertasAsync(id, ct)) : NoEncontrado();
+
+    /// <summary>Cambia el responsable del club para los torneos por equipos (nombre, apellidos, DNI, teléfono y email).</summary>
+    /// <param name="responsable">Datos nuevos.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpPut("responsable")]
+    [Consumes("application/json")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Responsable([FromBody] ResponsableClubDto responsable, CancellationToken ct) =>
+        Responder(IdClub is { } id ? await casoDeUso.CambiarResponsableAsync(id, responsable, ct) : new(EstadoCambio.NoEncontrado));
+
     /// <summary>Cambia los datos del club (no los bancarios, la baja, la renovación, la provincia ni los fiscales).</summary>
     /// <param name="datos">Datos nuevos.</param>
     /// <param name="ct">Cancelación de la petición.</param>
