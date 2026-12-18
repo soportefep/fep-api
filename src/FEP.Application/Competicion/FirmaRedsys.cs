@@ -66,6 +66,30 @@ public static class FirmaRedsys
     public static bool Autorizado(string? respuesta) =>
         int.TryParse(respuesta, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is >= 0 and <= 99;
 
+    /// <summary>
+    /// Por qué no se ha cobrado, para quien paga, según el código de respuesta de Redsys (<c>Ds_Response</c>). Siempre lleva el
+    /// código, para que la federación o el banco lo encuentren.
+    /// </summary>
+    public static string MotivoRechazo(string? respuesta)
+    {
+        var codigo = respuesta?.Trim() is { Length: > 0 and <= 10 } c && c.All(char.IsAsciiDigit) ? c.PadLeft(4, '0') : null;
+        var motivo = codigo switch
+        {
+            null => "El banco no ha devuelto ningún motivo.",
+            "0101" or "0191" => "La tarjeta está caducada o la fecha de caducidad no es correcta.",
+            "0129" => "El código de seguridad (CVV) no es correcto.",
+            "0116" => "No hay saldo suficiente en la tarjeta.",
+            "0184" or "0195" or "9104" => "No se ha podido comprobar que eres el titular de la tarjeta (el código o la confirmación en la app del banco).",
+            "0102" or "0202" or "0106" or "0125" or "0172" or "0173" or "0174" or "0180" or "0190" or "9078" or "9093" or "9094" or "9253" or "9261"
+                => "El banco de la tarjeta lo ha denegado. Prueba con otra tarjeta o pregunta a tu banco.",
+            "9915" => "Has cancelado el pago en la pasarela.",
+            "0909" or "0912" or "9912" or "9997" or "0944" => "La pasarela o el banco no estaban disponibles en ese momento.",
+            "0904" or "0913" or "9218" => "Ha fallado la configuración del pago en la federación.",
+            _ => "El banco lo ha rechazado.",
+        };
+        return codigo is null ? motivo : $"{motivo} (Código {codigo}.)";
+    }
+
     private static byte[] Hmac(string clave, string pedido, string parametros)
     {
         var claveComercio = Convert.FromBase64String(clave.Trim());

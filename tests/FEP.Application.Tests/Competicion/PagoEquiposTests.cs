@@ -282,19 +282,24 @@ public sealed class PagoEquiposTests
 
         Assert.Equal(EstadoPagoInscripcion.Valida, r.Estado);
         Assert.True(r.Valor!.Pagado);
+        Assert.Null(r.Valor.Motivo);
         Assert.Equal(("equipo", 10, "Cuota del equipo LOS DE PRUEBA"), (r.Valor.Tipo, r.Valor.Id, r.Valor.Concepto));
         Assert.Equal([("equipo", 10, "0000")], f.Anotados);
     }
 
     [Theory]
-    [InlineData("0190", "12000", "0190")]
-    [InlineData("0000", "100", "IMPORTE")]
-    public async Task Denegado_o_por_otro_importe_no_cuenta_como_pagado(string respuesta, string importe, string anotado)
+    [InlineData("0190", "12000", "0190", "El banco de la tarjeta lo ha denegado. Prueba con otra tarjeta o pregunta a tu banco. (Código 0190.)")]
+    [InlineData("0000", "100", "IMPORTE", "El banco lo ha autorizado por otro importe")]
+    [InlineData("129", "12000", "129", "El código de seguridad (CVV) no es correcto. (Código 0129.)")]
+    [InlineData("9915", "12000", "9915", "Has cancelado el pago en la pasarela. (Código 9915.)")]
+    [InlineData("0777", "12000", "0777", "El banco lo ha rechazado. (Código 0777.)")]
+    public async Task Denegado_o_por_otro_importe_no_cuenta_como_pagado_y_dice_por_que(string respuesta, string importe, string anotado, string motivo)
     {
         var f = new Falso();
         var r = await Caso(f).ConfirmarPagoAsync(Respuesta("4100", importe, respuesta), CancellationToken.None);
 
         Assert.False(r.Valor!.Pagado);
+        Assert.StartsWith(motivo, r.Valor.Motivo, StringComparison.Ordinal);
         Assert.Equal([("preinscripcion", 7, anotado)], f.Anotados);
     }
 

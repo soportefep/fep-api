@@ -485,6 +485,7 @@ public sealed class PagoEquipos(
         }
 
         var pagado = p.Pagado;
+        string? motivo = null;
         if (!pagado)
         {
             var respuesta = FirmaRedsys.Valor(valores, "Ds_Response") ?? "";
@@ -500,6 +501,9 @@ public sealed class PagoEquipos(
             {
                 // Autorizado por otro importe: se anota aparte, para que no cuente como pagado (0000).
                 var anotar = FirmaRedsys.Autorizado(respuesta) ? "IMPORTE" : respuesta.Length is > 0 and <= 10 ? respuesta : "KO";
+                motivo = anotar == "IMPORTE"
+                    ? "El banco lo ha autorizado por otro importe, así que no cuenta como pagado. Ponte en contacto con la federación."
+                    : FirmaRedsys.MotivoRechazo(respuesta);
                 await repositorio.AnotarRechazoAsync(p, pedido, anotar, ct).ConfigureAwait(false);
             }
         }
@@ -513,7 +517,7 @@ public sealed class PagoEquipos(
             _ => $"Cuota del equipo {Texto.Limpio(p.Nombre) ?? p.Id.ToString(CultureInfo.InvariantCulture)}",
         };
         return new(EstadoPagoInscripcion.Valida, new PagoEquiposHechoDto(
-            tipo, p.Id, p.IdTorneo, Texto.Limpio(p.Torneo) ?? "Torneo por equipos", concepto, p.Importe ?? 0, pagado));
+            tipo, p.Id, p.IdTorneo, Texto.Limpio(p.Torneo) ?? "Torneo por equipos", concepto, p.Importe ?? 0, pagado, motivo));
     }
 
     internal static bool EsPagado(string? respuesta) => string.Equals(respuesta?.Trim(), Pagado, StringComparison.Ordinal);

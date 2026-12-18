@@ -25410,6 +25410,13 @@
           "pagado": {
             "type": "boolean",
             "description": "Si consta pagado (Redsys lo ha autorizado por ese importe, ahora o antes)."
+          },
+          "motivo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Si no está pagado, por qué no, dicho para quien paga, con el código de Redsys."
           }
         },
         "description": "Cómo ha quedado el pago tras volver de Redsys."
