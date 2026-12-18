@@ -49,6 +49,11 @@ public sealed class PreinscripcionClubTests
             Task.FromResult<IReadOnlyList<CategoriaPreinscripcionFila>>([
                 new("F", "Cat35", Cuota, 2), new("M", "CAT40", Cuota, 3), new("F", "Cat35", Cuota, 2), new("M", "CAT45", 150m, 0)]);
 
+        public YaPreinscritoFila[] Ya { get; init; } = [];
+
+        public Task<IReadOnlyList<YaPreinscritoFila>> YaPreinscritosAsync(int idTorneo, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<YaPreinscritoFila>>(Ya);
+
         public Task<IReadOnlyList<ClubFila>> ClubesAsync(int idTorneo, bool todos, bool soloRenovados, int anio, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<ClubFila>>(todos
                 ? [new("0012345", "Club Ñandú", " Elda ", "Alicante"), new("0011111", "club alfa", " ", null), new("1111111", "TODOS")]
@@ -123,6 +128,16 @@ public sealed class PreinscripcionClubTests
         Assert.Equal([(null, null), ("Elda", "Alicante")], dto.Clubes.Select(c => (c.Localidad, c.Provincia)));
         Assert.Equal(["M-CAT40", "F-CAT35"], dto.Categorias.Select(c => c.Clave));      // sin la de máximo 0 ni repetidas
         Assert.Equal(3, dto.Categorias[0].MaxEquipos);
+    }
+
+    [Fact]
+    public async Task El_formulario_dice_lo_que_cada_club_ya_tiene_preinscrito_para_avisarle()
+    {
+        var dto = await Caso(new Falso { Ya = [new("0012345", 2, 3, 1, 0), new("0099999", 1, 1, 0, 0)] }).FormularioAsync(30153, default);
+
+        Assert.Equal(new YaPreinscritoDto(2, 3, 1, 0), dto!.Clubes.Single(c => c.Id == "0012345").Preinscrito);
+        Assert.Null(dto.Clubes.Single(c => c.Id == "0011111").Preinscrito);   // sin ninguna: no hay aviso
+        Assert.DoesNotContain(dto.Clubes, c => c.Id == "0099999");
     }
 
     [Fact]

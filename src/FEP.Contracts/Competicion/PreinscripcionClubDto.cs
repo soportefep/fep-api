@@ -22,7 +22,19 @@ public sealed record PreinscripcionTorneoDto(
 /// <param name="Nombre">Nombre del club.</param>
 /// <param name="Localidad">Localidad, para distinguir los clubes que se llaman igual.</param>
 /// <param name="Provincia">Provincia.</param>
-public sealed record ClubPreinscribibleDto(string Id, string Nombre, string? Localidad = null, string? Provincia = null);
+/// <param name="Preinscrito">Lo que el club ya tiene preinscrito en este torneo, para avisarle antes de hacer otra solicitud; <c>null</c> si nada.</param>
+public sealed record ClubPreinscribibleDto(
+    string Id, string Nombre, string? Localidad = null, string? Provincia = null, YaPreinscritoDto? Preinscrito = null);
+
+/// <summary>
+/// Preinscripciones que un club ya tiene en el torneo (finalizadas: pagadas, por transferencia o sin pago). Un club puede
+/// hacer otra solicitud si se le olvidÃ³ algÃºn equipo; con esto se le avisa de lo que ya lleva.
+/// </summary>
+/// <param name="Solicitudes">CuÃ¡ntas preinscripciones tiene.</param>
+/// <param name="Masculinos">Equipos masculinos entre todas.</param>
+/// <param name="Femeninos">Equipos femeninos.</param>
+/// <param name="Mixtos">Equipos mixtos.</param>
+public sealed record YaPreinscritoDto(int Solicitudes, int Masculinos, int Femeninos, int Mixtos);
 
 /// <summary>Una categoría del torneo en la que el club inscribe equipos.</summary>
 /// <param name="Clave">Género y categoría (<c>M-ABSOLUTO</c>, <c>F-CAT40</c>…), la que se manda al preinscribirse.</param>

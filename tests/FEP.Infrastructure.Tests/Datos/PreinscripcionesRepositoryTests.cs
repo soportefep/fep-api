@@ -126,6 +126,20 @@ public sealed class PreinscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsyn
     }
 
     [FactConDocker]
+    public async Task Lo_ya_preinscrito_suma_las_solicitudes_finalizadas_de_cada_club_sin_las_que_esperan_el_pago()
+    {
+        Task<int> Guardar(NuevaPreinscripcion n) => Repo(r => r.GuardarAsync(n, i => Task.FromResult(new ArchivosPreinscripcion($"{i}-autorizacion.pdf")), default));
+        await Guardar(Nueva("CLUB-142031-303030"));
+        await Guardar(Nueva("CLUB-142031-404040") with { EquiposMasc = 1, EquiposFem = 0, EquiposMix = 1 });
+        await Guardar(Nueva("CLUB-142031-505050") with { SinFinalizar = true });                   // sin pagar: no cuenta
+        await Guardar(Nueva("CLUB-142031-606060") with { IdClub = "0099999", NombreClub = "Escrito a mano" });
+
+        var ya = await Repo(r => r.YaPreinscritosAsync(Torneo, default));
+
+        Assert.Equal([new YaPreinscritoFila("0280001", 2, 3, 1, 1)], ya);
+    }
+
+    [FactConDocker]
     public async Task Por_transferencia_guarda_el_justificante_y_no_gasta_pedido()
     {
         var antes = await Valor("SELECT ContadorPasarela FROM dbo.SFEP_Federaciones WHERE IdFederacion = 0");

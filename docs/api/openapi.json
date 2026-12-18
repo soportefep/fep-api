@@ -16796,6 +16796,17 @@
               "string"
             ],
             "description": "Provincia."
+          },
+          "preinscrito": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Lo que el club ya tiene preinscrito en este torneo, para avisarle antes de hacer otra solicitud; `null` si nada.",
+                "$ref": "#/components/schemas/YaPreinscritoDto"
+              }
+            ]
           }
         },
         "description": "Un club que se puede preinscribir."
@@ -29973,6 +29984,54 @@
           }
         },
         "description": "Retransmisión en YouTube de un partido del torneo."
+      },
+      "YaPreinscritoDto": {
+        "required": [
+          "solicitudes",
+          "masculinos",
+          "femeninos",
+          "mixtos"
+        ],
+        "type": "object",
+        "properties": {
+          "solicitudes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "CuÃ¡ntas preinscripciones tiene.",
+            "format": "int32"
+          },
+          "masculinos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Equipos masculinos entre todas.",
+            "format": "int32"
+          },
+          "femeninos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Equipos femeninos.",
+            "format": "int32"
+          },
+          "mixtos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Equipos mixtos.",
+            "format": "int32"
+          }
+        },
+        "description": "Preinscripciones que un club ya tiene en el torneo (finalizadas: pagadas, por transferencia o sin pago). Un club puede\nhacer otra solicitud si se le olvidÃ³ algÃºn equipo; con esto se le avisa de lo que ya lleva."
       }
     }
   },

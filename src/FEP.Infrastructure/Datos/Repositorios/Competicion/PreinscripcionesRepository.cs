@@ -97,6 +97,21 @@ internal sealed class PreinscripcionesRepository(IDbConnectionFactory conexiones
         return [.. filas.Where(f => !string.IsNullOrWhiteSpace(f.IdClub)).Select(f => new ClubFila(f.IdClub!, f.Club, f.Localidad, f.Provincia))];
     }
 
+    public async Task<IReadOnlyList<YaPreinscritoFila>> YaPreinscritosAsync(int idTorneo, CancellationToken ct)
+    {
+        var sql = $"""
+            SELECT LTRIM(RTRIM(CAST(a.IdClub AS nvarchar(20)))) AS IdClub, COUNT(*) AS Solicitudes,
+                   SUM(COALESCE({Entero("a.EquiposMasc")}, 0)) AS Masculinos, SUM(COALESCE({Entero("a.EquiposFem")}, 0)) AS Femeninos,
+                   SUM(COALESCE({Entero("a.EquiposMix")}, 0)) AS Mixtos
+            FROM SFEP_TorneosEquipos_Acesso AS a
+            WHERE a.IdPrueba = @Id AND a.Borrado = 'N' AND LTRIM(RTRIM(CAST(a.IdClub AS nvarchar(20)))) NOT IN ('', '0', '0099999')
+            GROUP BY LTRIM(RTRIM(CAST(a.IdClub AS nvarchar(20))));
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var filas = await conexion.QueryAsync<FilaYa>(new CommandDefinition(sql, new { Id = idTorneo }, cancellationToken: ct)).ConfigureAwait(false);
+        return [.. filas.Where(f => !string.IsNullOrWhiteSpace(f.IdClub)).Select(f => new YaPreinscritoFila(f.IdClub!, f.Solicitudes, f.Masculinos, f.Femeninos, f.Mixtos))];
+    }
+
     public async Task<PreinscripcionPendienteFila?> PendienteAsync(int idAcceso, CancellationToken ct)
     {
         var sql = $"""
@@ -233,6 +248,15 @@ internal sealed class PreinscripcionesRepository(IDbConnectionFactory conexiones
         public string? Tipo { get; set; }
         public decimal? Cuota { get; set; }
         public int? NumEquiposMax { get; set; }
+    }
+
+    private sealed class FilaYa
+    {
+        public string? IdClub { get; set; }
+        public int Solicitudes { get; set; }
+        public int Masculinos { get; set; }
+        public int Femeninos { get; set; }
+        public int Mixtos { get; set; }
     }
 
     private sealed class FilaClub

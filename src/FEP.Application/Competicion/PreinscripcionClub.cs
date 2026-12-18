@@ -27,6 +27,9 @@ public sealed record TorneoPreinscripcionFila(
     IReadOnlyList<string> Participantes, bool ConClubesConcretos = false, DateTime? FinInscripcion = null, string? Empresas = null,
     int? IdFederacion = 0);
 
+/// <summary>Lo que un club ya tiene preinscrito en un torneo (solo las finalizadas, sin los clubes escritos a mano).</summary>
+public sealed record YaPreinscritoFila(string IdClub, int Solicitudes, int Masculinos, int Femeninos, int Mixtos);
+
 /// <summary>Fila del desglose del torneo en la que se inscriben equipos.</summary>
 public sealed record CategoriaPreinscripcionFila(string? Genero, string? Tipo, decimal? Cuota, int? NumEquiposMax);
 
@@ -63,6 +66,13 @@ public interface IPreinscripcionesRepository
     /// renovada este año, o los de la lista del torneo.
     /// </summary>
     Task<IReadOnlyList<ClubFila>> ClubesAsync(int idTorneo, bool todos, bool soloRenovados, int anio, CancellationToken ct);
+
+    /// <summary>
+    /// Preinscripciones finalizadas (<c>Borrado = 'N'</c>) de cada club en el torneo, sin los escritos a mano (<c>0099999</c>):
+    /// las que esperan el pago con tarjeta no cuentan.
+    /// </summary>
+    Task<IReadOnlyList<YaPreinscritoFila>> YaPreinscritosAsync(int idTorneo, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<YaPreinscritoFila>>([]);
 
 
     /// <summary>Si ese código de acceso ya existe en el torneo.</summary>
@@ -204,10 +214,15 @@ public sealed class PreinscripcionClub(
         var (todos, renovados) = Acceso(t);
         var clubes = motivo is null ? await ClubesAsync(idTorneo, todos, renovados, ct).ConfigureAwait(false) : [];
         var categorias = await CategoriasAsync(idTorneo, ct).ConfigureAwait(false);
+        var ya = motivo is null
+            ? (await repositorio.YaPreinscritosAsync(idTorneo, ct).ConfigureAwait(false))
+                .Where(y => y.Solicitudes > 0).GroupBy(y => y.IdClub.Trim()).ToDictionary(g => g.Key, g => g.First())
+            : [];
         return new(idTorneo, Texto.Limpio(t.Torneo) ?? "Torneo", Plazo(t.Preinscripcion, t.FinPreinscripcion, t.FinInscripcion),
             motivo is null, motivo, todos,
             [.. clubes.Select(c => new ClubPreinscribibleDto(
-                    c.IdClub.Trim(), Texto.Requerido(c.Club), Texto.Limpio(c.Localidad), Texto.Limpio(c.Provincia)))
+                    c.IdClub.Trim(), Texto.Requerido(c.Club), Texto.Limpio(c.Localidad), Texto.Limpio(c.Provincia),
+                    ya.TryGetValue(c.IdClub.Trim(), out var y) ? new YaPreinscritoDto(y.Solicitudes, y.Masculinos, y.Femeninos, y.Mixtos) : null))
                 .OrderBy(c => c.Nombre, StringComparer.Create(Es, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))],
             categorias, Cuenta, renovados);
     }
