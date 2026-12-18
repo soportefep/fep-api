@@ -17,7 +17,8 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 [Route(RutasApi.Publico + "/competicion/torneos")]
 [OutputCache(NoStore = true)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PreinscripcionesController(PreinscripcionClub casoDeUso, IOutputCacheStore cache) : PublicoControllerBase
+public sealed partial class PreinscripcionesController(
+    PreinscripcionClub casoDeUso, IOutputCacheStore cache, ILogger<PreinscripcionesController> registro) : PublicoControllerBase
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -50,6 +51,7 @@ public sealed class PreinscripcionesController(PreinscripcionClub casoDeUso, IOu
     /// <response code="404">No existe el torneo, no es visible o no es por clubes.</response>
     /// <response code="409">Plazo cerrado (<c>cerrada</c>) o sin preinscripción (<c>sin-preinscripcion</c>).</response>
     /// <response code="429">Demasiadas peticiones.</response>
+    /// <response code="503">Ha fallado al guardarse: se avisa por email a la federación (<c>fallo</c>).</response>
     [HttpPost("{id:int}/preinscripcion")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
     [Consumes("multipart/form-data")]
@@ -60,6 +62,7 @@ public sealed class PreinscripcionesController(PreinscripcionClub casoDeUso, IOu
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Preinscribir(
         int id, [FromForm] string? datos, IFormFile? autorizacion, IFormFile? justificante, CancellationToken ct)
     {
@@ -79,8 +82,14 @@ public sealed class PreinscripcionesController(PreinscripcionClub casoDeUso, IOu
             await cache.EvictByTagAsync(PoliticasCache.Preinscritos, CancellationToken.None);   // que salga ya en la lista
         }
 
+        if (r.Estado == EstadoPreinscripcion.Fallo)
+        {
+            NoGuardada(registro, r.Error, id, r.Referencia);
+        }
+
         return r.Estado switch
         {
+            EstadoPreinscripcion.Fallo => Problema(StatusCodes.Status503ServiceUnavailable, "No se ha podido guardar", r.Mensaje, r.Motivo),
             EstadoPreinscripcion.Hecha => StatusCode(StatusCodes.Status201Created, r.Valor),
             EstadoPreinscripcion.NoExiste => Problem(detail: r.Mensaje, statusCode: StatusCodes.Status404NotFound, title: "No encontrado"),
             EstadoPreinscripcion.DatosIncorrectos => Problem(detail: r.Mensaje, statusCode: StatusCodes.Status400BadRequest, title: "Datos incorrectos"),
@@ -106,10 +115,16 @@ public sealed class PreinscripcionesController(PreinscripcionClub casoDeUso, IOu
         return memoria.ToArray();
     }
 
-    private ObjectResult Conflicto(string? mensaje, string? motivo)
+    private ObjectResult Conflicto(string? mensaje, string? motivo) =>
+        Problema(StatusCodes.Status409Conflict, "No se puede preinscribir", mensaje, motivo);
+
+    private ObjectResult Problema(int estado, string titulo, string? mensaje, string? motivo)
     {
-        var problema = ProblemDetailsFactory.CreateProblemDetails(HttpContext, StatusCodes.Status409Conflict, "No se puede preinscribir", detail: mensaje);
+        var problema = ProblemDetailsFactory.CreateProblemDetails(HttpContext, estado, titulo, detail: mensaje);
         problema.Extensions["motivo"] = motivo;
-        return new ObjectResult(problema) { StatusCode = StatusCodes.Status409Conflict };
+        return new ObjectResult(problema) { StatusCode = estado };
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "No se ha podido guardar una preinscripción del torneo {Torneo} (referencia {Referencia})")]
+    private static partial void NoGuardada(ILogger logger, Exception? ex, int torneo, string? referencia);
 }

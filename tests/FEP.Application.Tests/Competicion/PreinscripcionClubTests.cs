@@ -31,6 +31,7 @@ public sealed class PreinscripcionClubTests
         public Dictionary<string, byte[]> Documentos { get; } = [];
         public List<CorreoSaliente> Correos { get; } = [];
         public bool FallaDocumento { get; init; }
+        public bool FallaCorreo { get; init; }
         public DateTime? FinInscripcion { get; init; } = new(2026, 12, 31, 12, 0, 0);
         public string? Empresas { get; init; }
         public int IdFederacion { get; init; }
@@ -97,7 +98,7 @@ public sealed class PreinscripcionClubTests
         public Task<bool> EnviarAsync(CorreoSaliente correo, CancellationToken ct)
         {
             Correos.Add(correo);
-            return Task.FromResult(true);
+            return Task.FromResult(!FallaCorreo);
         }
     }
 
@@ -516,13 +517,44 @@ public sealed class PreinscripcionClubTests
     }
 
     [Fact]
-    public async Task Si_no_se_puede_guardar_el_pdf_no_queda_nada_ni_se_manda_email()
+    public async Task Si_no_se_puede_guardar_no_queda_nada_y_se_avisa_a_la_federacion_con_los_datos()
     {
         var f = new Falso { FallaDocumento = true };
 
-        await Assert.ThrowsAsync<IOException>(() => Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default));
+        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default);
 
+        Assert.Equal(EstadoPreinscripcion.Fallo, r.Estado);
+        Assert.IsType<IOException>(r.Error);
+        Assert.Contains("La federación ya ha recibido un aviso", r.Mensaje, StringComparison.Ordinal);
+        Assert.Contains(r.Referencia!, r.Mensaje, StringComparison.Ordinal);
+        Assert.DoesNotContain("disco lleno", r.Mensaje, StringComparison.Ordinal);
         Assert.Empty(f.Guardadas);
+        var aviso = Assert.Single(f.Correos);   // ninguno al responsable diciendo que está hecha
+        Assert.Equal(("tics@padelfederacion.es", "competicion@ejemplo.test", "ana@ejemplo.test"), (aviso.Para, aviso.Copia, aviso.ResponderA));
+        Assert.Equal("ERROR PREINSCRIPCIÓN: Club Ñandú · CTO. EQUIPOS VETERANOS", aviso.Asunto);
+        Assert.All(["12345678Z", "600 000 000", "M-CAT40: 2", r.Referencia!, "No se le ha cobrado nada"], x => Assert.Contains(x, aviso.Texto, StringComparison.Ordinal));
+        Assert.Same(Pdf, aviso.Adjunto!.Contenido);
+    }
+
+    [Fact]
+    public async Task Si_tampoco_sale_el_aviso_no_dice_que_la_federacion_lo_sabe()
+    {
+        var f = new Falso { FallaDocumento = true, FallaCorreo = true };
+
+        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default);
+
+        Assert.Equal(EstadoPreinscripcion.Fallo, r.Estado);
+        Assert.DoesNotContain("ha recibido un aviso", r.Mensaje, StringComparison.Ordinal);
+        Assert.Contains("915 103 400", r.Mensaje, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Unos_datos_que_no_valen_no_avisan_a_la_federacion()
+    {
+        var f = new Falso { FallaDocumento = true };
+
+        Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, Datos(), null, null, default)).Estado);
+
         Assert.Empty(f.Correos);
     }
 }

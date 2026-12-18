@@ -106,6 +106,12 @@ public sealed class OpcionesPreinscripcion
     public string? EmailCompeticion { get; set; }
 
     /// <summary>
+    /// A quién se avisa, con copia a competición, si una preinscripción falla al guardarse (como Camp_Equipos_Error.asp).
+    /// Vacío: solo a competición.
+    /// </summary>
+    public string? EmailErrores { get; set; } = "tics@padelfederacion.es";
+
+    /// <summary>
     /// Dirección del pago con el <c>IdAcceso</c> al final. Vacía: la página <c>pago-equipos</c> de la web nueva si la pasarela
     /// está configurada (<c>PagoInscripciones:UrlWeb</c>) y, si no, la de la web antigua (Camp_Equipos_TPV.asp).
     /// </summary>
@@ -132,11 +138,17 @@ public enum EstadoPreinscripcion
 
     /// <summary>Faltan datos o no valen (400).</summary>
     DatosIncorrectos,
+
+    /// <summary>Ha fallado algo nuestro al hacerla (503): no está guardada y se ha avisado a la federación si se ha podido.</summary>
+    Fallo,
 }
 
 /// <summary>Resultado de preinscribirse.</summary>
+/// <param name="Referencia">Con <c>Fallo</c>, la del aviso, para encontrarlo en el registro.</param>
+/// <param name="Error">Con <c>Fallo</c>, lo que ha fallado, para el registro (no se enseña).</param>
 public sealed record RespuestaPreinscripcion(
-    EstadoPreinscripcion Estado, PreinscripcionHechaDto? Valor = null, string? Mensaje = null, string? Motivo = null);
+    EstadoPreinscripcion Estado, PreinscripcionHechaDto? Valor = null, string? Mensaje = null, string? Motivo = null,
+    string? Referencia = null, Exception? Error = null);
 
 /// <summary>Resultado de terminar una preinscripción por transferencia (<c>Cerrada</c>: ya pagada o con justificante).</summary>
 public sealed record RespuestaTransferencia(
@@ -204,15 +216,53 @@ public sealed class PreinscripcionClub(
 
     /// <summary>
     /// Preinscribe el club con la autorización firmada en PDF y, si paga por transferencia, el justificante (PDF, JPG o PNG).
+    /// Si falla algo nuestro (la base de datos, el disco), avisa a la federación con lo que se ha rellenado y lo dice.
     /// </summary>
     public async Task<RespuestaPreinscripcion> PreinscribirAsync(
         int idTorneo, PreinscribirClubDto? p, byte[]? autorizacion, byte[]? justificante, CancellationToken ct)
+    {
+        var sabido = new DatosAviso();
+        try
+        {
+            return await HacerAsync(idTorneo, p, autorizacion, justificante, sabido, ct).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // Cualquier fallo: el club tiene que saberlo y la federación también. El controlador lo registra.
+        catch (Exception ex) when (p is not null && !(ex is OperationCanceledException && ct.IsCancellationRequested))
+#pragma warning restore CA1031
+        {
+            var referencia = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+            var errores = Texto.Limpio(opciones.EmailErrores);
+            var competicion = Texto.Limpio(opciones.EmailCompeticion);
+            var avisado = correo.Configurado && (errores ?? competicion) is { } para && await correo.EnviarAsync(
+                AvisoError(para, errores is null || competicion == errores ? null : competicion, idTorneo, sabido, p, referencia, autorizacion, justificante),
+                CancellationToken.None).ConfigureAwait(false);
+            return new(EstadoPreinscripcion.Fallo, Referencia: referencia, Error: ex, Motivo: "fallo",
+                Mensaje: "No hemos podido guardar la preinscripción por un fallo nuestro, no por tus datos. "
+                    + (avisado ? "La federación ya ha recibido un aviso con lo que has rellenado. " : "")
+                    + $"Vuelve a intentarlo en unos minutos y, si sigue fallando, llama al {TelefonoFep} y di esta referencia: {referencia}.");
+        }
+    }
+
+    /// <summary>Teléfono de la FEP.</summary>
+    private const string TelefonoFep = "915 103 400";
+
+    /// <summary>Lo que ya se sabía al fallar: los nombres del torneo y del club.</summary>
+    private sealed class DatosAviso
+    {
+        public string? Torneo { get; set; }
+
+        public string? Club { get; set; }
+    }
+
+    private async Task<RespuestaPreinscripcion> HacerAsync(
+        int idTorneo, PreinscribirClubDto? p, byte[]? autorizacion, byte[]? justificante, DatosAviso sabido, CancellationToken ct)
     {
         if (idTorneo < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t || !Visible(t))
         {
             return new(EstadoPreinscripcion.NoExiste, Mensaje: "No hay ningún torneo por equipos con ese número.");
         }
 
+        sabido.Torneo = Texto.Limpio(t.Torneo);
         if (Motivo(t, p?.Iniciada) is { } motivo)
         {
             return new(EstadoPreinscripcion.Cerrada, Mensaje: motivo == "cerrada"
@@ -287,6 +337,8 @@ public sealed class PreinscripcionClub(
 
             nombreClub = n;
         }
+
+        sabido.Club = nombreClub;
 
         // Equipos por categoría.
         var categorias = await CategoriasAsync(idTorneo, ct).ConfigureAwait(false);
@@ -605,6 +657,38 @@ public sealed class PreinscripcionClub(
                     .Select(c => char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' '))
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .Where(w => w.Length > 1 && w is not ("club" or "padel" or "de" or "del" or "la" or "las" or "el" or "los" or "cd" or "deportivo"))];
+    }
+
+    /// <summary>
+    /// Para la federación: una preinscripción no se ha podido guardar. Va todo lo rellenado y los PDF, que no quedan en ningún
+    /// otro sitio.
+    /// </summary>
+    private static CorreoSaliente AvisoError(
+        string para, string? copia, int idTorneo, DatosAviso sabido, PreinscribirClubDto p, string referencia, byte[]? autorizacion, byte[]? justificante)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var club = sabido.Club ?? Campo(p.NombreClub, 150) ?? $"club {Campo(p.IdClub, 20) ?? "sin indicar"}";
+        var torneo = sabido.Torneo ?? $"torneo {idTorneo.ToString(inv)}";
+        var email = Campo(p.Email, 150);
+        var t = new StringBuilder()
+            .AppendLine("La web no ha podido guardar esta preinscripción por un error. El club lo sabe y puede que lo haya vuelto a intentar:")
+            .AppendLine("antes de hacer nada, mirad si ya está en la lista de clubes preinscritos.")
+            .AppendLine()
+            .AppendLine(inv, $"Referencia del error: {referencia}")
+            .AppendLine(inv, $"Torneo: {torneo} (n.º {idTorneo})")
+            .AppendLine(inv, $"Club: {club} (código {Campo(p.IdClub, 20) ?? "sin indicar"})")
+            .AppendLine(inv, $"Equipos: {string.Join(", ", (p.Equipos ?? new Dictionary<string, int>()).Where(e => e.Value > 0).Take(20).Select(e => $"{Campo(e.Key, 40)}: {e.Value.ToString(inv)}"))}")
+            .AppendLine(inv, $"Responsable: {Campo(p.Nombre, 100)} {Campo(p.Apellidos, 150)} · DNI {SoloDni(p.Dni)}")
+            .AppendLine(inv, $"Contacto: {Campo(p.Telefono, 30)} · {email}")
+            .AppendLine(Texto.Limpio(p.FormaPago)?.ToUpperInvariant() == "T"
+                ? "Pago: por transferencia. Puede que el club ya la haya hecho."
+                : "Pago: con tarjeta. No se le ha cobrado nada.")
+            .AppendLine()
+            .AppendLine("Van adjuntos los documentos que ha subido, si se podían leer.");
+        return new CorreoSaliente(para, email is not null && EmailValido(email) ? email : null, $"ERROR PREINSCRIPCIÓN: {club} · {torneo}", t.ToString(), copia,
+            autorizacion is { Length: > 0 and <= MaximoPdf } && EsPdf(autorizacion) ? new($"autorizacion-{referencia}.pdf", autorizacion, "application/pdf") : null,
+            justificante is not null && ErrorJustificante(justificante) is null
+                ? Adjunto($"justificante-{referencia}.{InscripcionEmpresa.ExtensionJustificante(justificante)}", justificante) : null);
     }
 
     /// <summary>Para competición: hay que comprobar si el club escrito a mano está en la base de datos.</summary>

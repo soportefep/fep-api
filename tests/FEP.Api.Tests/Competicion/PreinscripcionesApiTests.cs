@@ -17,6 +17,7 @@ public sealed class PreinscripcionesApiTests(FabricaApi fabrica) : IClassFixture
     {
         public Dictionary<string, byte[]> Documentos { get; } = [];
         public DateTime Fin { get; init; } = DateTime.Now.AddDays(10);
+        public bool Falla { get; init; }
 
         public Task<TorneoPreinscripcionFila?> TorneoAsync(int idTorneo, CancellationToken ct) =>
             Task.FromResult(idTorneo == 30153
@@ -35,7 +36,7 @@ public sealed class PreinscripcionesApiTests(FabricaApi fabrica) : IClassFixture
         public async Task<int> GuardarAsync(NuevaPreinscripcion p, Func<int, Task<ArchivosPreinscripcion>> guardarArchivos, CancellationToken ct)
         {
             await guardarArchivos(77);
-            return 77;
+            return Falla ? throw new InvalidOperationException("base de datos caída") : 77;
         }
 
         public Task<PreinscripcionPendienteFila?> PendienteAsync(int idAcceso, CancellationToken ct) =>
@@ -113,6 +114,21 @@ public sealed class PreinscripcionesApiTests(FabricaApi fabrica) : IClassFixture
             .PostAsync(new Uri("/api/v1/competicion/torneos/30153/preinscripcion", UriKind.Relative), form);
 
         Assert.Equal(esperado, r.StatusCode);
+    }
+
+    [Fact]
+    public async Task Si_falla_al_guardar_da_503_con_un_texto_claro_y_sin_detalles()
+    {
+        using var form = Formulario(Datos, Encoding.ASCII.GetBytes("%PDF-1.4 prueba"));
+
+        var r = await Api(new Falso { Falla = true }).CreateClient().PostAsync(new Uri("/api/v1/competicion/torneos/30153/preinscripcion", UriKind.Relative), form);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, r.StatusCode);
+        var texto = await r.Content.ReadAsStringAsync();
+        var json = JsonDocument.Parse(texto).RootElement;
+        Assert.StartsWith("No hemos podido guardar la preinscripción por un fallo nuestro", json.GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.Equal("fallo", json.GetProperty("motivo").GetString());
+        Assert.DoesNotContain("base de datos", texto, StringComparison.Ordinal);
     }
 
     [Fact]
