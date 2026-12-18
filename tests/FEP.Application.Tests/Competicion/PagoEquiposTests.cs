@@ -74,7 +74,7 @@ public sealed class PagoEquiposTests
                 new PedidoEquiposFila(PagoEquipos.Equipo, e.IdEquipo, e.IdTorneo, e.Torneo, e.NombreEquipo, e.Cuota, false),
             4100 when Preinscripcion is { } p => new PedidoEquiposFila(PagoEquipos.Preinscripcion, p.IdAcceso, p.IdTorneo, p.Torneo, p.Club, p.Precio, p.CodigoPasarela == "0000"),
             4101 when Equipo is { } e => new PedidoEquiposFila(PagoEquipos.Equipo, e.IdEquipo, e.IdTorneo, e.Torneo, e.NombreEquipo, e.Cuota, e.ResultadoTpv == "0000"),
-            4200 => new PedidoEquiposFila(PagoEquipos.Equipo, 801, 28854, "COPA DE ESPAÑA", "MADRID 1", 320m, false, 2),
+            4200 => new PedidoEquiposFila(PagoEquipos.Equipo, 801, 28854, "COPA DE ESPAÑA", "MADRID 1", 320m, false, 2, 1),
             4300 => new PedidoEquiposFila(PagoEquipos.Empresa, 7, 40001, "CTO. EMPRESAS", "ACME", 350m, false),
             _ => (PedidoEquiposFila?)null,
         });
@@ -384,7 +384,7 @@ public sealed class PagoEquiposTests
         var r = await Caso(f).ConfirmarPagoAsync(Respuesta("4200", "32000"), CancellationToken.None);
 
         Assert.True(r.Valor!.Pagado);
-        Assert.Equal(("copa", "2 equipos de la Copa", 320m), (r.Valor.Tipo, r.Valor.Concepto, r.Valor.Importe));
+        Assert.Equal(("copa", "2 equipos de la Copa", 320m, 1), (r.Valor.Tipo, r.Valor.Concepto, r.Valor.Importe, r.Valor.IdFederacion));
         Assert.Equal([("equipo", 801, "0000")], f.Anotados);
     }
 

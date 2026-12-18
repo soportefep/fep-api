@@ -2522,6 +2522,258 @@
         }
       }
     },
+    "/api/v1/sesion-gestion": {
+      "post": {
+        "tags": [
+          "SesionGestion"
+        ],
+        "summary": "Primer paso: usuario y clave del SFEP. Si son buenos, manda el código al correo del usuario.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InicioSesionGestionDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/InicioSesionGestionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Código mandado.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetoSesionGestionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetoSesionGestionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetoSesionGestionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "El usuario o la clave no son correctos, o el usuario no puede entrar en la gestión nueva.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados intentos fallidos.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La gestión no está configurada en este servidor o no se puede mandar el correo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sesion-gestion/codigo": {
+      "post": {
+        "tags": [
+          "SesionGestion"
+        ],
+        "summary": "Segundo paso: el código que ha llegado por correo. Abre la sesión.",
+        "requestBody": {
+          "description": "Reto del primer paso y código.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodigoSesionGestionDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodigoSesionGestionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sesión abierta.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SesionGestionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SesionGestionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SesionGestionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "El código no es correcto o ha caducado.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados códigos equivocados: hay que volver a empezar.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La gestión no está configurada en este servidor.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/formacion/convocatorias": {
       "get": {
         "tags": [
@@ -13946,6 +14198,727 @@
           }
         }
       }
+    },
+    "/api/v1/gestion/noticias": {
+      "get": {
+        "tags": [
+          "NoticiasGestion"
+        ],
+        "summary": "Noticias del año (o del último con noticias), destacadas de la web actual y, en la FEP, el banner de la web nueva.",
+        "parameters": [
+          {
+            "name": "anio",
+            "in": "query",
+            "description": "Año (2000–2100).",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoNoticiasGestionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoNoticiasGestionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoNoticiasGestionDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "NoticiasGestion"
+        ],
+        "summary": "Noticia nueva.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardarNoticiaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardarNoticiaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaGuardadaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaGuardadaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaGuardadaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gestion/noticias/catalogos": {
+      "get": {
+        "tags": [
+          "NoticiasGestion"
+        ],
+        "summary": "Desplegables del editor: torneos, apartados, microsites (solo FEP), temáticas y hashtags.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogosNoticiasDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogosNoticiasDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogosNoticiasDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gestion/noticias/{id}": {
+      "get": {
+        "tags": [
+          "NoticiasGestion"
+        ],
+        "summary": "Una noticia de su web para editarla.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaGestionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaGestionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaGestionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "NoticiasGestion"
+        ],
+        "summary": "Guarda los cambios de una noticia.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardarNoticiaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardarNoticiaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaGuardadaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaGuardadaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaGuardadaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "NoticiasGestion"
+        ],
+        "summary": "Borra una noticia (borrado lógico, como el SFEP).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gestion/noticias/{id}/visible": {
+      "put": {
+        "tags": [
+          "NoticiasGestion"
+        ],
+        "summary": "Publica u oculta una noticia desde el listado.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisibleNoticiaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisibleNoticiaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaGuardadaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaGuardadaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticiaGuardadaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gestion/noticias/orden": {
+      "put": {
+        "tags": [
+          "NoticiasGestion"
+        ],
+        "summary": "Orden nuevo de todas las destacadas de la web actual.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrdenNoticiasDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrdenNoticiasDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gestion/noticias/banner": {
+      "put": {
+        "tags": [
+          "NoticiasGestion"
+        ],
+        "summary": "Posiciones 2 a 4 del banner de la web nueva (solo FEP).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BannerNoticiasDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BannerNoticiasDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerGuardadoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerGuardadoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BannerGuardadoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gestion/noticias/archivos": {
+      "post": {
+        "tags": [
+          "NoticiasGestion"
+        ],
+        "summary": "Sube una foto (JPG o PNG) o un documento (PDF, Word, Excel o PowerPoint) para una noticia.",
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "archivo": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  },
+                  "tipo": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchivoSubidoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchivoSubidoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchivoSubidoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -14510,6 +15483,22 @@
         },
         "description": "Archivo de una publicación de micrositio."
       },
+      "ArchivoSubidoDto": {
+        "required": [
+          "archivo",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "archivo": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "description": "Archivo subido: el nombre con el que se guarda y su URL pública."
+      },
       "AutorizacionesInscripcionDto": {
         "required": [
           "id",
@@ -14710,6 +15699,51 @@
           }
         },
         "description": "Banner de la web."
+      },
+      "BannerGuardadoDto": {
+        "required": [
+          "banner"
+        ],
+        "type": "object",
+        "properties": {
+          "banner": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "null",
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        },
+        "description": "Banner guardado."
+      },
+      "BannerNoticiasDto": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "null",
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        },
+        "description": "Posiciones 2, 3 y 4 del banner de la web nueva (`null` = la saca sola la web, por fecha)."
       },
       "BuscoParejaTorneoDto": {
         "required": [
@@ -15293,6 +16327,49 @@
           }
         },
         "description": "Carné de jugador, que compone la web."
+      },
+      "CatalogosNoticiasDto": {
+        "required": [
+          "torneos",
+          "apartados",
+          "microsites",
+          "etiquetas",
+          "hashtags"
+        ],
+        "type": "object",
+        "properties": {
+          "torneos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpcionGestionDto"
+            }
+          },
+          "apartados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpcionGestionDto"
+            }
+          },
+          "microsites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpcionGestionDto"
+            }
+          },
+          "etiquetas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hashtags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Desplegables del editor: torneos de los dos últimos años, apartados, microsites (solo FEP), temáticas y hashtags."
       },
       "CategoriaCalendarioDto": {
         "required": [
@@ -17135,6 +18212,28 @@
         },
         "description": "Técnico acreditado en `Coach_Autorizados`."
       },
+      "CodigoSesionGestionDto": {
+        "required": [
+          "reto",
+          "codigo"
+        ],
+        "type": "object",
+        "properties": {
+          "reto": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Segundo paso: el reto del primer paso y el código que ha llegado por correo."
+      },
       "CompaneroDto": {
         "required": [
           "jugador",
@@ -18638,6 +19737,37 @@
         },
         "description": "Documento de una federación: `url` sin «www» y sin codificar, como hoy."
       },
+      "DocumentoGuardarDto": {
+        "required": [
+          "id",
+          "archivo",
+          "texto"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "archivo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "texto": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Documento al guardar: `Id` 0 si es nuevo (ya subido con `/archivos`); si no, solo cambia el texto."
+      },
       "DocumentoLegacy": {
         "required": [
           "nombre",
@@ -18673,6 +19803,51 @@
           }
         },
         "description": "Documento de una liga."
+      },
+      "DocumentoNoticiaGestionDto": {
+        "required": [
+          "id",
+          "archivo",
+          "texto",
+          "icono",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "archivo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "texto": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "icono": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Documento adjunto de una noticia (`SFEP_Noticias_Archivos`): `Texto` es lo que se ve en la web."
       },
       "DocumentosCalendarioDto": {
         "required": [
@@ -21616,6 +22791,113 @@
         },
         "description": "Alineación de una eliminatoria, con el código del equipo."
       },
+      "GuardarNoticiaDto": {
+        "required": [
+          "titulo",
+          "resumen",
+          "fecha",
+          "tipo",
+          "enlace",
+          "cuerpo",
+          "foto",
+          "visible",
+          "orden",
+          "etiquetas",
+          "hashtag",
+          "myd",
+          "adaptado",
+          "docs"
+        ],
+        "type": "object",
+        "properties": {
+          "titulo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resumen": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tipo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "enlace": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cuerpo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "foto": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "orden": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "etiquetas": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "hashtag": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "myd": {
+            "type": "boolean"
+          },
+          "adaptado": {
+            "type": "boolean"
+          },
+          "docs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DocumentoGuardarDto"
+            }
+          }
+        },
+        "description": "Alta o modificación de una noticia. `Enlace`: URL (tipo 1) o número de torneo, apartado o microsite (3, 4, 5).\n`Foto`: el nombre devuelto por `/archivos` si hay portada nueva; vacío para dejar la que tenía.\n`Orden`: posición en las destacadas de la web actual (0 = no destacada; sin publicar no cuenta).\nLa lista `Docs` es la buena: los documentos que no vengan se quitan de la noticia."
+      },
       "HistorialPortalDto": {
         "required": [
           "torneo",
@@ -21865,6 +23147,28 @@
           }
         },
         "description": "Inicio de sesión en Mi Portal con el número de licencia y la clave personal (la de «Solicita tu clave»)."
+      },
+      "InicioSesionGestionDto": {
+        "required": [
+          "usuario",
+          "clave"
+        ],
+        "type": "object",
+        "properties": {
+          "usuario": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Primer paso para entrar en la gestión: el usuario y la clave del SFEP."
       },
       "InscribirParejaDto": {
         "required": [
@@ -23993,6 +25297,90 @@
         },
         "description": "`/API/Produccion/Listado_Insc` (Listado_Inscritos.asp)."
       },
+      "ListadoNoticiasGestionDto": {
+        "required": [
+          "anio",
+          "anios",
+          "noticias",
+          "destacadas",
+          "recientes",
+          "banner",
+          "site",
+          "fija",
+          "urlArchivos"
+        ],
+        "type": "object",
+        "properties": {
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "anios": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "noticias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticiaFilaGestionDto"
+            }
+          },
+          "destacadas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticiaFilaGestionDto"
+            }
+          },
+          "recientes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticiaFilaGestionDto"
+            }
+          },
+          "banner": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "null",
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "site": {
+            "type": "string"
+          },
+          "fija": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "urlArchivos": {
+            "type": "string"
+          }
+        },
+        "description": "Pantalla principal de noticias: las del año, las destacadas de la web actual y, solo en la FEP, las candidatas al\nbanner de la web nueva (`Recientes`), sus posiciones 2 a 4 (`Banner`) y la noticia fija (`Fija`)."
+      },
       "ListadoTorneosLegacy": {
         "required": [
           "resultado",
@@ -24569,6 +25957,243 @@
         },
         "description": "Noticia completa."
       },
+      "NoticiaFilaGestionDto": {
+        "required": [
+          "id",
+          "fecha",
+          "titulo",
+          "img",
+          "visible",
+          "orden",
+          "etiquetas",
+          "resumen"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "titulo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "img": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "orden": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "etiquetas": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resumen": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Noticia en los listados de la gestión. `Fecha`: «yyyy-MM-ddTHH:mm», hora de Madrid. `Orden`: posición en las\ndestacadas de la web actual (0 = no destacada). `Img`: URL de la foto de portada, si tiene."
+      },
+      "NoticiaGestionDto": {
+        "required": [
+          "id",
+          "fecha",
+          "titulo",
+          "resumen",
+          "foto",
+          "img",
+          "link",
+          "orden",
+          "visible",
+          "tipo",
+          "etiquetas",
+          "torneo",
+          "apartado",
+          "microsite",
+          "myd",
+          "adaptado",
+          "cuerpo",
+          "torneoTexto",
+          "hashtag",
+          "docs"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "titulo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resumen": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "foto": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "img": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orden": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "tipo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "etiquetas": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "torneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "apartado": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "microsite": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "myd": {
+            "type": "boolean"
+          },
+          "adaptado": {
+            "type": "boolean"
+          },
+          "cuerpo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "torneoTexto": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hashtag": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "docs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentoNoticiaGestionDto"
+            }
+          }
+        },
+        "description": "Noticia completa para editarla. `Tipo`: destino del enlace como el SFEP (0 sin enlace, 1 otra web, 2 la propia\nnoticia, 3 torneo, 4 apartado, 5 microsite). `Torneo`, `Apartado` y `Microsite`: 0 si no hay."
+      },
+      "NoticiaGuardadaDto": {
+        "required": [
+          "id",
+          "visible"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "description": "Noticia guardada: su número y si ha quedado publicada."
+      },
       "NoticiaResumenDto": {
         "required": [
           "id",
@@ -24704,6 +26329,34 @@
           }
         },
         "description": "Opción de una lista del formulario de certificados."
+      },
+      "OpcionGestionDto": {
+        "required": [
+          "v",
+          "t"
+        ],
+        "type": "object",
+        "properties": {
+          "v": {
+            "type": "string"
+          },
+          "t": {
+            "type": "string"
+          },
+          "s": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "g": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Opción de un desplegable: valor, texto y, en los torneos, fecha y ciudad (`S`) y año (`G`)."
       },
       "OpcionMenuDto": {
         "required": [
@@ -24876,6 +26529,29 @@
           }
         },
         "description": "Opción del menú de un micrositio."
+      },
+      "OrdenNoticiasDto": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        },
+        "description": "Orden nuevo de todas las destacadas de la web actual."
       },
       "PagarCopaDto": {
         "required": [
@@ -25417,6 +27093,16 @@
               "string"
             ],
             "description": "Si no está pagado, por qué no, dicho para quien paga, con el código de Redsys."
+          },
+          "idFederacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "En la Copa, la federación de los equipos (para volver a su página de pago); si no, `null`.",
+            "format": "int32"
           }
         },
         "description": "Cómo ha quedado el pago tras volver de Redsys."
@@ -28549,6 +30235,27 @@
         },
         "description": "Resultado de un jugador en un torneo de un ranking."
       },
+      "RetoSesionGestionDto": {
+        "required": [
+          "reto",
+          "correo",
+          "caduca"
+        ],
+        "type": "object",
+        "properties": {
+          "reto": {
+            "type": "string"
+          },
+          "correo": {
+            "type": "string"
+          },
+          "caduca": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "Usuario y clave correctos: se ha mandado un código de 6 cifras al correo del usuario. `Reto` identifica este\nintento en el segundo paso; `Correo` es la dirección a la que ha ido, medio oculta."
+      },
       "RondaDto": {
         "required": [
           "avance",
@@ -28751,6 +30458,59 @@
           }
         },
         "description": "Sesión abierta. El token se manda en `Authorization: Bearer` a `/api/v1/me`; lo guarda el servidor de la\nweb (nunca el navegador) y caduca en `caduca`."
+      },
+      "SesionGestionDto": {
+        "required": [
+          "token",
+          "caduca",
+          "nombre",
+          "idUsuario",
+          "federacion",
+          "site",
+          "permisos"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "caduca": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "idUsuario": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "federacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "site": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Sesión de gestión abierta. El token lo guarda solo el servidor de FEP.Gestion, nunca el navegador. `Site` es la web\nde noticias de su federación (FEP, CAN o GAL), si tiene; `Permisos`, lo que puede abrir."
       },
       "SolicitarCertificadoDto": {
         "required": [
@@ -29992,6 +31752,18 @@
         },
         "description": "Retransmisión en YouTube de un partido del torneo."
       },
+      "VisibleNoticiaDto": {
+        "required": [
+          "visible"
+        ],
+        "type": "object",
+        "properties": {
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "description": "Publicar u ocultar desde el listado."
+      },
       "YaPreinscritoDto": {
         "required": [
           "solicitudes",
@@ -30072,6 +31844,9 @@
     },
     {
       "name": "Licencias"
+    },
+    {
+      "name": "SesionGestion"
     },
     {
       "name": "Convocatorias"
@@ -30159,6 +31934,9 @@
     },
     {
       "name": "TerritoriosLegacy"
+    },
+    {
+      "name": "NoticiasGestion"
     }
   ]
 }

@@ -21,14 +21,16 @@ CREATE TABLE dbo.SFEP_Noticias_Archivos (
     IdNoticia  int          NOT NULL,
     Icono      varchar(10)  NULL,
     Archivo    varchar(500) NULL,
-    Link       varchar(300) NULL
+    Link       varchar(300) NULL,
+    Site       char(3)      NULL
 );
 GO
 
+-- Como en la BD real: sin columna «id» (comprobado en solo lectura, 18/12/2026).
 CREATE TABLE dbo.SFEP_Noticias_Hastag (
-    id         int          NOT NULL IDENTITY(1, 1) CONSTRAINT PK_SFEP_Noticias_Hastag PRIMARY KEY,
+    Hastag     nvarchar(50) NOT NULL,
     IdNoticia  int          NOT NULL,
-    Hastag     varchar(200) NULL
+    Site       char(3)      NULL
 );
 GO
 

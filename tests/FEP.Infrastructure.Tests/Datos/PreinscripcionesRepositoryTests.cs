@@ -188,6 +188,7 @@ public sealed class PreinscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsyn
 
         var fila = await Con<IPagosEquiposRepository, PedidoEquiposFila?>(r => r.PorPedidoAsync(pedido, default));
         Assert.Equal(id, fila!.Id);
+        Assert.Null(fila.IdFederacion);   // solo los equipos de la Copa dicen su federación
         Assert.True(await Con<IPagosEquiposRepository, bool>(r => r.MarcarPagadoAsync(fila, pedido, default)));
         Assert.False(await Con<IPagosEquiposRepository, bool>(r => r.MarcarPagadoAsync(fila, pedido, default)));
 

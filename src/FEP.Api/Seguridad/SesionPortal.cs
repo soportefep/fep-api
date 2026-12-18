@@ -22,6 +22,9 @@ public sealed class SesionPortalOptions
     /// <summary>Minutos que dura una sesión.</summary>
     public int Minutos { get; set; } = 60;
 
+    /// <summary>Minutos que dura una sesión de gestión (FEP.Gestion): una jornada.</summary>
+    public int MinutosGestion { get; set; } = 480;
+
     public const string Emisor = "fep-api";
 
     public const string Audiencia = "fep-mi-portal";
@@ -86,10 +89,31 @@ public sealed class EmisorSesionPortal(SesionPortalOptions opciones, TimeProvide
             new("jti", Guid.NewGuid().ToString("N")),
         ]);
 
-    private (string Token, DateTimeOffset Caduca) Firmar(List<Claim> claims)
+    /// <summary>
+    /// Token de la gestión (FEP.Gestion), provisional hasta FEP.Identity: usuario del SFEP que ha pasado el código por
+    /// correo (<c>amr = mfa</c>), su federación y sus permisos. El <c>sub</c> lleva el prefijo «usuario:», así nunca se
+    /// confunde con una ficha ni con un club, y no lleva rol de jugador ni de club: no abre <c>/me</c>.
+    /// </summary>
+    public (string Token, DateTimeOffset Caduca) EmitirGestion(FEP.Application.Gestion.UsuarioGestion usuario, IReadOnlyList<string> permisos)
+    {
+        var claims = new List<Claim>
+        {
+            new("sub", "usuario:" + usuario.IdUsuario.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            new("name", usuario.Nombre),
+            new("role", usuario.Federacion == 0 ? Roles.PersonalFep : Roles.FederacionAutonomica),
+            new("federacion", usuario.Federacion.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            new("amr", "pwd"),
+            new("amr", "mfa"),
+            new("jti", Guid.NewGuid().ToString("N")),
+        };
+        claims.AddRange(permisos.Select(p => new Claim("permiso", p)));
+        return Firmar(claims, opciones.MinutosGestion);
+    }
+
+    private (string Token, DateTimeOffset Caduca) Firmar(List<Claim> claims, int? minutos = null)
     {
         var ahora = reloj.GetUtcNow();
-        var caduca = ahora.AddMinutes(Math.Clamp(opciones.Minutos, 5, 24 * 60));
+        var caduca = ahora.AddMinutes(Math.Clamp(minutos ?? opciones.Minutos, 5, 24 * 60));
         var descriptor = new SecurityTokenDescriptor
         {
             Issuer = SesionPortalOptions.Emisor,

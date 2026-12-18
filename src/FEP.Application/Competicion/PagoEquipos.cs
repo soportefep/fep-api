@@ -30,8 +30,9 @@ public sealed record EquipoPagoFila(
 /// <param name="Importe">Lo que se mandó a cobrar (en la Copa, la suma de los equipos).</param>
 /// <param name="Pagado">Ya consta pagado (todos los equipos del pedido).</param>
 /// <param name="Equipos">Cuántos equipos lleva el pedido (1 si es una preinscripción).</param>
+/// <param name="IdFederacion">Federación de los equipos (<c>Grupo2</c>, en la Copa); <c>null</c> en una preinscripción.</param>
 public sealed record PedidoEquiposFila(
-    string Tipo, int Id, int IdTorneo, string? Torneo, string? Nombre, decimal? Importe, bool Pagado, int Equipos = 1);
+    string Tipo, int Id, int IdTorneo, string? Torneo, string? Nombre, decimal? Importe, bool Pagado, int Equipos = 1, int? IdFederacion = null);
 
 /// <summary>Torneo no borrado con su federación organizadora (0 = FEP).</summary>
 public sealed record TorneoPagoFila(int IdTorneo, string? Torneo, int? IdFederacion);
@@ -517,7 +518,8 @@ public sealed class PagoEquipos(
             _ => $"Cuota del equipo {Texto.Limpio(p.Nombre) ?? p.Id.ToString(CultureInfo.InvariantCulture)}",
         };
         return new(EstadoPagoInscripcion.Valida, new PagoEquiposHechoDto(
-            tipo, p.Id, p.IdTorneo, Texto.Limpio(p.Torneo) ?? "Torneo por equipos", concepto, p.Importe ?? 0, pagado, motivo));
+            tipo, p.Id, p.IdTorneo, Texto.Limpio(p.Torneo) ?? "Torneo por equipos", concepto, p.Importe ?? 0, pagado, motivo,
+            tipo == Copa && p.IdFederacion is > 0 ? p.IdFederacion : null));
     }
 
     internal static bool EsPagado(string? respuesta) => string.Equals(respuesta?.Trim(), Pagado, StringComparison.Ordinal);

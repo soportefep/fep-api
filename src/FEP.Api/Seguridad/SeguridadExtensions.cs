@@ -32,7 +32,8 @@ internal static class SeguridadExtensions
         else
         {
             // Sesión de Mi Portal: token firmado por la propia API, de vida corta, que solo guarda el servidor de la web.
-            // Sin «amr=mfa» (nunca da acceso a gestión) ni «client_id» (nunca a partners).
+            // El de Mi Portal y Mi Club no lleva «amr=mfa» (nunca da acceso a gestión); el de gestión (FEP.Gestion) sí, y solo
+            // tras el código por correo. Ninguno lleva «client_id» (nunca abren partners).
             services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer(o =>
                 {

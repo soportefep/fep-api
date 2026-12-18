@@ -21,8 +21,10 @@ public sealed record PagoEquiposDto(string Tipo, int Id, int IdTorneo, string To
 /// <param name="Importe">Euros.</param>
 /// <param name="Pagado">Si consta pagado (Redsys lo ha autorizado por ese importe, ahora o antes).</param>
 /// <param name="Motivo">Si no está pagado, por qué no, dicho para quien paga, con el código de Redsys.</param>
+/// <param name="IdFederacion">En la Copa, la federación de los equipos (para volver a su página de pago); si no, <c>null</c>.</param>
 public sealed record PagoEquiposHechoDto(
-    string Tipo, int Id, int IdTorneo, string Torneo, string Concepto, decimal Importe, bool Pagado, string? Motivo = null);
+    string Tipo, int Id, int IdTorneo, string Torneo, string Concepto, decimal Importe, bool Pagado, string? Motivo = null,
+    int? IdFederacion = null);
 
 /// <summary>La preinscripción del club en la zona del club: lo que costó y si ya está pagada.</summary>
 /// <param name="Id">Preinscripción (<c>IdAcceso</c>).</param>

@@ -102,6 +102,11 @@ public static class DependencyInjection
         services.AddSingleton<FEP.Application.Asistente.PresupuestoAsistente>();
         services.AddScoped<FEP.Application.Asistente.HerramientasAsistente>();
 
+        // Gestión (FEP.Gestion): sesión provisional con usuario del SFEP + código por correo, y noticias
+        services.AddSingleton<FEP.Application.Gestion.RetosGestion>();
+        services.AddScoped<FEP.Application.Gestion.SesionGestion>();
+        services.AddScoped<FEP.Application.Gestion.NoticiasGestion>();
+
         return services;
     }
 }

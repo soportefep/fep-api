@@ -80,7 +80,8 @@ internal sealed class PagosEquiposRepository(IDbConnectionFactory conexiones) : 
             SELECT TOP (1) * FROM (
                 SELECT CASE WHEN {Txt("t.Empresas", 10)} = 'S' THEN '{PagoEquipos.Empresa}' ELSE '{PagoEquipos.Preinscripcion}' END AS Tipo, a.IdAcceso AS Id, a.IdPrueba AS IdTorneo, {Txt("t.Torneo", 400)} AS Torneo,
                        {Txt("a.NombreClub", 300)} AS Nombre, {Decimal("a.Precio")} AS Importe,
-                       CAST(CASE WHEN {Txt("a.CodigoPasarela", 20)} = '{PagoEquipos.Pagado}' THEN 1 ELSE 0 END AS bit) AS Pagado, 1 AS Equipos
+                       CAST(CASE WHEN {Txt("a.CodigoPasarela", 20)} = '{PagoEquipos.Pagado}' THEN 1 ELSE 0 END AS bit) AS Pagado, 1 AS Equipos,
+                       CAST(NULL AS int) AS IdFederacion
                 FROM SFEP_TorneosEquipos_Acesso AS a
                 INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = a.IdPrueba
                 WHERE {Entero("a.OrderPasarela")} = @Pedido AND {AccesosSql.Vigente("a")} AND {Entero("t.IdFederacion")} = 0
@@ -88,7 +89,8 @@ internal sealed class PagosEquiposRepository(IDbConnectionFactory conexiones) : 
                 -- Los equipos del pedido: uno, o varios de una federación en la Copa (Copa_AbonoFed_TPV.asp), que se pagan juntos.
                 SELECT '{PagoEquipos.Equipo}', MIN(e.IdEquipo), e.IdPrueba, {Txt("t.Torneo", 400)}, MIN({Txt("e.NombreEquipo", 200)}),
                        SUM({Decimal("e.importe")}),
-                       CAST(MIN(CASE WHEN {Txt("e.ResultadoTPV", 20)} = '{PagoEquipos.Pagado}' THEN 1 ELSE 0 END) AS bit), COUNT(*)
+                       CAST(MIN(CASE WHEN {Txt("e.ResultadoTPV", 20)} = '{PagoEquipos.Pagado}' THEN 1 ELSE 0 END) AS bit), COUNT(*),
+                       MIN({Entero("e.Grupo2")})
                 FROM SFEP_Inscripciones_Equipos AS e
                 INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = e.IdPrueba
                 WHERE {Entero("e.IdTPV")} = @Pedido AND e.Borrado = 'N' AND {Entero("t.IdFederacion")} = 0

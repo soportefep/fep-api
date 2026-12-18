@@ -4,6 +4,7 @@ using FEP.Api.Infraestructura.Cors;
 using FEP.Api.Infraestructura.Documentacion;
 using FEP.Api.Infraestructura.Errores;
 using FEP.Api.Infraestructura.Limites;
+using FEP.Api.Infraestructura.Proxies;
 using FEP.Api.Infraestructura.Salud;
 using FEP.Api.Seguridad;
 using FEP.Application;
@@ -44,12 +45,15 @@ builder.Services.AddFepInfrastructure(builder.Configuration);
 builder.Services.AddFepSeguridad(builder.Configuration);
 builder.Services.AddFepCors(builder.Configuration);
 builder.Services.AddFepLimites(builder.Configuration);
+builder.Services.AddFepProxies(builder.Configuration);
 builder.Services.AddFepCache();
 builder.Services.AddFepSalud();
 
 var app = builder.Build();
 
 // ── Canalización HTTP (el orden importa) ───────────────────────────────────
+// Antes que nada: la IP real del visitante cuando llama un servidor propio (límites por IP, registros).
+app.UseForwardedHeaders();
 // Cualquier excepción no controlada se convierte en un 500 ProblemDetails, sin traza de pila.
 app.UseExceptionHandler();
 // Los códigos de error sin cuerpo (401, 404, 405…) también responden con ProblemDetails.

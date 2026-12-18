@@ -179,7 +179,8 @@ Cada controlador hereda de la base de su superficie, que fija la autorización, 
 
 Seguridad en `src/FEP.Api/Seguridad`: roles (`jugador`, `tecnico`, `arbitro`, `club`, `federacion-autonomica`,
 `personal-fep`, `admin-fep`), 17 permisos de gestión, políticas y el usuario actual centrado en la persona. Hasta
-que exista FEP.Identity, un esquema provisional hace que todo lo protegido responda **401**.
+que exista FEP.Identity, un esquema provisional hace que todo lo protegido responda **401**, salvo lo que abren los
+tokens provisionales de Mi Portal, Mi Club y la gestión (ver «Ejecutar la API»).
 
 ## Ejecutar la API
 
@@ -216,6 +217,27 @@ sin ceros delante) y su `ClaveMod`, la misma del censo y la asamblea; 5 fallos s
 misma `SesionPortal:Clave`, pero su token (`sub = club:<IdClub>`, rol `club`) solo abre `/me/club` (política
 `club-sesion`) y el del federado solo abre `/me` (política `federado`). Edita los datos del club salvo banco, fiscales,
 provincia, baja, renovación y asamblea; cada cambio va a `SFEP_Clubes_HistorialCambios`.
+
+**IP del visitante**: la web y FEP.Gestion llaman a la API desde su servidor y mandan la IP del visitante en
+`X-Forwarded-For`. La API solo la cree si la petición viene del propio equipo o de una IP de `Proxies:Conocidos`
+(`Proxies__Conocidos__0` en servidor), y solo el último salto; si no, cuenta la IP de la conexión. Sin poner ahí la IP de
+los servidores de la web y de FEP.Gestion, todos sus visitantes comparten un único límite por minuto.
+
+**Gestión** (`POST api/v1/sesion-gestion`, `POST api/v1/sesion-gestion/codigo` y `api/v1/gestion/*`), para
+FEP.Gestion (padelfederacion-web), provisional hasta FEP.Identity: usuario y clave del SFEP (`SFEP_Usuarios`, activo y
+no borrado) y un código de 6 cifras que se manda a su correo (dura 10 minutos; 5 códigos malos anulan el reto y 5 claves
+malas bloquean al usuario 30 minutos). Hace falta el correo configurado (`Correo:*`); sin él responde 503. El token
+(`sub = usuario:<IdUsuario>`, rol `personal-fep` si la federación es 0 y `federacion-autonomica` si no, `amr = mfa`,
+un `permiso` por módulo) dura `SesionPortal:MinutosGestion` (480) y solo lleva permisos de módulos ya migrados:
+`SFEP_Usuarios_Permisos` 7-1 → `portal`. El servidor de FEP.Gestion lo guarda; el navegador nunca lo ve.
+
+**Noticias** (`api/v1/gestion/noticias`, permiso `portal`): lo mismo que `gestion/noticias` del SFEP. La web sale de
+la federación del usuario (0 → `FEP`, 13 → `CAN`, 8 → `GAL`; otra, 403). Escribe en `SFEP_Noticias`,
+`SFEP_Noticias_Archivos` y `SFEP_Noticias_Hastag` con las mismas columnas que el SFEP (borrado lógico, `QuienMod`,
+`FechaMod`); el cuerpo no admite scripts, eventos, `javascript:` ni más iframes que YouTube sin cookies. Las fotos (JPG
+o PNG) y documentos (PDF y Office) se comprueban por su contenido, se renombran y van a `GestionNoticias:CarpetaArchivos`
+(la carpeta `refs/Noticias` de la web actual; sin ella, subir responde 503). El banner de la web nueva (solo FEP) se
+guarda en `GestionNoticias:ArchivoBanner` (JSON). `GestionNoticias:Fija` es la noticia fija de la posición 1.
 
 
 ## Proyectos

@@ -67,6 +67,14 @@ public static class DependencyInjection
         services.AddSingleton(configuracion.GetSection("Contenidos").Get<FEP.Application.Contenidos.OpcionesContenidos>() ?? new FEP.Application.Contenidos.OpcionesContenidos());
         services.AddSingleton<FEP.Application.Contenidos.IHtmlSeguro, FEP.Infrastructure.Contenidos.HtmlSeguro>();
 
+        // Gestión (FEP.Gestion): usuarios del SFEP, noticias, carpeta de archivos y banner de la web nueva.
+        services.AddScoped<FEP.Application.Gestion.IUsuariosGestionRepository, FEP.Infrastructure.Datos.Repositorios.Gestion.UsuariosGestionRepository>();
+        services.AddScoped<FEP.Application.Gestion.INoticiasGestionRepository, FEP.Infrastructure.Datos.Repositorios.Gestion.NoticiasGestionRepository>();
+        services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(FEP.Application.Gestion.OpcionesGestionNoticias.Seccion)
+            .Get<FEP.Application.Gestion.OpcionesGestionNoticias>() ?? new FEP.Application.Gestion.OpcionesGestionNoticias());
+        services.AddSingleton<FEP.Application.Gestion.IArchivosNoticias, FEP.Infrastructure.Contenidos.ArchivosNoticias>();
+        services.AddSingleton<FEP.Application.Gestion.IBannerNoticias, FEP.Infrastructure.Contenidos.BannerNoticiasArchivo>();
+
         // Asistente FEPi: corpus de documentos (en memoria) y cliente de Claude. La clave nunca va en appsettings. Las
         // opciones se leen al resolverlas (no al registrar), así los tests y la configuración final las ven.
         services.AddSingleton(sp => OpcionesAsistente(sp.GetRequiredService<IConfiguration>()));
