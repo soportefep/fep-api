@@ -38,6 +38,7 @@ public sealed record FederacionDetalleDto(
 /// <param name="Clubes">Clubes federados (afiliación renovada en el año).</param>
 /// <param name="Genero">Licencias de jugador por género.</param>
 /// <param name="Edades">Licencias de jugador por tramo de edad (años cumplidos en el año).</param>
+/// <param name="Categorias">Licencias de jugador por categoría de edad (BENJAMIN … JUNIOR, SUB-23, SENIOR, CAT-35 … CAT-60), todas y en ese orden, también las que tienen 0.</param>
 /// <param name="Evolucion">Licencias de jugador por año: el histórico y el año actual.</param>
 public sealed record EstadisticasFederacionDto(
     int Anio,
@@ -48,6 +49,7 @@ public sealed record EstadisticasFederacionDto(
     int Clubes,
     LicenciasPorGeneroDto Genero,
     LicenciasPorEdadDto Edades,
+    IReadOnlyList<LicenciasCategoriaDto> Categorias,
     IReadOnlyList<LicenciasAnioDto> Evolucion);
 
 /// <summary>Licencias de jugador por género.</summary>
@@ -66,3 +68,10 @@ public sealed record LicenciasPorEdadDto(int Menores, int Sub23, int Senior, int
 /// <param name="Anio">Año.</param>
 /// <param name="Licencias">Número de licencias.</param>
 public sealed record LicenciasAnioDto(int Anio, int Licencias);
+
+/// <summary>Licencias de jugador de una categoría de edad.</summary>
+/// <param name="Categoria">Código: BENJAMIN, ALEVIN, INFANTIL, CADETE, JUNIOR, SUB-23, SENIOR, CAT-35, CAT-40, CAT-45, CAT-50, CAT-55 o CAT-60.</param>
+/// <param name="EdadDesde">Primera edad de la categoría (años cumplidos en el año).</param>
+/// <param name="EdadHasta">Última edad; <c>null</c> en la última (CAT-60, 60 o más).</param>
+/// <param name="Licencias">Número de licencias.</param>
+public sealed record LicenciasCategoriaDto(string Categoria, int EdadDesde, int? EdadHasta, int Licencias);

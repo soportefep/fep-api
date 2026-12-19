@@ -20884,6 +20884,7 @@
           "clubes",
           "genero",
           "edades",
+          "categorias",
           "evolucion"
         ],
         "type": "object",
@@ -20950,6 +20951,13 @@
           "edades": {
             "description": "Licencias de jugador por tramo de edad (años cumplidos en el año).",
             "$ref": "#/components/schemas/LicenciasPorEdadDto"
+          },
+          "categorias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LicenciasCategoriaDto"
+            },
+            "description": "Licencias de jugador por categoría de edad (BENJAMIN … JUNIOR, SUB-23, SENIOR, CAT-35 … CAT-60), todas y en ese orden, también las que tienen 0."
           },
           "evolucion": {
             "type": "array",
@@ -25076,6 +25084,50 @@
           }
         },
         "description": "Licencias de jugador de un año."
+      },
+      "LicenciasCategoriaDto": {
+        "required": [
+          "categoria",
+          "edadDesde",
+          "edadHasta",
+          "licencias"
+        ],
+        "type": "object",
+        "properties": {
+          "categoria": {
+            "type": "string",
+            "description": "Código: BENJAMIN, ALEVIN, INFANTIL, CADETE, JUNIOR, SUB-23, SENIOR, CAT-35, CAT-40, CAT-45, CAT-50, CAT-55 o CAT-60."
+          },
+          "edadDesde": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Primera edad de la categoría (años cumplidos en el año).",
+            "format": "int32"
+          },
+          "edadHasta": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Última edad; `null` en la última (CAT-60, 60 o más).",
+            "format": "int32"
+          },
+          "licencias": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencias.",
+            "format": "int32"
+          }
+        },
+        "description": "Licencias de jugador de una categoría de edad."
       },
       "LicenciasPorEdadDto": {
         "required": [

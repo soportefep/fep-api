@@ -34,7 +34,7 @@ public sealed class DatosFederacionTests(FabricaApi fabrica) : IClassFixture<Fab
         {
             UltimoAnio = anio;
             return Task.FromResult(new EstadisticasFederacionFila(
-                id == 0 ? 30 : 10, 4, 2, 7, 6, 4, 1, 2, 3, 4,
+                id == 0 ? 30 : 10, 4, 2, 7, 6, 4, [new(10, 1), new(20, 2), new(30, 1), new(36, 2), new(41, 1), new(64, 3)],
                 [new(1, 12), new(13, 10), new(8, 10), new(2, 3)],
                 [new(2031, 9), new(2012, 5), new(2032, 999)]));
         }
@@ -71,6 +71,13 @@ public sealed class DatosFederacionTests(FabricaApi fabrica) : IClassFixture<Fab
         IgualQue("""
             {"anio":2032,"licenciasJugador":10,"puesto":3,"licenciasTecnico":4,"licenciasArbitro":2,"clubes":7,
              "genero":{"masculino":6,"femenino":4},"edades":{"menores":1,"sub23":2,"senior":3,"veteranos":4},
+             "categorias":[{"categoria":"BENJAMIN","edadDesde":1,"edadHasta":10,"licencias":1},
+               {"categoria":"ALEVIN","edadDesde":11,"edadHasta":12,"licencias":0},{"categoria":"INFANTIL","edadDesde":13,"edadHasta":14,"licencias":0},
+               {"categoria":"CADETE","edadDesde":15,"edadHasta":16,"licencias":0},{"categoria":"JUNIOR","edadDesde":17,"edadHasta":18,"licencias":0},
+               {"categoria":"SUB-23","edadDesde":19,"edadHasta":23,"licencias":2},{"categoria":"SENIOR","edadDesde":24,"edadHasta":34,"licencias":1},
+               {"categoria":"CAT-35","edadDesde":35,"edadHasta":39,"licencias":2},{"categoria":"CAT-40","edadDesde":40,"edadHasta":44,"licencias":1},
+               {"categoria":"CAT-45","edadDesde":45,"edadHasta":49,"licencias":0},{"categoria":"CAT-50","edadDesde":50,"edadHasta":54,"licencias":0},
+               {"categoria":"CAT-55","edadDesde":55,"edadHasta":59,"licencias":0},{"categoria":"CAT-60","edadDesde":60,"edadHasta":null,"licencias":3}],
              "evolucion":[{"anio":2012,"licencias":5},{"anio":2031,"licencias":9},{"anio":2032,"licencias":10}]}
             """, await Get("/api/v1/federacion/federaciones/13/estadisticas"));
         Assert.Equal(2032, falso.UltimoAnio);

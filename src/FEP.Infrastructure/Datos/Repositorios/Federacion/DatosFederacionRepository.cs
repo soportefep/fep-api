@@ -69,14 +69,13 @@ internal sealed class DatosFederacionRepository(IDbConnectionFactory conexiones)
                    ISNULL(SUM(CASE WHEN f.Genero = 'F' THEN 1 ELSE 0 END), 0) AS Femenino
             {Jugadores}{deLaFederacion};
 
-            SELECT ISNULL(SUM(CASE WHEN e.Edad <= 18 THEN 1 ELSE 0 END), 0) AS Menores,
-                   ISNULL(SUM(CASE WHEN e.Edad > 18 AND e.Edad <= 23 THEN 1 ELSE 0 END), 0) AS Sub23,
-                   ISNULL(SUM(CASE WHEN e.Edad > 23 AND e.Edad <= 39 THEN 1 ELSE 0 END), 0) AS Senior,
-                   ISNULL(SUM(CASE WHEN e.Edad > 39 THEN 1 ELSE 0 END), 0) AS Veteranos
+            SELECT e.Edad, COUNT(*) AS Licencias
             FROM (
                 SELECT @Anio - YEAR((CASE WHEN ISDATE(CAST(f.FechaNac AS nvarchar(60))) = 1 THEN CONVERT(datetime, f.FechaNac, 103) END)) AS Edad
                 {Jugadores}{deLaFederacion}
-            ) AS e;
+            ) AS e
+            WHERE e.Edad IS NOT NULL
+            GROUP BY e.Edad;
 
             SELECT CAST(h.[Año] AS int) AS Anio, CAST(h.Licencia AS int) AS Licencias
             FROM SFEP_Web_Historial AS h
@@ -93,15 +92,13 @@ internal sealed class DatosFederacionRepository(IDbConnectionFactory conexiones)
         var arbitros = await lector.ReadSingleAsync<int>().ConfigureAwait(false);
         var clubes = await lector.ReadSingleAsync<int>().ConfigureAwait(false);
         var genero = await lector.ReadSingleAsync<FilaGenero>().ConfigureAwait(false);
-        var edades = await lector.ReadSingleAsync<FilaEdades>().ConfigureAwait(false);
+        var edades = (await lector.ReadAsync<LicenciasEdadFila>().ConfigureAwait(false)).ToList();
         var historial = (await lector.ReadAsync<HistorialLicenciasFila>().ConfigureAwait(false)).ToList();
 
         return new EstadisticasFederacionFila(
             jugadores, tecnicos, arbitros, clubes, genero.Masculino, genero.Femenino,
-            edades.Menores, edades.Sub23, edades.Senior, edades.Veteranos, porFederacion, historial);
+            edades, porFederacion, historial);
     }
 
     private sealed record FilaGenero(int Masculino, int Femenino);
-
-    private sealed record FilaEdades(int Menores, int Sub23, int Senior, int Veteranos);
 }

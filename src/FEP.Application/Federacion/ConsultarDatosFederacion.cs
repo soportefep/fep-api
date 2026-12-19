@@ -1,5 +1,6 @@
 using FEP.Application.Comun;
 using FEP.Application.Contenidos;
+using FEP.Application.Rankings;
 using FEP.Contracts.Federacion;
 
 namespace FEP.Application.Federacion;
@@ -15,10 +16,29 @@ public sealed record LicenciasFederacionFila(int Federacion, int Licencias);
 /// <summary>Licencias de un año de <c>SFEP_Web_Historial</c>.</summary>
 public sealed record HistorialLicenciasFila(int Anio, int Licencias);
 
+/// <summary>Licencias de jugador del año con una edad (año de la licencia menos año de nacimiento).</summary>
+public sealed record LicenciasEdadFila(int Edad, int Licencias);
+
 /// <summary>Recuentos del año, con las mismas uniones y filtros que Datos_Federacion.asp.</summary>
+/// <param name="PorEdad">Licencias de jugador por edad; sin las que no tienen fecha de nacimiento válida.</param>
 public sealed record EstadisticasFederacionFila(
-    int Jugadores, int Tecnicos, int Arbitros, int Clubes, int Masculino, int Femenino, int Menores, int Sub23, int Senior,
-    int Veteranos, IReadOnlyList<LicenciasFederacionFila> JugadoresPorFederacion, IReadOnlyList<HistorialLicenciasFila> Historial);
+    int Jugadores, int Tecnicos, int Arbitros, int Clubes, int Masculino, int Femenino, IReadOnlyList<LicenciasEdadFila> PorEdad,
+    IReadOnlyList<LicenciasFederacionFila> JugadoresPorFederacion, IReadOnlyList<HistorialLicenciasFila> Historial)
+{
+    /// <summary>Hasta 18 años (los tramos de Datos_Federacion.asp).</summary>
+    public int Menores => Suma(e => e <= 18);
+
+    /// <summary>De 19 a 23.</summary>
+    public int Sub23 => Suma(e => e is > 18 and <= 23);
+
+    /// <summary>De 24 a 39.</summary>
+    public int Senior => Suma(e => e is > 23 and <= 39);
+
+    /// <summary>Más de 39.</summary>
+    public int Veteranos => Suma(e => e > 39);
+
+    private int Suma(Func<int, bool> tramo) => PorEdad.Where(x => tramo(x.Edad)).Sum(x => x.Licencias);
+}
 
 /// <summary>Acceso a la ficha y las estadísticas de una federación (lo implementa FEP.Infrastructure).</summary>
 public interface IDatosFederacionRepository
@@ -38,6 +58,17 @@ public interface IDatosFederacionRepository
 public sealed class ConsultarDatosFederacion(
     IDatosFederacionRepository repositorio, IReloj reloj, OpcionesContenidos opciones, ConsultarContenidos enlaces)
 {
+    /// <summary>
+    /// Categorías por edad, de menor a mayor, con sus edades (años cumplidos en el año). Cada licencia va a la que le da
+    /// <see cref="ConsultarEstadisticasJugador.CategoriaPorEdad"/>, la misma regla que las estadísticas de un jugador.
+    /// </summary>
+    internal static readonly IReadOnlyList<(string Categoria, int Desde, int? Hasta)> Categorias =
+    [
+        ("BENJAMIN", 1, 10), ("ALEVIN", 11, 12), ("INFANTIL", 13, 14), ("CADETE", 15, 16), ("JUNIOR", 17, 18),
+        ("SUB-23", 19, 23), ("SENIOR", 24, 34), ("CAT-35", 35, 39), ("CAT-40", 40, 44), ("CAT-45", 45, 49),
+        ("CAT-50", 50, 54), ("CAT-55", 55, 59), ("CAT-60", 60, null),
+    ];
+
     public async Task<FederacionDetalleDto?> FichaAsync(int id, CancellationToken ct)
     {
         if (await repositorio.FichaAsync(id, ct).ConfigureAwait(false) is not { } f)
@@ -89,6 +120,9 @@ public sealed class ConsultarDatosFederacion(
             e.Clubes,
             new LicenciasPorGeneroDto(e.Masculino, e.Femenino),
             new LicenciasPorEdadDto(e.Menores, e.Sub23, e.Senior, e.Veteranos),
+            [.. Categorias.Select(c => new LicenciasCategoriaDto(
+                c.Categoria, c.Desde, c.Hasta,
+                e.PorEdad.Where(x => ConsultarEstadisticasJugador.CategoriaPorEdad(x.Edad) == c.Categoria).Sum(x => x.Licencias)))],
             [.. e.Historial.Where(h => h.Anio < anio).OrderBy(h => h.Anio).Select(h => new LicenciasAnioDto(h.Anio, h.Licencias)),
              new LicenciasAnioDto(anio, e.Jugadores)]);
     }
