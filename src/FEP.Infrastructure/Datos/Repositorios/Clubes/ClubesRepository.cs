@@ -192,6 +192,8 @@ internal sealed class ClubesRepository(IDbConnectionFactory conexiones) : IClube
               AND (@Provincia IS NULL OR c.Provincia = @Provincia)
               AND (@Localidad IS NULL OR c.Localidad COLLATE Latin1_General_CI_AI = @Localidad)
               AND (@Patron IS NULL OR c.Club COLLATE Latin1_General_CI_AI LIKE @Patron ESCAPE '\')
+              AND (@RenovadosEnAnio IS NULL OR EXISTS (SELECT 1 FROM SFEP_Clubes_Licencia AS l
+                                                       WHERE l.IdClub = c.IdClub AND l.[Año] = @RenovadosEnAnio AND l.Renovado = 'S'))
             """;
         var sql = $"""
             SELECT COUNT(*) {where};
@@ -206,6 +208,7 @@ internal sealed class ClubesRepository(IDbConnectionFactory conexiones) : IClube
             filtro.Provincia,
             filtro.Localidad,
             Patron = filtro.Texto is null ? null : "%" + EscaparLike(filtro.Texto) + "%",
+            filtro.RenovadosEnAnio,
             Saltar = saltar,
             Limite = limite,
         };

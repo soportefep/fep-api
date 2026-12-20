@@ -96,4 +96,16 @@ public sealed class ClubesRepositoryTests(BaseDatosPruebas bd)
         Assert.Equal(2, total);   // «Club de Pádel Ejemplo» y «PADEL CENTRO PRUEBA»
         Assert.Single(filas);
     }
+
+    [FactConDocker]
+    public async Task Solo_renovados_cuenta_y_pagina_los_que_tienen_la_afiliacion_del_anio_renovada()
+    {
+        var (total2026, filas2026) = await Repo(r => r.BuscarAsync(new FiltroClubes(null, 28, null, null, 2026), 0, 10, default));
+        var (total2025, filas2025) = await Repo(r => r.BuscarAsync(new FiltroClubes(null, 28, null, null, 2025), 0, 10, default));
+
+        Assert.Equal(2, total2026);   // 0280003 tiene la fila de 2026 con Renovado = 'N'
+        Assert.Equal(["0280001", "0280002"], filas2026.Select(f => f.IdClub.TrimEnd(' ')));
+        Assert.Equal(1, total2025);
+        Assert.Equal("0280002", Assert.Single(filas2025).IdClub.TrimEnd(' '));
+    }
 }

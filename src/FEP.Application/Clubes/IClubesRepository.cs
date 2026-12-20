@@ -28,7 +28,7 @@ public enum OrdenClubesLegacy
 }
 
 /// <summary>Filtros de la búsqueda nueva de clubes.</summary>
-public sealed record FiltroClubes(int? Federacion, int? Provincia, string? Localidad, string? Texto);
+public sealed record FiltroClubes(int? Federacion, int? Provincia, string? Localidad, string? Texto, int? RenovadosEnAnio = null);
 
 /// <summary>Acceso a clubes (lo implementa FEP.Infrastructure). Nunca lee columnas de claves.</summary>
 public interface IClubesRepository

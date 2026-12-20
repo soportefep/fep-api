@@ -9876,6 +9876,15 @@
               "format": "int32",
               "default": 50
             }
+          },
+          {
+            "name": "renovados",
+            "in": "query",
+            "description": "Solo los clubes con la afiliación del año en curso renovada (los «clubes federados» de la web).",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {

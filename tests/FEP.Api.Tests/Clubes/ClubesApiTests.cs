@@ -13,12 +13,17 @@ public sealed class ClubesApiTests(FabricaApi fabrica) : IClassFixture<FabricaAp
 {
     private sealed class Falso : IClubesRepository
     {
+        public FiltroClubes? UltimoFiltro { get; private set; }
+
         private static readonly ClubFila Club1 = new(
             "0280001", " Club de Pádel Ejemplo ", 28, "Madrid", "Madrid", "Calle Inventada 1", "28001", "900000001",
             "info@topclub.test", "https://club1.example", "40.4168", "-3.7038");
 
-        public Task<(int Total, IReadOnlyList<ClubFila> Filas)> BuscarAsync(FiltroClubes filtro, int saltar, int limite, CancellationToken ct) =>
-            Task.FromResult<(int, IReadOnlyList<ClubFila>)>((1, [Club1]));
+        public Task<(int Total, IReadOnlyList<ClubFila> Filas)> BuscarAsync(FiltroClubes filtro, int saltar, int limite, CancellationToken ct)
+        {
+            UltimoFiltro = filtro;
+            return Task.FromResult<(int, IReadOnlyList<ClubFila>)>((1, [Club1]));
+        }
 
         public Task<IReadOnlyDictionary<string, string?>> RenovacionesAsync(IReadOnlyCollection<string> idsClub, int anio, CancellationToken ct) =>
             Task.FromResult<IReadOnlyDictionary<string, string?>>(new Dictionary<string, string?> { ["0280001"] = "S" });
@@ -37,8 +42,20 @@ public sealed class ClubesApiTests(FabricaApi fabrica) : IClassFixture<FabricaAp
             Task.FromResult<IReadOnlyList<string>>(["Madrid ", "madrid", "Alcobendas"]);
     }
 
+    private readonly Falso falso = new();
+
     private WebApplicationFactory<Program> Api() =>
-        fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IClubesRepository>(new Falso())));
+        fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IClubesRepository>(falso)));
+
+    [Fact]
+    public async Task Con_renovados_filtra_por_el_anio_en_curso_y_sin_el_no()
+    {
+        await Api().CreateClient().GetStringAsync(new Uri("/api/v1/clubes?provincia=28&renovados=true", UriKind.Relative));
+        Assert.Equal(DateTime.Now.Year, falso.UltimoFiltro?.RenovadosEnAnio);
+
+        await Api().CreateClient().GetStringAsync(new Uri("/api/v1/clubes?provincia=28", UriKind.Relative));
+        Assert.Null(falso.UltimoFiltro?.RenovadosEnAnio);
+    }
 
     [Fact]
     public async Task La_busqueda_devuelve_una_pagina_con_datos_sin_alterar()

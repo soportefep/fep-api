@@ -15,9 +15,13 @@ public sealed partial class ConsultarClubes(IClubesRepository repositorio, IRelo
     private const string UrlFotos = "https://www.padelfederacion.es/refs/images/Clubes/";
     private const string UrlLogos = "https://padelfederacion.es/Paginas/images/";
 
-    /// <summary>Búsqueda paginada de clubes activos.</summary>
+    /// <summary>
+    /// Búsqueda paginada de clubes activos. Con <paramref name="soloRenovados"/>, solo los que tienen renovada la afiliación
+    /// del año en curso (como el buscador de Clubes.asp); el total y las páginas cuentan solo esos.
+    /// </summary>
     public async Task<Resultado<PaginaDto<ClubResumenDto>>> BuscarAsync(
-        int? federacion, int? provincia, string? localidad, string? texto, int pagina, int limite, CancellationToken ct)
+        int? federacion, int? provincia, string? localidad, string? texto, int pagina, int limite, CancellationToken ct,
+        bool soloRenovados = false)
     {
         if (federacion is < 1 or > 99)
         {
@@ -44,7 +48,8 @@ public sealed partial class ConsultarClubes(IClubesRepository repositorio, IRelo
             return Resultado<PaginaDto<ClubResumenDto>>.Invalido(nameof(texto), "Los textos de búsqueda no pueden superar 100 caracteres.");
         }
 
-        var filtro = new FiltroClubes(federacion, provincia, Texto.Limpio(localidad), Texto.Limpio(texto));
+        var filtro = new FiltroClubes(
+            federacion, provincia, Texto.Limpio(localidad), Texto.Limpio(texto), soloRenovados ? reloj.HoyMadrid.Year : null);
         var (total, filas) = await repositorio.BuscarAsync(filtro, (pagina - 1) * limite, limite, ct).ConfigureAwait(false);
         var renovados = await RenovadosAsync(filas.Select(f => f.IdClub), ct).ConfigureAwait(false);
 

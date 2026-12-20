@@ -15,6 +15,7 @@ public sealed class ClubesController(ConsultarClubes casoDeUso) : PublicoControl
     /// <param name="provincia">Provincia (1–99).</param>
     /// <param name="localidad">Localidad exacta (sin distinguir mayúsculas ni tildes).</param>
     /// <param name="texto">Texto contenido en el nombre del club (sin distinguir mayúsculas ni tildes).</param>
+    /// <param name="renovados">Solo los clubes con la afiliación del año en curso renovada (los «clubes federados» de la web).</param>
     /// <param name="pagina">Página (desde 1).</param>
     /// <param name="limite">Clubes por página (1–100).</param>
     /// <param name="ct">Cancelación de la petición.</param>
@@ -23,8 +24,8 @@ public sealed class ClubesController(ConsultarClubes casoDeUso) : PublicoControl
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<ActionResult<PaginaDto<ClubResumenDto>>> Buscar(
         [FromQuery] int? federacion, [FromQuery] int? provincia, [FromQuery] string? localidad, [FromQuery] string? texto,
-        [FromQuery] int pagina = 1, [FromQuery] int limite = 50, CancellationToken ct = default) =>
-        Responder(await casoDeUso.BuscarAsync(federacion, provincia, localidad, texto, pagina, limite, ct));
+        [FromQuery] int pagina = 1, [FromQuery] int limite = 50, [FromQuery] bool renovados = false, CancellationToken ct = default) =>
+        Responder(await casoDeUso.BuscarAsync(federacion, provincia, localidad, texto, pagina, limite, ct, renovados));
 
     /// <summary>Clubes activos a menos de <paramref name="radioKm"/> km de un punto, por distancia.</summary>
     /// <param name="latitud">Latitud del punto (grados decimales).</param>
