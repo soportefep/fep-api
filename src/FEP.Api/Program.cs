@@ -6,6 +6,7 @@ using FEP.Api.Infraestructura.Errores;
 using FEP.Api.Infraestructura.Limites;
 using FEP.Api.Infraestructura.Proxies;
 using FEP.Api.Infraestructura.Salud;
+using FEP.Api.Infraestructura.Tareas;
 using FEP.Api.Seguridad;
 using FEP.Application;
 using FEP.Infrastructure;
@@ -48,6 +49,7 @@ builder.Services.AddFepLimites(builder.Configuration);
 builder.Services.AddFepProxies(builder.Configuration);
 builder.Services.AddFepCache();
 builder.Services.AddFepSalud();
+builder.Services.AddFepTareas(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 

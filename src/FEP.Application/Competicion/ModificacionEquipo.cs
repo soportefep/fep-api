@@ -331,7 +331,7 @@ public sealed partial class ModificacionEquipo(
 
         if (d.Minimo is { } minimo && licencias.Count < minimo)
         {
-            avisos.Add($"Para participar, el equipo tiene que tener al menos {minimo} jugadores/as (ahora {licencias.Count}). Puedes completarlo hasta el cierre de la inscripción.");
+            avisos.Add($"Para participar, el equipo tiene que tener al menos {minimo} jugadores/as (ahora {licencias.Count}). Puedes completarlo hasta el cierre de la inscripción; si entonces no llega, el equipo se cancela y pasa a eliminados.");
         }
 
         var valido = errores.Count == 0 && capitan.Error is null && comprobadosTecnicos.All(t => t.Error is null) && jugadores.All(x => x.Error is null);
