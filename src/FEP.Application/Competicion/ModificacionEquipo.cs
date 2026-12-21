@@ -33,6 +33,9 @@ public sealed record EquipoEdicionFila(
     IReadOnlyList<TecnicoEquipoFila> Tecnicos, IReadOnlyList<JugadorEquipoActualFila> Jugadores, IReadOnlyList<DesgloseEquipoFila> Desglose,
     string? EmailResponsable, bool Silla = false, string? Modalidad = null);
 
+/// <summary>Cuota de un equipo recién creado y el enlace de la web para pagarla con tarjeta.</summary>
+public sealed record CuotaEquipo(decimal Importe, string Enlace);
+
 /// <summary>Jugador/a que se da de alta en el equipo, con los datos de su ficha (como el INSERT de Camp_Equipos_Equipo_Intro.asp).</summary>
 public sealed record JugadorNuevoFila(
     int Licencia, string? Nombre, string? Apellido1, string? Apellido2, string? Nacionalidad, string? Dni, DateTime? FechaNac,
@@ -167,16 +170,20 @@ public sealed partial class ModificacionEquipo(
     internal async Task<string?> EmailCapitanAsync(GuardadoEquipo g, CancellationToken ct) =>
         (await capitanes.BuscarAsync(g.TipoLicenciaCapitan, g.LicenciaCapitan, g.Capitan, ct).ConfigureAwait(false))?.Email;
 
-    /// <summary>Manda el resguardo con el código al equipo, al responsable del club y al capitán/a; <c>false</c> si no se ha podido.</summary>
+    /// <summary>
+    /// Manda el resguardo con el código al equipo, al responsable del club y al capitán/a; <c>false</c> si no se ha podido. Con
+    /// <paramref name="cuota"/>, también el importe y el enlace para pagarla con tarjeta.
+    /// </summary>
     internal async Task<bool> MandarResguardoAsync(
-        EquipoEdicionFila e, GuardadoEquipo g, ResultadoModificacionEquipoDto r, string? emailCapitan, bool nuevo, CancellationToken ct)
+        EquipoEdicionFila e, GuardadoEquipo g, ResultadoModificacionEquipoDto r, string? emailCapitan, bool nuevo, CancellationToken ct,
+        CuotaEquipo? cuota = null)
     {
         if (!correo.Configurado)
         {
             return false;
         }
 
-        var resguardo = Resguardo(e, g, r.Jugadores, r.Tecnicos, nuevo);
+        var resguardo = Resguardo(e, g, r.Jugadores, r.Tecnicos, nuevo, cuota);
         var enviado = await correo.EnviarAsync(resguardo, ct).ConfigureAwait(false);
         // También al email de la licencia del capitán/a: el del equipo suele ser el del responsable del club.
         if (enviado && emailCapitan is not null && !new[] { g.Email, Texto.Limpio(e.EmailResponsable) }.Contains(emailCapitan, StringComparer.OrdinalIgnoreCase))
@@ -394,7 +401,7 @@ public sealed partial class ModificacionEquipo(
     /// </summary>
     private static CorreoSaliente Resguardo(
         EquipoEdicionFila e, GuardadoEquipo g, IReadOnlyList<ComprobacionJugadorDto> jugadores, IReadOnlyList<ComprobacionPersonaDto> tecnicos,
-        bool nuevo)
+        bool nuevo, CuotaEquipo? cuota = null)
     {
         static string Linea(string? s) => (s ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ').Trim();
         var inv = CultureInfo.InvariantCulture;
@@ -421,6 +428,11 @@ public sealed partial class ModificacionEquipo(
         foreach (var (x, i) in jugadores.Select((x, i) => (x, i + 1)))
         {
             t.AppendLine(inv, $"  {i.ToString(inv)}. {Linea(x.Nombre)} (licencia {x.Licencia.ToString(inv)}){(x.Categoria is { } c ? " · " + Linea(c) : string.Empty)}");
+        }
+
+        if (cuota is not null)
+        {
+            t.AppendLine().AppendLine(CultureInfo.GetCultureInfo("es-ES"), $"Cuota del equipo: {cuota.Importe:0.##} €. Puedes pagarla con tarjeta en {cuota.Enlace}");
         }
 
         t.AppendLine().AppendLine(inv, $"{(nuevo ? "Inscrito" : "Modificado")} el {g.Ahora.ToString("dd/MM/yyyy 'a las' HH:mm", inv)}.")

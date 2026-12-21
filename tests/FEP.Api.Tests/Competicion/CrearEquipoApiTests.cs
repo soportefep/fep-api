@@ -113,8 +113,17 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
         public ValueTask SetAsync(string key, byte[] value, string[]? tags, TimeSpan validFor, CancellationToken cancellationToken) => ValueTask.CompletedTask;
     }
 
-    private HttpClient Cliente(Falso falso) => fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+    private HttpClient Cliente(Falso falso, bool conTarjeta = false) => fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
     {
+        if (conTarjeta)
+        {
+            s.AddSingleton(new OpcionesPagoInscripcion
+            {
+                UrlRedsys = "https://sis-t.redsys.es:25443/sis/realizarPago", CodigoComercio = "999008881", Terminal = "001",
+                Clave = "MDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1u", UrlNotificacion = "https://api.ejemplo.test/notificacion", UrlWeb = "https://web.ejemplo.test/",
+            });
+        }
+
         s.AddSingleton<IModificacionEquiposRepository>(falso);
         s.AddSingleton<ICreacionEquiposRepository>(falso);
         s.AddSingleton<IAccesoClubRepository>(falso);
@@ -311,6 +320,50 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
         }
         Assert.Empty(falso.Creados);
     }
+    [Fact]
+    public async Task El_resguardo_lleva_la_cuota_y_el_enlace_para_pagarla()
+    {
+        var falso = new Falso();
+
+        var (_, json) = await Post(Cliente(falso, conTarjeta: true), Ruta, Equipo());
+
+        Assert.Equal(90m, json.GetProperty("cuota").GetDecimal());
+        Assert.Equal(2, falso.Correos.Count);   // al equipo (con copia al responsable) y al capitán/a
+        Assert.All(falso.Correos, c => Assert.Contains(
+            "Cuota del equipo: 90 €. Puedes pagarla con tarjeta en https://web.ejemplo.test/pago-equipos?equipo=900", c.Texto, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Sin_pago_con_tarjeta_el_resguardo_no_habla_de_la_cuota()
+    {
+        var falso = new Falso();
+
+        await Post(Cliente(falso), Ruta, Equipo());
+
+        Assert.All(falso.Correos, c => Assert.DoesNotContain("Cuota", c.Texto, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Con_la_clave_de_una_federacion_los_avisos_hablan_de_la_federacion()
+    {
+        // Ligas y selecciones: la clave es de la federación, no de un club.
+        var falso = Seleccion("ABSOLUTO");
+        falso.Torneo = falso.Torneo with { Cupos = [new("M", 4, 3), new("F", 1, 1)] };
+        var cliente = Cliente(falso);
+
+        var (_, json) = await Post(cliente, Ruta, Equipo(genero: "F"));
+        Assert.Equal("La federación preinscribió 1 equipo en femenino y ya está creado.", json.GetProperty("detail").GetString());
+
+        falso.Torneo = falso.Torneo with { Cupos = [new("M", 4, 4), new("F", 1, 1)] };
+        (_, json) = await Post(cliente, Ruta + "/formulario", new { clave = Clave });
+        Assert.StartsWith("La federación ya ha creado todos los equipos", json.GetProperty("detail").GetString(), StringComparison.Ordinal);
+
+        falso.Torneo = falso.Torneo with { Cupos = null, ClaveEnviada = false };
+        (_, json) = await Post(cliente, Ruta + "/formulario", new { clave = Clave });
+        Assert.Equal("La preinscripción de la federación todavía está en verificación. Podrás crear los equipos cuando la FEP te mande el código.",
+            json.GetProperty("detail").GetString());
+    }
+
     private static Falso Seleccion(string modalidad = "SEL_ABS")
     {
         var falso = new Falso();

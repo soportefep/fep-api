@@ -36,6 +36,7 @@ public sealed class AccesoClubApiTests(FabricaApi fabrica) : IClassFixture<Fabri
         {
             10 => new EquipoPagoFila(10, 30153, "CTO. EQUIPOS", "Los de prueba", "M", 60m, null, null, 0),
             11 => new EquipoPagoFila(11, 30153, "CTO. EQUIPOS", "Pagado", "M", 60m, "0000", null, 0),
+            900 => new EquipoPagoFila(900, 7401, "Cto. Equipos Prueba", "Recién creado", "M", 90m, null, null, 0),   // CrearEquipoApiTests
             _ => (EquipoPagoFila?)null,
         });
 

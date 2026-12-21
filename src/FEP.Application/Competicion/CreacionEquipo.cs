@@ -90,7 +90,7 @@ public sealed class CreacionEquipo(
         var cupo = Cupo(t, genero);
         if (cupo is not null && cupo.Creados >= cupo.Preinscritos)
         {
-            return new(EstadoAccesoEquipo.DatosIncorrectos, Mensaje: CupoLleno(cupo));
+            return new(EstadoAccesoEquipo.DatosIncorrectos, Mensaje: CupoLleno(t, cupo));
         }
 
         // El equipo, todavía sin número ni jugadores: las comprobaciones son las mismas que al modificarlo.
@@ -114,16 +114,19 @@ public sealed class CreacionEquipo(
             return new(EstadoAccesoEquipo.Correcto, new(null, null, null, comprobado with
             {
                 Valido = false,
-                Errores = [.. comprobado.Errores, "No se ha creado: el club acaba de completar sus equipos preinscritos de este género o alguno de los jugadores/as acaba de entrar en otro equipo de este torneo. Pulsa «Comprobar» para ver cuál."],
+                Errores = [.. comprobado.Errores, $"No se ha creado: {Quien(t).ToLowerInvariant()} acaba de completar sus equipos preinscritos de este género o alguno de los jugadores/as acaba de entrar en otro equipo de este torneo. Pulsa «Comprobar» para ver cuál."],
             }));
         }
 
         equipo = equipo with { Id = creado.Id, Codigo = creado.Codigo, NumEquipo = creado.NumEquipo };
-        var enviado = await modificacion.MandarResguardoAsync(equipo, datos with { Id = creado.Id }, comprobado, emailCapitan, nuevo: true, ct).ConfigureAwait(false);
+        // Si la cuota se puede pagar con tarjeta, el resguardo lleva también el enlace para pagarla.
+        var cuota = pagos is null ? null : await pagos.CuotaAsync(creado.Id, ct).ConfigureAwait(false);
+        var pago = cuota is { } c && c > 0 ? new CuotaEquipo(c, pagos!.EnlacePago(creado.Id)) : null;
+        var enviado = await modificacion.MandarResguardoAsync(
+            equipo, datos with { Id = creado.Id }, comprobado, emailCapitan, nuevo: true, ct, pago).ConfigureAwait(false);
         return new(EstadoAccesoEquipo.Correcto, new(
             creado.Id, EliminacionEquipo.NombreEquipo(creado.Id, null, t.ClaseEquipos, equipo.Club, t.Federacion, creado.NumEquipo), creado.Codigo,
-            comprobado with { Guardado = true, CorreoEnviado = enviado },
-            pagos is null ? null : await pagos.CuotaAsync(creado.Id, ct).ConfigureAwait(false)));
+            comprobado with { Guardado = true, CorreoEnviado = enviado }, cuota));
     }
 
     /// <summary>El código del equipo, como el de la web actual: <c>número-género-cuatro cifras</c>.</summary>
@@ -155,11 +158,11 @@ public sealed class CreacionEquipo(
             : Texto.Limpio(t.Equipo) is null or "0" or "--" ? new(EstadoAccesoEquipo.Cerrada,
                 Mensaje: "A la preinscripción le falta el club o la federación. Ponte en contacto con la federación.", Motivo: "sin-club")
             : !t.ClaveEnviada ? new(EstadoAccesoEquipo.Cerrada,
-                Mensaje: "La preinscripción del club todavía está en verificación. Podrás crear los equipos cuando la federación te mande el código.", Motivo: "sin-codigo")
+                Mensaje: $"La preinscripción {DeQuien(t)} todavía está en verificación. Podrás crear los equipos cuando {(PorFederacion(t) ? "la FEP" : "la federación")} te mande el código.", Motivo: "sin-codigo")
             : !Generos.Any(g => t.Desglose.Any(d => Igual(d.Genero, g))) ? new(EstadoAccesoEquipo.Cerrada,
                 Mensaje: "Este torneo todavía no tiene categorías publicadas para crear equipos.", Motivo: "sin-categorias")
             : GenerosDe(t).All(g => Cupo(t, g) is { } c && c.Creados >= c.Preinscritos) ? new(EstadoAccesoEquipo.Cerrada,
-                Mensaje: "El club ya ha creado todos los equipos que preinscribió en este torneo. Para inscribir más, haz otra preinscripción si el plazo sigue abierto.", Motivo: "sin-cupo")
+                Mensaje: $"{Quien(t)} ya ha creado todos los equipos que preinscribió en este torneo. Para inscribir más, haz otra preinscripción si el plazo sigue abierto.", Motivo: "sin-cupo")
             : null;
         return no is null ? (t, club, null) : (null, null, no);
     }
@@ -172,8 +175,16 @@ public sealed class CreacionEquipo(
     private static CupoGeneroFila? Cupo(TorneoEquipoNuevoFila t, string genero) =>
         t.Cupos is null ? null : t.Cupos.FirstOrDefault(c => Igual(c.Genero, genero)) ?? new(genero, 0, 0);
 
-    private static string CupoLleno(CupoGeneroFila c) => string.Create(CultureInfo.InvariantCulture,
-        $"El club preinscribió {c.Preinscritos} {(c.Preinscritos == 1 ? "equipo" : "equipos")} en {EliminacionEquipo.Genero(c.Genero)!.ToLowerInvariant()} y ya {(c.Creados == 1 ? "está creado" : "están creados")}.");
+    /// <summary>Equipos de federaciones (selecciones, ligas autonómicas…): la clave es de la federación, no de un club.</summary>
+    private static bool PorFederacion(TorneoEquipoNuevoFila t) => EliminacionEquipo.PorFederacion(t.ClaseEquipos);
+
+    /// <summary>«El club» o «La federación», según de quién sea la clave.</summary>
+    private static string Quien(TorneoEquipoNuevoFila t) => PorFederacion(t) ? "La federación" : "El club";
+
+    private static string DeQuien(TorneoEquipoNuevoFila t) => PorFederacion(t) ? "de la federación" : "del club";
+
+    private static string CupoLleno(TorneoEquipoNuevoFila t, CupoGeneroFila c) => string.Create(CultureInfo.InvariantCulture,
+        $"{Quien(t)} preinscribió {c.Preinscritos} {(c.Preinscritos == 1 ? "equipo" : "equipos")} en {EliminacionEquipo.Genero(c.Genero)!.ToLowerInvariant()} y ya {(c.Creados == 1 ? "está creado" : "están creados")}.");
 
     private static ReglasDesglose Reglas(TorneoEquipoNuevoFila t, string genero) =>
         ReglasEquipo.Desglose(t.Desglose.Where(d => Igual(d.Genero, genero)).Select(d => d.Desglose));

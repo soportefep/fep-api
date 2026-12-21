@@ -266,6 +266,10 @@ public sealed class PagoEquipos(
         }
     }
 
+    /// <summary>Enlace de la web para pagar la cuota de un equipo con tarjeta (el botón «Pagar la cuota»).</summary>
+    internal string EnlacePago(int idEquipo) =>
+        (pago.UrlWeb!.EndsWith('/') ? pago.UrlWeb : pago.UrlWeb + "/") + "pago-equipos?equipo=" + idEquipo.ToString(CultureInfo.InvariantCulture);
+
     /// <summary>Prepara el pago de la preinscripción de un club, con un pedido nuevo.</summary>
     public async Task<RespuestaPagoEquipos> PagarPreinscripcionAsync(int idAcceso, CancellationToken ct)
     {
