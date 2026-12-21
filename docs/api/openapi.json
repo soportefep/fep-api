@@ -6380,6 +6380,209 @@
         }
       }
     },
+    "/api/v1/competicion/equipos/copa/{idTorneo}/excel": {
+      "get": {
+        "tags": [
+          "ExcelCopa"
+        ],
+        "summary": "La Copa y si todavía se puede mandar el Excel.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcelCopaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcelCopaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcelCopaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe, no es visible o no es de la Copa.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ExcelCopa"
+        ],
+        "summary": "Manda el Excel (`multipart/form-data`): la clave de la federación en la Copa y el Excel (.xlsx o .xls, 5 MB como\nmucho). Lo recibe competición, con copia a la federación.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clave": {
+                    "type": "string"
+                  },
+                  "excel": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Enviado a competición.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcelCopaEnviadoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcelCopaEnviadoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcelCopaEnviadoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "La clave no es la de ninguna federación de la Copa (`motivo` = `clave`) o el Excel no vale.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe, no es visible o no es de la Copa.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El plazo de inscripción está cerrado (`inscripcion-cerrada`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No se ha podido mandar el email.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/torneos/{id}/empresas": {
       "get": {
         "tags": [
@@ -21316,6 +21519,82 @@
         },
         "description": "Puesto y puntos en una actualización del ranking único."
       },
+      "ExcelCopaDto": {
+        "required": [
+          "idTorneo",
+          "torneo",
+          "finInscripcion",
+          "abierta"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "finInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cierre de la inscripción (hora de Madrid); `null` si no consta.",
+            "format": "date-time"
+          },
+          "abierta": {
+            "type": "boolean",
+            "description": "Si todavía se puede mandar (hasta el cierre de la inscripción)."
+          }
+        },
+        "description": "La Copa para mandar el Excel de posibles clasificados."
+      },
+      "ExcelCopaEnviadoDto": {
+        "required": [
+          "idTorneo",
+          "torneo",
+          "federacion",
+          "enviado",
+          "copiaFederacion"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "federacion": {
+            "type": "string",
+            "description": "La federación de la clave."
+          },
+          "enviado": {
+            "type": "string",
+            "description": "Cuándo (hora de Madrid).",
+            "format": "date-time"
+          },
+          "copiaFederacion": {
+            "type": "boolean",
+            "description": "Si la federación ha recibido copia (tiene un email válido en su preinscripción)."
+          }
+        },
+        "description": "Excel de posibles clasificados recibido y mandado a competición."
+      },
       "FederacionCopaDto": {
         "required": [
           "id",
@@ -32168,6 +32447,9 @@
     },
     {
       "name": "Certificados"
+    },
+    {
+      "name": "ExcelCopa"
     },
     {
       "name": "InscripcionesEmpresa"

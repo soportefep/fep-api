@@ -96,6 +96,7 @@ public static class DependencyInjection
         services.AddScoped<IInscripcionesEquiposRepository, InscripcionesEquiposRepository>();
         services.AddScoped<IEquiposIncompletosRepository, EquiposIncompletosRepository>();
         services.AddScoped<IAccesoClubRepository, AccesoClubRepository>();
+        services.AddScoped<IExcelCopaRepository, ExcelCopaRepository>();
         services.AddScoped<IPreinscripcionesRepository, PreinscripcionesRepository>();
         services.AddScoped<IInscripcionesEmpresaRepository, InscripcionesEmpresaRepository>();
         services.AddScoped<FEP.Application.Licencias.IAltaLicenciasRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.AltaLicenciasRepository>();
