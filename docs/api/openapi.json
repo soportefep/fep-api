@@ -18836,6 +18836,26 @@
             "type": "boolean",
             "description": "Comprueba todo y devuelve el resultado sin crear el equipo.",
             "default": false
+          },
+          "opciones": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Selección: la opción de cada jugador/a, en el orden de Jugadores (Licencia_36_meses, Nacido_Comunidad o Residente)."
+          },
+          "categoriasJuego": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Selección de menores: la categoría en la que juega cada uno (JUN, CAD, INF o ALE), en el mismo orden."
           }
         },
         "description": "Equipo nuevo de un club, con la clave de su preinscripción."
@@ -20528,6 +20548,17 @@
             "type": "boolean",
             "description": "Circuito de silla de ruedas: los jugadores/as van con su licencia de silla y sin categoría.",
             "default": false
+          },
+          "seleccion": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Selección autonómica: cada jugador/a con su opción; `null` en el resto.",
+                "$ref": "#/components/schemas/SeleccionEquipoDto"
+              }
+            ]
           }
         },
         "description": "Equipo inscrito con sus datos para modificarlo (antes Camp_Equipos_Equipo_Modificar.asp). Solo sale con el código del\nequipo, porque lleva el teléfono y el email de contacto. Nunca lleva el código."
@@ -22318,6 +22349,17 @@
             "type": "boolean",
             "description": "Circuito de silla de ruedas: los jugadores/as van con su licencia de silla y sin categoría.",
             "default": false
+          },
+          "seleccion": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Selección autonómica: cada jugador/a con su opción; `null` en el resto.",
+                "$ref": "#/components/schemas/SeleccionEquipoDto"
+              }
+            ]
           }
         },
         "description": "Lo que hace falta para el formulario de crear un equipo, con la clave del club (antes Camp_Equipos_Nuevo.asp +\nCamp_Equipos_Equipo.asp)."
@@ -24395,6 +24437,13 @@
             ],
             "description": "Puntos con los que cuenta para el equipo.",
             "format": "double"
+          },
+          "opcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Selección: su opción (Licencia_36_meses, Nacido_Comunidad o Residente)."
           }
         },
         "description": "Jugador/a del equipo."
@@ -25842,6 +25891,26 @@
             "type": "boolean",
             "description": "Comprueba todo y devuelve el resultado sin guardar.",
             "default": false
+          },
+          "opciones": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Selección: la opción de cada jugador/a, en el orden de Jugadores."
+          },
+          "categoriasJuego": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Selección de menores: la categoría en la que juega cada uno, en el mismo orden."
           }
         },
         "description": "Cambios de un equipo inscrito, con su código (antes el formulario de Camp_Equipos_Equipo_Modificar.asp). Se mandan todos\nlos datos: los jugadores que ya no estén se dan de baja y los nuevos se dan de alta; los que siguen no se tocan (conservan\nsus puntos y sus autorizaciones firmadas)."
@@ -30433,6 +30502,24 @@
           }
         },
         "description": "Sanción."
+      },
+      "SeleccionEquipoDto": {
+        "required": [
+          "anios",
+          "conCategoriaJuego"
+        ],
+        "type": "object",
+        "properties": {
+          "anios": {
+            "type": "string",
+            "description": "Los tres años de licencia que se miran («26-25-24»)."
+          },
+          "conCategoriaJuego": {
+            "type": "boolean",
+            "description": "Menores: también la categoría en la que juega cada uno (JUN, CAD, INF o ALE)."
+          }
+        },
+        "description": "Selección autonómica (Camp_Equipos_Selecciones.asp): cada jugador/a va con su opción, que se guarda en\n`ObsSelecciones`: licencia por la federación los tres últimos años, nacido/a en la comunidad o residente en ella. Con\nlas dos últimas hay que mandar a la FEP una copia del DNI o el certificado de empadronamiento."
       },
       "ServiciosClubDto": {
         "required": [

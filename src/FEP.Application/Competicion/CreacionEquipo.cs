@@ -12,16 +12,18 @@ public sealed record DesgloseGeneroFila(string? Genero, DesgloseEquipoFila Desgl
 public sealed record CupoGeneroFila(string Genero, int Preinscritos, int Creados);
 
 /// <summary>El torneo y la preinscripción con la que se crea un equipo.</summary>
-/// <param name="OtroProceso">Selecciones o las ligas con formulario propio: se crean en la web actual.</param>
+/// <param name="OtroProceso">Las ligas con formulario propio: se crean en la web actual. Las selecciones ya no (<paramref name="Modalidad"/>).</param>
 /// <param name="Silla">Circuito de silla de ruedas: jugadores/as con la licencia de silla (Camp_Equipos_SillaNuevo.asp).</param>
 /// <param name="Equipo">A nombre de quién va el equipo: el club (<c>IdClub</c>) en los torneos de clubes o la federación en el resto.</param>
 /// <param name="DniResponsable">DNI de quien hizo la preinscripción (el ASP lo guarda en <c>Quien</c>).</param>
+/// <param name="Modalidad">Modalidad del torneo: SEL_ABS, SEL_MEN y SEL_VET son selecciones (<see cref="SeleccionEquipo"/>).</param>
 /// <param name="Cupos">Cuántos equipos puede crear de cada género; <c>null</c> si alguna solicitud no dice cuántos (sin límite).</param>
 /// <param name="ClaveEnviada">Si la FEP ya ha mandado la clave («Código enviado»).</param>
 public sealed record TorneoEquipoNuevoFila(
     string? Torneo, DateTime? FinInscripcion, string? ClaseEquipos, bool Copa, bool OtroProceso, string? Empresas, string? TecnicoCapitan,
     string? Equipo, string? Club, string? Federacion, int? ComunidadFederacion, string? DniResponsable, string? EmailResponsable,
-    IReadOnlyList<DesgloseGeneroFila> Desglose, IReadOnlyList<CupoGeneroFila>? Cupos = null, bool ClaveEnviada = true, bool Silla = false);
+    IReadOnlyList<DesgloseGeneroFila> Desglose, IReadOnlyList<CupoGeneroFila>? Cupos = null, bool ClaveEnviada = true, bool Silla = false,
+    string? Modalidad = null);
 
 /// <summary>Equipo nuevo ya comprobado: sus datos (con <c>Id = 0</c>), quién lo crea y el final de su código.</summary>
 /// <param name="Maximo">Cuántos equipos de ese género puede tener el club; <c>null</c> sin límite. Se vuelve a mirar al guardar.</param>
@@ -66,7 +68,7 @@ public sealed class CreacionEquipo(
                 var d = Reglas(t, g);
                 var cupo = Cupo(t, g);
                 return new GeneroEquipoNuevoDto(g, EliminacionEquipo.Genero(g)!, d.Minimo, d.Maximo, cupo?.Preinscritos, cupo?.Creados);
-            })], t.Silla));
+            })], t.Silla, SeleccionEquipo.De(t.Modalidad, reloj.AhoraMadrid.Year)));
     }
 
     /// <summary>Comprueba el equipo y, si todo está bien (y no es solo comprobar), lo crea y manda el resguardo con su código.</summary>
@@ -95,9 +97,9 @@ public sealed class CreacionEquipo(
         var equipo = new EquipoEdicionFila(
             0, idTorneo, t.Torneo, t.FinInscripcion, null, genero, null, t.Club ?? club!.Club, t.Federacion, null, t.ClaseEquipos, t.Copa,
             t.OtroProceso, t.Empresas, t.TecnicoCapitan, t.Equipo, t.ComunidadFederacion, club!.IdAcceso, null, null, null, null, null, null,
-            [], [], [.. t.Desglose.Where(d => Igual(d.Genero, genero)).Select(d => d.Desglose)], t.EmailResponsable, t.Silla);
+            [], [], [.. t.Desglose.Where(d => Igual(d.Genero, genero)).Select(d => d.Desglose)], t.EmailResponsable, t.Silla, t.Modalidad);
         var cambios = new ModificarEquipoDto(
-            null, p.TipoLicenciaCapitan, p.LicenciaCapitan, p.Telefono, p.Email, p.Observaciones, p.Tecnicos, p.Jugadores, p.SoloComprobar);
+            null, p.TipoLicenciaCapitan, p.LicenciaCapitan, p.Telefono, p.Email, p.Observaciones, p.Tecnicos, p.Jugadores, p.SoloComprobar, p.Opciones, p.CategoriasJuego);
         var (comprobado, datos) = await modificacion.ComprobarAsync(equipo, cambios, ct).ConfigureAwait(false);
         if (datos is null || p.SoloComprobar)
         {
@@ -176,7 +178,7 @@ public sealed class CreacionEquipo(
     private static ReglasDesglose Reglas(TorneoEquipoNuevoFila t, string genero) =>
         ReglasEquipo.Desglose(t.Desglose.Where(d => Igual(d.Genero, genero)).Select(d => d.Desglose));
 
-    private static bool TecnicoCapitan(TorneoEquipoNuevoFila t) => Igual(t.TecnicoCapitan, "S");
+    private static bool TecnicoCapitan(TorneoEquipoNuevoFila t) => Igual(t.TecnicoCapitan, "S") || SeleccionEquipo.De(t.Modalidad, 0) is not null;
 
     private static string NombreClub(TorneoEquipoNuevoFila t, PreinscripcionClubFila club) =>
         (EliminacionEquipo.PorFederacion(t.ClaseEquipos) ? Texto.Limpio(t.Federacion) : Texto.Limpio(t.Club)) ?? Texto.Limpio(club.Club) ?? "Club";

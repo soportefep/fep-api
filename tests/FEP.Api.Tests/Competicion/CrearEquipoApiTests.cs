@@ -56,6 +56,17 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
 
         public Task<bool> GuardarAsync(GuardadoEquipo cambios, CancellationToken ct) => throw new NotSupportedException();
 
+        /// <summary>Selecciones: en cuántos de los tres años ha tenido licencia por la federación cada uno.</summary>
+        public Dictionary<int, int> AniosConLicencia { get; } = new() { [100001] = 3, [100002] = 1, [100003] = 2 };
+
+        public List<(int Federacion, int[] Anios, int[] Licencias)> AniosPedidos { get; } = [];
+
+        public Task<IReadOnlyDictionary<int, int>> AniosLicenciaAsync(IReadOnlyCollection<int> licencias, int federacion, IReadOnlyList<int> anios, CancellationToken ct)
+        {
+            AniosPedidos.Add((federacion, [.. anios], [.. licencias]));
+            return Task.FromResult<IReadOnlyDictionary<int, int>>(AniosConLicencia.Where(a => licencias.Contains(a.Key)).ToDictionary());
+        }
+
         public Task<IReadOnlyList<LicenciaPersonaFila>> LicenciasAsync(IReadOnlyCollection<int> licencias, int anio, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<LicenciaPersonaFila>>([.. new LicenciaPersonaFila[]
             {
@@ -299,5 +310,82 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
             Assert.Equal(motivo, json.GetProperty("motivo").GetString());
         }
         Assert.Empty(falso.Creados);
+    }
+    private static Falso Seleccion(string modalidad = "SEL_ABS")
+    {
+        var falso = new Falso();
+        falso.Torneo = falso.Torneo with
+        {
+            ClaseEquipos = "AUTONOMICA", Equipo = "9", Club = null, Federacion = "Federación de Prueba", ComunidadFederacion = 9, Modalidad = modalidad,
+        };
+        return falso;
+    }
+
+    private static object EquipoSeleccion(string?[] opciones, string?[]? categorias = null, bool soloComprobar = false) => new
+    {
+        clave = Clave, genero = "M", tipoLicenciaCapitan = "J", licenciaCapitan = 700001, telefono = "600111222", email = "equipo@ejemplo.test",
+        tecnicos = Array.Empty<int>(), jugadores = new[] { 100001, 100002, 100003 }, soloComprobar, opciones, categoriasJuego = categorias,
+    };
+
+    [Fact]
+    public async Task Una_seleccion_se_crea_aqui_con_capitan_tecnico_y_la_opcion_de_cada_jugador()
+    {
+        // Antes iban a la web actual (OtroProceso). Como Camp_Equipos_Selecciones.asp: capitán/a con licencia de técnico y la
+        // opción de cada jugador/a; los tres años de licencia que se miran son este y los dos anteriores.
+        var (estado, json) = await Post(Cliente(Seleccion()), Ruta + "/formulario", new { clave = Clave });
+
+        Assert.Equal(HttpStatusCode.OK, estado);
+        Assert.True(json.GetProperty("capitanEsTecnico").GetBoolean());
+        Assert.Equal("31-30-29", json.GetProperty("seleccion").GetProperty("anios").GetString());
+        Assert.False(json.GetProperty("seleccion").GetProperty("conCategoriaJuego").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, (await Post(Cliente(new Falso()), Ruta + "/formulario", new { clave = Clave })).Json.GetProperty("seleccion").ValueKind);
+    }
+
+    [Fact]
+    public async Task Con_licencia_mira_los_tres_anios_y_con_nacido_o_residente_avisa_del_documento()
+    {
+        var falso = Seleccion();
+        var cliente = Cliente(falso);
+
+        // 100003 solo tiene dos de los tres años: con «Licencia» no vale.
+        var (_, mal) = await Post(cliente, Ruta, EquipoSeleccion(["Licencia_36_meses", "Nacido_Comunidad", "Licencia_36_meses"]));
+        var c = mal.GetProperty("comprobacion");
+        Assert.False(c.GetProperty("valido").GetBoolean());
+        Assert.Equal([null, null, "Sin licencia en 31-30-29"], c.GetProperty("jugadores").EnumerateArray().Select(j => j.GetProperty("error").GetString()));
+        Assert.Empty(falso.Creados);
+        var pedido = Assert.Single(falso.AniosPedidos);
+        Assert.Equal(9, pedido.Federacion);
+        Assert.Equal([2031, 2030, 2029], pedido.Anios);
+        Assert.Equal([100001, 100003], pedido.Licencias);
+
+        // Con «Residente» ya vale, y se avisa de lo que hay que mandar.
+        var (estado, bien) = await Post(cliente, Ruta, EquipoSeleccion(["licencia_36_meses", "Nacido_Comunidad", "Residente"]));
+        Assert.Equal(HttpStatusCode.OK, estado);
+        var avisos = bien.GetProperty("comprobacion").GetProperty("avisos").EnumerateArray().Select(a => a.GetString()!).ToList();
+        Assert.Contains(avisos, a => a.Contains("competicion@padelfederacion.es una copia de su DNI por las dos caras", StringComparison.Ordinal));
+        Assert.Contains(avisos, a => a.Contains("certificado de empadronamiento actualizado", StringComparison.Ordinal));
+        var creado = Assert.Single(falso.Creados);
+        Assert.Equal(("9", "T", 700001), (creado.Datos.Equipo, creado.Datos.TipoLicenciaCapitan, creado.Datos.LicenciaCapitan));
+        Assert.Equal([new(100001, "Licencia_36_meses", null), new(100002, "Nacido_Comunidad", null), new JugadorSeleccionFila(100003, "Residente", null)],
+            creado.Datos.Selecciones!);
+    }
+
+    [Fact]
+    public async Task Sin_opcion_o_en_menores_sin_categoria_de_juego_no_se_crea()
+    {
+        var falso = Seleccion("SEL_MEN");
+        var cliente = Cliente(falso);
+
+        var (_, formulario) = await Post(cliente, Ruta + "/formulario", new { clave = Clave });
+        Assert.True(formulario.GetProperty("seleccion").GetProperty("conCategoriaJuego").GetBoolean());
+
+        var (_, mal) = await Post(cliente, Ruta, EquipoSeleccion([null, "Residente", "Residente"], ["CAD", null, "ale"]));
+        Assert.Equal(["Elige la opción del jugador/a.", "Elige la categoría en la que juega.", null],
+            mal.GetProperty("comprobacion").GetProperty("jugadores").EnumerateArray().Select(j => j.GetProperty("error").GetString()));
+        Assert.Empty(falso.Creados);
+
+        var (estado, _) = await Post(cliente, Ruta, EquipoSeleccion(["Residente", "Residente", "Residente"], ["CAD", "INF", "ale"]));
+        Assert.Equal(HttpStatusCode.OK, estado);
+        Assert.Equal(["CAD", "INF", "ALE"], Assert.Single(falso.Creados).Datos.Selecciones!.Select(s => s.CategoriaJuego));
     }
 }

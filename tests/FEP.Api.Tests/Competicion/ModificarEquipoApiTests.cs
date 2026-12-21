@@ -90,6 +90,17 @@ public sealed class ModificarEquipoApiTests(FabricaApi fabrica) : IClassFixture<
             return Task.FromResult(Equipos.ContainsKey(cambios.Id));
         }
 
+        /// <summary>Selecciones: en cuántos de los tres años ha tenido licencia por la federación cada uno.</summary>
+        public Dictionary<int, int> AniosConLicencia { get; } = new() { [100001] = 3, [100003] = 1 };
+
+        public List<int[]> AniosPedidos { get; } = [];
+
+        public Task<IReadOnlyDictionary<int, int>> AniosLicenciaAsync(IReadOnlyCollection<int> licencias, int federacion, IReadOnlyList<int> anios, CancellationToken ct)
+        {
+            AniosPedidos.Add([.. licencias]);
+            return Task.FromResult<IReadOnlyDictionary<int, int>>(AniosConLicencia.Where(a => licencias.Contains(a.Key)).ToDictionary());
+        }
+
         public bool Configurado => true;
 
         public Task<bool> EnviarAsync(CorreoSaliente correo, CancellationToken ct)
@@ -320,5 +331,44 @@ public sealed class ModificarEquipoApiTests(FabricaApi fabrica) : IClassFixture<
 
         Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
         Assert.Empty(falso.Guardados);
+    }
+    private static EquipoEdicionFila Seleccion(int id) => Equipo(id) with
+    {
+        ClaseEquipos = "AUTONOMICA", Equipo = "9", Club = null, Federacion = "Federación de Prueba", ComunidadFederacion = 9, Modalidad = "SEL_ABS",
+        Jugadores = [new(100001, "ANA", "UNO", null, "SEN", 0m, "Nacido_Comunidad"), new(100002, "LUIS", "DOS", null, "SEN", 0m, "Licencia_36_meses")],
+    };
+
+    [Fact]
+    public async Task Una_seleccion_se_modifica_aqui_y_solo_se_comprueban_las_opciones_que_cambian()
+    {
+        var falso = new Falso();
+        falso.Equipos[606] = Seleccion(606);
+        var cliente = Cliente(falso);
+
+        // Como Camp_Equipos_Selecciones_Modificar.asp: cada jugador/a con la opción que tiene guardada.
+        var edicion = await (await Edicion(cliente, 606, Codigo)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(edicion.GetProperty("capitanEsTecnico").GetBoolean());
+        Assert.Equal("31-30-29", edicion.GetProperty("seleccion").GetProperty("anios").GetString());
+        Assert.Equal(["Nacido_Comunidad", "Licencia_36_meses"], edicion.GetProperty("jugadores").EnumerateArray().Select(j => j.GetProperty("opcion").GetString()));
+
+        object Cambio(string opcion3) => new
+        {
+            codigo = Codigo, tipoLicenciaCapitan = "T", licenciaCapitan = 700001, telefono = "600111222", email = "equipo@ejemplo.test",
+            tecnicos = Array.Empty<int>(), jugadores = new[] { 100001, 100002, 100003 },
+            opciones = new[] { "Licencia_36_meses", "Licencia_36_meses", opcion3 },
+        };
+
+        // ANA pasa a «Licencia» (se mira: tiene los tres años); LUIS sigue igual (no se mira); 100003 es nuevo y solo tiene uno.
+        var (_, mal) = await Modificar(cliente, 606, Cambio("Licencia_36_meses"));
+        Assert.Equal([null, null, "Sin licencia en 31-30-29"], mal.GetProperty("jugadores").EnumerateArray().Select(j => j.GetProperty("error").GetString()));
+        Assert.Equal([100001, 100003], Assert.Single(falso.AniosPedidos));
+        Assert.Empty(falso.Guardados);
+
+        var (estado, bien) = await Modificar(cliente, 606, Cambio("Nacido_Comunidad"));
+        Assert.Equal(HttpStatusCode.OK, estado);
+        Assert.True(bien.GetProperty("guardado").GetBoolean());
+        var aviso = Assert.Single(bien.GetProperty("avisos").EnumerateArray().Select(a => a.GetString()!), a => a.Contains("DNI", StringComparison.Ordinal));
+        Assert.StartsWith("NUEVO PRUEBA 100003", aviso, StringComparison.Ordinal);
+        Assert.Equal(["Licencia_36_meses", "Licencia_36_meses", "Nacido_Comunidad"], Assert.Single(falso.Guardados).Selecciones!.Select(s => s.Opcion));
     }
 }

@@ -9,7 +9,8 @@ using FEP.Contracts.Competicion;
 namespace FEP.Application.Competicion;
 
 /// <summary>Jugador/a que ya está en el equipo.</summary>
-public sealed record JugadorEquipoActualFila(int Licencia, string? Nombre, string? Apellido1, string? Apellido2, string? Categoria, decimal? Puntos)
+/// <param name="Opcion">Selección: su opción (<c>ObsSelecciones</c>).</param>
+public sealed record JugadorEquipoActualFila(int Licencia, string? Nombre, string? Apellido1, string? Apellido2, string? Categoria, decimal? Puntos, string? Opcion = null)
 {
     public string NombreCompleto => string.Join(' ', new[] { Nombre, Apellido1, Apellido2 }.Select(Texto.Limpio).OfType<string>());
 }
@@ -20,16 +21,17 @@ public sealed record TecnicoEquipoFila(int Licencia, string? Nombre);
 /// <summary>Equipo inscrito con todo lo que hace falta para modificarlo (Camp_Equipos_Equipo_Modificar.asp).</summary>
 /// <param name="Equipo">El club (<c>IdClub</c>) o la federación del equipo (<c>SFEP_Inscripciones_Equipos.Equipo</c>).</param>
 /// <param name="ComunidadFederacion">Comunidad de la federación del equipo, si es de una federación.</param>
-/// <param name="OtroProceso">Selecciones: tienen su propio formulario en la web actual.</param>
+/// <param name="OtroProceso">Formulario propio en la web actual. Las selecciones ya no (<paramref name="Modalidad"/>).</param>
 /// <param name="Silla">Circuito de silla de ruedas: sus jugadores/as van con la licencia de silla (Camp_Equipos_EquipoSilla_Modificar.asp).</param>
 /// <param name="EmailResponsable">Email del responsable del club que hizo la preinscripción (copia del resguardo).</param>
+/// <param name="Modalidad">Modalidad del torneo (<c>ModalidadTorneo</c>): SEL_ABS, SEL_MEN y SEL_VET son selecciones (<see cref="SeleccionEquipo"/>).</param>
 public sealed record EquipoEdicionFila(
     int Id, int IdTorneo, string? Torneo, DateTime? FinInscripcion, string? Codigo, string? Genero, string? NombreEquipo,
     string? Club, string? Federacion, int? NumEquipo, string? ClaseEquipos, bool Copa, bool OtroProceso, string? Empresas,
     string? TecnicoCapitan, string? Equipo, int? ComunidadFederacion, int? IdAcceso, string? TipoLicenciaCapitan,
     int? LicenciaCapitan, string? Capitan, string? Telefono, string? Email, string? Observaciones,
     IReadOnlyList<TecnicoEquipoFila> Tecnicos, IReadOnlyList<JugadorEquipoActualFila> Jugadores, IReadOnlyList<DesgloseEquipoFila> Desglose,
-    string? EmailResponsable, bool Silla = false);
+    string? EmailResponsable, bool Silla = false, string? Modalidad = null);
 
 /// <summary>Jugador/a que se da de alta en el equipo, con los datos de su ficha (como el INSERT de Camp_Equipos_Equipo_Intro.asp).</summary>
 public sealed record JugadorNuevoFila(
@@ -41,10 +43,12 @@ public sealed record JugadorNuevoFila(
 /// <param name="JugadoresPuntuan">Cuántos jugadores suman puntos para el equipo.</param>
 /// <param name="Tecnicos">Las 5 licencias de técnico (0 si no hay).</param>
 /// <param name="Quitar">Licencias de los jugadores que se dan de baja.</param>
+/// <param name="Selecciones">Selección: la opción y la categoría de juego de cada jugador/a que queda en el equipo.</param>
 public sealed record GuardadoEquipo(
     int Id, int IdTorneo, string? Equipo, string? Genero, bool PorClubes, int JugadoresPuntuan, DateTime Ahora,
     string TipoLicenciaCapitan, int LicenciaCapitan, string Capitan, string Telefono, string Email, string? Observaciones,
-    IReadOnlyList<int> Tecnicos, IReadOnlyList<int> Quitar, IReadOnlyList<JugadorNuevoFila> Nuevos, int? IdAcceso);
+    IReadOnlyList<int> Tecnicos, IReadOnlyList<int> Quitar, IReadOnlyList<JugadorNuevoFila> Nuevos, int? IdAcceso,
+    IReadOnlyList<JugadorSeleccionFila>? Selecciones = null);
 
 /// <summary>Leer un equipo para modificarlo, comprobar licencias y guardar los cambios.</summary>
 public interface IModificacionEquiposRepository
@@ -61,6 +65,12 @@ public interface IModificacionEquiposRepository
     /// </summary>
     Task<IReadOnlyList<FichaJugadorFila>> JugadoresAsync(
         int idEquipo, int idTorneo, IReadOnlyCollection<int> licencias, int anio, bool silla, CancellationToken ct);
+
+    /// <summary>
+    /// Selecciones (datoobsSel.asp): de cada licencia, en cuántos de esos años ha tenido licencia de jugador tramitada por esa
+    /// federación. Las que no tienen ninguna no salen.
+    /// </summary>
+    Task<IReadOnlyDictionary<int, int>> AniosLicenciaAsync(IReadOnlyCollection<int> licencias, int federacion, IReadOnlyList<int> anios, CancellationToken ct);
 
     /// <summary>Guarda los cambios en una transacción; <c>false</c> si el equipo ya no está.</summary>
     Task<bool> GuardarAsync(GuardadoEquipo cambios, CancellationToken ct);
@@ -123,8 +133,8 @@ public sealed partial class ModificacionEquipo(
                 Texto.Limpio(e.Capitan)),
             Texto.Limpio(e.Telefono), Texto.Limpio(e.Email), Texto.Limpio(e.Observaciones),
             [.. e.Tecnicos.Where(t => t.Licencia > 0).Select(t => new PersonaEquipoDto(t.Licencia, Texto.Limpio(t.Nombre)))],
-            [.. e.Jugadores.Select(j => new JugadorEquipoEdicionDto(j.Licencia, j.NombreCompleto, Texto.Limpio(j.Categoria), j.Puntos))],
-            d.Minimo, d.Maximo, e.Silla));
+            [.. e.Jugadores.Select(j => new JugadorEquipoEdicionDto(j.Licencia, j.NombreCompleto, Texto.Limpio(j.Categoria), j.Puntos, Texto.Limpio(j.Opcion)))],
+            d.Minimo, d.Maximo, e.Silla, SeleccionEquipo.De(e.Modalidad, reloj.AhoraMadrid.Year)));
     }
 
     /// <summary>Comprueba los cambios y, si todo está bien (y no es solo comprobar), los guarda y manda el resguardo.</summary>
@@ -297,6 +307,8 @@ public sealed partial class ModificacionEquipo(
             }
         }
 
+        var selecciones = await ComprobarSeleccionAsync(e, p, actuales, jugadores, avisos, anio, ct).ConfigureAwait(false);
+
         if (d.Minimo is { } minimo && licencias.Count < minimo)
         {
             avisos.Add($"Para participar, el equipo tiene que tener al menos {minimo} jugadores/as (ahora {licencias.Count}). Puedes completarlo hasta el cierre de la inscripción.");
@@ -309,7 +321,7 @@ public sealed partial class ModificacionEquipo(
             Texto.Limpio(e.ClaseEquipos)?.ToUpperInvariant() == "CLUBES", d.Puntuan > 0 ? d.Puntuan : 1000, ahora,
             tipoCapitan!, capitan.Licencia!.Value, capitan.Nombre ?? string.Empty, telefono!, email!, observaciones,
             [.. comprobadosTecnicos.Select(t => t.Licencia!.Value).Concat(Enumerable.Repeat(0, ReglasEquipo.MaximoTecnicos)).Take(ReglasEquipo.MaximoTecnicos)],
-            [.. actuales.Keys.Where(l => !licencias.Contains(l))], altas, e.IdAcceso));
+            [.. actuales.Keys.Where(l => !licencias.Contains(l))], altas, e.IdAcceso, selecciones));
     }
 
     private async Task<(EquipoEdicionFila? Equipo, RespuestaAccesoEquipo<T>? Fallo)> AccesoAsync<T>(int id, string? codigo, CancellationToken ct)
@@ -364,7 +376,8 @@ public sealed partial class ModificacionEquipo(
         return (e, null);
     }
 
-    private static bool CapitanEsTecnico(EquipoEdicionFila e) => Texto.Limpio(e.TecnicoCapitan)?.ToUpperInvariant() == "S";
+    private static bool CapitanEsTecnico(EquipoEdicionFila e) => Texto.Limpio(e.TecnicoCapitan)?.ToUpperInvariant() == "S"
+        || SeleccionEquipo.De(e.Modalidad, 0) is not null;   // la actual pide al capitán/a de una selección su licencia de técnico (datotecnico.asp)
 
     private static string Nombre(EquipoEdicionFila e) =>
         EliminacionEquipo.NombreEquipo(e.Id, e.NombreEquipo, e.ClaseEquipos, e.Club, e.Federacion, e.NumEquipo);

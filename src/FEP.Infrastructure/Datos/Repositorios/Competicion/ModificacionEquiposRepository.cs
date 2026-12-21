@@ -56,8 +56,9 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
                    CAST(c.Club AS nvarchar(300)) AS Club, CAST(fe.Federacion AS nvarchar(200)) AS Federacion,
                    {Entero("e.NumEquipo")} AS NumEquipo, CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos,
                    CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR {Texto("e.Grupo2", 60)} <> '' THEN 1 ELSE 0 END AS bit) AS Copa,
-                   CAST(CASE WHEN {Texto("t.ModalidadTorneo", 100)} IN (N'SEL_ABS', N'SEL_MEN', N'SEL_VET') THEN 1 ELSE 0 END AS bit) AS OtroProceso,
+                   CAST(0 AS bit) AS OtroProceso,
                    CAST(CASE WHEN {Silla} THEN 1 ELSE 0 END AS bit) AS Silla,
+                   {Texto("t.ModalidadTorneo", 100)} AS Modalidad,
                    CAST(t.Empresas AS nvarchar(10)) AS Empresas, CAST(t.TecnicoCapitan AS nvarchar(10)) AS TecnicoCapitan,
                    {Texto("e.Equipo", 20)} AS Equipo, {Entero("fe.Comunidad")} AS ComunidadFederacion, {Entero("e.IdAcceso")} AS IdAcceso,
                    CAST(e.TipolicCapitan AS nvarchar(10)) AS TipoLicenciaCapitan, {Entero("e.LicenciaCapitan")} AS LicenciaCapitan,
@@ -81,7 +82,7 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
 
             SELECT {Entero("j.NumLicencia")} AS Licencia, CAST(j.Nombre AS nvarchar(100)) AS Nombre,
                    CAST(j.Apellido1 AS nvarchar(100)) AS Apellido1, CAST(j.Apellido2 AS nvarchar(100)) AS Apellido2,
-                   CAST(j.Categoria AS nvarchar(50)) AS Categoria, {Decimal("j.Puntos")} AS Puntos
+                   CAST(j.Categoria AS nvarchar(50)) AS Categoria, {Decimal("j.Puntos")} AS Puntos, {Texto("j.ObsSelecciones", 50)} AS Opcion
             FROM SFEP_Inscripciones_Equipos_Jugadores AS j
             WHERE j.IdEquipo = @Id AND j.Borrado = 'N'
             ORDER BY j.IdTJ;
@@ -105,9 +106,9 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
             f.ClaseEquipos, f.Copa, f.OtroProceso, f.Empresas, f.TecnicoCapitan, f.Equipo, f.ComunidadFederacion, f.IdAcceso,
             f.TipoLicenciaCapitan, f.LicenciaCapitan, f.Capitan, f.Telefono, f.Email, f.Observaciones,
             [.. tecnicos.Where(t => t.Licencia is > 0).Select(t => new TecnicoEquipoFila(t.Licencia!.Value, t.Nombre))],
-            [.. jugadores.Where(j => j.Licencia is > 0).Select(j => new JugadorEquipoActualFila(j.Licencia!.Value, j.Nombre, j.Apellido1, j.Apellido2, j.Categoria, j.Puntos))],
+            [.. jugadores.Where(j => j.Licencia is > 0).Select(j => new JugadorEquipoActualFila(j.Licencia!.Value, j.Nombre, j.Apellido1, j.Apellido2, j.Categoria, j.Puntos, j.Opcion))],
             [.. desglose.Select(d => new DesgloseEquipoFila(d.NumJugMin, d.NumJugMax, d.NumJugadoresPuntuan, d.AnoMin, d.AnoMax, d.Comunitarios, d.Residentes, d.Extranjeros))],
-            f.EmailResponsable, f.Silla);
+            f.EmailResponsable, f.Silla, f.Modalidad);
     }
 
     public async Task<IReadOnlyList<LicenciaPersonaFila>> LicenciasAsync(IReadOnlyCollection<int> licencias, int anio, CancellationToken ct)
@@ -299,6 +300,8 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
             }, tx, cancellationToken: ct)).ConfigureAwait(false);
         }
 
+        await GuardarSeleccionAsync(conexion, tx, g, ct).ConfigureAwait(false);
+
         await conexion.ExecuteAsync(new CommandDefinition(sqlFinal, new
         {
             g.Id, Torneo = g.IdTorneo, Equipo = g.Equipo ?? string.Empty, Genero = g.Genero ?? string.Empty,
@@ -310,6 +313,8 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
     private sealed class FilaEquipo
     {
         public int Id { get; set; }
+
+        public string? Modalidad { get; set; }
         public int IdTorneo { get; set; }
         public string? Torneo { get; set; }
         public DateTime? FinInscripcion { get; set; }
@@ -346,6 +351,8 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
     private sealed class FilaJugador
     {
         public int? Licencia { get; set; }
+
+        public string? Opcion { get; set; }
         public string? Nombre { get; set; }
         public string? Apellido1 { get; set; }
         public string? Apellido2 { get; set; }

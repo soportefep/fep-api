@@ -23,10 +23,12 @@ namespace FEP.Contracts.Competicion;
 /// <param name="MinJugadores">Mínimo de jugadores para participar (<c>NumJugMin</c>), si lo hay. Solo es un aviso.</param>
 /// <param name="MaxJugadores">Máximo de jugadores por equipo (<c>NumJugMax</c>), si lo hay.</param>
 /// <param name="Silla">Circuito de silla de ruedas: los jugadores/as van con su licencia de silla y sin categoría.</param>
+/// <param name="Seleccion">Selección autonómica: cada jugador/a con su opción; <c>null</c> en el resto.</param>
 public sealed record EquipoEdicionDto(
     int Id, int IdTorneo, string Torneo, string Nombre, string? Genero, DateTime? FinInscripcion, bool CapitanEsTecnico,
     CapitanEquipoDto Capitan, string? Telefono, string? Email, string? Observaciones, IReadOnlyList<PersonaEquipoDto> Tecnicos,
-    IReadOnlyList<JugadorEquipoEdicionDto> Jugadores, int? MinJugadores, int? MaxJugadores, bool Silla = false);
+    IReadOnlyList<JugadorEquipoEdicionDto> Jugadores, int? MinJugadores, int? MaxJugadores, bool Silla = false,
+    SeleccionEquipoDto? Seleccion = null);
 
 /// <summary>Capitán/a del equipo.</summary>
 /// <param name="TipoLicencia">J (jugador), T (técnico) o A (árbitro).</param>
@@ -42,7 +44,8 @@ public sealed record PersonaEquipoDto(int Licencia, string? Nombre);
 /// <param name="Nombre">Nombre y apellidos.</param>
 /// <param name="Categoria">Categoría (SEN, CAT35… o la de menores).</param>
 /// <param name="Puntos">Puntos con los que cuenta para el equipo.</param>
-public sealed record JugadorEquipoEdicionDto(int Licencia, string Nombre, string? Categoria, decimal? Puntos);
+/// <param name="Opcion">Selección: su opción (Licencia_36_meses, Nacido_Comunidad o Residente).</param>
+public sealed record JugadorEquipoEdicionDto(int Licencia, string Nombre, string? Categoria, decimal? Puntos, string? Opcion = null);
 
 /// <summary>
 /// Cambios de un equipo inscrito, con su código (antes el formulario de Camp_Equipos_Equipo_Modificar.asp). Se mandan todos
@@ -58,9 +61,12 @@ public sealed record JugadorEquipoEdicionDto(int Licencia, string Nombre, string
 /// <param name="Tecnicos">Licencias de técnico (hasta 5).</param>
 /// <param name="Jugadores">Licencias de los jugadores/as, en orden.</param>
 /// <param name="SoloComprobar">Comprueba todo y devuelve el resultado sin guardar.</param>
+/// <param name="Opciones">Selección: la opción de cada jugador/a, en el orden de <paramref name="Jugadores"/>.</param>
+/// <param name="CategoriasJuego">Selección de menores: la categoría en la que juega cada uno, en el mismo orden.</param>
 public sealed record ModificarEquipoDto(
     string? Codigo, string? TipoLicenciaCapitan, int? LicenciaCapitan, string? Telefono, string? Email, string? Observaciones,
-    IReadOnlyList<int>? Tecnicos, IReadOnlyList<int>? Jugadores, bool SoloComprobar = false);
+    IReadOnlyList<int>? Tecnicos, IReadOnlyList<int>? Jugadores, bool SoloComprobar = false,
+    IReadOnlyList<string?>? Opciones = null, IReadOnlyList<string?>? CategoriasJuego = null);
 
 /// <summary>Resultado de comprobar (y, si todo está bien, guardar) los cambios de un equipo.</summary>
 /// <param name="Guardado">Si se han guardado los cambios.</param>

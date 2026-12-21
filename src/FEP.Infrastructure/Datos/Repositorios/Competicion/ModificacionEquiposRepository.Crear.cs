@@ -40,9 +40,9 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
             SELECT TOP (1) CAST(t.Torneo AS nvarchar(400)) AS Torneo, {Fecha("t.FechaInscripcion")} AS FinInscripcion,
                    CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos,
                    CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR {Texto("t.Circuito", 60)} = N'COPA' THEN 1 ELSE 0 END AS bit) AS Copa,
-                   CAST(CASE WHEN {Texto("t.ModalidadTorneo", 100)} IN (N'SEL_ABS', N'SEL_MEN', N'SEL_VET')
-                                  OR t.IdPrueba IN ({TorneosLiga}) THEN 1 ELSE 0 END AS bit) AS OtroProceso,
+                   CAST(CASE WHEN t.IdPrueba IN ({TorneosLiga}) THEN 1 ELSE 0 END AS bit) AS OtroProceso,
                    CAST(CASE WHEN {Silla} THEN 1 ELSE 0 END AS bit) AS Silla,
+                   {Texto("t.ModalidadTorneo", 100)} AS Modalidad,
                    CAST(t.Empresas AS nvarchar(10)) AS Empresas, CAST(t.TecnicoCapitan AS nvarchar(10)) AS TecnicoCapitan,
                    CASE WHEN t.ClaseEquipos = 'CLUBES' THEN {Texto("a.IdClub", 20)} ELSE {Texto("a.IdFederacion", 20)} END AS Equipo,
                    COALESCE(CAST(c.Club AS nvarchar(300)), CAST(a.NombreClub AS nvarchar(300))) AS Club,
@@ -91,7 +91,7 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
             f.Torneo, f.FinInscripcion, f.ClaseEquipos, f.Copa, f.OtroProceso, f.Empresas, f.TecnicoCapitan, f.Equipo, f.Club, f.Federacion,
             f.ComunidadFederacion, f.DniResponsable, f.EmailResponsable,
             [.. desglose.Select(d => new DesgloseGeneroFila(d.Genero, new(d.NumJugMin, d.NumJugMax, d.NumJugadoresPuntuan, d.AnoMin, d.AnoMax, d.Comunitarios, d.Residentes, d.Extranjeros)))],
-            cupos, f.ClaveEnviada, f.Silla);
+            cupos, f.ClaveEnviada, f.Silla, f.Modalidad);
     }
 
     public async Task<EquipoCreadoFila?> CrearAsync(EquipoNuevo equipo, CancellationToken ct)
@@ -169,6 +169,8 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
         public string? DniResponsable { get; set; }
         public string? EmailResponsable { get; set; }
         public bool ClaveEnviada { get; set; }
+
+        public string? Modalidad { get; set; }
     }
 
     private sealed class FilaSolicitud
