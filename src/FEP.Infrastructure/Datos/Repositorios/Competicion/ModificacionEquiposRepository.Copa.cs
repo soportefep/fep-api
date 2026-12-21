@@ -17,7 +17,7 @@ internal sealed partial class ModificacionEquiposRepository
         var sql = $"""
             SELECT {Texto("c.IdClub", 20)} AS IdClub, {Texto("c.Club", 300)} AS Club
             FROM SFEP_Clubes AS c
-            WHERE c.Renovado = 'S' AND c.Comunidad = @Comunidad
+            WHERE c.Renovado = 'S' AND c.Comunidad = @Comunidad AND COALESCE({Texto("c.Independiente", 1)}, N'N') <> N'S'   -- «Independiente» no es un club
             ORDER BY {Texto("c.Club", 300)};
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
