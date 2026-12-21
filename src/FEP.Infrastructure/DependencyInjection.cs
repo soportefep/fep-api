@@ -108,6 +108,7 @@ public static class DependencyInjection
         services.AddScoped<IModificacionEquiposRepository, ModificacionEquiposRepository>();
         services.AddScoped<ICreacionEquiposRepository, ModificacionEquiposRepository>();
         services.AddScoped<IAlineacionesEquiposRepository, AlineacionesEquiposRepository>();
+        services.AddScoped<IPuntuaEquiposRepository, PuntuaEquiposRepository>();
         // Pago con tarjeta de la preinscripción y de la cuota de los equipos: misma pasarela que las inscripciones; su notificación, en PagoEquipos.
         services.AddScoped<IPagosEquiposRepository, PagosEquiposRepository>();
         services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(OpcionesPagoEquipos.Seccion).Get<OpcionesPagoEquipos>() ?? new OpcionesPagoEquipos());

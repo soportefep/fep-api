@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddSingleton<IntentosCodigoEquipo>();
         services.AddScoped<ModificacionEquipo>();
         services.AddScoped<AlineacionesEquipo>();
+        services.AddScoped<PuntuaEquipo>();
         services.AddScoped<EmailCapitan>();
         services.AddSingleton<IntentosCodigoAlineacion>();
         services.AddScoped<AccesoClub>();

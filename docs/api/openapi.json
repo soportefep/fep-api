@@ -9461,6 +9461,357 @@
         }
       }
     },
+    "/api/v1/competicion/equipos/puntua/torneo/{idTorneo}": {
+      "get": {
+        "tags": [
+          "PuntuaEquipos"
+        ],
+        "summary": "Hasta cuándo se puede elegir quién puntúa en los equipos de un torneo.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlazoPuntuaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlazoPuntuaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlazoPuntuaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo o no es visible.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/equipos/puntua/{id}": {
+      "post": {
+        "tags": [
+          "PuntuaEquipos"
+        ],
+        "summary": "Los jugadores/as del equipo y quiénes puntúan, con el código del equipo.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Equipo inscrito (`IdEquipo`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EliminarInscripcionDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/EliminarInscripcionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PuntuaEquipoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PuntuaEquipoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PuntuaEquipoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta el código.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El código no es el de este equipo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ese equipo inscrito o ya se eliminó.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiados códigos equivocados para este equipo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/equipos/puntua/{id}/guardar": {
+      "post": {
+        "tags": [
+          "PuntuaEquipos"
+        ],
+        "summary": "Guarda quién puntúa (de los que se pueden cambiar) y devuelve cómo queda el equipo.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Equipo inscrito (`IdEquipo`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardarPuntuaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardarPuntuaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PuntuaEquipoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PuntuaEquipoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PuntuaEquipoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta el código, alguna licencia no se puede cambiar o no puntúan los que tienen que puntuar.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El código no es el de este equipo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe ese equipo inscrito o ya se eliminó.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya no se puede (`motivo`: `plazo-cerrado`, `sin-plazo` o `fijados`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiados códigos equivocados para este equipo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/torneos": {
       "get": {
         "tags": [
@@ -23366,6 +23717,38 @@
         },
         "description": "Alta o modificación de una noticia. `Enlace`: URL (tipo 1) o número de torneo, apartado o microsite (3, 4, 5).\n`Foto`: el nombre devuelto por `/archivos` si hay portada nueva; vacío para dejar la que tenía.\n`Orden`: posición en las destacadas de la web actual (0 = no destacada; sin publicar no cuenta).\nLa lista `Docs` es la buena: los documentos que no vengan se quitan de la noticia."
       },
+      "GuardarPuntuaDto": {
+        "required": [
+          "codigo",
+          "licencias"
+        ],
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código del equipo."
+          },
+          "licencias": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "description": "Licencias marcadas (de los que se pueden cambiar); los fijos no hace falta mandarlos."
+          }
+        },
+        "description": "Jugadores/as que puntúan, entre los que se pueden cambiar."
+      },
       "HistorialPortalDto": {
         "required": [
           "torneo",
@@ -25122,6 +25505,49 @@
           }
         },
         "description": "Jugador en un listado público (solo el nombre y datos deportivos: nunca DNI, teléfono, email ni nacimiento)."
+      },
+      "JugadorPuntuaDto": {
+        "required": [
+          "licencia",
+          "nombre",
+          "puntos",
+          "puntua",
+          "variable"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Número de licencia.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre y apellidos."
+          },
+          "puntos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Puntos con los que se inscribió.",
+            "format": "double"
+          },
+          "puntua": {
+            "type": "boolean",
+            "description": "Si puntúa para el equipo."
+          },
+          "variable": {
+            "type": "boolean",
+            "description": "Si se puede cambiar (`PuntuaVariable = 'S'`); si no, lo fija la configuración del equipo."
+          }
+        },
+        "description": "Jugador/a del equipo con si puntúa."
       },
       "LicenciaEncontradaDto": {
         "required": [
@@ -28746,6 +29172,38 @@
         },
         "description": "Petición de `POST /api/v1/asistente/chat`. La API no guarda conversaciones: el navegador envía cada vez el\nhistorial (los últimos mensajes) y la nueva pregunta al final."
       },
+      "PlazoPuntuaDto": {
+        "required": [
+          "idTorneo",
+          "fechaLimite",
+          "abierto"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "fechaLimite": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hasta cuándo se puede, en hora de Madrid; `null` si el torneo no tiene plazo.",
+            "format": "date-time"
+          },
+          "abierto": {
+            "type": "boolean",
+            "description": "Si todavía se puede (hay fecha límite y no ha pasado)."
+          }
+        },
+        "description": "Plazo para elegir qué jugadores/as puntúan en los equipos de un torneo (`SFEP_Torneos.FechaFijarPuntua`)."
+      },
       "PortadaDto": {
         "required": [
           "noticiasDestacadas",
@@ -29878,6 +30336,81 @@
           }
         },
         "description": "Jugador en `RankingTorneo`."
+      },
+      "PuntuaEquipoDto": {
+        "required": [
+          "idEquipo",
+          "idTorneo",
+          "torneo",
+          "equipo",
+          "fechaLimite",
+          "abierto",
+          "modificable",
+          "requeridos",
+          "jugadores"
+        ],
+        "type": "object",
+        "properties": {
+          "idEquipo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Equipo inscrito (`IdEquipo`).",
+            "format": "int32"
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "equipo": {
+            "type": "string",
+            "description": "Nombre del equipo."
+          },
+          "fechaLimite": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Hasta cuándo se puede cambiar, en hora de Madrid; `null` si el torneo no tiene plazo.",
+            "format": "date-time"
+          },
+          "abierto": {
+            "type": "boolean",
+            "description": "Si todavía se puede cambiar."
+          },
+          "modificable": {
+            "type": "boolean",
+            "description": "Si hay algún jugador/a que se pueda marcar o desmarcar; si no, ya están todos fijados."
+          },
+          "requeridos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Cuántos jugadores/as tienen que puntuar en total (los fijos y los marcados).",
+            "format": "int32"
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JugadorPuntuaDto"
+            },
+            "description": "Jugadores/as del equipo (no borrados), de más a menos puntos."
+          }
+        },
+        "description": "Jugadores/as de un equipo y quiénes puntúan, para elegirlos con el código del equipo."
       },
       "RankingDto": {
         "required": [
@@ -32473,6 +33006,9 @@
     },
     {
       "name": "Preinscripciones"
+    },
+    {
+      "name": "PuntuaEquipos"
     },
     {
       "name": "Torneos"
