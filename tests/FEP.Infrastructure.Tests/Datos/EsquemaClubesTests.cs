@@ -64,6 +64,8 @@ public sealed class EsquemaClubesTests(BaseDatosPruebas bd)
         // - SFEP_Federaciones.Secret_Key: solo la lee la comprobación de credenciales de la fachada Legacy.
         // - SFEP_Fichas.ClaveMod: la clave personal de cada licencia. «Busco pareja» y los certificados solo la COMPARAN en
         //   la BD (ClavePersonal.cs); «Solicita tu clave» la crea si falta y la envía por email al titular de la licencia.
+        // - SFEP_Usuarios.clave: la clave de los usuarios de la gestión antigua. El inicio de sesión de la gestión nueva solo la
+        //   COMPARA en la BD (UsuariosGestionRepository.cs, como ControlAcceso.asp); nunca la lee ni la escribe.
         // Una columna nueva de claves, tokens o contraseñas tiene que justificarse aquí.
         var secretas = await bd.EscalarAsync("""
             SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
@@ -71,6 +73,7 @@ public sealed class EsquemaClubesTests(BaseDatosPruebas bd)
                    OR COLUMN_NAME LIKE '%Password%' OR COLUMN_NAME LIKE '%apikey%')
               AND NOT (TABLE_NAME = 'SFEP_Federaciones' AND COLUMN_NAME = 'Secret_Key')
               AND NOT (TABLE_NAME = 'SFEP_Fichas' AND COLUMN_NAME = 'ClaveMod')
+              AND NOT (TABLE_NAME = 'SFEP_Usuarios' AND COLUMN_NAME = 'clave')
             """);
 
         Assert.Equal(0, secretas);
