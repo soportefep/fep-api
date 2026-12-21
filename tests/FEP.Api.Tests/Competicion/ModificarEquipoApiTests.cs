@@ -101,6 +101,9 @@ public sealed class ModificarEquipoApiTests(FabricaApi fabrica) : IClassFixture<
             return Task.FromResult<IReadOnlyDictionary<int, int>>(AniosConLicencia.Where(a => licencias.Contains(a.Key)).ToDictionary());
         }
 
+        public Task<IReadOnlyList<ClubCopaFila>> ClubesCopaAsync(int comunidad, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ClubCopaFila>>(comunidad == 9 ? [new("0901001", "Club de Pádel Ejemplo"), new("0901002", "Club Dos")] : []);
+
         public bool Configurado => true;
 
         public Task<bool> EnviarAsync(CorreoSaliente correo, CancellationToken ct)
@@ -370,5 +373,32 @@ public sealed class ModificarEquipoApiTests(FabricaApi fabrica) : IClassFixture<
         var aviso = Assert.Single(bien.GetProperty("avisos").EnumerateArray().Select(a => a.GetString()!), a => a.Contains("DNI", StringComparison.Ordinal));
         Assert.StartsWith("NUEVO PRUEBA 100003", aviso, StringComparison.Ordinal);
         Assert.Equal(["Licencia_36_meses", "Licencia_36_meses", "Nacido_Comunidad"], Assert.Single(falso.Guardados).Selecciones!.Select(s => s.Opcion));
+    }
+    [Fact]
+    public async Task Un_equipo_de_la_copa_se_modifica_aqui_con_su_club_categoria_y_nombre()
+    {
+        // Como Camp_Equipos_Copa_Modificar.asp: se puede cambiar el club (de los de la comunidad de su federación), la categoría y
+        // el nombre. Sin federación (Grupo2) no se sabe de qué clubes puede ser: sigue sin poderse (603).
+        var falso = new Falso();
+        falso.Equipos[607] = Equipo(607, copa: true) with { NombreEquipo = "EQUIPO COPA", CopaDatos = new(9, 9, "0901001", 3) };
+        var cliente = Cliente(falso);
+
+        var edicion = await (await Edicion(cliente, 607, Codigo)).Content.ReadFromJsonAsync<JsonElement>();
+        var copa = edicion.GetProperty("copa");
+        Assert.Equal(("0901001", 3, "EQUIPO COPA"), (copa.GetProperty("club").GetString(), copa.GetProperty("categoria").GetInt32(), copa.GetProperty("nombreEquipo").GetString()));
+        Assert.Equal(2, copa.GetProperty("clubes").GetArrayLength());
+
+        var (estado, json) = await Modificar(cliente, 607, new
+        {
+            codigo = Codigo, tipoLicenciaCapitan = "J", licenciaCapitan = 500001, telefono = "600111222", email = "equipo@ejemplo.test",
+            tecnicos = Array.Empty<int>(), jugadores = new[] { 100001, 100002 }, clubCopa = "0901002", categoriaCopa = 4, nombreEquipo = "Otro nombre",
+        });
+
+        Assert.Equal(HttpStatusCode.OK, estado);
+        Assert.True(json.GetProperty("guardado").GetBoolean());
+        var g = Assert.Single(falso.Guardados);
+        Assert.Equal(new CopaGuardado("0901002", 9, 4, "OTRO NOMBRE"), g.Copa);
+        Assert.Equal("0901002", g.Equipo);
+        Assert.False(g.PorClubes);
     }
 }

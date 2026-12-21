@@ -61,6 +61,9 @@ internal sealed class AccesoClubRepository(IDbConnectionFactory conexiones) : IA
             INNER JOIN SFEP_TorneosEquipos_Acesso AS a ON a.IdAcceso = @Acceso AND a.IdPrueba = e.IdPrueba
             WHERE e.IdPrueba = @Torneo AND e.Borrado = 'N' AND t.Borrado = 'N'
               AND ((t.Empresas = 'S' AND {Entero("e.idacceso")} = @Acceso)
+                   -- La Copa: sus equipos son de la federación que los creó (Grupo2), y solo los ve ella.
+                   OR (COALESCE(t.Empresas, 'N') <> 'S' AND COALESCE({Texto("e.Grupo2")}, N'') <> N'' AND {Entero("e.Grupo2")} = a.IdFederacion
+                       AND COALESCE({Texto("a.IdClub")}, N'') IN (N'', N'0'))
                    OR (COALESCE(t.Empresas, 'N') <> 'S' AND t.ClaseEquipos = 'CLUBES' AND e.Equipo = a.IdClub
                        AND (a.IdClub <> '{PreinscripcionClub.ClubNoEsta}' OR {Texto("e.Quien")} = {Texto("a.DNI")}))
                    OR (COALESCE(t.Empresas, 'N') <> 'S' AND COALESCE(t.ClaseEquipos, '') <> 'CLUBES' AND {Entero("e.Equipo")} = a.IdFederacion

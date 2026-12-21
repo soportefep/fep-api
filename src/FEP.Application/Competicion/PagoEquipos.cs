@@ -438,8 +438,7 @@ public sealed class PagoEquipos(
             : (copa, [.. marcados.Select(id => suyos[id])], null);
     }
 
-    private static readonly string[] CategoriasCopa =
-        ["Primera categoría", "Segunda categoría", "Tercera categoría", "Cuarta categoría", "Quinta categoría", "Sexta categoría"];
+    private static IReadOnlyList<string> CategoriasCopa => EquipoCopa.Categorias;
 
     private static string NombreFederacion(FederacionCopaFila f) =>
         Texto.Limpio(f.Nombre) ?? Texto.Limpio(f.Abreviatura) ?? f.IdFederacion.ToString(CultureInfo.InvariantCulture);

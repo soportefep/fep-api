@@ -24,11 +24,12 @@ namespace FEP.Contracts.Competicion;
 /// <param name="MaxJugadores">Máximo de jugadores por equipo (<c>NumJugMax</c>), si lo hay.</param>
 /// <param name="Silla">Circuito de silla de ruedas: los jugadores/as van con su licencia de silla y sin categoría.</param>
 /// <param name="Seleccion">Selección autonómica: cada jugador/a con su opción; <c>null</c> en el resto.</param>
+/// <param name="Copa">Copa: los clubes y las categorías que se pueden elegir, con los del equipo; <c>null</c> en el resto.</param>
 public sealed record EquipoEdicionDto(
     int Id, int IdTorneo, string Torneo, string Nombre, string? Genero, DateTime? FinInscripcion, bool CapitanEsTecnico,
     CapitanEquipoDto Capitan, string? Telefono, string? Email, string? Observaciones, IReadOnlyList<PersonaEquipoDto> Tecnicos,
     IReadOnlyList<JugadorEquipoEdicionDto> Jugadores, int? MinJugadores, int? MaxJugadores, bool Silla = false,
-    SeleccionEquipoDto? Seleccion = null);
+    SeleccionEquipoDto? Seleccion = null, CopaEquipoDto? Copa = null);
 
 /// <summary>Capitán/a del equipo.</summary>
 /// <param name="TipoLicencia">J (jugador), T (técnico) o A (árbitro).</param>
@@ -63,10 +64,13 @@ public sealed record JugadorEquipoEdicionDto(int Licencia, string Nombre, string
 /// <param name="SoloComprobar">Comprueba todo y devuelve el resultado sin guardar.</param>
 /// <param name="Opciones">Selección: la opción de cada jugador/a, en el orden de <paramref name="Jugadores"/>.</param>
 /// <param name="CategoriasJuego">Selección de menores: la categoría en la que juega cada uno, en el mismo orden.</param>
+/// <param name="ClubCopa">Copa: el club del equipo.</param>
+/// <param name="CategoriaCopa">Copa: la categoría del equipo, de 1 a 6.</param>
+/// <param name="NombreEquipo">Copa: el nombre del equipo.</param>
 public sealed record ModificarEquipoDto(
     string? Codigo, string? TipoLicenciaCapitan, int? LicenciaCapitan, string? Telefono, string? Email, string? Observaciones,
     IReadOnlyList<int>? Tecnicos, IReadOnlyList<int>? Jugadores, bool SoloComprobar = false,
-    IReadOnlyList<string?>? Opciones = null, IReadOnlyList<string?>? CategoriasJuego = null);
+    IReadOnlyList<string?>? Opciones = null, IReadOnlyList<string?>? CategoriasJuego = null, string? ClubCopa = null, int? CategoriaCopa = null, string? NombreEquipo = null);
 
 /// <summary>Resultado de comprobar (y, si todo está bien, guardar) los cambios de un equipo.</summary>
 /// <param name="Guardado">Si se han guardado los cambios.</param>

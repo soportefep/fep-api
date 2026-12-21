@@ -17421,6 +17421,24 @@
         },
         "description": "Club en `Clubes_Cercanos`; `Distancia` es un número con un decimal."
       },
+      "ClubCopaDto": {
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "El club (`IdClub`)."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Su nombre."
+          }
+        },
+        "description": "Un club que se puede elegir para un equipo de la Copa."
+      },
       "ClubDetalleDto": {
         "required": [
           "idClub",
@@ -18736,6 +18754,54 @@
         },
         "description": "Acción formativa con inscripción abierta. Respuesta de `GET /api/v1/formacion/convocatorias`; misma forma que\nla API de web-fep-002 (la consumen la portada de la web y su mock `formacion-convocatorias.json`)."
       },
+      "CopaEquipoDto": {
+        "required": [
+          "clubes",
+          "categorias"
+        ],
+        "type": "object",
+        "properties": {
+          "clubes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClubCopaDto"
+            },
+            "description": "Los clubes que se pueden elegir."
+          },
+          "categorias": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Los nombres de las categorías, de la 1 a la 6."
+          },
+          "club": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Al modificar: el club del equipo."
+          },
+          "categoria": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Al modificar: su categoría.",
+            "format": "int32"
+          },
+          "nombreEquipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Al modificar: su nombre."
+          }
+        },
+        "description": "Copa (Camp_Equipos_Copa_Nuevo.asp): la federación de la clave crea el equipo de uno de los clubes renovados de su\ncomunidad, con su categoría (1ª a 6ª, en `PuntosInicio`) y su nombre. El equipo va a nombre de la federación\n(`Grupo2`)."
+      },
       "CrearEquipoDto": {
         "required": [
           "clave",
@@ -18856,6 +18922,30 @@
               "type": "string"
             },
             "description": "Selección de menores: la categoría en la que juega cada uno (JUN, CAD, INF o ALE), en el mismo orden."
+          },
+          "clubCopa": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Copa: el club del equipo (`IdClub`), uno de los de IReadOnlyList&lt;ClubCopaDto&gt; CopaEquipoDto.Clubes."
+          },
+          "categoriaCopa": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Copa: la categoría del equipo, de 1 a 6.",
+            "format": "int32"
+          },
+          "nombreEquipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Copa: el nombre del equipo."
           }
         },
         "description": "Equipo nuevo de un club, con la clave de su preinscripción."
@@ -20557,6 +20647,17 @@
               {
                 "description": "Selección autonómica: cada jugador/a con su opción; `null` en el resto.",
                 "$ref": "#/components/schemas/SeleccionEquipoDto"
+              }
+            ]
+          },
+          "copa": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Copa: los clubes y las categorías que se pueden elegir, con los del equipo; `null` en el resto.",
+                "$ref": "#/components/schemas/CopaEquipoDto"
               }
             ]
           }
@@ -22358,6 +22459,17 @@
               {
                 "description": "Selección autonómica: cada jugador/a con su opción; `null` en el resto.",
                 "$ref": "#/components/schemas/SeleccionEquipoDto"
+              }
+            ]
+          },
+          "copa": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Copa: la federación elige club, categoría y nombre del equipo; `null` en el resto.",
+                "$ref": "#/components/schemas/CopaEquipoDto"
               }
             ]
           }
@@ -25911,6 +26023,30 @@
               "type": "string"
             },
             "description": "Selección de menores: la categoría en la que juega cada uno, en el mismo orden."
+          },
+          "clubCopa": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Copa: el club del equipo."
+          },
+          "categoriaCopa": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Copa: la categoría del equipo, de 1 a 6.",
+            "format": "int32"
+          },
+          "nombreEquipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Copa: el nombre del equipo."
           }
         },
         "description": "Cambios de un equipo inscrito, con su código (antes el formulario de Camp_Equipos_Equipo_Modificar.asp). Se mandan todos\nlos datos: los jugadores que ya no estén se dan de baja y los nuevos se dan de alta; los que siguen no se tocan (conservan\nsus puntos y sus autorizaciones firmadas)."

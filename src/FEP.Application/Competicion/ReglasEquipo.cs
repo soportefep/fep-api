@@ -14,11 +14,14 @@ public sealed record DesgloseEquipoFila(
 /// <param name="ClubVinculado">El club nacional de ese año, si está vinculado.</param>
 /// <param name="EnOtroEquipo">Si ya está en otro equipo (no eliminado) de este torneo.</param>
 /// <param name="CategoriaMenores">Abreviatura de su categoría de menores por año de nacimiento, si lo es.</param>
+/// <param name="FederacionLicencia">Federación que tramitó esa licencia (<c>SFEP_Licencia.Federacion</c>).</param>
+/// <param name="OpcionLicencia">Opción de esa licencia (<c>OpcionLicencia</c>): C y S no valen en la Copa.</param>
 public sealed record FichaJugadorFila(
     int Licencia, string? Nombre, string? Apellido1, string? Apellido2, string? Dni, DateTime? FechaNac, string? Genero, string? Movil,
     string? Email, string? Nacionalidad, string? Espanol, string? AutorizadoFep, string? Comunitario, string? Residente,
     int? AnioLicencia, string? Tramitado, string? ClubLicencia, string? ClubNacional, int? ComunidadClub, bool Vinculado,
-    string? ClubVinculado, bool Sancionado, bool EnOtroEquipo, string? CategoriaMenores, decimal? Puntos = null)
+    string? ClubVinculado, bool Sancionado, bool EnOtroEquipo, string? CategoriaMenores, decimal? Puntos = null,
+    int? FederacionLicencia = null, string? OpcionLicencia = null)
 {
     public string NombreCompleto => string.Join(' ', new[] { Nombre, Apellido1, Apellido2 }.Select(Texto.Limpio).OfType<string>());
 }
@@ -78,9 +81,13 @@ public static class ReglasEquipo
     /// <param name="clubEquipo">Club del equipo (en CLUBES).</param>
     /// <param name="comunidadFederacion">Comunidad de la federación del equipo (en AUTONOMICA o PROVINCIAL).</param>
     /// <param name="empresas">Torneo de empresas: el ASP no comprobaba nada.</param>
+    /// <param name="federacionCopa">
+    /// Copa (datoobsCELA.asp): la federación del equipo. Las licencias C y S no valen y, en los torneos de clubes, la licencia tiene
+    /// que ser de esa federación; el club no se mira.
+    /// </param>
     public static string? ErrorJugador(
         FichaJugadorFila? f, int anio, string? generoEquipo, ReglasDesglose d, string? claseEquipos, string? clubEquipo,
-        int? comunidadFederacion, bool empresas)
+        int? comunidadFederacion, bool empresas, int? federacionCopa = null)
     {
         if (f is null)
         {
@@ -118,6 +125,11 @@ public static class ReglasEquipo
             return "Error de género";
         }
 
+        if (federacionCopa is not null && Texto.Limpio(f.OpcionLicencia)?.ToUpperInvariant() is "C" or "S")
+        {
+            return "Error tipo licencia";
+        }
+
         if (f.Sancionado)
         {
             return "Jugador Sancionado";
@@ -141,6 +153,11 @@ public static class ReglasEquipo
         if ((d.AnoMin is { } min && min > nacido) || (d.AnoMax is { } max && max < nacido))
         {
             return "Error de Edad";
+        }
+
+        if (federacionCopa is { } federacion)
+        {
+            return Texto.Limpio(claseEquipos)?.ToUpperInvariant() == "CLUBES" && f.FederacionLicencia != federacion ? "Licencia por otra Federación" : null;
         }
 
         return Texto.Limpio(claseEquipos)?.ToUpperInvariant() switch

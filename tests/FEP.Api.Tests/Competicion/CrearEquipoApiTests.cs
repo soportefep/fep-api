@@ -67,6 +67,10 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
             return Task.FromResult<IReadOnlyDictionary<int, int>>(AniosConLicencia.Where(a => licencias.Contains(a.Key)).ToDictionary());
         }
 
+        /// <summary>Copa: los clubes renovados de cada comunidad.</summary>
+        public Task<IReadOnlyList<ClubCopaFila>> ClubesCopaAsync(int comunidad, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ClubCopaFila>>(comunidad == 9 ? [new("0901001 ", "Club de Pádel Ejemplo"), new("0901002", "Club Dos")] : []);
+
         public Task<IReadOnlyList<LicenciaPersonaFila>> LicenciasAsync(IReadOnlyCollection<int> licencias, int anio, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<LicenciaPersonaFila>>([.. new LicenciaPersonaFila[]
             {
@@ -82,7 +86,8 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
             LicenciasSilla = silla;
             return Task.FromResult<IReadOnlyList<FichaJugadorFila>>([.. licencias.Where(l => l < 200000).Select(l => new FichaJugadorFila(
                 l, "NUEVO", "PRUEBA", null, "00000000T", new DateTime(1980, 1, 1), "M", "611111111", "nuevo@ejemplo.test", "ESP", "S", "N", "N", "N",
-                2031, "S", l == 100009 ? "0902002" : "0901001", null, 9, false, null, false, false, null, silla ? 100 + (l % 10) : null))]);
+                2031, "S", l == 100009 ? "0902002" : "0901001", null, 9, false, null, false, false, null, silla ? 100 + (l % 10) : null,
+                l == 100009 ? 8 : 9, l == 100008 ? "C" : "N"))]);
         }
 
         public Task<FichaClaveFila?> FichaAsync(char tipo, int licencia, CancellationToken ct) =>
@@ -289,7 +294,6 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
 
     [Theory]
     [InlineData("cerrada", "inscripcion-cerrada")]
-    [InlineData("copa", "copa")]
     [InlineData("selecciones", "otro-proceso")]
     [InlineData("empresas", "otro-proceso")]
     [InlineData("sin-club", "sin-club")]
@@ -302,7 +306,6 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
         falso.Torneo = caso switch
         {
             "cerrada" => falso.Torneo with { FinInscripcion = Ahora.AddMinutes(-1) },
-            "copa" => falso.Torneo with { Copa = true },
             "selecciones" => falso.Torneo with { OtroProceso = true },
             "empresas" => falso.Torneo with { Empresas = "S" },
             "sin-club" => falso.Torneo with { Equipo = null },
@@ -440,5 +443,85 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
         var (estado, _) = await Post(cliente, Ruta, EquipoSeleccion(["Residente", "Residente", "Residente"], ["CAD", "INF", "ale"]));
         Assert.Equal(HttpStatusCode.OK, estado);
         Assert.Equal(["CAD", "INF", "ALE"], Assert.Single(falso.Creados).Datos.Selecciones!.Select(s => s.CategoriaJuego));
+    }
+    private static Falso Copa()
+    {
+        var falso = new Falso();
+        falso.Torneo = falso.Torneo with
+        {
+            Copa = true, Equipo = "9", Club = null, Federacion = "Federación de Prueba", ComunidadFederacion = 9, Cupos = null,
+        };
+        return falso;
+    }
+
+    private static object EquipoCopa(string? club, int? categoria, string? nombre, int[]? jugadores = null) => new
+    {
+        clave = Clave, genero = "M", tipoLicenciaCapitan = "J", licenciaCapitan = 500001, telefono = "600111222", email = "equipo@ejemplo.test",
+        tecnicos = Array.Empty<int>(), jugadores = jugadores ?? [100001, 100002, 100003], clubCopa = club, categoriaCopa = categoria, nombreEquipo = nombre,
+    };
+
+    [Fact]
+    public async Task La_copa_se_crea_aqui_y_la_federacion_elige_club_categoria_y_nombre()
+    {
+        // Antes iba a la web actual. Como Camp_Equipos_Copa_Nuevo.asp: los clubes renovados de la comunidad de la federación de
+        // la clave y las seis categorías; el equipo va a nombre de la federación.
+        var (estado, json) = await Post(Cliente(Copa()), Ruta + "/formulario", new { clave = Clave });
+
+        Assert.Equal(HttpStatusCode.OK, estado);
+        Assert.Equal("Federación de Prueba", json.GetProperty("club").GetString());
+        var copa = json.GetProperty("copa");
+        Assert.Equal(["0901001", "0901002"], copa.GetProperty("clubes").EnumerateArray().Select(c => c.GetProperty("id").GetString()));
+        Assert.Equal(6, copa.GetProperty("categorias").GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, (await Post(Cliente(new Falso()), Ruta + "/formulario", new { clave = Clave })).Json.GetProperty("copa").ValueKind);
+    }
+
+    [Fact]
+    public async Task En_la_copa_sin_club_categoria_o_nombre_no_se_crea_y_el_club_tiene_que_ser_de_la_lista()
+    {
+        var falso = Copa();
+        var cliente = Cliente(falso);
+
+        var (_, vacio) = await Post(cliente, Ruta, EquipoCopa(null, null, " "));
+        var errores = vacio.GetProperty("comprobacion").GetProperty("errores").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("Elige el club al que pertenece el equipo.", errores);
+        Assert.Contains("Elige la categoría del equipo.", errores);
+        Assert.Contains("Escribe el nombre del equipo.", errores);
+
+        // El ASP guardaba el club que llegara, aunque no fuera de la lista.
+        var (_, otro) = await Post(cliente, Ruta, EquipoCopa("0999999", 7, "Equipo"));
+        errores = [.. otro.GetProperty("comprobacion").GetProperty("errores").EnumerateArray().Select(e => e.GetString())];
+        Assert.Contains("Ese club no es de los renovados de tu comunidad: elige uno de la lista.", errores);
+        Assert.Contains("Elige la categoría del equipo.", errores);
+        Assert.Empty(falso.Creados);
+    }
+
+    [Fact]
+    public async Task En_la_copa_la_licencia_tiene_que_ser_de_la_federacion_y_no_de_opcion_c_o_s()
+    {
+        // Como datoobsCELA.asp: no se mira el club del jugador/a, sino la federación de su licencia.
+        var falso = Copa();
+        var cliente = Cliente(falso);
+
+        var (_, mal) = await Post(cliente, Ruta, EquipoCopa("0901002", 2, "Equipo", [100001, 100008, 100009]));
+        Assert.Equal([null, "Error tipo licencia", "Licencia por otra Federación"],
+            mal.GetProperty("comprobacion").GetProperty("jugadores").EnumerateArray().Select(j => j.GetProperty("error").GetString()));
+        Assert.Empty(falso.Creados);
+    }
+
+    [Fact]
+    public async Task La_copa_se_guarda_de_una_vez_con_su_club_categoria_nombre_y_federacion()
+    {
+        var falso = Copa();
+
+        var (estado, json) = await Post(Cliente(falso, conTarjeta: true), Ruta, EquipoCopa("0901002", 2, "  equipo copa "));
+
+        Assert.Equal(HttpStatusCode.OK, estado);
+        Assert.Equal("EQUIPO COPA", json.GetProperty("nombre").GetString());
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("cuota").ValueKind);   // la paga la federación con los demás (pago-copa)
+        var creado = Assert.Single(falso.Creados).Datos;
+        Assert.Equal("0901002", creado.Equipo);
+        Assert.False(creado.PorClubes);
+        Assert.Equal(new CopaGuardado("0901002", 9, 2, "EQUIPO COPA"), creado.Copa);
+        Assert.Null(Assert.Single(falso.Creados).Maximo);
     }
 }

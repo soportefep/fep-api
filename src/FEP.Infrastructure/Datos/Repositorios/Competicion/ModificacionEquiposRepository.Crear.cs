@@ -29,6 +29,9 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
                    AND (t.ClaseEquipos = 'AUTONOMICA' OR {Texto("e.Quien", 30)} = {Texto("a.DNI", 30)})))
         """;
 
+    /// <summary>La Copa (<c>t</c>): por el circuito COPA o, en las de antes, por su número (<see cref="TorneosCopa"/>).</summary>
+    private static readonly string EsCopa = $"t.IdPrueba IN ({TorneosCopa.Numeros}) OR {Texto("t.Circuito", 60)} = N'COPA'";
+
     /// <summary>Si la gestión ya ha mandado la clave (pone la fecha del envío en <c>MandadoMail</c>).</summary>
     private static string Enviada(string a) => $"COALESCE({Texto(a + ".MandadoMail", 60)}, N'') NOT IN (N'', N'N')";
 
@@ -39,12 +42,12 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
             SET DATEFORMAT dmy;
             SELECT TOP (1) CAST(t.Torneo AS nvarchar(400)) AS Torneo, {Fecha("t.FechaInscripcion")} AS FinInscripcion,
                    CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos,
-                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR {Texto("t.Circuito", 60)} = N'COPA' THEN 1 ELSE 0 END AS bit) AS Copa,
+                   CAST(CASE WHEN {EsCopa} THEN 1 ELSE 0 END AS bit) AS Copa,
                    CAST(CASE WHEN t.IdPrueba IN ({TorneosLiga}) THEN 1 ELSE 0 END AS bit) AS OtroProceso,
                    CAST(CASE WHEN {Silla} THEN 1 ELSE 0 END AS bit) AS Silla,
                    {Texto("t.ModalidadTorneo", 100)} AS Modalidad,
                    CAST(t.Empresas AS nvarchar(10)) AS Empresas, CAST(t.TecnicoCapitan AS nvarchar(10)) AS TecnicoCapitan,
-                   CASE WHEN t.ClaseEquipos = 'CLUBES' THEN {Texto("a.IdClub", 20)} ELSE {Texto("a.IdFederacion", 20)} END AS Equipo,
+                   CASE WHEN t.ClaseEquipos = 'CLUBES' AND NOT ({EsCopa}) THEN {Texto("a.IdClub", 20)} ELSE {Texto("a.IdFederacion", 20)} END AS Equipo,   -- en la Copa, la federación: el club lo elige ella
                    COALESCE(CAST(c.Club AS nvarchar(300)), CAST(a.NombreClub AS nvarchar(300))) AS Club,
                    CAST(fe.Federacion AS nvarchar(200)) AS Federacion, {Entero("fe.Comunidad")} AS ComunidadFederacion,
                    {Texto("a.DNI", 30)} AS DniResponsable, CAST(a.Email AS nvarchar(300)) AS EmailResponsable,
@@ -84,8 +87,8 @@ internal sealed partial class ModificacionEquiposRepository : ICreacionEquiposRe
         var solicitudes = (await lector.ReadAsync<FilaSolicitud>().ConfigureAwait(false)).ToList();
         var creados = (await lector.ReadAsync<FilaCreados>().ConfigureAwait(false)).ToList();
         int Creados(string g) => creados.Where(c => string.Equals(c.Genero, g, StringComparison.OrdinalIgnoreCase)).Sum(c => c.Equipos);
-        // Las que da de alta la gestión pueden no decir cuántos equipos: entonces no hay límite.
-        CupoGeneroFila[]? cupos = solicitudes.Count == 0 || solicitudes.Any(s => s.M + s.F + s.X == 0) ? null
+        // Las que da de alta la gestión pueden no decir cuántos equipos: entonces no hay límite. En la Copa tampoco, como el ASP.
+        CupoGeneroFila[]? cupos = f?.Copa == true || solicitudes.Count == 0 || solicitudes.Any(s => s.M + s.F + s.X == 0) ? null
             : [new("M", solicitudes.Sum(s => s.M), Creados("M")), new("F", solicitudes.Sum(s => s.F), Creados("F")), new("X", solicitudes.Sum(s => s.X), Creados("X"))];
         return f is null ? null : new(
             f.Torneo, f.FinInscripcion, f.ClaseEquipos, f.Copa, f.OtroProceso, f.Empresas, f.TecnicoCapitan, f.Equipo, f.Club, f.Federacion,

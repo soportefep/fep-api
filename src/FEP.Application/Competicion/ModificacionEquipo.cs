@@ -25,13 +25,15 @@ public sealed record TecnicoEquipoFila(int Licencia, string? Nombre);
 /// <param name="Silla">Circuito de silla de ruedas: sus jugadores/as van con la licencia de silla (Camp_Equipos_EquipoSilla_Modificar.asp).</param>
 /// <param name="EmailResponsable">Email del responsable del club que hizo la preinscripción (copia del resguardo).</param>
 /// <param name="Modalidad">Modalidad del torneo (<c>ModalidadTorneo</c>): SEL_ABS, SEL_MEN y SEL_VET son selecciones (<see cref="SeleccionEquipo"/>).</param>
+/// <param name="CopaDatos">Copa: su federación, club y categoría; <c>null</c> fuera de la Copa.</param>
+/// <param name="Modalidad">Modalidad del torneo (<c>ModalidadTorneo</c>): SEL_ABS, SEL_MEN y SEL_VET son selecciones (<see cref="SeleccionEquipo"/>).</param>
 public sealed record EquipoEdicionFila(
     int Id, int IdTorneo, string? Torneo, DateTime? FinInscripcion, string? Codigo, string? Genero, string? NombreEquipo,
     string? Club, string? Federacion, int? NumEquipo, string? ClaseEquipos, bool Copa, bool OtroProceso, string? Empresas,
     string? TecnicoCapitan, string? Equipo, int? ComunidadFederacion, int? IdAcceso, string? TipoLicenciaCapitan,
     int? LicenciaCapitan, string? Capitan, string? Telefono, string? Email, string? Observaciones,
     IReadOnlyList<TecnicoEquipoFila> Tecnicos, IReadOnlyList<JugadorEquipoActualFila> Jugadores, IReadOnlyList<DesgloseEquipoFila> Desglose,
-    string? EmailResponsable, bool Silla = false, string? Modalidad = null);
+    string? EmailResponsable, bool Silla = false, string? Modalidad = null, CopaEquipoFila? CopaDatos = null);
 
 /// <summary>Cuota de un equipo recién creado y el enlace de la web para pagarla con tarjeta.</summary>
 public sealed record CuotaEquipo(decimal Importe, string Enlace);
@@ -47,11 +49,12 @@ public sealed record JugadorNuevoFila(
 /// <param name="Tecnicos">Las 5 licencias de técnico (0 si no hay).</param>
 /// <param name="Quitar">Licencias de los jugadores que se dan de baja.</param>
 /// <param name="Selecciones">Selección: la opción y la categoría de juego de cada jugador/a que queda en el equipo.</param>
+/// <param name="Copa">Copa: el club, la federación, la categoría y el nombre del equipo.</param>
 public sealed record GuardadoEquipo(
     int Id, int IdTorneo, string? Equipo, string? Genero, bool PorClubes, int JugadoresPuntuan, DateTime Ahora,
     string TipoLicenciaCapitan, int LicenciaCapitan, string Capitan, string Telefono, string Email, string? Observaciones,
     IReadOnlyList<int> Tecnicos, IReadOnlyList<int> Quitar, IReadOnlyList<JugadorNuevoFila> Nuevos, int? IdAcceso,
-    IReadOnlyList<JugadorSeleccionFila>? Selecciones = null);
+    IReadOnlyList<JugadorSeleccionFila>? Selecciones = null, CopaGuardado? Copa = null);
 
 /// <summary>Leer un equipo para modificarlo, comprobar licencias y guardar los cambios.</summary>
 public interface IModificacionEquiposRepository
@@ -74,6 +77,9 @@ public interface IModificacionEquiposRepository
     /// federación. Las que no tienen ninguna no salen.
     /// </summary>
     Task<IReadOnlyDictionary<int, int>> AniosLicenciaAsync(IReadOnlyCollection<int> licencias, int federacion, IReadOnlyList<int> anios, CancellationToken ct);
+
+    /// <summary>Copa (Camp_Equipos_Copa_Nuevo.asp): los clubes renovados de esa comunidad, por nombre.</summary>
+    Task<IReadOnlyList<ClubCopaFila>> ClubesCopaAsync(int comunidad, CancellationToken ct);
 
     /// <summary>Guarda los cambios en una transacción; <c>false</c> si el equipo ya no está.</summary>
     Task<bool> GuardarAsync(GuardadoEquipo cambios, CancellationToken ct);
@@ -137,7 +143,8 @@ public sealed partial class ModificacionEquipo(
             Texto.Limpio(e.Telefono), Texto.Limpio(e.Email), Texto.Limpio(e.Observaciones),
             [.. e.Tecnicos.Where(t => t.Licencia > 0).Select(t => new PersonaEquipoDto(t.Licencia, Texto.Limpio(t.Nombre)))],
             [.. e.Jugadores.Select(j => new JugadorEquipoEdicionDto(j.Licencia, j.NombreCompleto, Texto.Limpio(j.Categoria), j.Puntos, Texto.Limpio(j.Opcion)))],
-            d.Minimo, d.Maximo, e.Silla, SeleccionEquipo.De(e.Modalidad, reloj.AhoraMadrid.Year)));
+            d.Minimo, d.Maximo, e.Silla, SeleccionEquipo.De(e.Modalidad, reloj.AhoraMadrid.Year),
+            e.CopaDatos is { } copa ? await CopaAsync(copa, e.NombreEquipo, ct).ConfigureAwait(false) : null));
     }
 
     /// <summary>Comprueba los cambios y, si todo está bien (y no es solo comprobar), los guarda y manda el resguardo.</summary>
@@ -160,6 +167,11 @@ public sealed partial class ModificacionEquipo(
         if (!await repositorio.GuardarAsync(cambios, ct).ConfigureAwait(false))
         {
             return new(EstadoAccesoEquipo.NoExiste, Mensaje: "Este equipo ya no está inscrito.");
+        }
+
+        if (cambios.Copa is { } copa)
+        {
+            e = e with { NombreEquipo = copa.NombreEquipo };   // el resguardo, con el nombre nuevo
         }
 
         var enviado = await MandarResguardoAsync(e, cambios, resultado, emailCapitan, nuevo: false, ct).ConfigureAwait(false);
@@ -304,7 +316,7 @@ public sealed partial class ModificacionEquipo(
             // resto, como la actual, los nuevos entran con 0 puntos.
             var f = fichas.GetValueOrDefault(l);
             var categoria = e.Silla ? null : ReglasEquipo.Categoria(f?.FechaNac, f?.CategoriaMenores, anio);
-            var error = ReglasEquipo.ErrorJugador(f, anio, e.Genero, d, e.Silla ? null : e.ClaseEquipos, e.Equipo, e.ComunidadFederacion, empresas);
+            var error = ReglasEquipo.ErrorJugador(f, anio, e.Genero, d, e.Silla ? null : e.ClaseEquipos, e.Equipo, e.ComunidadFederacion, empresas, e.CopaDatos?.Federacion);
             var puntos = e.Silla ? f?.Puntos ?? 0 : 0;
             jugadores.Add(new(l, f?.NombreCompleto is { Length: > 0 } n ? n : null, categoria, puntos, error, Nuevo: true));
             if (f is not null && error is null)
@@ -315,6 +327,7 @@ public sealed partial class ModificacionEquipo(
         }
 
         var selecciones = await ComprobarSeleccionAsync(e, p, actuales, jugadores, avisos, anio, ct).ConfigureAwait(false);
+        var copa = await ComprobarCopaAsync(e, p, errores, ct).ConfigureAwait(false);
 
         if (d.Minimo is { } minimo && licencias.Count < minimo)
         {
@@ -324,11 +337,11 @@ public sealed partial class ModificacionEquipo(
         var valido = errores.Count == 0 && capitan.Error is null && comprobadosTecnicos.All(t => t.Error is null) && jugadores.All(x => x.Error is null);
         var resultado = new ResultadoModificacionEquipoDto(false, valido, capitan, comprobadosTecnicos, jugadores, errores, avisos, false);
         return (resultado, !valido ? null : new GuardadoEquipo(
-            e.Id, e.IdTorneo, Texto.Limpio(e.Equipo), Texto.Limpio(e.Genero)?.ToUpperInvariant(),
-            Texto.Limpio(e.ClaseEquipos)?.ToUpperInvariant() == "CLUBES", d.Puntuan > 0 ? d.Puntuan : 1000, ahora,
+            e.Id, e.IdTorneo, copa?.Club ?? Texto.Limpio(e.Equipo), Texto.Limpio(e.Genero)?.ToUpperInvariant(),
+            copa is null && e.CopaDatos is null && Texto.Limpio(e.ClaseEquipos)?.ToUpperInvariant() == "CLUBES", d.Puntuan > 0 ? d.Puntuan : 1000, ahora,
             tipoCapitan!, capitan.Licencia!.Value, capitan.Nombre ?? string.Empty, telefono!, email!, observaciones,
             [.. comprobadosTecnicos.Select(t => t.Licencia!.Value).Concat(Enumerable.Repeat(0, ReglasEquipo.MaximoTecnicos)).Take(ReglasEquipo.MaximoTecnicos)],
-            [.. actuales.Keys.Where(l => !licencias.Contains(l))], altas, e.IdAcceso, selecciones));
+            [.. actuales.Keys.Where(l => !licencias.Contains(l))], altas, e.IdAcceso, selecciones, copa));
     }
 
     private async Task<(EquipoEdicionFila? Equipo, RespuestaAccesoEquipo<T>? Fallo)> AccesoAsync<T>(int id, string? codigo, CancellationToken ct)
@@ -340,10 +353,11 @@ public sealed partial class ModificacionEquipo(
             return (null, new(EstadoAccesoEquipo.NoExiste, Mensaje: "No hay ningún equipo inscrito con ese número."));
         }
 
-        if (e.Copa)
+        // Un equipo de la Copa sin federación (Grupo2) no se puede comprobar: no se sabe de qué clubes puede ser.
+        if (e.Copa && e.CopaDatos is null)
         {
             return (null, new(EstadoAccesoEquipo.Cerrada,
-                Mensaje: "Los equipos de la Copa no se modifican desde aquí: ponte en contacto con la federación.", Motivo: "copa"));
+                Mensaje: "Este equipo de la Copa no tiene federación: ponte en contacto con la FEP para modificarlo.", Motivo: "copa"));
         }
 
         if (e.OtroProceso)

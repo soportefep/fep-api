@@ -12,9 +12,10 @@ namespace FEP.Contracts.Competicion;
 /// <param name="Generos">Géneros que admite el torneo.</param>
 /// <param name="Silla">Circuito de silla de ruedas: los jugadores/as van con su licencia de silla y sin categoría.</param>
 /// <param name="Seleccion">Selección autonómica: cada jugador/a con su opción; <c>null</c> en el resto.</param>
+/// <param name="Copa">Copa: la federación elige club, categoría y nombre del equipo; <c>null</c> en el resto.</param>
 public sealed record FormularioEquipoNuevoDto(
     int IdTorneo, string Torneo, string Club, DateTime? FinInscripcion, bool CapitanEsTecnico, IReadOnlyList<GeneroEquipoNuevoDto> Generos,
-    bool Silla = false, SeleccionEquipoDto? Seleccion = null);
+    bool Silla = false, SeleccionEquipoDto? Seleccion = null, CopaEquipoDto? Copa = null);
 
 /// <summary>Un género en el que se pueden crear equipos.</summary>
 /// <param name="Genero">M, F o X.</param>
@@ -39,10 +40,13 @@ public sealed record GeneroEquipoNuevoDto(
 /// <param name="SoloComprobar">Comprueba todo y devuelve el resultado sin crear el equipo.</param>
 /// <param name="Opciones">Selección: la opción de cada jugador/a, en el orden de <paramref name="Jugadores"/> (Licencia_36_meses, Nacido_Comunidad o Residente).</param>
 /// <param name="CategoriasJuego">Selección de menores: la categoría en la que juega cada uno (JUN, CAD, INF o ALE), en el mismo orden.</param>
+/// <param name="ClubCopa">Copa: el club del equipo (<c>IdClub</c>), uno de los de <see cref="CopaEquipoDto.Clubes"/>.</param>
+/// <param name="CategoriaCopa">Copa: la categoría del equipo, de 1 a 6.</param>
+/// <param name="NombreEquipo">Copa: el nombre del equipo.</param>
 public sealed record CrearEquipoDto(
     string? Clave, string? Genero, string? TipoLicenciaCapitan, int? LicenciaCapitan, string? Telefono, string? Email,
     string? Observaciones, IReadOnlyList<int>? Tecnicos, IReadOnlyList<int>? Jugadores, bool SoloComprobar = false,
-    IReadOnlyList<string?>? Opciones = null, IReadOnlyList<string?>? CategoriasJuego = null);
+    IReadOnlyList<string?>? Opciones = null, IReadOnlyList<string?>? CategoriasJuego = null, string? ClubCopa = null, int? CategoriaCopa = null, string? NombreEquipo = null);
 
 /// <summary>Resultado de comprobar (y, si todo está bien, crear) un equipo.</summary>
 /// <param name="Id">El equipo creado (<c>IdEquipo</c>); <c>null</c> si no se ha creado.</param>
@@ -63,3 +67,21 @@ public sealed record ResultadoCreacionEquipoDto(
 /// <param name="Anios">Los tres años de licencia que se miran («26-25-24»).</param>
 /// <param name="ConCategoriaJuego">Menores: también la categoría en la que juega cada uno (JUN, CAD, INF o ALE).</param>
 public sealed record SeleccionEquipoDto(string Anios, bool ConCategoriaJuego);
+
+/// <summary>
+/// Copa (Camp_Equipos_Copa_Nuevo.asp): la federación de la clave crea el equipo de uno de los clubes renovados de su
+/// comunidad, con su categoría (1ª a 6ª, en <c>PuntosInicio</c>) y su nombre. El equipo va a nombre de la federación
+/// (<c>Grupo2</c>).
+/// </summary>
+/// <param name="Clubes">Los clubes que se pueden elegir.</param>
+/// <param name="Categorias">Los nombres de las categorías, de la 1 a la 6.</param>
+/// <param name="Club">Al modificar: el club del equipo.</param>
+/// <param name="Categoria">Al modificar: su categoría.</param>
+/// <param name="NombreEquipo">Al modificar: su nombre.</param>
+public sealed record CopaEquipoDto(
+    IReadOnlyList<ClubCopaDto> Clubes, IReadOnlyList<string> Categorias, string? Club = null, int? Categoria = null, string? NombreEquipo = null);
+
+/// <summary>Un club que se puede elegir para un equipo de la Copa.</summary>
+/// <param name="Id">El club (<c>IdClub</c>).</param>
+/// <param name="Nombre">Su nombre.</param>
+public sealed record ClubCopaDto(string Id, string Nombre);

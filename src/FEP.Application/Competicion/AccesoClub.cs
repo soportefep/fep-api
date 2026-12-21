@@ -92,7 +92,7 @@ public sealed class AccesoClub(
                 e.Id,
                 EliminacionEquipo.NombreEquipo(e.Id, e.NombreEquipo, e.ClaseEquipos, e.Club, e.Federacion, e.NumEquipo),
                 EliminacionEquipo.Genero(e.Genero), Texto.Limpio(e.Capitan),
-                [.. e.Jugadores.Select(Texto.Limpio).OfType<string>()], abierta && !e.Copa,
+                [.. e.Jugadores.Select(Texto.Limpio).OfType<string>()], abierta,   // también en la Copa: se modifica aquí (no se elimina)
                 cuotas.GetValueOrDefault(e.Id)?.Cuota is > 0 and var cuota ? cuota : null,
                 cuotas.GetValueOrDefault(e.Id) is { } f && PagoEquipos.EquipoPagado(f.ResultadoTpv, f.Transferencia),
                 cuotas.GetValueOrDefault(e.Id) is { } g && pagos!.SePuedePagar(g)))],
