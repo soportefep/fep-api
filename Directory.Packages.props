@@ -35,7 +35,7 @@
     <PackageVersion Include="Scalar.AspNetCore" Version="3.3.0" />
     <!--
       Las librerías de la plataforma (Microsoft.Extensions.*, Microsoft.AspNetCore.*) van SIEMPRE con la versión mayor de
-      .NET que usa el proyecto (10). Un test lo comprueba y Dependabot no propone saltos de versión mayor de ellas.
+      .NET que usa el proyecto (10). Un test lo comprueba.
     -->
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
   </ItemGroup>
