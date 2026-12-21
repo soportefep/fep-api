@@ -1,17 +1,24 @@
 -- =====================================================================================================================
 -- Datos INVENTADOS para eliminar un equipo y para los clubes preinscritos: torneo 7401 (CLUBES) con un equipo con
--- código y dos jugadores, un equipo ya borrado y uno de la Copa; tres preinscripciones (una borrada). Códigos inventados.
+-- código y dos jugadores, un equipo ya borrado y uno de la Copa; tres preinscripciones (una borrada). Torneo 7408 de silla
+-- (oculto), con un equipo. Códigos inventados.
 -- =====================================================================================================================
 
 INSERT INTO dbo.SFEP_Torneos (IdPrueba, IdTorneo, IdFederacion, Torneo, FechaInicio, FechaFin, FechaInscripcion, ModalidadTorneo, TipoTorneo, Liga, Borrado, Visible, [Año], Club, ClaseEquipos) VALUES
-    (7401, 741, 0, 'Cto. Equipos Eliminar Prueba', '2031-06-08', '2031-06-10', '2031-05-20T12:00:00', 'ABSOLUTO', 'EQUIPOS', 'N', 'N', 'S', 2031, '0280001', 'CLUBES');
+    (7401, 741, 0, 'Cto. Equipos Eliminar Prueba', '2031-06-08', '2031-06-10', '2031-05-20T12:00:00', 'ABSOLUTO', 'EQUIPOS', 'N', 'N', 'S', 2031, '0280001', 'CLUBES'),
+    (7408, 748, 0, 'Cto. Equipos Silla Prueba',    '2031-06-08', '2031-06-10', '2031-05-20T12:00:00', 'ABSOLUTO', 'EQUIPOS', 'N', 'N', 'N', 2031, '0280001', 'CLUBES');
+GO
+
+-- 7408: circuito de silla de ruedas; sus equipos se crean y se modifican en su propio formulario de la web actual.
+UPDATE dbo.SFEP_Torneos SET Circuito = 'SILLA' WHERE IdPrueba = 7408;
 GO
 
 INSERT INTO dbo.SFEP_Inscripciones_Equipos (IdEquipo, IdPrueba, Equipo, NombreEquipo, Aceptado, Borrado, Genero, Capitan, Aleatorio, NumEquipo, Grupo2) VALUES
     (74011, 7401, '0280001', NULL, 'S', 'N', 'M', 'Capitan Prueba', '74011-M-1234', 2, NULL),
     (74012, 7401, '0280001', NULL, 'S', 'S', 'F', 'Borrada Prueba', '74012-F-5678', 1, NULL),
     (74013, 7401, '0280001', NULL, 'S', 'N', 'M', 'Copa Prueba',    '74013-M-0000', NULL, '13'),
-    (74014, 7401, '0280001', NULL, 'S', 'N', 'F', 'Para Eliminar',  '74014-F-4321', 3, NULL);   -- solo para el test de eliminar
+    (74014, 7401, '0280001', NULL, 'S', 'N', 'F', 'Para Eliminar',  '74014-F-4321', 3, NULL),    -- solo para el test de eliminar
+    (74081, 7408, '0280001', NULL, 'S', 'N', 'X', 'Silla Prueba',   '74081-X-2468', 1, NULL);
 GO
 
 INSERT INTO dbo.SFEP_Inscripciones_Equipos_Jugadores (IdEquipo, NumLicencia, Nombre, Apellido1, Apellido2, Categoria, Puntos, Borrado) VALUES

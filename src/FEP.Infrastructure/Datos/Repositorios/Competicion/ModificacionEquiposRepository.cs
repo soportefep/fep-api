@@ -47,7 +47,8 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
                    CAST(c.Club AS nvarchar(300)) AS Club, CAST(fe.Federacion AS nvarchar(200)) AS Federacion,
                    {Entero("e.NumEquipo")} AS NumEquipo, CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos,
                    CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR {Texto("e.Grupo2", 60)} <> '' THEN 1 ELSE 0 END AS bit) AS Copa,
-                   CAST(CASE WHEN {Texto("t.ModalidadTorneo", 100)} IN (N'SEL_ABS', N'SEL_MEN', N'SEL_VET') THEN 1 ELSE 0 END AS bit) AS OtroProceso,
+                   CAST(CASE WHEN {Texto("t.ModalidadTorneo", 100)} IN (N'SEL_ABS', N'SEL_MEN', N'SEL_VET', N'SILLA')
+                                  OR {Texto("t.Circuito", 60)} = N'SILLA' THEN 1 ELSE 0 END AS bit) AS OtroProceso,
                    CAST(t.Empresas AS nvarchar(10)) AS Empresas, CAST(t.TecnicoCapitan AS nvarchar(10)) AS TecnicoCapitan,
                    {Texto("e.Equipo", 20)} AS Equipo, {Entero("fe.Comunidad")} AS ComunidadFederacion, {Entero("e.IdAcceso")} AS IdAcceso,
                    CAST(e.TipolicCapitan AS nvarchar(10)) AS TipoLicenciaCapitan, {Entero("e.LicenciaCapitan")} AS LicenciaCapitan,
