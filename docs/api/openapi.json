@@ -20523,6 +20523,11 @@
             ],
             "description": "Máximo de jugadores por equipo (`NumJugMax`), si lo hay.",
             "format": "int32"
+          },
+          "silla": {
+            "type": "boolean",
+            "description": "Circuito de silla de ruedas: los jugadores/as van con su licencia de silla y sin categoría.",
+            "default": false
           }
         },
         "description": "Equipo inscrito con sus datos para modificarlo (antes Camp_Equipos_Equipo_Modificar.asp). Solo sale con el código del\nequipo, porque lleva el teléfono y el email de contacto. Nunca lleva el código."
@@ -22308,6 +22313,11 @@
               "$ref": "#/components/schemas/GeneroEquipoNuevoDto"
             },
             "description": "Géneros que admite el torneo."
+          },
+          "silla": {
+            "type": "boolean",
+            "description": "Circuito de silla de ruedas: los jugadores/as van con su licencia de silla y sin categoría.",
+            "default": false
           }
         },
         "description": "Lo que hace falta para el formulario de crear un equipo, con la clave del club (antes Camp_Equipos_Nuevo.asp +\nCamp_Equipos_Equipo.asp)."

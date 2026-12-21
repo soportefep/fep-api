@@ -18,7 +18,7 @@ public sealed record FichaJugadorFila(
     int Licencia, string? Nombre, string? Apellido1, string? Apellido2, string? Dni, DateTime? FechaNac, string? Genero, string? Movil,
     string? Email, string? Nacionalidad, string? Espanol, string? AutorizadoFep, string? Comunitario, string? Residente,
     int? AnioLicencia, string? Tramitado, string? ClubLicencia, string? ClubNacional, int? ComunidadClub, bool Vinculado,
-    string? ClubVinculado, bool Sancionado, bool EnOtroEquipo, string? CategoriaMenores)
+    string? ClubVinculado, bool Sancionado, bool EnOtroEquipo, string? CategoriaMenores, decimal? Puntos = null)
 {
     public string NombreCompleto => string.Join(' ', new[] { Nombre, Apellido1, Apellido2 }.Select(Texto.Limpio).OfType<string>());
 }

@@ -20,16 +20,17 @@ public sealed class ModificacionEquiposRepositoryTests(BaseDatosPruebas bd)
     }
 
     [FactConDocker]
-    public async Task Los_equipos_de_silla_se_modifican_en_su_propio_formulario()
+    public async Task Los_equipos_de_silla_se_marcan_como_de_silla()
     {
-        // Como Camp_Equipos_Equipo_Modificar.asp, que manda los del circuito SILLA a Camp_Equipos_EquipoSilla_Modificar.asp: sus
-        // licencias son de silla y no valen las reglas de jugador/a de este formulario.
+        // Como Camp_Equipos_Equipo_Modificar.asp, que manda los del circuito SILLA a Camp_Equipos_EquipoSilla_Modificar.asp: aquí
+        // se modifican en el mismo formulario, pero con la licencia de silla en lugar de la de jugador/a.
         var silla = await Repo(r => r.EquipoAsync(74081, default));
         var clubes = await Repo(r => r.EquipoAsync(74011, default));
 
         Assert.NotNull(silla);
-        Assert.True(silla.OtroProceso);
+        Assert.True(silla.Silla);
+        Assert.False(silla.OtroProceso);
         Assert.NotNull(clubes);
-        Assert.False(clubes.OtroProceso);
+        Assert.False(clubes.Silla);
     }
 }

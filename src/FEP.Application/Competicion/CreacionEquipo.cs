@@ -12,7 +12,8 @@ public sealed record DesgloseGeneroFila(string? Genero, DesgloseEquipoFila Desgl
 public sealed record CupoGeneroFila(string Genero, int Preinscritos, int Creados);
 
 /// <summary>El torneo y la preinscripción con la que se crea un equipo.</summary>
-/// <param name="OtroProceso">Selecciones, silla o las ligas con formulario propio: se crean en la web actual.</param>
+/// <param name="OtroProceso">Selecciones o las ligas con formulario propio: se crean en la web actual.</param>
+/// <param name="Silla">Circuito de silla de ruedas: jugadores/as con la licencia de silla (Camp_Equipos_SillaNuevo.asp).</param>
 /// <param name="Equipo">A nombre de quién va el equipo: el club (<c>IdClub</c>) en los torneos de clubes o la federación en el resto.</param>
 /// <param name="DniResponsable">DNI de quien hizo la preinscripción (el ASP lo guarda en <c>Quien</c>).</param>
 /// <param name="Cupos">Cuántos equipos puede crear de cada género; <c>null</c> si alguna solicitud no dice cuántos (sin límite).</param>
@@ -20,7 +21,7 @@ public sealed record CupoGeneroFila(string Genero, int Preinscritos, int Creados
 public sealed record TorneoEquipoNuevoFila(
     string? Torneo, DateTime? FinInscripcion, string? ClaseEquipos, bool Copa, bool OtroProceso, string? Empresas, string? TecnicoCapitan,
     string? Equipo, string? Club, string? Federacion, int? ComunidadFederacion, string? DniResponsable, string? EmailResponsable,
-    IReadOnlyList<DesgloseGeneroFila> Desglose, IReadOnlyList<CupoGeneroFila>? Cupos = null, bool ClaveEnviada = true);
+    IReadOnlyList<DesgloseGeneroFila> Desglose, IReadOnlyList<CupoGeneroFila>? Cupos = null, bool ClaveEnviada = true, bool Silla = false);
 
 /// <summary>Equipo nuevo ya comprobado: sus datos (con <c>Id = 0</c>), quién lo crea y el final de su código.</summary>
 /// <param name="Maximo">Cuántos equipos de ese género puede tener el club; <c>null</c> sin límite. Se vuelve a mirar al guardar.</param>
@@ -65,7 +66,7 @@ public sealed class CreacionEquipo(
                 var d = Reglas(t, g);
                 var cupo = Cupo(t, g);
                 return new GeneroEquipoNuevoDto(g, EliminacionEquipo.Genero(g)!, d.Minimo, d.Maximo, cupo?.Preinscritos, cupo?.Creados);
-            })]));
+            })], t.Silla));
     }
 
     /// <summary>Comprueba el equipo y, si todo está bien (y no es solo comprobar), lo crea y manda el resguardo con su código.</summary>
@@ -94,7 +95,7 @@ public sealed class CreacionEquipo(
         var equipo = new EquipoEdicionFila(
             0, idTorneo, t.Torneo, t.FinInscripcion, null, genero, null, t.Club ?? club!.Club, t.Federacion, null, t.ClaseEquipos, t.Copa,
             t.OtroProceso, t.Empresas, t.TecnicoCapitan, t.Equipo, t.ComunidadFederacion, club!.IdAcceso, null, null, null, null, null, null,
-            [], [], [.. t.Desglose.Where(d => Igual(d.Genero, genero)).Select(d => d.Desglose)], t.EmailResponsable);
+            [], [], [.. t.Desglose.Where(d => Igual(d.Genero, genero)).Select(d => d.Desglose)], t.EmailResponsable, t.Silla);
         var cambios = new ModificarEquipoDto(
             null, p.TipoLicenciaCapitan, p.LicenciaCapitan, p.Telefono, p.Email, p.Observaciones, p.Tecnicos, p.Jugadores, p.SoloComprobar);
         var (comprobado, datos) = await modificacion.ComprobarAsync(equipo, cambios, ct).ConfigureAwait(false);

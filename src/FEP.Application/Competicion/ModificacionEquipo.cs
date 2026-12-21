@@ -20,7 +20,8 @@ public sealed record TecnicoEquipoFila(int Licencia, string? Nombre);
 /// <summary>Equipo inscrito con todo lo que hace falta para modificarlo (Camp_Equipos_Equipo_Modificar.asp).</summary>
 /// <param name="Equipo">El club (<c>IdClub</c>) o la federación del equipo (<c>SFEP_Inscripciones_Equipos.Equipo</c>).</param>
 /// <param name="ComunidadFederacion">Comunidad de la federación del equipo, si es de una federación.</param>
-/// <param name="OtroProceso">Selecciones o silla: tienen su propio formulario en la web actual.</param>
+/// <param name="OtroProceso">Selecciones: tienen su propio formulario en la web actual.</param>
+/// <param name="Silla">Circuito de silla de ruedas: sus jugadores/as van con la licencia de silla (Camp_Equipos_EquipoSilla_Modificar.asp).</param>
 /// <param name="EmailResponsable">Email del responsable del club que hizo la preinscripción (copia del resguardo).</param>
 public sealed record EquipoEdicionFila(
     int Id, int IdTorneo, string? Torneo, DateTime? FinInscripcion, string? Codigo, string? Genero, string? NombreEquipo,
@@ -28,7 +29,7 @@ public sealed record EquipoEdicionFila(
     string? TecnicoCapitan, string? Equipo, int? ComunidadFederacion, int? IdAcceso, string? TipoLicenciaCapitan,
     int? LicenciaCapitan, string? Capitan, string? Telefono, string? Email, string? Observaciones,
     IReadOnlyList<TecnicoEquipoFila> Tecnicos, IReadOnlyList<JugadorEquipoActualFila> Jugadores, IReadOnlyList<DesgloseEquipoFila> Desglose,
-    string? EmailResponsable);
+    string? EmailResponsable, bool Silla = false);
 
 /// <summary>Jugador/a que se da de alta en el equipo, con los datos de su ficha (como el INSERT de Camp_Equipos_Equipo_Intro.asp).</summary>
 public sealed record JugadorNuevoFila(
@@ -54,8 +55,12 @@ public interface IModificacionEquiposRepository
     /// <summary>Las licencias J, T y A (de cualquier año) de esos números, con su ficha y si están renovadas en <paramref name="anio"/>.</summary>
     Task<IReadOnlyList<LicenciaPersonaFila>> LicenciasAsync(IReadOnlyCollection<int> licencias, int anio, CancellationToken ct);
 
-    /// <summary>La ficha y la licencia de jugador de cada uno, para comprobar si puede entrar en el equipo.</summary>
-    Task<IReadOnlyList<FichaJugadorFila>> JugadoresAsync(int idEquipo, int idTorneo, IReadOnlyCollection<int> licencias, int anio, CancellationToken ct);
+    /// <summary>
+    /// La ficha y la licencia de jugador de cada uno, para comprobar si puede entrar en el equipo. En silla, por la licencia de silla
+    /// y con sus puntos del ranking de silla.
+    /// </summary>
+    Task<IReadOnlyList<FichaJugadorFila>> JugadoresAsync(
+        int idEquipo, int idTorneo, IReadOnlyCollection<int> licencias, int anio, bool silla, CancellationToken ct);
 
     /// <summary>Guarda los cambios en una transacción; <c>false</c> si el equipo ya no está.</summary>
     Task<bool> GuardarAsync(GuardadoEquipo cambios, CancellationToken ct);
@@ -119,7 +124,7 @@ public sealed partial class ModificacionEquipo(
             Texto.Limpio(e.Telefono), Texto.Limpio(e.Email), Texto.Limpio(e.Observaciones),
             [.. e.Tecnicos.Where(t => t.Licencia > 0).Select(t => new PersonaEquipoDto(t.Licencia, Texto.Limpio(t.Nombre)))],
             [.. e.Jugadores.Select(j => new JugadorEquipoEdicionDto(j.Licencia, j.NombreCompleto, Texto.Limpio(j.Categoria), j.Puntos))],
-            d.Minimo, d.Maximo));
+            d.Minimo, d.Maximo, e.Silla));
     }
 
     /// <summary>Comprueba los cambios y, si todo está bien (y no es solo comprobar), los guarda y manda el resguardo.</summary>
@@ -265,7 +270,7 @@ public sealed partial class ModificacionEquipo(
         var actuales = e.Jugadores.GroupBy(j => j.Licencia).ToDictionary(g => g.Key, g => g.First());
         var nuevas = licencias.Where(l => !actuales.ContainsKey(l)).ToList();
         var fichas = nuevas.Count == 0 ? []
-            : (await repositorio.JugadoresAsync(e.Id, e.IdTorneo, nuevas, anio, ct).ConfigureAwait(false))
+            : (await repositorio.JugadoresAsync(e.Id, e.IdTorneo, nuevas, anio, e.Silla, ct).ConfigureAwait(false))
                 .GroupBy(f => f.Licencia).ToDictionary(g => g.Key, g => g.First());
         var empresas = Texto.Limpio(e.Empresas)?.ToUpperInvariant() == "S";
         List<ComprobacionJugadorDto> jugadores = [];
@@ -278,13 +283,16 @@ public sealed partial class ModificacionEquipo(
                 continue;
             }
 
+            // En silla no hay categoría ni club que mirar (datoobssilla.asp) y los puntos son los del ranking de silla; en el
+            // resto, como la actual, los nuevos entran con 0 puntos.
             var f = fichas.GetValueOrDefault(l);
-            var categoria = ReglasEquipo.Categoria(f?.FechaNac, f?.CategoriaMenores, anio);
-            var error = ReglasEquipo.ErrorJugador(f, anio, e.Genero, d, e.ClaseEquipos, e.Equipo, e.ComunidadFederacion, empresas);
-            jugadores.Add(new(l, f?.NombreCompleto is { Length: > 0 } n ? n : null, categoria, 0, error, Nuevo: true));
+            var categoria = e.Silla ? null : ReglasEquipo.Categoria(f?.FechaNac, f?.CategoriaMenores, anio);
+            var error = ReglasEquipo.ErrorJugador(f, anio, e.Genero, d, e.Silla ? null : e.ClaseEquipos, e.Equipo, e.ComunidadFederacion, empresas);
+            var puntos = e.Silla ? f?.Puntos ?? 0 : 0;
+            jugadores.Add(new(l, f?.NombreCompleto is { Length: > 0 } n ? n : null, categoria, puntos, error, Nuevo: true));
             if (f is not null && error is null)
             {
-                altas.Add(new(l, f.Nombre, f.Apellido1, f.Apellido2, f.Nacionalidad, f.Dni, f.FechaNac, f.Movil, f.Email, 0, categoria,
+                altas.Add(new(l, f.Nombre, f.Apellido1, f.Apellido2, f.Nacionalidad, f.Dni, f.FechaNac, f.Movil, f.Email, puntos, categoria,
                     Texto.Limpio(e.Genero)?.ToUpperInvariant()));
             }
         }

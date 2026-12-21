@@ -62,10 +62,17 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
                 new(500001, "J", "CAPITAN PRUEBA", true, false), new(700001, "T", "TECNICO PRUEBA", true, true),
             }.Where(p => licencias.Contains(p.Licencia))]);
 
-        public Task<IReadOnlyList<FichaJugadorFila>> JugadoresAsync(int idEquipo, int idTorneo, IReadOnlyCollection<int> licencias, int anio, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<FichaJugadorFila>>([.. licencias.Where(l => l < 200000).Select(l => new FichaJugadorFila(
+        /// <summary>Si se pidieron las licencias de silla.</summary>
+        public bool? LicenciasSilla { get; private set; }
+
+        public Task<IReadOnlyList<FichaJugadorFila>> JugadoresAsync(
+            int idEquipo, int idTorneo, IReadOnlyCollection<int> licencias, int anio, bool silla, CancellationToken ct)
+        {
+            LicenciasSilla = silla;
+            return Task.FromResult<IReadOnlyList<FichaJugadorFila>>([.. licencias.Where(l => l < 200000).Select(l => new FichaJugadorFila(
                 l, "NUEVO", "PRUEBA", null, "00000000T", new DateTime(1980, 1, 1), "M", "611111111", "nuevo@ejemplo.test", "ESP", "S", "N", "N", "N",
-                2031, "S", l == 100009 ? "0902002" : "0901001", null, 9, false, null, false, false, null))]);
+                2031, "S", l == 100009 ? "0902002" : "0901001", null, 9, false, null, false, false, null, silla ? 100 + (l % 10) : null))]);
+        }
 
         public Task<FichaClaveFila?> FichaAsync(char tipo, int licencia, CancellationToken ct) =>
             Task.FromResult<FichaClaveFila?>(new(1, "CAPITAN", null, null, "capitan@ejemplo.test"));
@@ -182,6 +189,39 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
         (_, formulario) = await Post(cliente, Ruta + "/formulario", new { clave = Clave });
         Assert.Equal("M", Assert.Single(formulario.GetProperty("generos").EnumerateArray()).GetProperty("genero").GetString());
         Assert.Equal(HttpStatusCode.BadRequest, (await Post(cliente, Ruta, Equipo(genero: "F"))).Estado);
+    }
+
+    [Fact]
+    public async Task En_silla_van_las_licencias_de_silla_con_sus_puntos_sin_categoria_ni_club()
+    {
+        // Camp_Equipos_SillaNuevo.asp: licencia de silla (datoobssilla.asp, sin mirar el club) y puntos del ranking de silla.
+        var falso = new Falso();
+        falso.Torneo = falso.Torneo with { Silla = true };
+        var cliente = Cliente(falso);
+
+        var (_, formulario) = await Post(cliente, Ruta + "/formulario", new { clave = Clave });
+        Assert.True(formulario.GetProperty("silla").GetBoolean());
+
+        var (estado, json) = await Post(cliente, Ruta, Equipo(jugadores: [100001, 100009]));
+
+        Assert.Equal(HttpStatusCode.OK, estado);
+        Assert.True(falso.LicenciasSilla);
+        var jugadores = json.GetProperty("comprobacion").GetProperty("jugadores");
+        Assert.Equal(JsonValueKind.Null, jugadores[1].GetProperty("error").ValueKind);   // de otro club: en silla no se mira
+        Assert.All(jugadores.EnumerateArray(), j => Assert.Equal(JsonValueKind.Null, j.GetProperty("categoria").ValueKind));
+        Assert.Equal([101m, 109m], jugadores.EnumerateArray().Select(j => j.GetProperty("puntos").GetDecimal()));
+        Assert.Equal([101m, 109m], Assert.Single(falso.Creados).Datos.Nuevos.Select(n => n.Puntos));
+    }
+
+    [Fact]
+    public async Task Fuera_de_silla_los_nuevos_entran_con_0_puntos_como_la_actual()
+    {
+        var falso = new Falso();
+
+        var (_, json) = await Post(Cliente(falso), Ruta, Equipo());
+
+        Assert.False(falso.LicenciasSilla);
+        Assert.All(Assert.Single(falso.Creados).Datos.Nuevos, n => Assert.Equal(0, n.Puntos));
     }
 
     [Fact]

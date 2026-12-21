@@ -22,10 +22,11 @@ namespace FEP.Contracts.Competicion;
 /// <param name="Jugadores">Jugadores/as del equipo.</param>
 /// <param name="MinJugadores">Mínimo de jugadores para participar (<c>NumJugMin</c>), si lo hay. Solo es un aviso.</param>
 /// <param name="MaxJugadores">Máximo de jugadores por equipo (<c>NumJugMax</c>), si lo hay.</param>
+/// <param name="Silla">Circuito de silla de ruedas: los jugadores/as van con su licencia de silla y sin categoría.</param>
 public sealed record EquipoEdicionDto(
     int Id, int IdTorneo, string Torneo, string Nombre, string? Genero, DateTime? FinInscripcion, bool CapitanEsTecnico,
     CapitanEquipoDto Capitan, string? Telefono, string? Email, string? Observaciones, IReadOnlyList<PersonaEquipoDto> Tecnicos,
-    IReadOnlyList<JugadorEquipoEdicionDto> Jugadores, int? MinJugadores, int? MaxJugadores);
+    IReadOnlyList<JugadorEquipoEdicionDto> Jugadores, int? MinJugadores, int? MaxJugadores, bool Silla = false);
 
 /// <summary>Capitán/a del equipo.</summary>
 /// <param name="TipoLicencia">J (jugador), T (técnico) o A (árbitro).</param>

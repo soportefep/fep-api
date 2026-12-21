@@ -30,6 +30,15 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
 
     private static string Texto(string columna, int largo) => $"LTRIM(RTRIM(CAST({columna} AS nvarchar({largo}))))";
 
+    /// <summary>
+    /// Torneo del circuito de silla de ruedas (<c>t</c>), como Camp_Equipos_Equipo.asp (<c>Circuito = SILLA</c>) o por su modalidad:
+    /// sus jugadores/as van con la licencia de silla.
+    /// </summary>
+    private static readonly string Silla = $"{Texto("t.Circuito", 60)} = N'SILLA' OR {Texto("t.ModalidadTorneo", 100)} = N'SILLA'";
+
+    /// <summary>Ranking de silla de ruedas (<c>SFEP_RankingFinal.TipoRanking</c>): de él salen los puntos, como datopuntossilla.asp.</summary>
+    private const int RankingSilla = 15;
+
     /// <summary>Nombre completo de una ficha (<c>f</c>): <c>NombreCompleto</c> o, si no lo tiene, nombre y apellidos.</summary>
     private static readonly string NombreFicha =
         $"COALESCE(NULLIF({Texto("f.NombreCompleto", 300)}, N''), LTRIM(RTRIM(COALESCE({Texto("f.Nombre", 100)}, N'') + N' ' + COALESCE({Texto("f.Apellido1", 100)}, N'') + N' ' + COALESCE({Texto("f.Apellido2", 100)}, N''))))";
@@ -47,8 +56,8 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
                    CAST(c.Club AS nvarchar(300)) AS Club, CAST(fe.Federacion AS nvarchar(200)) AS Federacion,
                    {Entero("e.NumEquipo")} AS NumEquipo, CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos,
                    CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR {Texto("e.Grupo2", 60)} <> '' THEN 1 ELSE 0 END AS bit) AS Copa,
-                   CAST(CASE WHEN {Texto("t.ModalidadTorneo", 100)} IN (N'SEL_ABS', N'SEL_MEN', N'SEL_VET', N'SILLA')
-                                  OR {Texto("t.Circuito", 60)} = N'SILLA' THEN 1 ELSE 0 END AS bit) AS OtroProceso,
+                   CAST(CASE WHEN {Texto("t.ModalidadTorneo", 100)} IN (N'SEL_ABS', N'SEL_MEN', N'SEL_VET') THEN 1 ELSE 0 END AS bit) AS OtroProceso,
+                   CAST(CASE WHEN {Silla} THEN 1 ELSE 0 END AS bit) AS Silla,
                    CAST(t.Empresas AS nvarchar(10)) AS Empresas, CAST(t.TecnicoCapitan AS nvarchar(10)) AS TecnicoCapitan,
                    {Texto("e.Equipo", 20)} AS Equipo, {Entero("fe.Comunidad")} AS ComunidadFederacion, {Entero("e.IdAcceso")} AS IdAcceso,
                    CAST(e.TipolicCapitan AS nvarchar(10)) AS TipoLicenciaCapitan, {Entero("e.LicenciaCapitan")} AS LicenciaCapitan,
@@ -98,7 +107,7 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
             [.. tecnicos.Where(t => t.Licencia is > 0).Select(t => new TecnicoEquipoFila(t.Licencia!.Value, t.Nombre))],
             [.. jugadores.Where(j => j.Licencia is > 0).Select(j => new JugadorEquipoActualFila(j.Licencia!.Value, j.Nombre, j.Apellido1, j.Apellido2, j.Categoria, j.Puntos))],
             [.. desglose.Select(d => new DesgloseEquipoFila(d.NumJugMin, d.NumJugMax, d.NumJugadoresPuntuan, d.AnoMin, d.AnoMax, d.Comunitarios, d.Residentes, d.Extranjeros))],
-            f.EmailResponsable);
+            f.EmailResponsable, f.Silla);
     }
 
     public async Task<IReadOnlyList<LicenciaPersonaFila>> LicenciasAsync(IReadOnlyCollection<int> licencias, int anio, CancellationToken ct)
@@ -126,7 +135,7 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
     }
 
     public async Task<IReadOnlyList<FichaJugadorFila>> JugadoresAsync(
-        int idEquipo, int idTorneo, IReadOnlyCollection<int> licencias, int anio, CancellationToken ct)
+        int idEquipo, int idTorneo, IReadOnlyCollection<int> licencias, int anio, bool silla, CancellationToken ct)
     {
         if (licencias.Count == 0)
         {
@@ -135,12 +144,18 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
 
         // Como datoobs.asp: su última licencia de jugador hasta este año (con la comunidad de su club), si este año ya está
         // vinculado a un club (TorneoNac), si está sancionado a nivel nacional, si ya está en otro equipo del torneo y su
-        // categoría de menores por año de nacimiento.
+        // categoría de menores por año de nacimiento. En silla (datoobssilla.asp), con la licencia de silla (tipo S) y sus puntos
+        // del ranking de silla; la sanción, por su ficha (el ASP la buscaba por LicenciaJugador con el número de silla).
         var nac = Fecha("f.FechaNac");
+        var lic = silla ? "f.LicenciaSilla" : "f.LicenciaJugador";
+        var tipo = silla ? "S" : "J";
+        var puntos = silla
+            ? $"(SELECT TOP (1) {Decimal("r.Puntos")} FROM SFEP_RankingFinal AS r WHERE r.NumLicencia = f.LicenciaSilla AND r.IdFederacion = 0 AND r.TipoRanking = {RankingSilla.ToString(CultureInfo.InvariantCulture)})"
+            : "CAST(NULL AS decimal(18, 4))";
         var sql = $"""
             SET NOCOUNT ON;
             SET DATEFORMAT dmy;
-            SELECT {Entero("f.LicenciaJugador")} AS Licencia, CAST(f.Nombre AS nvarchar(100)) AS Nombre,
+            SELECT {Entero(lic)} AS Licencia, CAST(f.Nombre AS nvarchar(100)) AS Nombre,
                    CAST(f.Apellido1 AS nvarchar(100)) AS Apellido1, CAST(f.Apellido2 AS nvarchar(100)) AS Apellido2,
                    CAST(f.DNI AS nvarchar(30)) AS Dni, {nac} AS FechaNac, CAST(f.Genero AS nvarchar(10)) AS Genero,
                    CAST(f.Movil AS nvarchar(30)) AS Movil, CAST(f.Email AS nvarchar(200)) AS Email,
@@ -154,10 +169,11 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
                    CAST(CASE WHEN EXISTS (SELECT 1 FROM SFEP_Inscripciones_Equipos_Jugadores AS j
                                           INNER JOIN SFEP_Inscripciones_Equipos AS e ON e.IdEquipo = j.IdEquipo
                                           WHERE e.IdPrueba = @Torneo AND e.IdEquipo <> @Equipo AND e.Borrado = 'N'
-                                            AND j.Borrado = 'N' AND j.NumLicencia = f.LicenciaJugador)
+                                            AND j.Borrado = 'N' AND j.NumLicencia = {lic})
                         THEN 1 ELSE 0 END AS bit) AS EnOtroEquipo,
                    (SELECT TOP (1) CAST(cm.Abreviatura AS nvarchar(20)) FROM SFEP_CategoriasMenores AS cm
-                    WHERE {Entero("cm.AnoInicial")} <= YEAR({nac}) AND {Entero("cm.AnoFinal")} >= YEAR({nac})) AS CategoriaMenores
+                    WHERE {Entero("cm.AnoInicial")} <= YEAR({nac}) AND {Entero("cm.AnoFinal")} >= YEAR({nac})) AS CategoriaMenores,
+                   {puntos} AS Puntos
             FROM SFEP_Fichas AS f
             LEFT JOIN SFEP_Paises AS p ON p.IdPais = f.Nacionalidad
             OUTER APPLY (SELECT TOP (1) {Entero("l.[Año]")} AS Anio, CAST(l.Tramitado AS nvarchar(10)) AS Tramitado,
@@ -165,12 +181,12 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
                                 {Entero("c.Comunidad")} AS ComunidadClub
                          FROM SFEP_Licencia AS l
                          LEFT JOIN SFEP_Clubes AS c ON c.IdClub = l.ClubLicencia
-                         WHERE l.IdLicencia = f.LicenciaJugador AND l.Tipo = 'J' AND l.[Año] <= @Anio
+                         WHERE l.IdLicencia = {lic} AND l.Tipo = '{tipo}' AND l.[Año] <= @Anio
                          ORDER BY l.[Año] DESC) AS lic
             OUTER APPLY (SELECT TOP (1) l.IdLicencia, {Texto("l.ClubNacional", 20)} AS ClubNacional
                          FROM SFEP_Licencia AS l
-                         WHERE l.IdLicencia = f.LicenciaJugador AND l.Tipo = 'J' AND l.[Año] = @Anio AND l.TorneoNac IS NOT NULL) AS vin
-            WHERE f.LicenciaJugador IN @Licencias
+                         WHERE l.IdLicencia = {lic} AND l.Tipo = '{tipo}' AND l.[Año] = @Anio AND l.TorneoNac IS NOT NULL) AS vin
+            WHERE {lic} IN @Licencias
             ORDER BY f.IdFicha;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
@@ -179,7 +195,7 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
         return [.. filas.Where(f => f.Licencia is > 0).Select(f => new FichaJugadorFila(
             f.Licencia!.Value, f.Nombre, f.Apellido1, f.Apellido2, f.Dni, f.FechaNac, f.Genero, f.Movil, f.Email, f.Nacionalidad,
             f.Espanol, f.AutorizadoFep, f.Comunitario, f.Residente, f.AnioLicencia, f.Tramitado, f.ClubLicencia, f.ClubNacional,
-            f.ComunidadClub, f.Vinculado, f.ClubVinculado, f.Sancionado, f.EnOtroEquipo, f.CategoriaMenores))];
+            f.ComunidadClub, f.Vinculado, f.ClubVinculado, f.Sancionado, f.EnOtroEquipo, f.CategoriaMenores, f.Puntos))];
     }
 
     public async Task<bool> GuardarAsync(GuardadoEquipo g, CancellationToken ct)
@@ -306,6 +322,7 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
         public string? ClaseEquipos { get; set; }
         public bool Copa { get; set; }
         public bool OtroProceso { get; set; }
+        public bool Silla { get; set; }
         public string? Empresas { get; set; }
         public string? TecnicoCapitan { get; set; }
         public string? Equipo { get; set; }
@@ -383,5 +400,6 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
         public bool Sancionado { get; set; }
         public bool EnOtroEquipo { get; set; }
         public string? CategoriaMenores { get; set; }
+        public decimal? Puntos { get; set; }
     }
 }

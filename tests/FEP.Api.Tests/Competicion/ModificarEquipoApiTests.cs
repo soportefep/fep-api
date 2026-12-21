@@ -40,6 +40,7 @@ public sealed class ModificarEquipoApiTests(FabricaApi fabrica) : IClassFixture<
             [603] = Equipo(603, copa: true),
             [604] = Equipo(604, otroProceso: true),
             [605] = Equipo(605, tecnicoCapitan: "S"),
+            [606] = Equipo(606) with { Silla = true },
         };
 
         public List<LicenciaPersonaFila> Personas { get; } =
@@ -79,8 +80,9 @@ public sealed class ModificarEquipoApiTests(FabricaApi fabrica) : IClassFixture<
             Task.FromResult<IReadOnlyList<LicenciaPersonaFila>>([.. Personas.Where(p => licencias.Contains(p.Licencia))]);
 
         public Task<IReadOnlyList<FichaJugadorFila>> JugadoresAsync(
-            int idEquipo, int idTorneo, IReadOnlyCollection<int> licencias, int anio, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<FichaJugadorFila>>([.. licencias.Where(Fichas.ContainsKey).Select(l => Fichas[l])]);
+            int idEquipo, int idTorneo, IReadOnlyCollection<int> licencias, int anio, bool silla, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FichaJugadorFila>>(
+                [.. licencias.Where(Fichas.ContainsKey).Select(l => silla ? Fichas[l] with { Puntos = 50m + (l % 10) } : Fichas[l])]);
 
         public Task<bool> GuardarAsync(GuardadoEquipo cambios, CancellationToken ct)
         {
@@ -231,6 +233,24 @@ public sealed class ModificarEquipoApiTests(FabricaApi fabrica) : IClassFixture<
         Assert.Contains("Código del equipo: 601-M-1234", correo.Texto, StringComparison.Ordinal);
         Assert.Contains("NUEVO PRUEBA 100003 (licencia 100003)", correo.Texto, StringComparison.Ordinal);
         Assert.Contains("TECNICO PRUEBA (licencia 700001)", correo.Texto, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task En_silla_las_altas_van_con_la_licencia_de_silla_sus_puntos_y_sin_categoria_ni_club()
+    {
+        // Camp_Equipos_EquipoSilla_Modificar.asp: datoobssilla.asp no mira el club ni pone categoría; los puntos, del ranking de silla.
+        var falso = new Falso();
+        var cliente = Cliente(falso);
+
+        var edicion = await (await Edicion(cliente, 606, Codigo)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(edicion.GetProperty("silla").GetBoolean());
+
+        var (estado, json) = await Modificar(cliente, 606, Cambios(jugadores: [100001, 100004, 100006]));
+
+        Assert.Equal(HttpStatusCode.OK, estado);
+        Assert.True(json.GetProperty("guardado").GetBoolean());
+        var g = Assert.Single(falso.Guardados);
+        Assert.Equal([(100004, null, 54m), (100006, null, 56m)], g.Nuevos.Select(n => (n.Licencia, n.Categoria, n.Puntos)));
     }
 
     [Fact]

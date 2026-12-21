@@ -9,7 +9,7 @@ INSERT INTO dbo.SFEP_Torneos (IdPrueba, IdTorneo, IdFederacion, Torneo, FechaIni
     (7408, 748, 0, 'Cto. Equipos Silla Prueba',    '2031-06-08', '2031-06-10', '2031-05-20T12:00:00', 'ABSOLUTO', 'EQUIPOS', 'N', 'N', 'N', 2031, '0280001', 'CLUBES');
 GO
 
--- 7408: circuito de silla de ruedas; sus equipos se crean y se modifican en su propio formulario de la web actual.
+-- 7408: circuito de silla de ruedas; sus jugadores/as van con la licencia de silla.
 UPDATE dbo.SFEP_Torneos SET Circuito = 'SILLA' WHERE IdPrueba = 7408;
 GO
 

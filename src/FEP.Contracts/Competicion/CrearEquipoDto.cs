@@ -10,8 +10,10 @@ namespace FEP.Contracts.Competicion;
 /// <param name="FinInscripcion">Hasta cuándo se pueden crear y cambiar equipos (hora de Madrid).</param>
 /// <param name="CapitanEsTecnico">Si el capitán/a tiene que ser técnico/a.</param>
 /// <param name="Generos">Géneros que admite el torneo.</param>
+/// <param name="Silla">Circuito de silla de ruedas: los jugadores/as van con su licencia de silla y sin categoría.</param>
 public sealed record FormularioEquipoNuevoDto(
-    int IdTorneo, string Torneo, string Club, DateTime? FinInscripcion, bool CapitanEsTecnico, IReadOnlyList<GeneroEquipoNuevoDto> Generos);
+    int IdTorneo, string Torneo, string Club, DateTime? FinInscripcion, bool CapitanEsTecnico, IReadOnlyList<GeneroEquipoNuevoDto> Generos,
+    bool Silla = false);
 
 /// <summary>Un género en el que se pueden crear equipos.</summary>
 /// <param name="Genero">M, F o X.</param>
