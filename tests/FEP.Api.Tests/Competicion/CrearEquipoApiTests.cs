@@ -337,6 +337,20 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
     }
 
     [Fact]
+    public async Task Si_faltan_jugadores_el_resguardo_lo_avisa_como_la_pantalla()
+    {
+        // Se puede crear por debajo del mínimo y completarlo hasta el cierre: el aviso va también en el correo.
+        var falso = new Falso();
+
+        var (estado, json) = await Post(Cliente(falso), Ruta, Equipo(jugadores: [100001]));
+
+        Assert.Equal(HttpStatusCode.OK, estado);
+        var aviso = json.GetProperty("comprobacion").GetProperty("avisos")[0].GetString()!;
+        Assert.StartsWith("Para participar, el equipo tiene que tener al menos", aviso, StringComparison.Ordinal);
+        Assert.All(falso.Correos, c => Assert.Contains("Aviso: " + aviso, c.Texto, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Sin_pago_con_tarjeta_el_resguardo_no_habla_de_la_cuota()
     {
         var falso = new Falso();

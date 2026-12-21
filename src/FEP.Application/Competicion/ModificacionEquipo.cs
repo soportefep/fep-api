@@ -195,7 +195,7 @@ public sealed partial class ModificacionEquipo(
             return false;
         }
 
-        var resguardo = Resguardo(e, g, r.Jugadores, r.Tecnicos, nuevo, cuota);
+        var resguardo = Resguardo(e, g, r.Jugadores, r.Tecnicos, nuevo, cuota, r.Avisos);
         var enviado = await correo.EnviarAsync(resguardo, ct).ConfigureAwait(false);
         // También al email de la licencia del capitán/a: el del equipo suele ser el del responsable del club.
         if (enviado && emailCapitan is not null && !new[] { g.Email, Texto.Limpio(e.EmailResponsable) }.Contains(emailCapitan, StringComparer.OrdinalIgnoreCase))
@@ -415,7 +415,7 @@ public sealed partial class ModificacionEquipo(
     /// </summary>
     private static CorreoSaliente Resguardo(
         EquipoEdicionFila e, GuardadoEquipo g, IReadOnlyList<ComprobacionJugadorDto> jugadores, IReadOnlyList<ComprobacionPersonaDto> tecnicos,
-        bool nuevo, CuotaEquipo? cuota = null)
+        bool nuevo, CuotaEquipo? cuota = null, IReadOnlyList<string>? avisos = null)
     {
         static string Linea(string? s) => (s ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ').Trim();
         var inv = CultureInfo.InvariantCulture;
@@ -442,6 +442,12 @@ public sealed partial class ModificacionEquipo(
         foreach (var (x, i) in jugadores.Select((x, i) => (x, i + 1)))
         {
             t.AppendLine(inv, $"  {i.ToString(inv)}. {Linea(x.Nombre)} (licencia {x.Licencia.ToString(inv)}){(x.Categoria is { } c ? " · " + Linea(c) : string.Empty)}");
+        }
+
+        // Lo que falta para participar (p. ej. jugadores/as por debajo del mínimo), que también se ve en pantalla.
+        foreach (var aviso in avisos ?? [])
+        {
+            t.AppendLine().AppendLine(inv, $"Aviso: {Linea(aviso)}");
         }
 
         if (cuota is not null)
