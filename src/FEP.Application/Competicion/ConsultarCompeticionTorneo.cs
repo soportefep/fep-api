@@ -199,7 +199,8 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                             .OrderByDescending(j => j.Puntos ?? decimal.MinValue).ThenBy(j => j.Nombre, StringComparer.CurrentCulture)],
                         Texto.Limpio(e.Capitan),
                         [.. coachesDe[e.IdEquipo].OrderBy(c => c.Orden)
-                            .Select(c => new CoachEquipoDto(Texto.Requerido(c.Nombre), c.LicenciaAlDia, c.RegistroTecnicos, c.Firmado))]))],
+                            .Select(c => new CoachEquipoDto(Texto.Requerido(c.Nombre), c.LicenciaAlDia, c.RegistroTecnicos, c.Firmado))],
+                        e.FechaInsc))],
                 datos.MaxJugadores?.GetValueOrDefault(g.Key.Genero) is > 0 and var max ? max : null))
             .ToList();
         return new EquiposInscritosDto(idTorneo, grupos, publicado);

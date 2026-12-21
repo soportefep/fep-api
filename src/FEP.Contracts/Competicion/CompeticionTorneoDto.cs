@@ -64,9 +64,10 @@ public sealed record GrupoEquiposDto(
 /// <param name="Jugadores">Jugadores del equipo (no borrados), de más a menos puntos.</param>
 /// <param name="Capitan">Nombre del capitán/a del equipo, si lo tiene (sin teléfono ni email).</param>
 /// <param name="Coaches">Coach del equipo (hasta 5), en su orden, con sus comprobaciones; sin licencia ni contacto.</param>
+/// <param name="FechaInscripcion">Cuándo se inscribió (<c>FechaInsc</c>); <c>null</c> si no consta.</param>
 public sealed record EquipoInscritoDto(
     int Id, string Nombre, string? Club, string? Comunidad, decimal? Puntos, IReadOnlyList<JugadorPublicoDto> Jugadores,
-    string? Capitan = null, IReadOnlyList<CoachEquipoDto>? Coaches = null);
+    string? Capitan = null, IReadOnlyList<CoachEquipoDto>? Coaches = null, DateTime? FechaInscripcion = null);
 
 /// <summary>
 /// Coach de un equipo, como lo enseñaba Camp_Equipos_Integrantes.asp. Para ejercer de coach tiene que tener la licencia

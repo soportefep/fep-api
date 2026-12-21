@@ -20967,6 +20967,14 @@
               "$ref": "#/components/schemas/CoachEquipoDto"
             },
             "description": "Coach del equipo (hasta 5), en su orden, con sus comprobaciones; sin licencia ni contacto."
+          },
+          "fechaInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cuándo se inscribió (`FechaInsc`); `null` si no consta.",
+            "format": "date-time"
           }
         },
         "description": "Equipo inscrito: su capitán/a (solo el nombre, como el listado en Excel de la web: decisión del 04/12/2026), sin contacto."

@@ -163,7 +163,8 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
                    {Entero("e.NumEquipo")} AS NumEquipo, {Entero("e.Grupo")} AS Grupo, {Entero("e.Grupo2")} AS Grupo2,
                    {Entero("e.PuntosInicio")} AS PuntosInicio, CAST(e.Aceptado AS nvarchar(10)) AS Aceptado,
                    CAST(co.Comunidad AS nvarchar(200)) AS Comunidad, CAST(fe.Federacion AS nvarchar(200)) AS Federacion,
-                   CAST(e.Capitan AS nvarchar(300)) AS Capitan
+                   CAST(e.Capitan AS nvarchar(300)) AS Capitan,
+                   (CASE WHEN ISDATE(CAST(e.FechaInsc AS nvarchar(60))) = 1 THEN CONVERT(datetime, e.FechaInsc, 103) END) AS FechaInsc
             FROM SFEP_Inscripciones_Equipos AS e
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = e.Equipo
             LEFT JOIN SFEP_Comunidades AS co ON co.IdComunidad = {Entero("c.Comunidad")}
@@ -216,7 +217,7 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             .Where(e => e.IdEquipo is not null)
             .Select(e => new EquipoInscritoFila(
                 e.IdEquipo!.Value, e.Genero, e.NombreEquipo, e.Club, e.Puntos, e.NumEquipo, e.Grupo, e.Grupo2, e.PuntosInicio, e.Aceptado,
-                e.Comunidad, e.Federacion, e.Capitan)).ToList();
+                e.Comunidad, e.Federacion, e.Capitan, e.FechaInsc)).ToList();
         var jugadores = (await lector.ReadAsync<FilaJugadorEquipo>().ConfigureAwait(false))
             .Where(j => j.IdEquipo is not null)
             .Select(j => new JugadorEquipoPublicoFila(j.IdEquipo!.Value, j.Nombre, j.Apellido1, j.Apellido2, j.Federacion, j.Puntos, j.Licencia, j.Categoria, j.IdTJ, j.Firmado)).ToList();
@@ -257,6 +258,7 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         public string? Comunidad { get; set; }
         public string? Federacion { get; set; }
         public string? Capitan { get; set; }
+        public DateTime? FechaInsc { get; set; }
     }
 
     private sealed class FilaJugadorEquipo

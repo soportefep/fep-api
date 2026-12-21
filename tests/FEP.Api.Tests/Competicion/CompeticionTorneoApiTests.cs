@@ -148,7 +148,7 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
             // 8001: femenino y masculino desordenados; un equipo sin nombre (sale el del club), uno sin club y dos del mismo club.
             IReadOnlyList<EquipoInscritoFila> equipos = [
                 new(10, "F", "Club Uno Femenino ", "Club Uno", 300m),
-                new(11, "M", "  ", "Club Dos ", 150m, Comunidad: "ANDALUCIA", Capitan: " CAPITANA DE PRUEBA "),
+                new(11, "M", "  ", "Club Dos ", 150m, Comunidad: "ANDALUCIA", Capitan: " CAPITANA DE PRUEBA ", FechaInsc: new DateTime(2026, 12, 16, 9, 5, 0)),
                 new(12, "M", "Selección de Madrid", null, 900m),
                 new(13, "M", "Empate", "Club Tres", 150m),
                 new(14, "M", null, "Club Dos", 10m, NumEquipo: 2)];
@@ -183,6 +183,9 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
         Assert.Equal("Club Dos", masculinos[0].GetProperty("nombre").GetString());
         Assert.Equal("ANDALUCIA", masculinos[0].GetProperty("comunidad").GetString());
         Assert.Equal("Club Dos - Equipo 2", masculinos[1].GetProperty("nombre").GetString());
+        // La fecha de inscripción, como la columna «Fecha» de la web actual; null si no consta.
+        Assert.Equal(new DateTime(2026, 12, 16, 9, 5, 0), masculinos[0].GetProperty("fechaInscripcion").GetDateTime());
+        Assert.Equal(JsonValueKind.Null, masculinos[1].GetProperty("fechaInscripcion").ValueKind);
         var jugadores = masculinos[0].GetProperty("jugadores");
         Assert.Equal(["Ana Prueba Ensayo", "Luis Ejemplo"], jugadores.EnumerateArray().Select(j => j.GetProperty("nombre").GetString()));
         Assert.Equal(JsonValueKind.Null, jugadores[0].GetProperty("federacion").ValueKind);   // «-» = sin federación

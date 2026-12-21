@@ -17,3 +17,7 @@ INSERT INTO dbo.SFEP_Inscripciones_Equipos (IdEquipo, IdPrueba, Equipo, NombreEq
     (74021, 7402, '0280001', 'Maximo Masculino', 'S', 'N', 'M', NULL, '74021-M-1111', 1, NULL),
     (74022, 7402, '0280001', 'Maximo Femenino',  'S', 'N', 'F', NULL, '74022-F-2222', 1, NULL);
 GO
+
+-- Fecha de inscripción (FechaInsc) solo en el masculino: el femenino sale sin ella.
+UPDATE dbo.SFEP_Inscripciones_Equipos SET FechaInsc = '2031-05-02T10:30:00' WHERE IdEquipo = 74021;
+GO

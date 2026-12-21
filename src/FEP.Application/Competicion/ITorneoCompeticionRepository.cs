@@ -104,7 +104,7 @@ public sealed record CuadrosTorneoDatos(
 public sealed record EquipoInscritoFila(
     int IdEquipo, string? Genero, string? NombreEquipo, string? Club, decimal? Puntos, int? NumEquipo = null, int? Grupo = null,
     int? Grupo2 = null, int? PuntosInicio = null, string? Aceptado = null, string? Comunidad = null, string? Federacion = null,
-    string? Capitan = null);
+    string? Capitan = null, DateTime? FechaInsc = null);
 
 /// <summary>
 /// Jugador de un equipo inscrito (<c>SFEP_Inscripciones_Equipos_Jugadores</c>) con la federación de su licencia más

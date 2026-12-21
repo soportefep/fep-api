@@ -82,5 +82,7 @@ public sealed class TorneoCompeticionRepositoryTests(BaseDatosPruebas bd)
 
         Assert.NotNull(d);
         Assert.Equal([("M", (int?)15), ("F", null)], d.Grupos.Select(g => (g.Genero, g.MaxJugadores)));   // la mayor; la borrada no cuenta
+        // La fecha de inscripción (FechaInsc), si consta.
+        Assert.Equal([new DateTime(2031, 5, 2, 10, 30, 0), (DateTime?)null], d.Grupos.Select(g => g.Equipos[0].FechaInscripcion));
     }
 }
