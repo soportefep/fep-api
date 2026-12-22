@@ -22,23 +22,23 @@ public sealed class PuntuaEquiposRepositoryTests(BaseDatosPruebas bd)
     [FactConDocker]
     public async Task Trae_el_plazo_el_codigo_cuantos_puntuan_y_los_jugadores_no_borrados()
     {
-        var plazo = await Con(r => r.PlazoAsync(7491, default));
-        var e = await Con(r => r.EquipoAsync(74911, default));
+        var plazo = await Con(r => r.PlazoAsync(7541, default));
+        var e = await Con(r => r.EquipoAsync(75411, default));
 
         Assert.Equal(new DateTime(2031, 9, 20, 14, 0, 0), plazo!.FechaLimite);
         Assert.NotNull(e);
-        Assert.Equal((7491, "74911-M-9191", 3, new DateTime(2031, 9, 20, 14, 0, 0), 2), (e.IdTorneo, e.Codigo, e.Puntuan, e.FechaLimite!.Value, e.NumEquipo));
+        Assert.Equal((7541, "75411-M-9191", 3, new DateTime(2031, 9, 20, 14, 0, 0), 2), (e.IdTorneo, e.Codigo, e.Puntuan, e.FechaLimite!.Value, e.NumEquipo));
         Assert.Equal([990491, 990492, 990493, 990494, 990495], e.Jugadores.Select(j => j.Licencia).Order());
         var tres = e.Jugadores.Single(j => j.Licencia == 990493);
         Assert.Equal(("Tres Puntua Prueba", "S", "S"), (tres.Nombre, tres.Puntua, tres.Variable));
-        Assert.Null(await Con(r => r.EquipoAsync(74999, default)));
+        Assert.Null(await Con(r => r.EquipoAsync(75499, default)));
     }
 
     [FactConDocker]
     public async Task Guardar_solo_cambia_los_que_se_pueden_cambiar()
     {
-        await Con(async r => { await r.GuardarAsync(74911, [990495], default); return 0; });
-        var e = await Con(r => r.EquipoAsync(74911, default));
+        await Con(async r => { await r.GuardarAsync(75411, [990495], default); return 0; });
+        var e = await Con(r => r.EquipoAsync(75411, default));
 
         var puntua = e!.Jugadores.ToDictionary(j => j.Licencia, j => j.Puntua);
         Assert.Equal("S", puntua[990491]);
@@ -48,6 +48,6 @@ public sealed class PuntuaEquiposRepositoryTests(BaseDatosPruebas bd)
         Assert.Equal("S", puntua[990495]);
 
         // Vuelve a dejarlo como estaba para las demás pruebas.
-        await Con(async r => { await r.GuardarAsync(74911, [990493], default); return 0; });
+        await Con(async r => { await r.GuardarAsync(75411, [990493], default); return 0; });
     }
 }
