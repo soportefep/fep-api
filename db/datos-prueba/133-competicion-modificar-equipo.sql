@@ -5,7 +5,7 @@
 -- =====================================================================================================================
 
 INSERT INTO dbo.SFEP_Torneos (IdPrueba, IdTorneo, IdFederacion, Torneo, FechaInicio, FechaFin, FechaInscripcion, ModalidadTorneo, TipoTorneo, Liga, Borrado, Visible, [Año], Club, ClaseEquipos) VALUES
-    (7531, 7531, 0, 'Cto. Equipos Modificar Prueba', '2031-10-01', '2031-10-03', '2031-09-15T12:00:00', 'ABSOLUTO', 'EQUIPOS', 'N', 'N', 'S', 2031, '0280002', 'CLUBES');
+    (7531, 7531, 0, 'Cto. Equipos Modificar Prueba', '2031-10-01', '2031-10-03', '2031-09-16T12:00:00', 'ABSOLUTO', 'EQUIPOS', 'N', 'N', 'S', 2031, '0280002', 'CLUBES');
 GO
 
 INSERT INTO dbo.SFEP_Torneos_Desglose (IdPrueba, Tipo, Genero, Visible, Borrado, NumJugMin, NumJugMax, NumJugadoresPuntuan) VALUES

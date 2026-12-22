@@ -18,7 +18,7 @@ GO
 
 INSERT INTO dbo.SFEP_Fichas (LicenciaJugador, Nombre, Apellido1, Apellido2, Genero, FechaNac, NombreCompleto, LicenciaTecnico, LicenciaArbitro, DNI, ClaveMod) VALUES
     (NULL, 'Carmen', 'Coach',   'Prueba', 'F', '01/01/1980', 'Carmen Coach Prueba',   990301, NULL,   '00000007F', 'ClaveC1'),
-    (NULL, 'Luis',   'Firmado', 'Prueba', 'M', '01/01/1981', 'Luis Firmado Prueba',   990302, NULL,   '00000008P', 'ClaveC2'),
+    (NULL, 'Hugo',   'Firmado', 'Prueba', 'M', '01/01/1981', 'Hugo Firmado Prueba',   990302, NULL,   '00000008P', 'ClaveC2'),
     (NULL, 'Ana',    'Arbitro', 'Prueba', 'F', '01/01/1979', 'Ana Arbitro Prueba',    NULL,   990311, '00000009D', 'ClaveA1');
 GO
 
