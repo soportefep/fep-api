@@ -49,13 +49,14 @@ public sealed class AlineacionesEquipoTests
         public (int Avance, int Posicion, int Equipo)[]? Lineas { get; set; }
         public string Modalidad { get; set; } = "ABSOLUTO";
         public string VerCuadros { get; set; } = "S";
+        public int? Minutos { get; set; }
         public bool ConResultado { get; set; }
         public List<PartidoEquiposFila> Puestas { get; } = [];
         public List<GuardadoAlineacion> Guardados { get; } = [];
 
         // El 5 está arriba en las semifinales (contra el 6); el 7 pasa exento.
         public Task<CuadrosTorneoDatos?> CuadrosAsync(int idPrueba, CancellationToken ct) => Task.FromResult<CuadrosTorneoDatos?>(new(
-            new(8007, "S", VerCuadros, "EQUIPOS", Modalidad),
+            new(8007, "S", VerCuadros, "EQUIPOS", Modalidad, MinutosTopeAlineaciones: Minutos),
             [Desglose(("Genero", "M"), ("Tipo", "ABSOLUTO"), ("NumPartidos", 3), ("TopeEdadElim1", 100), ("TopeEdadElim2", 90))],
             [new("M", "ABSOLUTO", Fase, 1)],
             Lineas is { } ls ? [.. ls.Select(l => new LineaTorneoFila("M", "ABSOLUTO", Fase, 1, l.Avance, l.Posicion, l.Equipo, null, null, null))] : [
@@ -110,6 +111,31 @@ public sealed class AlineacionesEquipoTests
         Assert.Equal(("CLUB SEIS", "Semifinales", "abierta"), (e.Rival, e.Ronda, e.Estado));
         Assert.Equal(Partido.AddMinutes(-30), e.Tope!.Value.DateTime);
         Assert.Equal([(1, (int?)1, (int?)2), (2, null, null), (3, null, null)], e.Parejas.Select(p => (p.Partido, p.Licencia1, p.Licencia2)));
+    }
+
+    [Theory]
+    [InlineData(60, 60)]
+    [InlineData(15, 15)]
+    [InlineData(0, 30)]
+    [InlineData(null, 30)]
+    public async Task El_plazo_es_el_del_torneo_y_sin_el_30_minutos(int? delTorneo, int minutos)
+    {
+        var f = new Falso { Minutos = delTorneo, Ahora = Partido.AddMinutes(-minutos) };
+        var r = await Caso(f).ConsultarAsync(5, "5-M-1234", default);
+        Assert.Equal((minutos, Partido.AddMinutes(-minutos), "abierta"),
+            (r.Valor!.MinutosAntes, r.Valor.Eliminatorias[0].Tope!.Value.DateTime, r.Valor.Eliminatorias[0].Estado));
+
+        // Mientras se puede cambiar, el cuadro no la enseña; un minuto después está cerrada y sale.
+        f.Puestas.Add(new("M", "ABSOLUTO", "Final", 1, 2, 1, 1, 5, 0, "ANA", "BEA", null, null, 0, 0, 0, 0, 0, 0, "", "", "0", "0"));
+        async Task<object?> EnElCuadro() => (await new ConsultarCompeticionTorneo(f, f).CuadrosAsync(8007, default))![0].Rondas[0].Partidos[0].Enfrentamiento;
+        Assert.Null(await EnElCuadro());
+        var peticion = await Peticion(f, 5, false, (1, 2), (3, 4), (5, 6));
+        f.Ahora = f.Ahora.AddMinutes(1);
+        Assert.NotNull(await EnElCuadro());
+        var tarde = await Caso(f).GuardarAsync(5, peticion, default);
+        Assert.Equal(EstadoAccesoEquipo.Cerrada, tarde.Estado);
+        Assert.Contains($"se cierra {minutos} minutos antes", tarde.Mensaje, StringComparison.Ordinal);
+        Assert.Empty(f.Guardados);
     }
 
     [Fact]

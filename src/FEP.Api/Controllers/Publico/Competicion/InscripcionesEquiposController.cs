@@ -209,7 +209,7 @@ public sealed class InscripcionesEquiposController(
     }
 
     /// <summary>
-    /// Las eliminatorias del equipo con su alineación y la hora tope de cada una (30 minutos antes del partido), con el código
+    /// Las eliminatorias del equipo con su alineación y la hora tope de cada una (los minutos del torneo antes del partido, 30 si no tiene), con el código
     /// del equipo. Nunca lleva la alineación del rival. Antes EquiposAlineaciones.asp y Equipos-Alineaciones-*.asp.
     /// </summary>
     /// <param name="id">Equipo inscrito (<c>IdEquipo</c>).</param>

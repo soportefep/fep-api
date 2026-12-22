@@ -28,6 +28,7 @@ public sealed class TorneoCompeticionRepositoryTests(BaseDatosPruebas bd)
         var d = await Repo(r => r.InscritosAsync(5001, default));
 
         Assert.NotNull(d);
+        Assert.Null(d.Torneo.MinutosTopeAlineaciones);
         Assert.Equal("S", d.Torneo.Visible?.Trim());
         Assert.Equal(2, d.Desgloses.Count);
         Assert.Equal([9001, 9002, 9003, 9004], d.Inscritos.Select(i => i.IdInsc));   // 9005 está borrada
@@ -44,6 +45,7 @@ public sealed class TorneoCompeticionRepositoryTests(BaseDatosPruebas bd)
         var d = await Repo(r => r.CuadrosAsync(6001, default));
 
         Assert.NotNull(d);
+        Assert.Equal(45, d.Torneo.MinutosTopeAlineaciones);
         // Orden de presentación: los de SFEP_Torneos_OrdenCuadros y después el resto (la previa, nivel 21).
         Assert.Equal([("Final", 1), ("Consola", 1), ("GrupoA", 1), ("Final", 21)], d.Cuadros.Select(c => (c.Cuadro?.Trim(), c.Nivel ?? 0)));
         Assert.Equal(14, d.Lineas.Count);

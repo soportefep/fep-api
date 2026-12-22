@@ -4,9 +4,10 @@ namespace FEP.Application.Competicion;
 /// <param name="VerCuadros">Flag del torneo: «N» oculta todos sus cuadros (NULL los deja ver, como Cat_Visibles).</param>
 /// <param name="FechaInicio">Inicio del torneo.</param>
 /// <param name="FinInscripcion"><c>FechaInscripcion</c>: en equipos, el cierre de inscribir equipos y jugadores.</param>
+/// <param name="MinutosTopeAlineaciones">Equipos: minutos antes del partido en que se cierra la alineación; vacío o 0, los de siempre.</param>
 public sealed record TorneoCompeticionFila(
     int IdPrueba, string? Visible, string? VerCuadros, string? TipoTorneo, string? ModalidadTorneo,
-    DateTime? FechaInicio = null, DateTime? FinInscripcion = null);
+    DateTime? FechaInicio = null, DateTime? FinInscripcion = null, int? MinutosTopeAlineaciones = null);
 
 /// <summary>
 /// Fila del desglose de un torneo (<c>SFEP_Torneos_Desglose</c>) con TODAS sus columnas (los flags <c>Ver…</c>,

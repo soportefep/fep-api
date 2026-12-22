@@ -18,7 +18,7 @@ public sealed record JugadorAlineacionFila(
 /// </summary>
 public static class ReglasAlineacion
 {
-    /// <summary>Minutos antes del partido en que se cierra la alineación (fijos también en el ASP).</summary>
+    /// <summary>Minutos antes del partido en que se cierra la alineación si el torneo no tiene los suyos (en el ASP, siempre estos).</summary>
     public const int MinutosAntes = 30;
 
     /// <summary>Máximo de partidos por eliminatoria.</summary>
@@ -26,11 +26,14 @@ public static class ReglasAlineacion
 
     private const string Veteranos = "VETERANOS", Menores = "MENORES", Absoluto = "ABSOLUTO";
 
+    /// <summary>Los minutos de un torneo (<c>MinutosTopeAlineaciones</c>); sin ellos o a 0, <see cref="MinutosAntes"/>.</summary>
+    public static int Minutos(int? delTorneo) => delTorneo is > 0 and var m ? m : MinutosAntes;
+
     /// <summary>Última hora para poner o cambiar la alineación de un partido.</summary>
-    public static DateTime Tope(DateTime partido) => partido.AddMinutes(-MinutosAntes);
+    public static DateTime Tope(DateTime partido, int minutos) => partido.AddMinutes(-minutos);
 
     /// <summary>Si la alineación ya no se puede cambiar (a la hora tope en punto, todavía sí).</summary>
-    public static bool Cerrada(DateTime partido, DateTime ahora) => ahora > Tope(partido);
+    public static bool Cerrada(DateTime partido, DateTime ahora, int minutos) => ahora > Tope(partido, minutos);
 
     /// <summary>La hora de un partido; <c>null</c> si solo tiene puesto el día (a las 00:00): la hora está por publicar y no cierra nada.</summary>
     public static DateTime? ConHora(DateTime? dia) => dia is { } d && d.TimeOfDay > TimeSpan.Zero ? d : null;

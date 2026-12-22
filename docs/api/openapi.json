@@ -7632,7 +7632,7 @@
         "tags": [
           "InscripcionesEquipos"
         ],
-        "summary": "Las eliminatorias del equipo con su alineación y la hora tope de cada una (30 minutos antes del partido), con el código\ndel equipo. Nunca lleva la alineación del rival. Antes EquiposAlineaciones.asp y Equipos-Alineaciones-*.asp.",
+        "summary": "Las eliminatorias del equipo con su alineación y la hora tope de cada una (los minutos del torneo antes del partido, 30 si no tiene), con el código\ndel equipo. Nunca lleva la alineación del rival. Antes EquiposAlineaciones.asp y Equipos-Alineaciones-*.asp.",
         "parameters": [
           {
             "name": "id",

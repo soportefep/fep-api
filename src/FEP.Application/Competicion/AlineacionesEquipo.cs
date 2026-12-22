@@ -58,7 +58,7 @@ public sealed class IntentosCodigoAlineacion(IReloj reloj)
 }
 
 /// <summary>
-/// Alineaciones de las eliminatorias por equipos: el capitán/a las pone con el código de su equipo hasta 30 minutos antes de
+/// Alineaciones de las eliminatorias por equipos: el capitán/a las pone con el código de su equipo hasta los minutos del torneo (30 si no tiene) antes de
 /// cada partido. Sustituye a EquiposAlineaciones.asp, Equipos-Alineaciones-*.asp y Equipos-Alineaciones_Intro.asp. El ASP
 /// solo escondía el botón al pasar la hora; aquí el plazo y las normas se comprueban al guardar.
 /// </summary>
@@ -90,6 +90,7 @@ public sealed class AlineacionesEquipo(
             .GroupBy(g => Clave(g.Genero, g.Categoria, g.Cuadro, g.Nivel, g.Avance, g.Posicion))
             .ToDictionary(g => g.Key, g => g.GroupBy(x => x.Partido!.Value).ToDictionary(x => x.Key, x => x.Last()), Igual);
         var modalidad = datos?.Torneo.ModalidadTorneo;
+        var minutos = ReglasAlineacion.Minutos(datos?.Torneo.MinutosTopeAlineaciones);
         var veteranos = ReglasAlineacion.EsVeteranos(modalidad);
         var anio = Anio(e);
         var partidos = Eliminatorias(e, datos);
@@ -100,7 +101,7 @@ public sealed class AlineacionesEquipo(
             .Select(x => new EliminatoriaEquipoDto(
                 x.Clave, x.Titulo, x.Ronda, x.NombreRival, x.Horario?.Dia is { } dia ? HoraMadrid.ConDesfase(dia) : null,
                 Texto.Limpio(x.Horario?.Lugar), Texto.Limpio(x.Horario?.Pista),
-                x.Horario?.Dia is { } d ? HoraMadrid.ConDesfase(ReglasAlineacion.Tope(d)) : null, x.Estado,
+                x.Horario?.Dia is { } d ? HoraMadrid.ConDesfase(ReglasAlineacion.Tope(d, minutos)) : null, x.Estado,
                 [.. x.Topes.Select((tope, i) =>
                 {
                     var g = guardadas.GetValueOrDefault(x.Clave)?.GetValueOrDefault(i + 1);
@@ -111,7 +112,7 @@ public sealed class AlineacionesEquipo(
                 x.Rival is { } rival ? Texto.Limpio(deRivales?.GetValueOrDefault(rival)) : null))
             .ToList();
         return new(EstadoAccesoEquipo.Correcto, new AlineacionesEquipoDto(
-            e.Id, e.IdTorneo, Texto.Requerido(e.Torneo), Nombre(e, datos), Texto.Limpio(e.Capitan), ReglasAlineacion.MinutosAntes,
+            e.Id, e.IdTorneo, Texto.Requerido(e.Torneo), Nombre(e, datos), Texto.Limpio(e.Capitan), minutos,
             [.. e.Jugadores.Select(j => new JugadorAlineacionDto(
                 j.Licencia, Texto.Requerido(j.Nombre), Texto.Limpio(j.Categoria), j.Puntos ?? 0,
                 veteranos && j.AnioNacimiento is { } nac ? anio - nac : null, j.Firmado, Texto.Limpio(j.Genero)?.ToUpperInvariant()))],
@@ -133,11 +134,12 @@ public sealed class AlineacionesEquipo(
             return new(EstadoAccesoEquipo.DatosIncorrectos, Mensaje: "Ese partido no es de este equipo. Vuelve a cargar la lista de partidos.");
         }
 
+        var minutos = ReglasAlineacion.Minutos(datos!.Torneo.MinutosTopeAlineaciones);
         if (x.Estado != Abierta)
         {
             return new(EstadoAccesoEquipo.Cerrada, Motivo: x.Estado, Mensaje: x.Estado switch
             {
-                Cerrada => $"La alineación se cierra {ReglasAlineacion.MinutosAntes} minutos antes del partido y ya ha pasado la hora. Habla con el juez árbitro.",
+                Cerrada => $"La alineación se cierra {minutos} minutos antes del partido y ya ha pasado la hora. Habla con el juez árbitro.",
                 RondaAnterior => "Podrás poner la alineación de este partido cuando tu equipo haya jugado la ronda anterior.",
                 Jugada => "Este partido ya tiene resultado: la alineación no se puede cambiar.",
                 _ => "La alineación de este partido no se puede poner desde la web. Ponte en contacto con la federación.",
@@ -145,7 +147,7 @@ public sealed class AlineacionesEquipo(
         }
 
         var parejas = (peticion!.Parejas ?? []).Select(p => (p?.Licencia1, p?.Licencia2)).ToList();
-        var (errores, avisos) = ReglasAlineacion.Comprobar(datos!.Torneo.ModalidadTorneo, Anio(e), x.Topes, e.Jugadores, parejas);
+        var (errores, avisos) = ReglasAlineacion.Comprobar(datos.Torneo.ModalidadTorneo, Anio(e), x.Topes, e.Jugadores, parejas);
         if (errores.Count > 0 || peticion.SoloComprobar)
         {
             return new(EstadoAccesoEquipo.Correcto, new ResultadoAlineacionDto(false, errores.Count == 0, errores, avisos));
@@ -157,14 +159,14 @@ public sealed class AlineacionesEquipo(
             [.. parejas.Select(p => (porLicencia[p.Item1!.Value], porLicencia[p.Item2!.Value]))]);
         await repositorio.GuardarAsync(guardado, ct).ConfigureAwait(false);
         return new(EstadoAccesoEquipo.Correcto, new ResultadoAlineacionDto(
-            true, true, errores, avisos, await MandarAsync(e, Nombre(e, datos), x, guardado).ConfigureAwait(false)));
+            true, true, errores, avisos, await MandarAsync(e, Nombre(e, datos), x, guardado, minutos).ConfigureAwait(false)));
     }
 
     /// <summary>
     /// Manda la alineación guardada al email del equipo (como el ASP) y al de la licencia del capitán/a, por separado. Ya está
     /// guardada: si el correo falla, o quien la ha puesto cierra la página, sigue valiendo.
     /// </summary>
-    private async Task<bool> MandarAsync(EquipoAlineacionFila e, string nombre, Eliminatoria x, GuardadoAlineacion g)
+    private async Task<bool> MandarAsync(EquipoAlineacionFila e, string nombre, Eliminatoria x, GuardadoAlineacion g, int minutos)
     {
         if (!correo.Configurado)
         {
@@ -184,8 +186,8 @@ public sealed class AlineacionesEquipo(
         var es = CultureInfo.GetCultureInfo("es-ES");
         var (cuando, plazo) = x.Horario?.Dia is { } dia
             ? (dia.ToString("dddd d 'de' MMMM, HH:mm", es),
-                $"hasta las {ReglasAlineacion.Tope(dia).ToString("HH:mm", es)} del {ReglasAlineacion.Tope(dia).ToString("dddd d 'de' MMMM", es)}")
-            : ("Hora por publicar", $"hasta {ReglasAlineacion.MinutosAntes} minutos antes del partido");
+                $"hasta las {ReglasAlineacion.Tope(dia, minutos).ToString("HH:mm", es)} del {ReglasAlineacion.Tope(dia, minutos).ToString("dddd d 'de' MMMM", es)}")
+            : ("Hora por publicar", $"hasta {minutos} minutos antes del partido");
         var torneo = Linea(Texto.Limpio(e.Torneo) ?? "torneo por equipos");
         var parejas = string.Join("\n", g.Parejas.Select((p, i) => $"Partido {i + 1}: {Linea(Persona(p.Jugador1))} - {Linea(Persona(p.Jugador2))}"));
         var texto = $"""
@@ -240,6 +242,7 @@ public sealed class AlineacionesEquipo(
         }
 
         var ahora = reloj.AhoraMadrid.DateTime;
+        var minutos = ReglasAlineacion.Minutos(datos.Torneo.MinutosTopeAlineaciones);
         foreach (var l in datos.Lineas.Where(l => l.Pareja == e.Id && l.Avance is >= 1 && l.Posicion is >= 1))
         {
             var (genero, categoria, cuadro, nivel) = (Texto.Requerido(l.Genero), Texto.Requerido(l.Categoria), Texto.Requerido(l.Cuadro), l.Nivel ?? 0);
@@ -288,7 +291,7 @@ public sealed class AlineacionesEquipo(
 
             var estado = ConsultarCompeticionTorneo.Jugada(resultado, partidos) ? Jugada
                 : numero == 0 ? NoDisponible
-                : horario?.Dia is { } dia && ReglasAlineacion.Cerrada(dia, ahora) ? Cerrada
+                : horario?.Dia is { } dia && ReglasAlineacion.Cerrada(dia, ahora, minutos) ? Cerrada
                 : Abierta;   // en cuanto está en la ronda, aunque falten el rival o la hora
             lista.Add(new Eliminatoria(
                 clave, genero, categoria, cuadro, nivel, avance, posicion, lado, rival, rival is { } otro ? NombreDe(otro, datos) : null,
