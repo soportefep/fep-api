@@ -18,7 +18,7 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 [OutputCache(NoStore = true)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PagosEquiposController(
-    PagoEquipos casoDeUso, PreinscripcionClub preinscripciones, TransferenciaEquipos transferencias, IOutputCacheStore cache) : PublicoControllerBase
+    PagoEquipos casoDeUso, PreinscripcionClub preinscripciones, TransferenciaEquipos transferencias, AccesoPagoCopa accesoCopa, IOutputCacheStore cache) : PublicoControllerBase
 {
     /// <summary>Cómo está el pago de la cuota de un equipo: importe, si se puede pagar con tarjeta y la cuenta para la transferencia.</summary>
     /// <param name="id">Equipo inscrito (<c>IdEquipo</c>).</param>
@@ -196,7 +196,8 @@ public sealed class PagosEquiposController(
 
     /// <summary>
     /// Pago de varios equipos de una federación en la Copa (antes Copa_AbonoFed.asp): las federaciones con equipos aceptados
-    /// y, con <paramref name="federacion"/>, sus equipos con la cuota y si ya están pagados.
+    /// y, con <paramref name="federacion"/>, la elegida. Sus equipos y si están pagados no: eso solo lo ve la federación con
+    /// su clave (<c>POST copa/{idTorneo}/federacion</c>).
     /// </summary>
     /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
     /// <param name="federacion">Federación elegida (<c>IdFederacion</c>), opcional.</param>
@@ -211,13 +212,37 @@ public sealed class PagosEquiposController(
             : Problem(detail: "Este torneo no tiene pago de equipos por federación.", statusCode: StatusCodes.Status404NotFound, title: "No encontrado");
 
     /// <summary>
+    /// Con la clave de la federación en el torneo: sus equipos con la cuota y si están pagados, y los eliminados porque el
+    /// pago con tarjeta no se completó. Si están pagados solo lo ve cada federación (norma de la FEP del 22/12/2026).
+    /// </summary>
+    /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
+    /// <param name="acceso">La federación y su clave.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="400">Sin federación, sin clave, clave equivocada o demasiados intentos.</response>
+    /// <response code="404">No existe el torneo o no es de la Copa.</response>
+    /// <response code="409">La federación no tiene clave en el torneo (<c>motivo</c> <c>no-disponible</c>).</response>
+    [HttpPost("copa/{idTorneo:int}/federacion")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(PagoCopaDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PagoCopaDto>> CopaFederacion(int idTorneo, [FromBody] AccesoCopaDto acceso, CancellationToken ct)
+    {
+        var r = await accesoCopa.FederacionAsync(idTorneo, acceso, ct);
+        return r.Estado == EstadoPagoEquipos.Listo ? Ok(r.Valor) : Fallo(new RespuestaPagoEquipos(r.Estado, Mensaje: r.Mensaje));
+    }
+
+    /// <summary>
     /// Prepara con un pedido nuevo el pago con tarjeta de los equipos marcados de una federación en la Copa (la suma de sus
     /// cuotas), como Copa_AbonoFed_TPV.asp.
     /// </summary>
     /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
-    /// <param name="peticion">La federación y los equipos marcados.</param>
+    /// <param name="peticion">La federación, su clave y los equipos marcados.</param>
     /// <param name="ct">Cancelación de la petición.</param>
-    /// <response code="400">Sin federación o sin equipos, o equipos que no son de esa federación.</response>
+    /// <response code="400">Sin federación o sin equipos, o equipos que no son de esa federación, o sin la clave de la federación o con
+    /// una equivocada.</response>
     /// <response code="404">No existe el torneo o no es de la Copa.</response>
     /// <response code="409">Alguno ya está pagado (<c>motivo</c> <c>ya-pagado</c>) o no se puede pagar con tarjeta (<c>no-disponible</c>).</response>
     [HttpPost("copa/{idTorneo:int}")]
@@ -228,7 +253,7 @@ public sealed class PagosEquiposController(
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<PagoEquiposDto>> PagarCopa(int idTorneo, [FromBody] PagarCopaDto peticion, CancellationToken ct) =>
-        Resultado(await casoDeUso.PagarCopaAsync(idTorneo, peticion, ct));
+        Resultado(await accesoCopa.PagarAsync(idTorneo, peticion, ct));
 
     /// <summary>
     /// Vuelta del pago: la web manda la respuesta firmada que Redsys añade a la dirección de vuelta. Si el pago está
@@ -288,12 +313,13 @@ public sealed class PagosEquiposController(
         return r;
     }
 
-    private ActionResult<PagoEquiposDto> Resultado(RespuestaPagoEquipos r)
+    private ActionResult<PagoEquiposDto> Resultado(RespuestaPagoEquipos r) =>
+        r.Estado == EstadoPagoEquipos.Listo ? StatusCode(StatusCodes.Status201Created, r.Valor) : Fallo(r);
+
+    private ObjectResult Fallo(RespuestaPagoEquipos r)
     {
         switch (r.Estado)
         {
-            case EstadoPagoEquipos.Listo:
-                return StatusCode(StatusCodes.Status201Created, r.Valor);
             case EstadoPagoEquipos.NoExiste:
                 return Problem(detail: r.Mensaje, statusCode: StatusCodes.Status404NotFound, title: "No encontrado");
             case EstadoPagoEquipos.DatosIncorrectos:

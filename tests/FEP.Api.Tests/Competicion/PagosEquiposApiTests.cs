@@ -16,6 +16,7 @@ public sealed class PagosEquiposApiTests(FabricaApi fabrica) : IClassFixture<Fab
     private HttpClient Cliente(AccesoClubApiTests.PagosFalsos falso) => fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
     {
         s.AddSingleton<IPagosEquiposRepository>(falso);
+        s.AddSingleton<ICopaSinPagarRepository>(new SinPagarFalso());
         s.AddSingleton(new OpcionesPagoInscripcion
         {
             UrlRedsys = "https://sis-t.redsys.es:25443/sis/realizarPago", CodigoComercio = "999008881", Terminal = "001", Clave = Clave,
@@ -59,19 +60,41 @@ public sealed class PagosEquiposApiTests(FabricaApi fabrica) : IClassFixture<Fab
     {
         var falso = new AccesoClubApiTests.PagosFalsos();
         var cliente = Cliente(falso);
-        var lista = await cliente.GetAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/28854?federacion=1", UriKind.Relative));
+        // Sin la clave de la federación no se ven sus equipos ni si están pagados (norma del 22/12/2026).
+        var publica = await cliente.GetAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/28854?federacion=1", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, publica.StatusCode);
+        Assert.Equal(0, JsonDocument.Parse(await publica.Content.ReadAsStringAsync()).RootElement.GetProperty("equipos").GetArrayLength());
+        var mal = await cliente.PostAsJsonAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/28854/federacion", UriKind.Relative), new { idFederacion = 1, clave = "OTRA" });
+        Assert.Equal(HttpStatusCode.BadRequest, mal.StatusCode);
+
+        var lista = await cliente.PostAsJsonAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/28854/federacion", UriKind.Relative), new { idFederacion = 1, clave = "FED-MADRID" });
         Assert.Equal(HttpStatusCode.OK, lista.StatusCode);
         var json = JsonDocument.Parse(await lista.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal(2, json.GetProperty("equipos").GetArrayLength());
         Assert.True(json.GetProperty("equipos")[1].GetProperty("pagado").GetBoolean());
+        Assert.Equal(0, json.GetProperty("eliminados").GetArrayLength());
 
-        var pago = await cliente.PostAsJsonAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/28854", UriKind.Relative), new { idFederacion = 1, equipos = new[] { 801 } });
+        var sinClave = await cliente.PostAsJsonAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/28854", UriKind.Relative), new { idFederacion = 1, equipos = new[] { 801 } });
+        Assert.Equal(HttpStatusCode.BadRequest, sinClave.StatusCode);
+        Assert.Empty(falso.Pedidos);
+        var pago = await cliente.PostAsJsonAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/28854", UriKind.Relative), new { idFederacion = 1, equipos = new[] { 801 }, clave = "FED-MADRID" });
         Assert.Equal(HttpStatusCode.Created, pago.StatusCode);
         Assert.Equal(["c801"], falso.Pedidos);
 
-        var vacio = await cliente.PostAsJsonAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/28854", UriKind.Relative), new { idFederacion = 1, equipos = Array.Empty<int>() });
+        var vacio = await cliente.PostAsJsonAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/28854", UriKind.Relative), new { idFederacion = 1, equipos = Array.Empty<int>(), clave = "FED-MADRID" });
         Assert.Equal(HttpStatusCode.BadRequest, vacio.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri("/api/v1/competicion/equipos/pagos/copa/1", UriKind.Relative))).StatusCode);
+    }
+
+    private sealed class SinPagarFalso : ICopaSinPagarRepository
+    {
+        public Task<IReadOnlyList<EquipoSinPagarFila>> DelPedidoAsync(int pedido, bool eliminados, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<EquipoSinPagarFila>>([]);
+
+        public Task<IReadOnlyList<EquipoSinPagarFila>> EliminadosAsync(int idTorneo, int idFederacion, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<EquipoSinPagarFila>>([]);
+
+        public Task<DateTime?> FinInscripcionAsync(int idTorneo, CancellationToken ct) => Task.FromResult<DateTime?>(null);
     }
 
     private sealed class Extras : IInscripcionesEquiposRepository, IDocumentosPreinscripcion

@@ -10,9 +10,9 @@ namespace FEP.Application.Tests.Competicion;
 public sealed class PagoEquiposTests
 {
     /// <summary>Clave inventada (24 bytes en base64), solo para los tests.</summary>
-    private const string Clave = "MDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1u";
+    internal const string Clave = "MDEyMzQ1Njc4OWFiY2RlZmdoaWprbG1u";
 
-    private static OpcionesPagoInscripcion Pago(bool configurado = true) => new()
+    internal static OpcionesPagoInscripcion Pago(bool configurado = true) => new()
     {
         UrlRedsys = "https://sis-t.redsys.es:25443/sis/realizarPago",
         CodigoComercio = configurado ? "999008881" : null,
@@ -22,7 +22,7 @@ public sealed class PagoEquiposTests
         UrlWeb = "https://web.ejemplo.test/",
     };
 
-    private static readonly OpcionesPagoEquipos Opciones = new()
+    internal static readonly OpcionesPagoEquipos Opciones = new()
     {
         UrlNotificacion = "https://api.ejemplo.test/api/v1/competicion/equipos/pagos/notificacion",
     };
@@ -136,8 +136,8 @@ public sealed class PagoEquiposTests
         }
     }
 
-    internal static PagoEquipos Caso(Falso f, bool configurado = true, string? cuenta = null) =>
-        new(f, Pago(configurado), Opciones, null, new OpcionesPreinscripcion { Cuenta = cuenta });
+    internal static PagoEquipos Caso(Falso f, bool configurado = true, string? cuenta = null, EliminacionCopaSinPagar? sinPagar = null) =>
+        new(f, Pago(configurado), Opciones, null, new OpcionesPreinscripcion { Cuenta = cuenta }, null, sinPagar);
 
     private sealed class RelojEn(DateTime ahora) : FEP.Application.Comun.IReloj
     {
@@ -165,7 +165,7 @@ public sealed class PagoEquiposTests
     public async Task Sin_pasarela_la_Copa_se_puede_pagar_solo_por_transferencia()
     {
         var f = new Falso();
-        var copa = await Caso(f, configurado: false, cuenta: "ES00").CopaAsync(28854, 1, CancellationToken.None);
+        var copa = await Caso(f, configurado: false, cuenta: "ES00").CopaConEquiposAsync(28854, 1, CancellationToken.None);
 
         Assert.Equal((true, false, "ES00", true), (copa!.Disponible, copa.ConTarjeta, copa.Cuenta, copa.Equipos[0].SePuedePagar));
         Assert.Equal(EstadoPagoEquipos.NoDisponible,
@@ -173,7 +173,7 @@ public sealed class PagoEquiposTests
         Assert.Empty(f.PedidoCopa);
     }
 
-    private static ConfirmarPagoInscripcionDto Respuesta(string pedido, string importe, string respuesta = "0000", string clave = Clave, string datos = "")
+    internal static ConfirmarPagoInscripcionDto Respuesta(string pedido, string importe, string respuesta = "0000", string clave = Clave, string datos = "")
     {
         var parametros = FirmaRedsys.Parametros(new Dictionary<string, string>
         {
@@ -340,7 +340,12 @@ public sealed class PagoEquiposTests
         Assert.Equal(["FEDERACIÓN MADRILEÑA DE PÁDEL", "CAT"], sinElegir!.Federaciones.Select(f => f.Nombre));
         Assert.Empty(sinElegir.Equipos);
 
-        var madrid = await Caso(new Falso()).CopaAsync(28854, 1, CancellationToken.None);
+        // Sin la clave de la federación no se ven sus equipos ni si están pagados (norma del 22/12/2026).
+        var sinClave = await Caso(new Falso()).CopaAsync(28854, 1, CancellationToken.None);
+        Assert.Equal(1, sinClave!.Federacion!.Id);
+        Assert.Empty(sinClave.Equipos);
+
+        var madrid = await Caso(new Falso()).CopaConEquiposAsync(28854, 1, CancellationToken.None);
         Assert.Equal(1, madrid!.Federacion!.Id);
         Assert.Equal(("MADRID 1", "Masculino", "Primera categoría", 160m, false, true),
             (madrid.Equipos[0].Nombre, madrid.Equipos[0].Genero, madrid.Equipos[0].Categoria, madrid.Equipos[0].Cuota, madrid.Equipos[0].Pagado, madrid.Equipos[0].SePuedePagar));

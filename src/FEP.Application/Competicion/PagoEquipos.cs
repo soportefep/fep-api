@@ -162,7 +162,7 @@ public sealed record RespuestaConfirmacionEquipos(EstadoPagoInscripcion Estado, 
 /// </summary>
 public sealed class PagoEquipos(
     IPagosEquiposRepository repositorio, OpcionesPagoInscripcion pago, OpcionesPagoEquipos opciones, OpcionesInscripcionEmpresas? empresas = null,
-    OpcionesPreinscripcion? preinscripciones = null, IReloj? reloj = null)
+    OpcionesPreinscripcion? preinscripciones = null, IReloj? reloj = null, EliminacionCopaSinPagar? sinPagar = null)
 {
     /// <summary>Cuenta de la FEP para las transferencias; <c>null</c> si no se admiten.</summary>
     internal string? Cuenta => Texto.Limpio(preinscripciones?.Cuenta);
@@ -334,10 +334,14 @@ public sealed class PagoEquipos(
 
     /// <summary>
     /// Pago de varios equipos de una federación en la Copa (antes Copa_AbonoFed.asp): las federaciones con equipos aceptados
-    /// y, si se elige una, sus equipos con la cuota y si ya están pagados. <c>null</c> si el torneo no existe o no tiene
+    /// y la elegida, sin sus equipos: si están pagados solo lo ve la federación con su clave (<see cref="AccesoPagoCopa"/>). <c>null</c> si el torneo no existe o no tiene
     /// equipos de federaciones (no es de la Copa).
     /// </summary>
-    public async Task<PagoCopaDto?> CopaAsync(int idTorneo, int? idFederacion, CancellationToken ct)
+    public async Task<PagoCopaDto?> CopaAsync(int idTorneo, int? idFederacion, CancellationToken ct) =>
+        await CopaConEquiposAsync(idTorneo, idFederacion, ct).ConfigureAwait(false) is { } copa ? copa with { Equipos = [] } : null;
+
+    /// <summary>Lo mismo con los equipos de la federación y si están pagados: solo tras comprobar su clave.</summary>
+    internal async Task<PagoCopaDto?> CopaConEquiposAsync(int idTorneo, int? idFederacion, CancellationToken ct)
     {
         if (idTorneo <= 0 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t)
         {
@@ -405,7 +409,7 @@ public sealed class PagoEquipos(
         static (PagoCopaDto?, IReadOnlyList<EquipoCopaDto>, RespuestaPagoEquipos?) No(EstadoPagoEquipos estado, string mensaje) =>
             (null, [], new(estado, Mensaje: mensaje));
 
-        var copa = peticion is null ? null : await CopaAsync(idTorneo, peticion.IdFederacion, ct).ConfigureAwait(false);
+        var copa = peticion is null ? null : await CopaConEquiposAsync(idTorneo, peticion.IdFederacion, ct).ConfigureAwait(false);
         if (copa is null)
         {
             return No(EstadoPagoEquipos.NoExiste, "Este torneo no tiene pago de equipos por federación.");
@@ -443,7 +447,7 @@ public sealed class PagoEquipos(
     private static string NombreFederacion(FederacionCopaFila f) =>
         Texto.Limpio(f.Nombre) ?? Texto.Limpio(f.Abreviatura) ?? f.IdFederacion.ToString(CultureInfo.InvariantCulture);
 
-    private static string NombreGenero(string? genero) => Texto.Limpio(genero)?.ToUpperInvariant() switch
+    internal static string NombreGenero(string? genero) => Texto.Limpio(genero)?.ToUpperInvariant() switch
     {
         "M" => "Masculino",
         "F" => "Femenino",
@@ -480,6 +484,17 @@ public sealed class PagoEquipos(
 
         if (encontrado is not { } p)
         {
+            // En la Copa, el pago rechazado ya eliminó sus equipos (otra respuesta de Redsys llegó antes): se dice así.
+            if (sinPagar is not null && !FirmaRedsys.Autorizado(FirmaRedsys.Valor(valores, "Ds_Response"))
+                && await sinPagar.YaEliminadosAsync(pedido, ct).ConfigureAwait(false) is { Count: > 0 } ya)
+            {
+                var e0 = ya[0];
+                return new(EstadoPagoInscripcion.Valida, new PagoEquiposHechoDto(
+                    Copa, e0.IdEquipo, e0.IdTorneo, Texto.Limpio(e0.Torneo) ?? "Torneo por equipos", ConceptoEquiposCopa(ya.Count), ya.Sum(e => e.Importe ?? 0), false,
+                    FirmaRedsys.MotivoRechazo(FirmaRedsys.Valor(valores, "Ds_Response")), e0.IdFederacion is > 0 ? e0.IdFederacion : null,
+                    [.. ya.Select(EliminacionCopaSinPagar.Nombre)]));
+            }
+
             return new(EstadoPagoInscripcion.NoExiste);
         }
 
@@ -490,6 +505,7 @@ public sealed class PagoEquipos(
 
         var pagado = p.Pagado;
         string? motivo = null;
+        IReadOnlyList<string>? eliminados = null;
         if (!pagado)
         {
             var respuesta = FirmaRedsys.Valor(valores, "Ds_Response") ?? "";
@@ -509,21 +525,29 @@ public sealed class PagoEquipos(
                     ? "El banco lo ha autorizado por otro importe, así que no cuenta como pagado. Ponte en contacto con la federación."
                     : FirmaRedsys.MotivoRechazo(respuesta);
                 await repositorio.AnotarRechazoAsync(p, pedido, anotar, ct).ConfigureAwait(false);
+                if (anotar != "IMPORTE" && p.Tipo == Equipo && p.IdFederacion is > 0 && sinPagar is not null)
+                {
+                    eliminados = await sinPagar.EliminarAsync(pedido, motivo, ct).ConfigureAwait(false) is { Count: > 0 } quitados ? quitados : null;
+                }
             }
         }
 
-        var tipo = p.Tipo == Equipo && p.Equipos > 1 ? Copa : p.Tipo;
+        // En la Copa los equipos llevan su federación (Grupo2), aunque el pedido sea de uno solo.
+        var tipo = p.Tipo == Equipo && (p.Equipos > 1 || p.IdFederacion is > 0) ? Copa : p.Tipo;
         var concepto = tipo switch
         {
             Preinscripcion => $"Preinscripción de {Texto.Limpio(p.Nombre) ?? "club"}",
             Empresa => $"Inscripción de {Texto.Limpio(p.Nombre) ?? "la empresa"} en el torneo de empresas",
-            Copa => string.Create(CultureInfo.InvariantCulture, $"{p.Equipos} equipos de la Copa"),
+            Copa => ConceptoEquiposCopa(p.Equipos),
             _ => $"Cuota del equipo {Texto.Limpio(p.Nombre) ?? p.Id.ToString(CultureInfo.InvariantCulture)}",
         };
         return new(EstadoPagoInscripcion.Valida, new PagoEquiposHechoDto(
             tipo, p.Id, p.IdTorneo, Texto.Limpio(p.Torneo) ?? "Torneo por equipos", concepto, p.Importe ?? 0, pagado, motivo,
-            tipo == Copa && p.IdFederacion is > 0 ? p.IdFederacion : null));
+            tipo == Copa && p.IdFederacion is > 0 ? p.IdFederacion : null, eliminados));
     }
+
+    private static string ConceptoEquiposCopa(int equipos) =>
+        string.Create(CultureInfo.InvariantCulture, $"{equipos} {(equipos == 1 ? "equipo" : "equipos")} de la Copa");
 
     internal static bool EsPagado(string? respuesta) => string.Equals(respuesta?.Trim(), Pagado, StringComparison.Ordinal);
 

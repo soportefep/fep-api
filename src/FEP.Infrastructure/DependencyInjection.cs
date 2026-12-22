@@ -111,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<IPuntuaEquiposRepository, PuntuaEquiposRepository>();
         // Pago con tarjeta de la preinscripción y de la cuota de los equipos: misma pasarela que las inscripciones; su notificación, en PagoEquipos.
         services.AddScoped<IPagosEquiposRepository, PagosEquiposRepository>();
+        services.AddScoped<ICopaSinPagarRepository, CopaSinPagarRepository>();
         services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(OpcionesPagoEquipos.Seccion).Get<OpcionesPagoEquipos>() ?? new OpcionesPagoEquipos());
         services.AddScoped<FEP.Application.Licencias.ISolicitudClaveRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.SolicitudClaveRepository>();
         services.AddScoped<FEP.Application.Licencias.IConsultaLicenciaRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.ConsultaLicenciaRepository>();

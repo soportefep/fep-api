@@ -147,11 +147,15 @@ internal sealed class PagosEquiposRepository(IDbConnectionFactory conexiones) : 
     public async Task<IReadOnlyList<FederacionCopaFila>> FederacionesCopaAsync(int idTorneo, CancellationToken ct)
     {
         // Como sql_feds de Copa_AbonoFed.asp: federaciones (Grupo2) con equipos aceptados en el torneo (aquí, no borrados).
+        // También las que solo tienen equipos eliminados porque el pago con tarjeta no se completó (norma del 22/12/2026),
+        // para que entren con su clave a verlos y vuelvan a inscribirlos.
         var sql = $"""
             SELECT f.IdFederacion, {Txt("f.Abreviatura", 50)} AS Abreviatura, {Txt("f.Federacion", 200)} AS Nombre
             FROM SFEP_Federaciones AS f
             WHERE EXISTS (SELECT 1 FROM SFEP_Inscripciones_Equipos AS e
-                          WHERE e.IdPrueba = @Torneo AND e.Borrado = 'N' AND e.Aceptado = 'S' AND {Entero("e.Grupo2")} = f.IdFederacion)
+                          WHERE e.IdPrueba = @Torneo AND e.Aceptado = 'S' AND {Entero("e.Grupo2")} = f.IdFederacion
+                            AND (e.Borrado = 'N' OR ({Entero("e.IdTPV")} > 0 AND COALESCE({Txt("e.ResultadoTPV", 20)}, '') NOT IN ('', '{PagoEquipos.Pagado}')
+                                 AND COALESCE({Txt("e.archivotransferencia", 300)}, '') = '')))
             ORDER BY {Txt("f.Abreviatura", 50)};
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);

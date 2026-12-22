@@ -8891,7 +8891,7 @@
         "tags": [
           "PagosEquipos"
         ],
-        "summary": "Pago de varios equipos de una federación en la Copa (antes Copa_AbonoFed.asp): las federaciones con equipos aceptados\ny, con federacion, sus equipos con la cuota y si ya están pagados.",
+        "summary": "Pago de varios equipos de una federación en la Copa (antes Copa_AbonoFed.asp): las federaciones con equipos aceptados\ny, con federacion, la elegida. Sus equipos y si están pagados no: eso solo lo ve la federación con\nsu clave (`POST copa/{idTorneo}/federacion`).",
         "parameters": [
           {
             "name": "idTorneo",
@@ -9017,7 +9017,7 @@
             }
           },
           "400": {
-            "description": "Sin federación o sin equipos, o equipos que no son de esa federación.",
+            "description": "Sin federación o sin equipos, o equipos que no son de esa federación, o sin la clave de la federación o con\n    una equivocada.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -9058,6 +9058,125 @@
           },
           "409": {
             "description": "Alguno ya está pagado (`motivo` `ya-pagado`) o no se puede pagar con tarjeta (`no-disponible`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/equipos/pagos/copa/{idTorneo}/federacion": {
+      "post": {
+        "tags": [
+          "PagosEquipos"
+        ],
+        "summary": "Con la clave de la federación en el torneo: sus equipos con la cuota y si están pagados, y los eliminados porque el\npago con tarjeta no se completó. Si están pagados solo lo ve cada federación (norma de la FEP del 22/12/2026).",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccesoCopaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccesoCopaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoCopaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoCopaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagoCopaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sin federación, sin clave, clave equivocada o demasiados intentos.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo o no es de la Copa.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La federación no tiene clave en el torneo (`motivo` `no-disponible`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -15545,6 +15664,32 @@
           }
         },
         "description": "Para entrar en la zona del club de un torneo por equipos: la clave que se le mandó al preinscribirse."
+      },
+      "AccesoCopaDto": {
+        "required": [
+          "idFederacion",
+          "clave"
+        ],
+        "type": "object",
+        "properties": {
+          "idFederacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Federación.",
+            "format": "int32"
+          },
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Clave de la federación en el torneo."
+          }
+        },
+        "description": "Entrar con la clave de la federación para ver sus equipos de la Copa y si están pagados."
       },
       "AccesoLicenciaDto": {
         "required": [
@@ -27572,6 +27717,13 @@
               "format": "int32"
             },
             "description": "Equipos marcados (`IdEquipo`)."
+          },
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Clave de la federación en el torneo (`CodigoAcceso` de su acceso)."
           }
         },
         "description": "Los equipos de una federación que se pagan juntos con tarjeta en la Copa."
@@ -27942,7 +28094,7 @@
             "items": {
               "$ref": "#/components/schemas/EquipoCopaDto"
             },
-            "description": "Los equipos aceptados de la federación elegida, por género y categoría."
+            "description": "Los equipos aceptados de la federación elegida, por género y categoría. Vacío si no se ha entrado con la\n            clave de la federación."
           },
           "disponible": {
             "type": "boolean",
@@ -27959,9 +28111,24 @@
               "string"
             ],
             "description": "Cuenta de la FEP para la transferencia; `null` si no se puede."
+          },
+          "eliminados": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EquipoCopaDto"
+            },
+            "description": "Con la clave: los equipos de la federación eliminados porque el pago con tarjeta no se completó, que\n            puede volver a inscribir con una solicitud nueva mientras siga abierto el plazo."
+          },
+          "inscripcionAbierta": {
+            "type": "boolean",
+            "description": "Si sigue abierto el plazo para crear equipos (`FechaInscripcion`).",
+            "default": false
           }
         },
-        "description": "Pago de varios equipos de una federación en la Copa (antes Copa_AbonoFed.asp): federaciones con equipos aceptados y, si se\nha elegido una, sus equipos."
+        "description": "Pago de varios equipos de una federación en la Copa (antes Copa_AbonoFed.asp): federaciones con equipos aceptados y, si se\nha elegido una y se ha entrado con su clave, sus equipos (si están pagados solo lo ve cada federación)."
       },
       "PagoEquiposDto": {
         "required": [
@@ -28092,6 +28259,16 @@
             ],
             "description": "En la Copa, la federación de los equipos (para volver a su página de pago); si no, `null`.",
             "format": "int32"
+          },
+          "eliminados": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "En la Copa, si el pago con tarjeta no se ha completado: los equipos que han quedado eliminados por\n            eso (norma de la FEP del 22/12/2026); `null` si ninguno."
           }
         },
         "description": "Cómo ha quedado el pago tras volver de Redsys."
