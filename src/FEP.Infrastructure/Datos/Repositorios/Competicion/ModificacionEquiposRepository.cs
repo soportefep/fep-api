@@ -55,7 +55,7 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
                    CAST(e.Genero AS nvarchar(10)) AS Genero, CAST(e.NombreEquipo AS nvarchar(200)) AS NombreEquipo,
                    CAST(c.Club AS nvarchar(300)) AS Club, CAST(fe.Federacion AS nvarchar(200)) AS Federacion,
                    {Entero("e.NumEquipo")} AS NumEquipo, CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos,
-                   CAST(CASE WHEN {EsCopa} OR {Texto("e.Grupo2", 60)} <> '' THEN 1 ELSE 0 END AS bit) AS Copa,
+                   CAST(CASE WHEN {EsCopa} THEN 1 ELSE 0 END AS bit) AS Copa,
                    {Entero("e.Grupo2")} AS FederacionCopa, {Entero("fg.Comunidad")} AS ComunidadCopa, {Entero("e.PuntosInicio")} AS CategoriaCopa,
                    CAST(0 AS bit) AS OtroProceso,
                    CAST(CASE WHEN {Silla} THEN 1 ELSE 0 END AS bit) AS Silla,

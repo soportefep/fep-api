@@ -9,6 +9,10 @@ INSERT INTO dbo.SFEP_Torneos (IdPrueba, IdTorneo, IdFederacion, Torneo, FechaIni
     (7501, 7501, 0, 'Copa Sin Pagar Prueba', '2031-10-01', '2031-10-03', '2031-09-20T12:00:00', 'ABSOLUTO', 'EQUIPOS', 'N', 'N', 'S', 2031, '0280001', 'AUTONOMICA');
 GO
 
+-- 7501 es de la Copa por su circuito (la Copa se reconoce por el torneo, no por Grupo2).
+UPDATE dbo.SFEP_Torneos SET Circuito = 'COPA' WHERE IdPrueba = 7501;
+GO
+
 INSERT INTO dbo.SFEP_Inscripciones_Equipos (IdEquipo, IdPrueba, Equipo, NombreEquipo, Aceptado, Borrado, Genero, Aleatorio, NumEquipo, Grupo2, Email, PuntosInicio, IdTPV, Importe, ResultadoTPV, ArchivoTransferencia) VALUES
     (75011, 7501, '0280001', 'Madrid Sin Pagar',  'S', 'N', 'M', '75011-M-1111', 0, '13', 'equipo75011@ejemplo.test', 2, 75010, 160, '0190', NULL),
     (75012, 7501, '0280001', 'Madrid Pagado',     'S', 'N', 'F', '75012-F-2222', 0, '13', NULL, 1, 75010, 160, '0000', NULL),

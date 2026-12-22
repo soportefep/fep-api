@@ -32,7 +32,7 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
                    CAST(e.NombreEquipo AS nvarchar(200)) AS NombreEquipo, CAST(c.Club AS nvarchar(300)) AS Club,
                    CAST(fe.Federacion AS nvarchar(200)) AS Federacion, {Entero("e.NumEquipo")} AS NumEquipo,
                    CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos, CAST(e.Capitan AS nvarchar(300)) AS Capitan,
-                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR LTRIM(RTRIM(CAST(e.Grupo2 AS nvarchar(60)))) <> '' THEN 1 ELSE 0 END AS bit) AS Copa
+                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR LTRIM(RTRIM(CAST(t.Circuito AS nvarchar(60)))) = N'COPA' THEN 1 ELSE 0 END AS bit) AS Copa
             FROM SFEP_Inscripciones_Equipos AS e
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = e.IdPrueba
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = e.Equipo
