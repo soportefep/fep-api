@@ -125,7 +125,9 @@ public sealed record CategoriaInscripcionDto(
 /// <summary>Juez de un torneo.</summary>
 /// <param name="Nombre">Nombre completo.</param>
 /// <param name="Tipo">Función (juez árbitro, adjunto…).</param>
-public sealed record JuezTorneoDto(string Nombre, string? Tipo);
+/// <param name="Id">Su asignación al torneo (<c>IdJuez</c>), para firmar sus autorizaciones y pedir su certificado.</param>
+/// <param name="Firmado">Ha firmado sus autorizaciones en este torneo.</param>
+public sealed record JuezTorneoDto(string Nombre, string? Tipo, int? Id = null, bool? Firmado = null);
 
 /// <summary>Documento de un torneo.</summary>
 /// <param name="Nombre">Nombre del documento.</param>

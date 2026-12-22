@@ -43,7 +43,8 @@ public sealed record InscritoPublicoFila(
 /// la licencia sirve para no repetirlo y no sale de la API.
 /// </summary>
 /// <param name="AceptaClausulas">Ha aceptado las cláusulas (Aceptar_Coach_Clausulas.asp: <c>AceptaLOPDCoach</c> o <c>AceptaCOVIDCoach</c>).</param>
-public sealed record CoachInscritoFila(int IdLicencia, string? Nombre, bool AceptaClausulas);
+/// <param name="IdInsc">Una inscripción en la que es coach (la primera), con la que firma sus autorizaciones.</param>
+public sealed record CoachInscritoFila(int IdLicencia, string? Nombre, bool AceptaClausulas, int? IdInsc = null);
 
 /// <summary>Torneo, desglose, inscripciones y sus coach (una ida a la BD).</summary>
 public sealed record InscritosTorneoDatos(
@@ -104,7 +105,7 @@ public sealed record CuadrosTorneoDatos(
 public sealed record EquipoInscritoFila(
     int IdEquipo, string? Genero, string? NombreEquipo, string? Club, decimal? Puntos, int? NumEquipo = null, int? Grupo = null,
     int? Grupo2 = null, int? PuntosInicio = null, string? Aceptado = null, string? Comunidad = null, string? Federacion = null,
-    string? Capitan = null, DateTime? FechaInsc = null);
+    string? Capitan = null, DateTime? FechaInsc = null, bool CapitanFirmado = false);
 
 /// <summary>
 /// Jugador de un equipo inscrito (<c>SFEP_Inscripciones_Equipos_Jugadores</c>) con la federación de su licencia más

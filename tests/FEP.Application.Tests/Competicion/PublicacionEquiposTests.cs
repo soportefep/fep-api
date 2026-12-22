@@ -109,7 +109,7 @@ public sealed class PublicacionEquiposTests
         var equipo = Assert.Single(Assert.Single((await consulta.EquiposAsync(30153, default))!.Grupos).Equipos);
 
         Assert.Equal(
-            [new CoachEquipoDto("LUISA COACH", true, true, false), new CoachEquipoDto("PEPE COACH", true, false, true)],
+            [new CoachEquipoDto("LUISA COACH", true, true, false, 1), new CoachEquipoDto("PEPE COACH", true, false, true, 2)],
             equipo.Coaches);
     }
 

@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<BuscoPareja>();
         services.AddScoped<CertificadoParticipacion>();
         services.AddScoped<AutorizacionesInscripcion>();
+        services.AddScoped<ResponsablesEquipo>();
         services.AddScoped<EliminacionInscripcion>();
         services.AddSingleton<IntentosCodigoInscripcion>();
         services.AddScoped<EliminacionEquipo>();

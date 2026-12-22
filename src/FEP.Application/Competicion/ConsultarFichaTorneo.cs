@@ -101,7 +101,7 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
                 c.ResidenciaProvincia is 0 ? null : TextoONulo(c.ResidenciaProvinciaNombre),
                 c.ClubProvincia is 0 ? null : TextoONulo(c.ClubProvinciaNombre),
                 TextoONulo(c.Comunitarios) != "N", TextoONulo(c.Extranjeros) != "N", TextoONulo(c.Residentes) != "N", TextoONulo(c.Renovado) == "S"))],
-            [.. jueces.Select(j => new JuezTorneoDto(j.NombreCompleto?.Trim() ?? string.Empty, TextoONulo(j.Tipo)))],
+            [.. jueces.Select(j => new JuezTorneoDto(j.NombreCompleto?.Trim() ?? string.Empty, TextoONulo(j.Tipo), j.IdJuez, j.IdJuez is null ? null : j.Firmado))],
             [.. documentos.Where(d => !string.IsNullOrWhiteSpace(d.Archivo) && anio is not null).Select(d => new DocumentoTorneoDto(
                 TextoONulo(d.Link) ?? d.Archivo!.Trim(), UrlArchivos + anio + "/" + Uri.EscapeDataString(d.Archivo!.Trim())))],
             TextoONulo(directo?.VisibleVideo) == "S" ? VideoYoutube(directo!.Youtube) : null,

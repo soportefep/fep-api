@@ -14,7 +14,8 @@ public sealed record InscritosTorneoDto(int IdTorneo, IReadOnlyList<CategoriaIns
 /// <summary>Coach inscrito en un torneo.</summary>
 /// <param name="Nombre">Nombre y apellidos.</param>
 /// <param name="AceptaClausulas">Ha aceptado las cláusulas del torneo.</param>
-public sealed record CoachInscritoDto(string Nombre, bool AceptaClausulas);
+/// <param name="Insc">Una inscripción en la que es coach, para firmar sus autorizaciones (<c>responsables/coach-pareja/{insc}</c>).</param>
+public sealed record CoachInscritoDto(string Nombre, bool AceptaClausulas, int? Insc = null);
 
 /// <summary>Inscritos de una categoría y un género.</summary>
 /// <param name="Categoria">Categoría tal como está guardada (<c>ABSOLUTO</c>, <c>Cat40</c>…, o la categoría de liga).</param>
@@ -65,9 +66,10 @@ public sealed record GrupoEquiposDto(
 /// <param name="Capitan">Nombre del capitán/a del equipo, si lo tiene (sin teléfono ni email).</param>
 /// <param name="Coaches">Coach del equipo (hasta 5), en su orden, con sus comprobaciones; sin licencia ni contacto.</param>
 /// <param name="FechaInscripcion">Cuándo se inscribió (<c>FechaInsc</c>); <c>null</c> si no consta.</param>
+/// <param name="CapitanFirmado">El capitán/a ha firmado sus autorizaciones (<c>FechaAceptacionCapitan</c>).</param>
 public sealed record EquipoInscritoDto(
     int Id, string Nombre, string? Club, string? Comunidad, decimal? Puntos, IReadOnlyList<JugadorPublicoDto> Jugadores,
-    string? Capitan = null, IReadOnlyList<CoachEquipoDto>? Coaches = null, DateTime? FechaInscripcion = null);
+    string? Capitan = null, IReadOnlyList<CoachEquipoDto>? Coaches = null, DateTime? FechaInscripcion = null, bool? CapitanFirmado = null);
 
 /// <summary>
 /// Coach de un equipo, como lo enseñaba Camp_Equipos_Integrantes.asp. Para ejercer de coach tiene que tener la licencia
@@ -77,7 +79,8 @@ public sealed record EquipoInscritoDto(
 /// <param name="LicenciaAlDia">Licencia de técnico tramitada del año del torneo.</param>
 /// <param name="RegistroTecnicos">Inscrito en el Registro Nacional de Técnicos.</param>
 /// <param name="Firmado">Ha firmado las autorizaciones del equipo.</param>
-public sealed record CoachEquipoDto(string Nombre, bool LicenciaAlDia, bool RegistroTecnicos, bool Firmado);
+/// <param name="Hueco">Cuál de los coach del equipo es (1 a 5: Coach…Coach5), para firmar y pedir su certificado.</param>
+public sealed record CoachEquipoDto(string Nombre, bool LicenciaAlDia, bool RegistroTecnicos, bool Firmado, int? Hueco = null);
 
 /// <summary>Jugador en un listado público (solo el nombre y datos deportivos: nunca DNI, teléfono, email ni nacimiento).</summary>
 /// <param name="Nombre">Nombre y apellidos.</param>

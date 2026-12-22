@@ -77,10 +77,10 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                 .OrderByDescending(f => f.PtPareja ?? decimal.MinValue).ThenBy(f => f.FechaInscripcion ?? DateTime.MaxValue).ThenBy(f => f.IdInsc)
                 .Select(Pareja)]))],
             [.. (datos.Coaches ?? [])
-                .Select(c => (Nombre: Texto.Limpio(c.Nombre), c.IdLicencia, c.AceptaClausulas)).Where(c => c.Nombre is not null)
+                .Select(c => (Nombre: Texto.Limpio(c.Nombre), c.IdLicencia, c.AceptaClausulas, c.IdInsc)).Where(c => c.Nombre is not null)
                 .DistinctBy(c => c.IdLicencia)
                 .OrderBy(c => c.Nombre, StringComparer.Create(CultureInfo.GetCultureInfo("es-ES"), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace))
-                .Select(c => new CoachInscritoDto(c.Nombre!, c.AceptaClausulas))]);
+                .Select(c => new CoachInscritoDto(c.Nombre!, c.AceptaClausulas, c.IdInsc))]);
     }
 
     private static int OrdenGenero(string genero) => genero.ToUpperInvariant() switch { "M" => 0, "F" => 1, "X" => 2, _ => 3 };
@@ -199,8 +199,8 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                             .OrderByDescending(j => j.Puntos ?? decimal.MinValue).ThenBy(j => j.Nombre, StringComparer.CurrentCulture)],
                         Texto.Limpio(e.Capitan),
                         [.. coachesDe[e.IdEquipo].OrderBy(c => c.Orden)
-                            .Select(c => new CoachEquipoDto(Texto.Requerido(c.Nombre), c.LicenciaAlDia, c.RegistroTecnicos, c.Firmado))],
-                        e.FechaInsc))],
+                            .Select(c => new CoachEquipoDto(Texto.Requerido(c.Nombre), c.LicenciaAlDia, c.RegistroTecnicos, c.Firmado, c.Orden))],
+                        e.FechaInsc, e.CapitanFirmado))],
                 datos.MaxJugadores?.GetValueOrDefault(g.Key.Genero) is > 0 and var max ? max : null))
             .ToList();
         return new EquiposInscritosDto(idTorneo, grupos, publicado);

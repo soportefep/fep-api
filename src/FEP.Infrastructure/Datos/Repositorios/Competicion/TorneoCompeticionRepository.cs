@@ -101,7 +101,8 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             -- torneo y su ficha (como Coach_Autorizados). Una fila por licencia; acepta si lo hizo en alguna inscripción.
             SELECT CAST(l.IdLicencia AS int) AS IdLicencia, MAX(CAST(fi.NombreCompleto AS nvarchar(300))) AS Nombre,
                    CAST(MAX(CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(CAST(i.AceptaLOPDCoach AS nvarchar(10)), N'')))) = N'S'
-                                   OR LTRIM(RTRIM(ISNULL(CAST(i.AceptaCOVIDCoach AS nvarchar(50)), N''))) <> N'' THEN 1 ELSE 0 END) AS bit) AS AceptaClausulas
+                                   OR LTRIM(RTRIM(ISNULL(CAST(i.AceptaCOVIDCoach AS nvarchar(50)), N''))) <> N'' THEN 1 ELSE 0 END) AS bit) AS AceptaClausulas,
+                   MIN({Entero("i.IdInsc")}) AS IdInsc
             FROM SFEP_Inscripciones AS i
             INNER JOIN SFEP_Licencia AS l ON i.Coach = l.IdLicencia
             INNER JOIN SFEP_Fichas AS fi ON l.IdFicha = fi.IdFicha
@@ -118,7 +119,7 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             f.Jug1Nombre, f.Jug1Apellido1, f.Jug1Apellido2, f.Jug1Fed, f.PtJug1,
             f.Jug2Licencia, f.Jug2Nombre, f.Jug2Apellido1, f.Jug2Apellido2, f.Jug2Fed, f.PtJug2, f.Jug1Firmado, f.Jug2Firmado)).ToList();
         var coaches = (await lector.ReadAsync<FilaCoachInscrito>().ConfigureAwait(false))
-            .Select(f => new CoachInscritoFila(f.IdLicencia, f.Nombre, f.AceptaClausulas)).ToList();
+            .Select(f => new CoachInscritoFila(f.IdLicencia, f.Nombre, f.AceptaClausulas, f.IdInsc)).ToList();
         return torneo is null ? null : new InscritosTorneoDatos(torneo.ARecord(), desgloses, inscritos, coaches);
     }
 
@@ -127,6 +128,7 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         public int IdLicencia { get; set; }
         public string? Nombre { get; set; }
         public bool AceptaClausulas { get; set; }
+        public int? IdInsc { get; set; }
     }
 
     /// <summary>
@@ -164,7 +166,8 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
                    {Entero("e.PuntosInicio")} AS PuntosInicio, CAST(e.Aceptado AS nvarchar(10)) AS Aceptado,
                    CAST(co.Comunidad AS nvarchar(200)) AS Comunidad, CAST(fe.Federacion AS nvarchar(200)) AS Federacion,
                    CAST(e.Capitan AS nvarchar(300)) AS Capitan,
-                   (CASE WHEN ISDATE(CAST(e.FechaInsc AS nvarchar(60))) = 1 THEN CONVERT(datetime, e.FechaInsc, 103) END) AS FechaInsc
+                   (CASE WHEN ISDATE(CAST(e.FechaInsc AS nvarchar(60))) = 1 THEN CONVERT(datetime, e.FechaInsc, 103) END) AS FechaInsc,
+                   CAST(CASE WHEN e.FechaAceptacionCapitan IS NULL OR LTRIM(RTRIM(CAST(e.FechaAceptacionCapitan AS nvarchar(60)))) = N'' THEN 0 ELSE 1 END AS bit) AS CapitanFirmado
             FROM SFEP_Inscripciones_Equipos AS e
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = e.Equipo
             LEFT JOIN SFEP_Comunidades AS co ON co.IdComunidad = {Entero("c.Comunidad")}
@@ -217,7 +220,7 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             .Where(e => e.IdEquipo is not null)
             .Select(e => new EquipoInscritoFila(
                 e.IdEquipo!.Value, e.Genero, e.NombreEquipo, e.Club, e.Puntos, e.NumEquipo, e.Grupo, e.Grupo2, e.PuntosInicio, e.Aceptado,
-                e.Comunidad, e.Federacion, e.Capitan, e.FechaInsc)).ToList();
+                e.Comunidad, e.Federacion, e.Capitan, e.FechaInsc, e.CapitanFirmado)).ToList();
         var jugadores = (await lector.ReadAsync<FilaJugadorEquipo>().ConfigureAwait(false))
             .Where(j => j.IdEquipo is not null)
             .Select(j => new JugadorEquipoPublicoFila(j.IdEquipo!.Value, j.Nombre, j.Apellido1, j.Apellido2, j.Federacion, j.Puntos, j.Licencia, j.Categoria, j.IdTJ, j.Firmado)).ToList();
@@ -259,6 +262,7 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         public string? Federacion { get; set; }
         public string? Capitan { get; set; }
         public DateTime? FechaInsc { get; set; }
+        public bool CapitanFirmado { get; set; }
     }
 
     private sealed class FilaJugadorEquipo

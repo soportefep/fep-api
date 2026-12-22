@@ -21,7 +21,7 @@ public sealed record CategoriaInscripcionFila(
     string? Comunitarios, string? Extranjeros, string? Residentes);
 
 /// <summary>Juez de un torneo. El móvil solo lo usa la fachada Legacy (decisión pendiente); la cara nueva nunca.</summary>
-public sealed record JuezFila(string? NombreCompleto, string? Movil, string? Tipo);
+public sealed record JuezFila(string? NombreCompleto, string? Movil, string? Tipo, int? IdJuez = null, bool Firmado = false);
 
 /// <summary>Documento adjunto de un torneo.</summary>
 public sealed record DocumentoTorneoFila(string? Archivo, string? Link);

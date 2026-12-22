@@ -26,4 +26,17 @@ internal static class ClavePersonal
         var parametros = new { Licencia = licencia, Silla = silla ? 1 : 0, Clave = new DbString { Value = clave, IsAnsi = false, Length = 100 } };
         return await conexion.ExecuteScalarAsync<int>(new CommandDefinition(Sql, parametros, cancellationToken: ct)).ConfigureAwait(false) == 1;
     }
+
+    /// <summary>
+    /// Lo mismo con la licencia de técnico (<c>LicenciaTecnico</c>, si <paramref name="tecnico"/>) o de juez-árbitro
+    /// (<c>LicenciaArbitro</c>) de la ficha, cuya clave es la misma <c>ClaveMod</c>; como Camp_Equipos_Firmar_Coach_Acceso.asp
+    /// y Camp_Equipos_Firmar_Arbitros_Acceso.asp.
+    /// </summary>
+    public static async Task<bool> CorrectaOtraAsync(DbConnection conexion, bool tecnico, int licencia, string clave, CancellationToken ct)
+    {
+        var sql = Sql.Replace("((@Silla = 0 AND f.LicenciaJugador = @Licencia) OR (@Silla = 1 AND f.LicenciaSilla = @Licencia))",
+            tecnico ? "f.LicenciaTecnico = @Licencia" : "f.LicenciaArbitro = @Licencia", StringComparison.Ordinal);
+        var parametros = new { Licencia = licencia, Clave = new DbString { Value = clave, IsAnsi = false, Length = 100 } };
+        return await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql, parametros, cancellationToken: ct)).ConfigureAwait(false) == 1;
+    }
 }

@@ -136,7 +136,8 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones, ILo
         // El ASP no ordenaba: aquí, por el orden en que se asignaron (IdJuez; la tabla real no tiene «Id»).
         const string sql = """
             SELECT CAST(fi.NombreCompleto AS nvarchar(400)) AS NombreCompleto, CAST(fi.Movil AS nvarchar(40)) AS Movil,
-                   CAST(jt.Tipo AS nvarchar(100)) AS Tipo
+                   CAST(jt.Tipo AS nvarchar(100)) AS Tipo, j.IdJuez,
+                   CAST(CASE WHEN j.FechaAceptacion IS NULL OR LTRIM(RTRIM(CAST(j.FechaAceptacion AS nvarchar(60)))) = N'' THEN 0 ELSE 1 END AS bit) AS Firmado
             FROM SFEP_Fichas AS fi
             INNER JOIN SFEP_Torneos_Jueces AS j ON fi.LicenciaArbitro = j.IdLicencia
             INNER JOIN SFEP_Torneos_JuecesTipos AS jt ON j.Tipo = jt.Tipo
@@ -145,7 +146,7 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones, ILo
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var filas = await conexion.QueryAsync<FilaJuez>(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
-        return [.. filas.Select(f => new JuezFila(f.NombreCompleto, f.Movil, f.Tipo))];
+        return [.. filas.Select(f => new JuezFila(f.NombreCompleto, f.Movil, f.Tipo, f.IdJuez, f.Firmado))];
     }
 
     public async Task<IReadOnlyList<DocumentoTorneoFila>> DocumentosAsync(int idPrueba, CancellationToken ct)
@@ -550,6 +551,8 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones, ILo
         public string? NombreCompleto { get; set; }
         public string? Movil { get; set; }
         public string? Tipo { get; set; }
+        public int? IdJuez { get; set; }
+        public bool Firmado { get; set; }
     }
 
     private sealed class FilaDocumento
