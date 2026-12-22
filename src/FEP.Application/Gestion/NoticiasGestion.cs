@@ -327,7 +327,7 @@ public sealed partial class NoticiasGestion(
             return SinWeb<bool>();
         }
         var ids = d.Ids ?? [];
-        // Canarias tiene más de 500 destacadas (comprobado en la BD real, 18/12/2026): el SFEP nunca las quita.
+        // Cantabria (CAN) tiene más de 500 destacadas (comprobado en la BD real, 18/12/2026): el SFEP nunca las quita.
         if (ids.Count > 5000 || ids.Any(i => i <= 0) || ids.Distinct().Count() != ids.Count)
         {
             return RespuestaGestion<bool>.Mal(EstadoGestion.NoValido, "Orden no válido.");
