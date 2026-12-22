@@ -21,10 +21,20 @@ public sealed class InscripcionesEquiposApiTests(FabricaApi fabrica) : IClassFix
 
     private static InscripcionEquipoFila Equipo(int id, DateTime? fin, string? codigo, int? num = null, bool copa = false, string clase = "CLUBES") =>
         new(id, 7401, "Cto. Equipos Prueba", new DateTime(2031, 6, 8), fin, codigo, "M", null, "Club de Pádel Ejemplo",
-            "Federación de Pádel de Madrid", num, clase, "CAPITAN PRUEBA", copa, ["ROSA PRUEBA", "LUIS PRUEBA", " "]);
+            "Federación de Pádel de Madrid", num, clase, "CAPITAN PRUEBA", copa, ["ROSA PRUEBA", "LUIS PRUEBA", " "], "capitan@ejemplo.test", "responsable@ejemplo.test");
 
-    private sealed class Falso : IInscripcionesEquiposRepository, IReloj
+    private sealed class Falso : IInscripcionesEquiposRepository, IReloj, IEnvioCorreo
     {
+        public List<CorreoSaliente> Correos { get; } = [];
+
+        public bool Configurado => true;
+
+        public Task<bool> EnviarAsync(CorreoSaliente correo, CancellationToken ct)
+        {
+            Correos.Add(correo);
+            return Task.FromResult(true);
+        }
+
         public Dictionary<int, InscripcionEquipoFila> Equipos { get; } = new()
         {
             [501] = Equipo(501, Ahora.AddDays(3), "501-M-1234", num: 2),
@@ -86,6 +96,8 @@ public sealed class InscripcionesEquiposApiTests(FabricaApi fabrica) : IClassFix
         s.AddSingleton<IInscripcionesEquiposRepository>(falso);
         s.AddSingleton<IReloj>(falso);
         s.AddSingleton(new IntentosCodigoEquipo(falso));
+        s.AddSingleton<IEnvioCorreo>(falso);
+        s.AddSingleton(new OpcionesPreinscripcion { EmailCompeticion = "competicion@ejemplo.test" });
         s.AddSingleton<IOutputCacheStore>(falso.Cache);
     })).CreateClient();
 
@@ -133,6 +145,12 @@ public sealed class InscripcionesEquiposApiTests(FabricaApi fabrica) : IClassFix
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         Assert.Equal("501:2031-05-01 11:00", Assert.Single(falso.Eliminados));
         Assert.Equal("inscritos", Assert.Single(falso.Cache.Etiquetas));
+        var aviso = Assert.Single(falso.Correos);
+        Assert.Equal("capitan@ejemplo.test", aviso.Para);
+        Assert.Equal("responsable@ejemplo.test", aviso.Copia);
+        Assert.Equal("competicion@ejemplo.test", aviso.ResponderA);
+        Assert.Contains("Club de Pádel Ejemplo - Equipo 2", aviso.Asunto, StringComparison.Ordinal);
+        Assert.Contains("crear otro equipo", aviso.Texto, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri(Base + "501", UriKind.Relative))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Eliminar(cliente, 501, "501-M-1234")).StatusCode);
     }
@@ -146,6 +164,7 @@ public sealed class InscripcionesEquiposApiTests(FabricaApi fabrica) : IClassFix
         Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
         Assert.Contains("no es el de este equipo", await r.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Empty(falso.Eliminados);
+        Assert.Empty(falso.Correos);
     }
 
     [Fact]

@@ -32,7 +32,12 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
                    CAST(e.NombreEquipo AS nvarchar(200)) AS NombreEquipo, CAST(c.Club AS nvarchar(300)) AS Club,
                    CAST(fe.Federacion AS nvarchar(200)) AS Federacion, {Entero("e.NumEquipo")} AS NumEquipo,
                    CAST(t.ClaseEquipos AS nvarchar(100)) AS ClaseEquipos, CAST(e.Capitan AS nvarchar(300)) AS Capitan,
-                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR LTRIM(RTRIM(CAST(t.Circuito AS nvarchar(60)))) = N'COPA' THEN 1 ELSE 0 END AS bit) AS Copa
+                   CAST(CASE WHEN t.IdPrueba IN ({TorneosCopa.Numeros}) OR LTRIM(RTRIM(CAST(t.Circuito AS nvarchar(60)))) = N'COPA' THEN 1 ELSE 0 END AS bit) AS Copa,
+                   CAST(e.Email AS nvarchar(300)) AS Email,
+                   -- El responsable del club que lo creó (el de la preinscripción con su DNI, como el resguardo de crear).
+                   (SELECT TOP (1) CAST(a.Email AS nvarchar(300)) FROM SFEP_TorneosEquipos_Acesso AS a
+                    WHERE a.IdPrueba = e.IdPrueba AND a.Borrado = 'N'
+                      AND LTRIM(RTRIM(CAST(a.DNI AS nvarchar(30)))) = LTRIM(RTRIM(CAST(e.Quien AS nvarchar(30))))) AS EmailResponsable
             FROM SFEP_Inscripciones_Equipos AS e
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = e.IdPrueba
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = e.Equipo
@@ -51,7 +56,7 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
         var jugadores = (await lector.ReadAsync<string?>().ConfigureAwait(false)).OfType<string>().ToList();
         return f is null ? null : new(
             f.Id, f.IdTorneo, f.Torneo, f.FechaInicio, f.FinInscripcion, f.Codigo, f.Genero, f.NombreEquipo, f.Club, f.Federacion,
-            f.NumEquipo, f.ClaseEquipos, f.Capitan, f.Copa, jugadores);
+            f.NumEquipo, f.ClaseEquipos, f.Capitan, f.Copa, jugadores, f.Email, f.EmailResponsable);
     }
 
     public async Task<bool> EliminarAsync(int id, DateTime ahora, CancellationToken ct)
@@ -139,6 +144,8 @@ internal sealed class InscripcionesEquiposRepository(IDbConnectionFactory conexi
         public string? ClaseEquipos { get; set; }
         public string? Capitan { get; set; }
         public bool Copa { get; set; }
+        public string? Email { get; set; }
+        public string? EmailResponsable { get; set; }
     }
 
     private sealed class FilaTorneo

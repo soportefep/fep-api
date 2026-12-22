@@ -33,3 +33,7 @@ INSERT INTO dbo.SFEP_TorneosEquipos_Acesso (IdPrueba, IdClub, NombreClub, IdFede
     (7401, '0280002', 'Club Sin Código',      12, '00000008J', 'Otro Prueba',        'otro@ejemplo.invalid',        '600000001', NULL,              '1', '0', '0', '', '05/03/2031 18:30:00', 'N'),
     (7401, '0280003', 'Club Borrado',         12, '00000007E', 'Borrado Prueba',     'borrado@ejemplo.invalid',     '600000002', NULL,              '3', '3', '0', NULL, '01/03/2031 09:00:00', 'S');
 GO
+
+-- Aviso al eliminar: el email del equipo y el responsable que lo creó (Quien = DNI de su preinscripción).
+UPDATE dbo.SFEP_Inscripciones_Equipos SET Email = 'capitan@ejemplo.invalid', Quien = '00000009X' WHERE IdEquipo = 74011;
+GO

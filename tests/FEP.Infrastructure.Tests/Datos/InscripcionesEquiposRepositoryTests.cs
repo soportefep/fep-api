@@ -30,6 +30,7 @@ public sealed class InscripcionesEquiposRepositoryTests(BaseDatosPruebas bd)
         Assert.Equal((new DateTime(2031, 6, 8), new DateTime(2031, 5, 20, 12, 0, 0)), (e.FechaInicio!.Value, e.FinInscripcion!.Value));
         Assert.Equal(("Club de Pádel Ejemplo", 2, "CLUBES", "Capitan Prueba", false), (e.Club, e.NumEquipo, e.ClaseEquipos, e.Capitan, e.Copa));
         Assert.Equal(["Rosa Eliminar Prueba", "Luis Eliminar Prueba"], e.Jugadores);
+        Assert.Equal(("capitan@ejemplo.invalid", "responsable@ejemplo.invalid"), (e.Email, e.EmailResponsable));   // para el aviso
         // La Copa se reconoce por el torneo (número fijo o circuito COPA), como Camp_Equipos_ModificarEquipo.asp: un equipo con
         // Grupo2 en un torneo que no es de la Copa se elimina como los demás.
         Assert.False((await Repo(r => r.EquipoAsync(74013, default)))!.Copa);

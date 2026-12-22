@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using FEP.Application.Comun;
@@ -9,11 +10,13 @@ namespace FEP.Application.Competicion;
 /// <param name="Codigo">Código del equipo que se mandó por email (<c>SFEP_Inscripciones_Equipos.Aleatorio</c>).</param>
 /// <param name="FinInscripcion">Cierre de la inscripción del torneo (<c>FechaInscripcion</c>, hora de Madrid).</param>
 /// <param name="ClaseEquipos">CLUBES, AUTONOMICA, PROVINCIAL…: si el equipo es de un club o de una federación.</param>
-/// <param name="Copa">Si es de la Copa (tiene <c>Grupo2</c>), que no se elimina desde la web.</param>
+/// <param name="Copa">Si es de la Copa (por su número o el circuito COPA), que no se elimina desde la web.</param>
+/// <param name="Email">Email del equipo (el que se puso al crearlo).</param>
+/// <param name="EmailResponsable">Email del responsable del club que lo creó (su preinscripción).</param>
 public sealed record InscripcionEquipoFila(
     int Id, int IdTorneo, string? Torneo, DateTime? FechaInicio, DateTime? FinInscripcion, string? Codigo, string? Genero,
     string? NombreEquipo, string? Club, string? Federacion, int? NumEquipo, string? ClaseEquipos, string? Capitan, bool Copa,
-    IReadOnlyList<string> Jugadores);
+    IReadOnlyList<string> Jugadores, string? Email = null, string? EmailResponsable = null);
 
 /// <summary>Club (o federación) preinscrito en un torneo por equipos (<c>SFEP_TorneosEquipos_Acesso</c>).</summary>
 /// <param name="MandadoMail">Cuándo se le mandó la clave (la fecha, como la escribe la gestión); vacío si aún no.</param>
@@ -66,7 +69,8 @@ public sealed class IntentosCodigoEquipo(IReloj reloj)
 /// En la Copa (su propio proceso de inscripción) no se elimina desde la web, como en el ASP.
 /// </summary>
 public sealed class EliminacionEquipo(
-    IInscripcionesEquiposRepository repositorio, IntentosCodigoEquipo intentos, IReloj reloj)
+    IInscripcionesEquiposRepository repositorio, IntentosCodigoEquipo intentos, IReloj reloj, IEnvioCorreo correo,
+    OpcionesPreinscripcion opciones)
 {
     /// <summary>Longitud máxima del código.</summary>
     public const int MaximoCodigo = 50;
@@ -117,9 +121,45 @@ public sealed class EliminacionEquipo(
         }
 
         intentos.Intentos.Acierto(id);
-        return await repositorio.EliminarAsync(id, reloj.AhoraMadrid.DateTime, ct).ConfigureAwait(false)
-            ? new(EstadoEliminacion.Eliminada)
-            : new(EstadoEliminacion.NoExiste, "Este equipo ya estaba eliminado.");
+        if (!await repositorio.EliminarAsync(id, reloj.AhoraMadrid.DateTime, ct).ConfigureAwait(false))
+        {
+            return new(EstadoEliminacion.NoExiste, "Este equipo ya estaba eliminado.");
+        }
+
+        await AvisarAsync(e, ct).ConfigureAwait(false);
+        return new(EstadoEliminacion.Eliminada);
+    }
+
+    /// <summary>
+    /// Avisa de la baja al email del equipo, con copia al responsable del club que lo creó (la web actual no avisaba). Si
+    /// el correo falla, el equipo queda eliminado igual.
+    /// </summary>
+    private async Task AvisarAsync(InscripcionEquipoFila e, CancellationToken ct)
+    {
+        var equipo = Texto.Limpio(e.Email);
+        var responsable = Texto.Limpio(e.EmailResponsable);
+        var para = equipo ?? responsable;
+        if (!correo.Configurado || para is null)
+        {
+            return;
+        }
+
+        var nombre = Nombre(e);
+        var torneo = Texto.Limpio(e.Torneo) ?? $"Torneo {e.IdTorneo}";
+        var genero = Genero(e.Genero);
+        var cierre = e.FinInscripcion?.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+        var texto = new StringBuilder()
+            .AppendLine(CultureInfo.InvariantCulture, $"El equipo {nombre}{(genero is null ? "" : $" ({genero.ToLowerInvariant()})")} se ha eliminado de {torneo} con su código de equipo.")
+            .AppendLine("El equipo y sus jugadores/as ya no figuran en la inscripción.")
+            .AppendLine()
+            .AppendLine(CultureInfo.InvariantCulture, $"Mientras siga abierta la inscripción{(cierre is null ? "" : $" (hasta el {cierre})")}, el club puede crear otro equipo con su clave.")
+            .AppendLine("Si no habéis sido vosotros, escribid a la federación respondiendo a este correo.")
+            .AppendLine()
+            .AppendLine("Federación Española de Pádel")
+            .ToString();
+        var copia = responsable is not null && !string.Equals(responsable, para, StringComparison.OrdinalIgnoreCase) ? responsable : null;
+        await correo.EnviarAsync(new CorreoSaliente(para, Texto.Limpio(opciones.EmailCompeticion), $"Equipo eliminado: {nombre} · {torneo}", texto, copia), ct)
+            .ConfigureAwait(false);
     }
 
     /// <summary>Clubes preinscritos de un torneo; <c>null</c> si no existe o no es visible.</summary>
