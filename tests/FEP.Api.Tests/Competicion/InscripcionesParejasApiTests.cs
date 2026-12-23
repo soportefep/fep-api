@@ -26,6 +26,9 @@ public sealed class InscripcionesParejasApiTests(FabricaApi fabrica) : IClassFix
             [402] = new(402, 7301, "Open Prueba", new DateTime(2031, 5, 20), Ahora.AddDays(3), "XYZ-9876", ["ANA PRUEBA", "LUIS PRUEBA"]),
             [403] = new(403, 7302, "Cerrado Prueba", new DateTime(2031, 5, 8), Ahora.AddMinutes(-1), "CER-0001", ["SARA PRUEBA", "PABLO PRUEBA"]),
             [404] = new(404, 7301, "Open Prueba", new DateTime(2031, 5, 20), Ahora.AddDays(3), null, ["SIN CODIGO", ""]),
+            [405] = new(405, 7303, "Menores Prueba", new DateTime(2031, 5, 20), Ahora.AddDays(3), "MEN-0005", ["EVA PRUEBA", "LEO PRUEBA"], "MENORES ",
+                [new(700, "COACH ANTERIOR")]),
+            [406] = new(406, 7303, "Menores Cerrado", new DateTime(2031, 5, 8), Ahora.AddMinutes(-1), "MEN-0006", ["EVA PRUEBA", "LEO PRUEBA"], "MENORES"),
         };
 
         public List<string> Eliminadas { get; } = [];
@@ -38,6 +41,17 @@ public sealed class InscripcionesParejasApiTests(FabricaApi fabrica) : IClassFix
         {
             Eliminadas.Add($"{id}:{ahora:yyyy-MM-dd HH:mm}");
             return Task.FromResult(Parejas.Remove(id));
+        }
+
+        public List<string> Coach { get; } = [];
+
+        /// <summary>Solo 701 y 702 tienen la licencia de técnico renovada en 2031.</summary>
+        public Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(anio == 2031 && licencia is 701 or 702);
+
+        public Task<bool> CambiarCoachAsync(int id, int coach, int coach2, DateTime ahora, CancellationToken ct)
+        {
+            Coach.Add($"{id}:{coach}:{coach2}:{ahora:yyyy-MM-dd HH:mm}");
+            return Task.FromResult(Parejas.ContainsKey(id));
         }
 
         public DateTimeOffset AhoraUtc => new DateTimeOffset(Ahora, TimeSpan.FromHours(2)).ToUniversalTime();
@@ -141,6 +155,55 @@ public sealed class InscripcionesParejasApiTests(FabricaApi fabrica) : IClassFix
         Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
         Assert.Equal("inscripcion-cerrada", (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("motivo").GetString());
         Assert.Empty(falso.Eliminadas);
+    }
+
+    private static Task<HttpResponseMessage> CambiarCoach(HttpClient cliente, int id, string? codigo, int? coach, int? coach2) =>
+        cliente.PostAsJsonAsync(new Uri($"{Base}{id}/coach", UriKind.Relative), new { codigo, coach, coach2 });
+
+    [Fact]
+    public async Task En_menores_dice_los_coach_y_en_los_demas_no()
+    {
+        var cliente = Cliente(new Falso());
+
+        var menores = await (await cliente.GetAsync(new Uri(Base + "405", UriKind.Relative))).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(menores.GetProperty("menores").GetBoolean());
+        Assert.Equal(700, Assert.Single(menores.GetProperty("coach").EnumerateArray()).GetProperty("licencia").GetInt32());
+
+        var absoluto = await (await cliente.GetAsync(new Uri(Base + "401", UriKind.Relative))).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(absoluto.GetProperty("menores").GetBoolean());
+        Assert.False(absoluto.TryGetProperty("coach", out var coach) && coach.ValueKind != JsonValueKind.Null);
+    }
+
+    [Theory]
+    [InlineData(701, 702, "405:701:702:2031-05-01 11:00")]
+    [InlineData(700, 701, "405:700:701:2031-05-01 11:00")]   // quien ya estaba no se vuelve a comprobar
+    [InlineData(null, 701, "405:701:0:2031-05-01 11:00")]
+    [InlineData(null, null, "405:0:0:2031-05-01 11:00")]     // sin coach
+    public async Task Con_el_codigo_se_cambian_los_coach(int? coach, int? coach2, string guardado)
+    {
+        var falso = new Falso();
+        var r = await CambiarCoach(Cliente(falso), 405, " men-0005", coach, coach2);
+
+        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        Assert.Equal(guardado, Assert.Single(falso.Coach));
+        Assert.Equal("inscritos", Assert.Single(falso.Cache.Etiquetas));
+        Assert.Empty(falso.Eliminadas);
+    }
+
+    [Theory]
+    [InlineData(405, "MEN-0005", 701, 701, HttpStatusCode.BadRequest)]    // el mismo dos veces
+    [InlineData(405, "MEN-0005", 799, null, HttpStatusCode.BadRequest)]   // sin licencia de técnico renovada
+    [InlineData(405, "", 701, null, HttpStatusCode.BadRequest)]
+    [InlineData(405, "ABC-1234", 701, null, HttpStatusCode.Forbidden)]    // el código de otra pareja
+    [InlineData(406, "MEN-0006", 701, null, HttpStatusCode.Conflict)]     // inscripción cerrada
+    [InlineData(401, "ABC-1234", 701, null, HttpStatusCode.BadRequest)]   // no es de menores
+    [InlineData(999, "ABC-1234", 701, null, HttpStatusCode.NotFound)]
+    public async Task Lo_que_no_vale_no_cambia_los_coach(int id, string codigo, int? coach, int? coach2, HttpStatusCode estado)
+    {
+        var falso = new Falso();
+
+        Assert.Equal(estado, (await CambiarCoach(Cliente(falso), id, codigo, coach, coach2)).StatusCode);
+        Assert.Empty(falso.Coach);
     }
 
     [Fact]

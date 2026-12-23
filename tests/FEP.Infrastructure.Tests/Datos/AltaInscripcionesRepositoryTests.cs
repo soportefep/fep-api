@@ -52,14 +52,16 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
         await orden.ExecuteNonQueryAsync();
     }
 
-    private async Task<T> Repo<T>(Func<IAltaInscripcionesRepository, Task<T>> accion)
+    private Task<T> Repo<T>(Func<IAltaInscripcionesRepository, Task<T>> accion) => Con(accion);
+
+    private async Task<T> Con<TRepo, T>(Func<TRepo, Task<T>> accion) where TRepo : notnull
     {
         var configuracion = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:FEP"] = bd.CadenaConexion })
             .Build();
         await using var servicios = new ServiceCollection().AddFepInfrastructure(configuracion).BuildServiceProvider();
         await using var ambito = servicios.CreateAsyncScope();
-        return await accion(ambito.ServiceProvider.GetRequiredService<IAltaInscripcionesRepository>());
+        return await accion(ambito.ServiceProvider.GetRequiredService<TRepo>());
     }
 
     private static JugadorNuevo Jugador(int licencia) => new(new JugadorAltaFila(licencia, "Persona", "Inventada", null,
@@ -93,6 +95,28 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
         Assert.Equal((g.Id, 23m, false), (pago!.Id, pago.Cuota!.Value, pago.Pagada));   // la cuota de su categoría, no la de otra
         Assert.True(await Repo(r => r.MarcarPagadaAsync(g.Id, "0000", default)));
         Assert.True(await Repo(r => r.YaInscritoAsync(Torneo, 990002, "M", default)));
+    }
+
+    [FactConDocker]
+    public async Task En_menores_se_cambian_los_coach_y_se_apuntan_en_la_lista_del_torneo_una_vez()
+    {
+        await Sql("UPDATE dbo.SFEP_Torneos SET ModalidadTorneo = 'MENORES' WHERE IdPrueba = 7461;");
+        var ahora = new DateTime(2031, 5, 1, 10, 30, 0);
+        var g = await Repo(r => r.GuardarAsync(new NuevaInscripcionPareja(Torneo, Jugador(990006), Jugador(990007), "M", "Cat40", null, 990777, 1234,
+            ahora, CuotaMenores: 23m), default));
+        Assert.False(await Con((IInscripcionesParejasRepository r) => r.CambiarCoachAsync(g.Id, 990778, 0, ahora, default)));   // sin pagar, no está
+        Assert.True(await Repo(r => r.MarcarPagadaAsync(g.Id, "0000", default)));
+        Assert.Equal([990777], (await Con((IInscripcionesParejasRepository r) => r.ParejaAsync(g.Id, default)))!.Coach!.Select(c => c.Licencia));
+
+        Assert.True(await Con((IInscripcionesParejasRepository r) => r.CambiarCoachAsync(g.Id, 990778, 990779, ahora, default)));
+        Assert.True(await Con((IInscripcionesParejasRepository r) => r.CambiarCoachAsync(g.Id, 990779, 0, ahora, default)));
+
+        var p = await Con((IInscripcionesParejasRepository r) => r.ParejaAsync(g.Id, default));
+        Assert.Equal(("MENORES", 990779), (p!.Modalidad!.Trim(), Assert.Single(p.Coach!).Licencia));
+        await using var conexion = new SqlConnection(bd.CadenaConexion);
+        await conexion.OpenAsync();
+        await using var orden = new SqlCommand("SELECT COUNT(*) FROM dbo.SFEP_Torneos_Coach WHERE IdPrueba = 7461 AND Coach IN (990778, 990779) AND Borrado = 'N';", conexion);
+        Assert.Equal(2, (int)(await orden.ExecuteScalarAsync())!);
     }
 
     [FactConDocker]

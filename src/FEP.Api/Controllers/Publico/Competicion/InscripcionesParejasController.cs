@@ -10,7 +10,8 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 
 /// <summary>
 /// Eliminar la inscripción de una pareja hasta el cierre de la inscripción, con el código de inscripción que se le mandó
-/// por email. Antes Camp_Parejas_ModInscripcion.asp + Camp_Parejas_ModInscripcionOK.asp. Sin caché.
+/// por email. Antes Camp_Parejas_ModInscripcion.asp + Camp_Parejas_ModInscripcionOK.asp. En menores, con el mismo código también
+/// se cambian los coach (antes Torneo_CambiarInscripcion.asp de la web del circuito). Sin caché.
 /// </summary>
 [Route(RutasApi.Publico + "/competicion/inscripciones/parejas")]
 [OutputCache(NoStore = true)]
@@ -58,7 +59,41 @@ public sealed class InscripcionesParejasController(EliminacionInscripcion casoDe
             await cache.EvictByTagAsync(PoliticasCache.Inscritos, ct);
             return NoContent();
         }
+        return Fallo(r);
+    }
 
+    /// <summary>Torneos de menores: cambia los coach de la pareja con su código de inscripción. El que se deja vacío se quita.</summary>
+    /// <param name="id">Pareja inscrita (<c>IdInsc</c>).</param>
+    /// <param name="peticion">El código de inscripción y las licencias de técnico.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="204">Cambiados.</response>
+    /// <response code="400">Falta el código, una licencia no es de un técnico/a renovado/a este año, o el torneo no es de menores.</response>
+    /// <response code="403">El código no es el de esta pareja.</response>
+    /// <response code="404">No existe esa pareja inscrita o ya se eliminó.</response>
+    /// <response code="409">Ya ha cerrado la inscripción (<c>motivo</c>: <c>inscripcion-cerrada</c>).</response>
+    /// <response code="429">Demasiadas peticiones, o demasiados códigos equivocados para esta pareja.</response>
+    [HttpPost("{id:int}/coach")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> CambiarCoach(int id, [FromBody] CambiarCoachDto peticion, CancellationToken ct)
+    {
+        var r = await casoDeUso.CambiarCoachAsync(id, peticion, ct);
+        if (r.Estado == EstadoEliminacion.Cambiada)
+        {
+            await cache.EvictByTagAsync(PoliticasCache.Inscritos, ct);   // la lista de coach va con la de inscritos
+            return NoContent();
+        }
+        return Fallo(r);
+    }
+
+    private ObjectResult Fallo(RespuestaEliminacion r)
+    {
         var (codigo, titulo) = r.Estado switch
         {
             EstadoEliminacion.NoExiste => (StatusCodes.Status404NotFound, "No encontrado"),

@@ -7947,6 +7947,148 @@
         }
       }
     },
+    "/api/v1/competicion/inscripciones/parejas/{id}/coach": {
+      "post": {
+        "tags": [
+          "InscripcionesParejas"
+        ],
+        "summary": "Torneos de menores: cambia los coach de la pareja con su código de inscripción. El que se deja vacío se quita.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Pareja inscrita (`IdInsc`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarCoachDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarCoachDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Cambiados."
+          },
+          "400": {
+            "description": "Falta el código, una licencia no es de un técnico/a renovado/a este año, o el torneo no es de menores.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El código no es el de esta pareja.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa pareja inscrita o ya se eliminó.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya ha cerrado la inscripción (`motivo`: `inscripcion-cerrada`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiados códigos equivocados para esta pareja.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/equipos/pagos/equipos/{id}": {
       "get": {
         "tags": [
@@ -17973,6 +18115,44 @@
         },
         "description": "`/API/Produccion/Ligas_Calendario` correcto (estado «100»)."
       },
+      "CambiarCoachDto": {
+        "required": [
+          "codigo",
+          "coach",
+          "coach2"
+        ],
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "El código de inscripción que se mandó por email."
+          },
+          "coach": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Licencia de técnico del primer coach.",
+            "format": "int32"
+          },
+          "coach2": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Licencia de técnico del segundo.",
+            "format": "int32"
+          }
+        },
+        "description": "Para cambiar los coach de una pareja de menores: el que se deja vacío se quita."
+      },
       "CambiarFichaLicenciaDto": {
         "required": [
           "licencia",
@@ -20305,6 +20485,32 @@
           }
         },
         "description": "Técnico acreditado en `Coach_Autorizados`."
+      },
+      "CoachParejaDto": {
+        "required": [
+          "licencia",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Su licencia de técnico.",
+            "format": "int32"
+          },
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre y apellidos (`null` si la licencia no tiene ficha)."
+          }
+        },
+        "description": "Coach de una pareja de menores."
       },
       "CodigoSesionGestionDto": {
         "required": [
@@ -25891,6 +26097,21 @@
               "type": "string"
             },
             "description": "Nombre y apellidos de los dos jugadores."
+          },
+          "menores": {
+            "type": "boolean",
+            "description": "Es un torneo de menores: además se pueden cambiar los coach de la pareja.",
+            "default": false
+          },
+          "coach": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CoachParejaDto"
+            },
+            "description": "Menores: los coach de la pareja, hasta dos (los que ya enseña la lista de coach); en los demás, `null`."
           }
         },
         "description": "Pareja inscrita en un torneo, para eliminar la inscripción (antes Camp_Parejas_ModInscripcion.asp). Sin datos\npersonales ni el código de inscripción: solo lo que ya enseña la lista pública de inscritos."
