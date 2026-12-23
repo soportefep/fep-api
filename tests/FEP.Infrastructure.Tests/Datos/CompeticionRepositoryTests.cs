@@ -61,6 +61,16 @@ public sealed class CompeticionRepositoryTests(BaseDatosPruebas bd)
     }
 
     [FactConDocker]
+    public async Task Los_de_empresas_son_los_visibles_de_la_FEP_de_todos_los_anios_y_el_mas_reciente_primero()
+    {
+        var torneos = await Repo(r => r.TorneosEmpresasAsync(default));
+
+        // Ni el oculto (90003) ni el de otra federación (2009).
+        Assert.Equal([90002, 90001], torneos.Select(t => t.IdPrueba));
+        Assert.Equal(new DateTime(2018, 11, 30), torneos[0].FechaInicio);
+    }
+
+    [FactConDocker]
     public async Task Los_finalizados_son_de_parejas_de_su_federacion_y_de_la_FEP_y_se_paginan()
     {
         var antes = new DateTime(2026, 11, 30);

@@ -56,6 +56,10 @@ internal sealed class CompeticionFalsos : ICompeticionRepository, ICredencialesL
         return Task.FromResult<IReadOnlyList<TorneoFila>>(filas);
     }
 
+    public Task<IReadOnlyList<TorneoFila>> TorneosEmpresasAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<TorneoFila>>([
+        new(2012, 0, " Máster Empresas ", "Club Prueba", new DateTime(2018, 11, 30), new DateTime(2018, 12, 2), null, "EQUIPOS", "ABSOLUTO", "Fuengirola", FotoCartel: "master.jpg"),
+        new(2011, 0, "Fase Empresas", null, new DateTime(2015, 10, 16), null, null, "PAREJAS", "ABSOLUTO", null)]);
+
     public Task<(int Total, IReadOnlyList<TorneoFila> Filas)> FinalizadosAsync(int idFederacion, DateTime antesDe, int saltar, int limite, CancellationToken ct)
     {
         UltimaPagina = (saltar, limite, antesDe);

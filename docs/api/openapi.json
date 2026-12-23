@@ -11418,6 +11418,45 @@
         }
       }
     },
+    "/api/v1/competicion/torneos/empresas": {
+      "get": {
+        "tags": [
+          "Torneos"
+        ],
+        "summary": "Histórico de los torneos de empresas de la FEP, de todos los años, del más reciente al más antiguo (antes Empresas.asp).\nEl listado de cada temporada no los incluye.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TorneoResumenDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TorneoResumenDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TorneoResumenDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/torneos/{id}": {
       "get": {
         "tags": [

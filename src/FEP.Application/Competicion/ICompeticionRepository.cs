@@ -47,6 +47,9 @@ public interface ICompeticionRepository
     /// <summary>Torneos visibles y no borrados, por fecha de fin de inscripción descendente.</summary>
     Task<IReadOnlyList<TorneoFila>> TorneosAsync(FiltroTorneos filtro, CancellationToken ct);
 
+    /// <summary>Torneos de empresas de la FEP, visibles y no borrados, de todos los años, del más reciente al más antiguo.</summary>
+    Task<IReadOnlyList<TorneoFila>> TorneosEmpresasAsync(CancellationToken ct);
+
     /// <summary>
     /// Torneos de parejas visibles y no borrados de una federación o de la FEP (0) terminados antes de
     /// <paramref name="antesDe"/>, por fecha de fin descendente, paginados. Devuelve también el total.

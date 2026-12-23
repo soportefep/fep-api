@@ -79,6 +79,21 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
         return [.. filas.Select(f => f.ARecord())];
     }
 
+    public async Task<IReadOnlyList<TorneoFila>> TorneosEmpresasAsync(CancellationToken ct)
+    {
+        // Como Empresas.asp, con todos los años juntos: los de la FEP con Empresas = S, visibles y no borrados.
+        const string sql = $"""
+            SELECT {ColumnasTorneo}, t.Circuito, t.FotoCartel
+            FROM SFEP_Torneos AS t
+            LEFT JOIN SFEP_Clubes AS c ON t.Club = c.IdClub
+            WHERE t.Borrado = 'N' AND t.Visible = 'S' AND t.IdFederacion = 0 AND t.Empresas = 'S'
+            ORDER BY t.FechaInicio DESC, t.IdPrueba DESC;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var filas = await conexion.QueryAsync<FilaTorneo>(new CommandDefinition(sql, cancellationToken: ct)).ConfigureAwait(false);
+        return [.. filas.Select(f => f.ARecord())];
+    }
+
     public async Task<(int Total, IReadOnlyList<TorneoFila> Filas)> FinalizadosAsync(
         int idFederacion, DateTime antesDe, int saltar, int limite, CancellationToken ct)
     {

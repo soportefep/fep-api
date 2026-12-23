@@ -97,12 +97,21 @@ public sealed class ConsultarTorneos(ICompeticionRepository repositorio, IReloj 
             filas = [.. filas.Where(f => f.FechaInscripcion > ahora).OrderBy(f => f.FechaInscripcion).ThenBy(f => f.IdPrueba)];
         }
 
-        var items = filas.Skip((pagina - 1) * limite).Take(limite).Select(f => new TorneoResumenDto(
+        var items = filas.Skip((pagina - 1) * limite).Take(limite).Select(f => Resumen(temporada, f)).ToList();
+        return Resultado<PaginaDto<TorneoResumenDto>>.Ok(new PaginaDto<TorneoResumenDto>(filas.Count, pagina, limite, items));
+    }
+
+    /// <summary>
+    /// Histórico de los torneos de empresas de la FEP (antes Empresas.asp), de todos los años, del más reciente al más antiguo.
+    /// Ya no se organizan, y el listado de cada temporada los deja fuera.
+    /// </summary>
+    public async Task<IReadOnlyList<TorneoResumenDto>> EmpresasAsync(CancellationToken ct) =>
+        [.. (await repositorio.TorneosEmpresasAsync(ct).ConfigureAwait(false)).Select(f => Resumen(f.FechaInicio?.Year ?? 0, f))];
+
+    private TorneoResumenDto Resumen(int temporada, TorneoFila f) => new(
             // La gestión guarda algunos nombres con entidades HTML (emojis como «&#128104;»): se devuelven ya convertidos.
             f.IdPrueba, f.IdFederacion, System.Net.WebUtility.HtmlDecode(f.Torneo?.Trim() ?? string.Empty), Dia(f.FechaInicio), Dia(f.FechaFin), f.FechaInscripcion,
             TextoONulo(f.Club), TextoONulo(f.Ciudad), TextoONulo(f.ModalidadTorneo), TextoONulo(f.TipoTorneo),
             Cartel(temporada, f),
-            Grupos(f))).ToList();
-        return Resultado<PaginaDto<TorneoResumenDto>>.Ok(new PaginaDto<TorneoResumenDto>(filas.Count, pagina, limite, items));
-    }
+            Grupos(f));
 }

@@ -38,6 +38,19 @@ public sealed class TorneosApiTests(FabricaApi fabrica) : IClassFixture<FabricaA
     }
 
     [Fact]
+    public async Task El_historico_de_empresas_sale_entero_con_el_cartel_de_su_anio()
+    {
+        var torneos = await new CompeticionFalsos().Api(fabrica).CreateClient()
+            .GetFromJsonAsync<JsonElement>(new Uri("/api/v1/competicion/torneos/empresas", UriKind.Relative));
+
+        Assert.Equal([2012, 2011], torneos.EnumerateArray().Select(t => t.GetProperty("id").GetInt32()));
+        Assert.Equal("Máster Empresas", torneos[0].GetProperty("nombre").GetString());
+        Assert.Equal("2018-11-30", torneos[0].GetProperty("fechaInicio").GetString());
+        Assert.Equal("https://www.padelfederacion.es/Paginas/Torneos/2018/master.jpg", torneos[0].GetProperty("cartelUrl").GetString());
+        Assert.Equal(JsonValueKind.Null, torneos[1].GetProperty("cartelUrl").ValueKind);
+    }
+
+    [Fact]
     public async Task Las_ligas_son_los_torneos_por_equipos_con_liga()
     {
         var falsos = new CompeticionFalsos();

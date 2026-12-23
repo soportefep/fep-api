@@ -43,6 +43,15 @@ public sealed class TorneosController(ConsultarTorneos casoDeUso, ConsultarFicha
         return Ok(resultado.Valor);
     }
 
+    /// <summary>
+    /// Histórico de los torneos de empresas de la FEP, de todos los años, del más reciente al más antiguo (antes Empresas.asp).
+    /// El listado de cada temporada no los incluye.
+    /// </summary>
+    /// <param name="ct">Cancelación de la petición.</param>
+    [HttpGet("empresas")]
+    [ProducesResponseType(typeof(IReadOnlyList<TorneoResumenDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<TorneoResumenDto>>> Empresas(CancellationToken ct) => Ok(await casoDeUso.EmpresasAsync(ct));
+
     /// <summary>Ficha de un torneo visible: datos, club, categorías de inscripción, jueces (sin contacto) y documentos.</summary>
     /// <param name="id">Identificador del torneo (<c>IdPrueba</c>).</param>
     /// <param name="ct">Cancelación de la petición.</param>
