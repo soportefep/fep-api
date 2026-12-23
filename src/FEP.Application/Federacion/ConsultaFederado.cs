@@ -12,6 +12,9 @@ public sealed class OpcionesPortalFederado
 
     /// <summary>Quién recibe las consultas (en la web antigua, la vicepresidencia social).</summary>
     public string EmailDestino { get; set; } = "vicepresidente.social@padelfederacion.es";
+
+    /// <summary>Quién recibe lo del circuito de menores (antes, el Contacto.asp de su web).</summary>
+    public string EmailMenores { get; set; } = "competicion@padelfederacion.es";
 }
 
 /// <summary>Qué ha pasado con la consulta (el controlador lo traduce a un código HTTP).</summary>
@@ -96,6 +99,9 @@ public sealed class LimiteConsultasFederado(IReloj reloj)
 /// </summary>
 public sealed partial class ConsultaFederado(IEnvioCorreo correo, OpcionesPortalFederado opciones, LimiteConsultasFederado limite)
 {
+    /// <summary><see cref="ConsultaFederadoDto.Destino"/> del contacto del circuito de menores.</summary>
+    public const string Menores = "menores";
+
     public const int MaximoNombre = 100;
     public const int MaximoTelefono = 20;
     public const int MaximoEmail = 100;
@@ -135,19 +141,26 @@ public sealed partial class ConsultaFederado(IEnvioCorreo correo, OpcionesPortal
             return Mal("aceptaPrivacidad", "Para enviarnos la consulta tienes que aceptar la política de privacidad.");
         }
 
+        var menores = string.Equals(consulta.Destino, Menores, StringComparison.OrdinalIgnoreCase);
+        if (!menores && !string.IsNullOrWhiteSpace(consulta.Destino))
+        {
+            return Mal("destino", "Valores admitidos: menores.");
+        }
+
+        var destino = menores ? opciones.EmailMenores : opciones.EmailDestino;
         if (!limite.Permitido(email))
         {
             return new(EstadoConsultaFederado.Bloqueado,
                 "Has enviado muchas consultas hoy. Te responderemos lo antes posible; si es urgente, llámanos por teléfono.");
         }
 
-        if (!correo.Configurado || string.IsNullOrWhiteSpace(opciones.EmailDestino))
+        if (!correo.Configurado || string.IsNullOrWhiteSpace(destino))
         {
             return new(EstadoConsultaFederado.NoEnviada, "Ahora mismo no podemos recibir consultas. Vuelve a probar más tarde.");
         }
 
         var cuerpo = $"""
-            Consulta enviada desde el Portal de atención al federado/a de padelfederacion.es.
+            Consulta enviada desde {(menores ? "el contacto del circuito de menores" : "el Portal de atención al federado/a")} de padelfederacion.es.
 
             Nombre: {nombre}
             Email: {email}
@@ -160,7 +173,7 @@ public sealed partial class ConsultaFederado(IEnvioCorreo correo, OpcionesPortal
             Para responder, contesta a este correo: la respuesta irá a {email}.
             """;
         var enviado = await correo.EnviarAsync(
-            new CorreoSaliente(opciones.EmailDestino.Trim(), email, $"Portal del federado/a: {asunto}", cuerpo), ct).ConfigureAwait(false);
+            new CorreoSaliente(destino.Trim(), email, $"{(menores ? "Circuito de menores" : "Portal del federado/a")}: {asunto}", cuerpo), ct).ConfigureAwait(false);
         if (!enviado)
         {
             return new(EstadoConsultaFederado.NoEnviada, "No hemos podido enviar tu consulta. Vuelve a probar más tarde.");

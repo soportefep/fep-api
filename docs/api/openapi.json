@@ -3420,7 +3420,7 @@
           {
             "name": "seccion",
             "in": "query",
-            "description": "`general` (por defecto, sin las de pádel adaptado), `adaptado` o `mujer-y-padel`.",
+            "description": "`general` (por defecto, sin las de pádel adaptado), `adaptado`, `mujer-y-padel` o `menores` (las de la web del circuito de menores).",
             "schema": {
               "type": "string"
             }
@@ -3535,7 +3535,17 @@
         "tags": [
           "Contenidos"
         ],
-        "summary": "Años con noticias del listado general, del más reciente al más antiguo.",
+        "summary": "Años con noticias de una sección, del más reciente al más antiguo.",
+        "parameters": [
+          {
+            "name": "seccion",
+            "in": "query",
+            "description": "Como en `noticias`; por defecto, `general`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -3577,6 +3587,16 @@
                     ],
                     "format": "int32"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
               }
             }
@@ -3628,7 +3648,7 @@
         "tags": [
           "Contenidos"
         ],
-        "summary": "Una noticia publicada de la FEP, con su cuerpo (HTML saneado), adjuntos y noticias relacionadas.",
+        "summary": "Una noticia publicada de la FEP o del circuito de menores, con su cuerpo (HTML saneado), adjuntos y noticias relacionadas.",
         "parameters": [
           {
             "name": "id",
@@ -20609,6 +20629,13 @@
           "aceptaPrivacidad": {
             "type": "boolean",
             "description": "Acepta la política de privacidad (sin ella no se envía, como en la web antigua)."
+          },
+          "destino": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`menores` para el contacto del circuito de menores; `null`, el portal del federado/a."
           }
         },
         "description": "Consulta del «Portal de atención al federado/a» (antes Portal-del-Federado): la FEP la recibe por correo y responde a\nquien la manda, al email que da."
@@ -28320,6 +28347,11 @@
               "$ref": "#/components/schemas/NoticiaResumenDto"
             },
             "description": "Hasta 6 noticias del mismo tema."
+          },
+          "circuitoMenores": {
+            "type": "boolean",
+            "description": "Es de la web del circuito de menores, no de la de la FEP.",
+            "default": false
           }
         },
         "description": "Noticia completa."

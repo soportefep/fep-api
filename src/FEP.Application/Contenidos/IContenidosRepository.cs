@@ -103,7 +103,7 @@ public sealed record NoticiaFila(
 /// <summary>Noticia completa (detalle).</summary>
 public sealed record NoticiaDetalleFila(
     int IdNoticia, DateTime? Fecha, DateTime? FechaMod, string? Titulo, string? Resumen, string? Cuerpo, string? Foto, string? Foto1,
-    int? Plantilla, int? Visitas, string? Etiquetas);
+    int? Plantilla, int? Visitas, string? Etiquetas, bool Circuito = false);
 
 /// <summary>Adjunto de una noticia: <c>Archivo</c> es el fichero (o una URL) y <c>Link</c> el texto visible.</summary>
 public sealed record AdjuntoNoticiaFila(string? Archivo, string? Texto, string? Icono);
@@ -119,6 +119,9 @@ public enum SeccionNoticias
 
     /// <summary>Mujer y Pádel (MyP_Noticias.asp).</summary>
     MujerYPadel,
+
+    /// <summary>Las de la web del circuito de menores (Noticias.asp de circuitomenores.padelfederacion.es).</summary>
+    Menores,
 }
 
 /// <summary>Filtros del listado de noticias (ya comprobados).</summary>
@@ -131,14 +134,14 @@ public interface INoticiasRepository
     /// <summary>Una página de noticias visibles de la FEP de una sección, de la más reciente a la más antigua, y el total.</summary>
     Task<(int Total, IReadOnlyList<NoticiaFila> Pagina)> NoticiasAsync(FiltroNoticias filtro, CancellationToken ct);
 
-    /// <summary>Años con noticias visibles de la FEP del listado general, del más reciente al más antiguo.</summary>
-    Task<IReadOnlyList<int>> AniosAsync(CancellationToken ct);
+    /// <summary>Años con noticias visibles de una sección (por defecto, el listado general), del más reciente al más antiguo.</summary>
+    Task<IReadOnlyList<int>> AniosAsync(CancellationToken ct, SeccionNoticias seccion = SeccionNoticias.General);
 
     /// <summary>Temáticas (etiquetas) que ofrece la gestión, por orden alfabético.</summary>
     Task<IReadOnlyList<string>> EtiquetasAsync(CancellationToken ct);
 
     /// <summary>
-    /// Una noticia visible de la FEP con sus adjuntos y hasta <paramref name="relacionadas"/> noticias del mismo hashtag
+    /// Una noticia visible de la FEP o del circuito de menores, con sus adjuntos y hasta <paramref name="relacionadas"/> noticias del mismo hashtag
     /// (o del hashtag «1» si no tiene), sin ella; <c>null</c> si no existe o no se publica.
     /// </summary>
     Task<(NoticiaDetalleFila? Noticia, IReadOnlyList<AdjuntoNoticiaFila> Adjuntos, IReadOnlyList<NoticiaFila> Relacionadas)> NoticiaAsync(

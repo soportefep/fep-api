@@ -66,7 +66,7 @@ public sealed class ContenidosController(
         await multimedia.OpcionAsync(id, idOpcion, ct) is { } opcion ? Ok(opcion) : NotFound();
 
     /// <summary>Noticias publicadas de la FEP, de la más reciente a la más antigua.</summary>
-    /// <param name="seccion"><c>general</c> (por defecto, sin las de pádel adaptado), <c>adaptado</c> o <c>mujer-y-padel</c>.</param>
+    /// <param name="seccion"><c>general</c> (por defecto, sin las de pádel adaptado), <c>adaptado</c>, <c>mujer-y-padel</c> o <c>menores</c> (las de la web del circuito de menores).</param>
     /// <param name="anio">Año de la noticia.</param>
     /// <param name="mes">Mes (1–12; con un año).</param>
     /// <param name="etiqueta">Temática (ver <c>noticias/etiquetas</c>).</param>
@@ -82,11 +82,14 @@ public sealed class ContenidosController(
         [FromQuery] int pagina = 1, [FromQuery] int limite = 20, [FromQuery] string? q = null, CancellationToken ct = default) =>
         Responder(await noticias.NoticiasAsync(seccion, anio, mes, etiqueta, pagina, limite, ct, q));
 
-    /// <summary>Años con noticias del listado general, del más reciente al más antiguo.</summary>
+    /// <summary>Años con noticias de una sección, del más reciente al más antiguo.</summary>
+    /// <param name="seccion">Como en <c>noticias</c>; por defecto, <c>general</c>.</param>
     /// <param name="ct">Cancelación de la petición.</param>
     [HttpGet("noticias/anios")]
     [ProducesResponseType(typeof(IReadOnlyList<int>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<int>>> AniosNoticias(CancellationToken ct) => Ok(await noticias.AniosAsync(ct));
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest, "application/problem+json")]
+    public async Task<ActionResult<IReadOnlyList<int>>> AniosNoticias([FromQuery] string? seccion, CancellationToken ct) =>
+        Responder(await noticias.AniosAsync(seccion, ct));
 
     /// <summary>Temáticas de las noticias, por orden alfabético.</summary>
     /// <param name="ct">Cancelación de la petición.</param>
@@ -94,7 +97,7 @@ public sealed class ContenidosController(
     [ProducesResponseType(typeof(IReadOnlyList<string>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<string>>> EtiquetasNoticias(CancellationToken ct) => Ok(await noticias.EtiquetasAsync(ct));
 
-    /// <summary>Una noticia publicada de la FEP, con su cuerpo (HTML saneado), adjuntos y noticias relacionadas.</summary>
+    /// <summary>Una noticia publicada de la FEP o del circuito de menores, con su cuerpo (HTML saneado), adjuntos y noticias relacionadas.</summary>
     /// <param name="id">Id de la noticia.</param>
     /// <param name="ct">Cancelación de la petición.</param>
     [HttpGet("noticias/{id:int}")]

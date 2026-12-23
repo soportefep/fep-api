@@ -24,7 +24,8 @@ public sealed class NoticiasTests(FabricaApi fabrica) : IClassFixture<FabricaApi
                 Relacionada]));
         }
 
-        public Task<IReadOnlyList<int>> AniosAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<int>>([2030, 2029]);
+        public Task<IReadOnlyList<int>> AniosAsync(CancellationToken ct, SeccionNoticias seccion = SeccionNoticias.General) =>
+            Task.FromResult<IReadOnlyList<int>>(seccion == SeccionNoticias.Menores ? [2025] : [2030, 2029]);
 
         public Task<IReadOnlyList<string>> EtiquetasAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(["Absoluto", "Menores"]);
 
@@ -70,7 +71,19 @@ public sealed class NoticiasTests(FabricaApi fabrica) : IClassFixture<FabricaApi
         Assert.Equal(new FiltroNoticias(SeccionNoticias.General, null, null, null, 1, 20), falso.UltimoFiltro);
     }
 
+    [Fact]
+    public async Task Las_del_circuito_de_menores_solo_llevan_enlace_si_es_una_direccion_completa()
+    {
+        var noticias = JsonNode.Parse(await Get("/api/v1/contenidos/noticias?seccion=menores"))!["items"]!;
+        Assert.Equal(new FiltroNoticias(SeccionNoticias.Menores, null, null, null, 1, 20), falso.UltimoFiltro);
+        Assert.Equal("https://externa.example/nota", (string?)noticias[0]!["enlace"]);
+        Assert.Null((string?)noticias[1]!["enlace"]);   // noticia.asp?Idnoticia=: se abre en su página
+        IgualQue("[2025]", await Get("/api/v1/contenidos/noticias/anios?seccion=menores"));
+        Assert.False((bool)JsonNode.Parse(await Get("/api/v1/contenidos/noticias/5001"))!["circuitoMenores"]!);
+    }
+
     [Theory]
+    [InlineData("/api/v1/contenidos/noticias/anios?seccion=otra")]
     [InlineData("/api/v1/contenidos/noticias?seccion=otra")]
     [InlineData("/api/v1/contenidos/noticias?mes=3")]   // el mes va con un año
     [InlineData("/api/v1/contenidos/noticias?anio=2030&mes=0")]

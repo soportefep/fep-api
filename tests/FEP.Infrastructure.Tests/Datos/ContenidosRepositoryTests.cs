@@ -168,6 +168,21 @@ public sealed class NoticiasRepositoryTests(BaseDatosPruebas bd)
     }
 
     [FactConDocker]
+    public async Task Las_del_circuito_de_menores_van_en_su_seccion_y_se_relacionan_entre_ellas()
+    {
+        var (total, noticias) = await Repo(r => r.NoticiasAsync(Filtro(SeccionNoticias.Menores), default));
+        Assert.Equal(2, total);
+        Assert.Equal([5105, 5106], noticias.Select(n => n.IdNoticia));
+        Assert.Equal([2030, 2029], await Repo(r => r.AniosAsync(default, SeccionNoticias.Menores)));
+
+        var (noticia, _, relacionadas) = await Repo(r => r.NoticiaAsync(5105, 6, default));
+        Assert.True(noticia!.Circuito);
+        Assert.Equal([5106], relacionadas.Select(n => n.IdNoticia));   // no las de la FEP del mismo hashtag
+        Assert.False((await Repo(r => r.NoticiaAsync(5001, 6, default))).Noticia!.Circuito);
+        Assert.Null((await Repo(r => r.NoticiaAsync(5107, 6, default))).Noticia);
+    }
+
+    [FactConDocker]
     public async Task Una_noticia_borrada_oculta_o_de_otra_web_no_existe()
     {
         foreach (var id in new[] { 5103, 5004, 5104, 1 })

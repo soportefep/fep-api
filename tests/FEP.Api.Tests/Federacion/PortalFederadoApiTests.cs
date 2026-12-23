@@ -73,6 +73,22 @@ public sealed class PortalFederadoApiTests(FabricaApi fabrica) : IClassFixture<F
     }
 
     [Fact]
+    public async Task El_contacto_del_circuito_de_menores_va_a_competicion()
+    {
+        var falso = new Falso();
+        var cliente = Cliente(falso);
+        object Con(string destino) => new { nombre = "Rosa Prueba", email = "rosa.prueba@example.test", asunto = "Cuadros", consulta = "¿Cuándo salen?", aceptaPrivacidad = true, destino };
+
+        Assert.Equal(HttpStatusCode.Accepted, (await Enviar(cliente, Con("menores"))).StatusCode);
+        var correo = Assert.Single(falso.Enviados);
+        Assert.Equal(("competicion@padelfederacion.es", "Circuito de menores: Cuadros"), (correo.Para, correo.Asunto));
+        Assert.Contains("el contacto del circuito de menores", correo.Texto, StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Enviar(cliente, Con("otro"))).StatusCode);
+        Assert.Single(falso.Enviados);
+    }
+
+    [Fact]
     public async Task El_telefono_es_opcional()
     {
         var falso = new Falso();

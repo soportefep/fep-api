@@ -129,10 +129,11 @@ public sealed record AdjuntoNoticiaDto(string Titulo, string? Url, string? Tipo)
 /// <param name="Etiquetas">Temáticas.</param>
 /// <param name="Adjuntos">Ficheros y enlaces adjuntos.</param>
 /// <param name="Relacionadas">Hasta 6 noticias del mismo tema.</param>
+/// <param name="CircuitoMenores">Es de la web del circuito de menores, no de la de la FEP.</param>
 public sealed record NoticiaDto(
     int Id, string Titulo, string? Resumen, string? CuerpoHtml, DateTime? Fecha, DateTime? FechaModificacion, string? ImagenUrl,
     string? ImagenCuerpoUrl, int Visitas, IReadOnlyList<string> Etiquetas, IReadOnlyList<AdjuntoNoticiaDto> Adjuntos,
-    IReadOnlyList<NoticiaResumenDto> Relacionadas);
+    IReadOnlyList<NoticiaResumenDto> Relacionadas, bool CircuitoMenores = false);
 
 /// <summary>Galería de fotos o vídeos.</summary>
 /// <param name="Id">Id de la galería.</param>

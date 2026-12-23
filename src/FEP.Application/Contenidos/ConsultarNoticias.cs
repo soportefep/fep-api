@@ -8,7 +8,7 @@ namespace FEP.Application.Contenidos;
 /// Lote 3 de contenidos: noticias (News.asp, Noticia.asp, MyP_Noticias.asp; docs/web-antigua/contenidos.md, 3.1).
 /// Diferencias con la web ASP: sin inyección SQL; paginado (sin año, todas las noticias de la más reciente a la más
 /// antigua); la etiqueta se busca entera en la lista de temáticas (la web buscaba un trozo de texto); solo noticias de la
-/// web de la FEP (el detalle enseñaba las de otras webs por id); 404 si no existe o no se publica (hoy, 500 o redirección);
+/// web de la FEP y, en la sección «menores», de la del circuito (el detalle enseñaba las de otras webs por id); 404 si no existe o no se publica (hoy, 500 o redirección);
 /// cuerpo HTML saneado; relacionadas limitadas a 6; no cuenta visitas (la web tampoco).
 /// </summary>
 public sealed class ConsultarNoticias(INoticiasRepository repositorio, IHtmlSeguro html, OpcionesContenidos opciones, ConsultarContenidos enlaces)
@@ -20,6 +20,7 @@ public sealed class ConsultarNoticias(INoticiasRepository repositorio, IHtmlSegu
         ["general"] = SeccionNoticias.General,
         ["adaptado"] = SeccionNoticias.Adaptado,
         ["mujer-y-padel"] = SeccionNoticias.MujerYPadel,
+        ["menores"] = SeccionNoticias.Menores,
     };
 
     public async Task<Resultado<PaginaDto<NoticiaResumenDto>>> NoticiasAsync(
@@ -28,7 +29,7 @@ public sealed class ConsultarNoticias(INoticiasRepository repositorio, IHtmlSegu
         var s = SeccionNoticias.General;
         if (seccion is not null && !Secciones.TryGetValue(seccion, out s))
         {
-            return Resultado<PaginaDto<NoticiaResumenDto>>.Invalido(nameof(seccion), "Valores admitidos: general, adaptado, mujer-y-padel.");
+            return Resultado<PaginaDto<NoticiaResumenDto>>.Invalido(nameof(seccion), "Valores admitidos: general, adaptado, mujer-y-padel, menores.");
         }
 
         if (pagina is < 1 or > 10_000 || limite is < 1 or > 100)
@@ -49,7 +50,7 @@ public sealed class ConsultarNoticias(INoticiasRepository repositorio, IHtmlSegu
 
         var filtro = new FiltroNoticias(s, anio, mes, string.IsNullOrWhiteSpace(etiqueta) ? null : etiqueta.Trim(), pagina, limite, palabras.Count == 0 ? null : palabras);
         var (total, filas) = await repositorio.NoticiasAsync(filtro, ct).ConfigureAwait(false);
-        return Resultado<PaginaDto<NoticiaResumenDto>>.Ok(new(total, pagina, limite, [.. filas.Select(Resumen)]));
+        return Resultado<PaginaDto<NoticiaResumenDto>>.Ok(new(total, pagina, limite, [.. filas.Select(f => Resumen(f, s == SeccionNoticias.Menores))]));
     }
 
     /// <summary>Palabras del texto a buscar: hasta <see cref="MaxPalabras"/>, sin repetir y de al menos 2 letras.</summary>
@@ -62,11 +63,18 @@ public sealed class ConsultarNoticias(INoticiasRepository repositorio, IHtmlSegu
     /// <summary>Palabras que se buscan como mucho.</summary>
     public const int MaxPalabras = 5;
 
-    public Task<IReadOnlyList<int>> AniosAsync(CancellationToken ct) => repositorio.AniosAsync(ct);
+    /// <summary>Años con noticias de una sección (por defecto, la general).</summary>
+    public async Task<Resultado<IReadOnlyList<int>>> AniosAsync(string? seccion, CancellationToken ct)
+    {
+        var s = SeccionNoticias.General;
+        return seccion is not null && !Secciones.TryGetValue(seccion, out s)
+            ? Resultado<IReadOnlyList<int>>.Invalido(nameof(seccion), "Valores admitidos: general, adaptado, mujer-y-padel, menores.")
+            : Resultado<IReadOnlyList<int>>.Ok(await repositorio.AniosAsync(ct, s).ConfigureAwait(false));
+    }
 
     public Task<IReadOnlyList<string>> EtiquetasAsync(CancellationToken ct) => repositorio.EtiquetasAsync(ct);
 
-    /// <summary>Una noticia publicada de la FEP; <c>null</c> si no existe o no se publica.</summary>
+    /// <summary>Una noticia publicada de la FEP o del circuito de menores; <c>null</c> si no existe o no se publica.</summary>
     public async Task<NoticiaDto?> NoticiaAsync(int id, CancellationToken ct)
     {
         var (n, adjuntos, relacionadas) = await repositorio.NoticiaAsync(id, Relacionadas, ct).ConfigureAwait(false);
@@ -83,12 +91,16 @@ public sealed class ConsultarNoticias(INoticiasRepository repositorio, IHtmlSegu
             [.. adjuntos.Select(a => new AdjuntoNoticiaDto(
                 html.Texto(a.Texto) ?? string.Empty, enlaces.Fichero(opciones.CarpetaNoticias, a.Archivo),
                 string.IsNullOrWhiteSpace(a.Icono) ? null : a.Icono.Trim().ToLowerInvariant()))],
-            [.. relacionadas.Select(Resumen)]);
+            [.. relacionadas.Select(r => Resumen(r, n.Circuito))], n.Circuito);
     }
 
-    private NoticiaResumenDto Resumen(NoticiaFila f) => new(
+    /// <summary>
+    /// Noticia de un listado. Las del circuito solo tienen enlace propio si es una dirección completa, como en su Noticias.asp;
+    /// las demás se abren en su página.
+    /// </summary>
+    private NoticiaResumenDto Resumen(NoticiaFila f, bool circuito) => new(
         f.IdNoticia, Titular(f.Titulo) ?? string.Empty, Titular(f.Resumen), f.Fecha, enlaces.Fichero(opciones.CarpetaNoticias, f.Foto),
-        enlaces.Enlace(f.Link), f.TipoNoticia == 1, f.Visitas ?? 0, Etiquetas(f.Etiquetas));
+        circuito && f.Link?.Trim().StartsWith("http", StringComparison.OrdinalIgnoreCase) != true ? null : enlaces.Enlace(f.Link), f.TipoNoticia == 1, f.Visitas ?? 0, Etiquetas(f.Etiquetas));
 
     private string? Titular(string? texto) => html.Texto(texto?.Replace("``", "\"", StringComparison.Ordinal));
 
