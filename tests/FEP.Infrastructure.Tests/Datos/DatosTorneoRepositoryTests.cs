@@ -46,6 +46,16 @@ public sealed class DatosTorneoRepositoryTests(BaseDatosPruebas bd)
     }
 
     [FactConDocker]
+    public async Task Los_clasificatorios_son_los_visibles_de_cada_federacion_con_sus_ligados()
+    {
+        var filas = await Repo(r => r.ClasificatoriosAsync(90020, default));
+
+        // Ni el propio torneo (es su padre), ni el oculto, ni el borrado, ni un ligado de otra federación.
+        Assert.Equal([(90021, 1, "AND"), (90022, 13, "MAD"), (90023, 13, "MAD")], filas.Select(f => (f.IdPrueba, f.IdFederacion, f.Federacion!.Trim())));
+        Assert.Empty(await Repo(r => r.ClasificatoriosAsync(4001, default)));
+    }
+
+    [FactConDocker]
     public async Task Las_categorias_del_desglose_son_las_visibles_con_sus_territorios()
     {
         var categorias = await Repo(r => r.CategoriasDesgloseAsync(4001, default));

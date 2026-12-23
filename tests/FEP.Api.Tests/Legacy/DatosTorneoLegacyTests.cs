@@ -44,8 +44,16 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
                 4004, 0, 2027, "Circuito inclusivo", new DateTime(2027, 2, 1), new DateTime(2027, 2, 2), "28", "Madrid", "S",
                 "PAREJAS", "ABSOLUTO", null, new DateTime(2027, 1, 20, 12, 0, 0), null,
                 null, null, null, null, null, null, "N", null, "S", "N", null, null, null, null, null, Circuito: "INCLUSIVO "),
+            4005 => new TorneoDatosFila(
+                4005, 0, 2027, "Clasificatorio territorial", new DateTime(2027, 2, 1), new DateTime(2027, 2, 2), "28", "Varias", "S",
+                "PAREJAS", "MENORES ", null, new DateTime(2027, 1, 20, 12, 0, 0), null,
+                null, null, null, null, null, null, "N", null, "S", "N", null, null, null, null, null),
             _ => (TorneoDatosFila?)null,
         });
+
+        public Task<IReadOnlyList<ClasificatorioFila>> ClasificatoriosAsync(int idPrueba, CancellationToken ct) => idPrueba == 4005
+            ? Task.FromResult<IReadOnlyList<ClasificatorioFila>>([new(4006, 1, "MADRID ", " Clasificatorio Madrid ", new DateTime(2027, 2, 1), new DateTime(2027, 2, 2), " ")])
+            : throw new InvalidOperationException("Solo se piden en los de menores de la FEP");
 
         public Task<bool> HayInscripcionesDeLigaAsync(int idPrueba, CancellationToken ct) => Task.FromResult(false);
 
@@ -208,6 +216,17 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
 
         Assert.Equal(inclusivo, ficha.GetProperty("inclusivo").GetBoolean());
         Assert.False(ficha.GetProperty("inscripcionWeb").GetBoolean());
+    }
+
+    [Fact]
+    public async Task La_ficha_del_torneo_que_agrupa_los_clasificatorios_los_trae_por_federacion()
+    {
+        var ficha = await Api().CreateClient().GetFromJsonAsync<JsonElement>(new Uri("/api/v1/competicion/torneos/4005", UriKind.Relative));
+
+        var c = Assert.Single(ficha.GetProperty("clasificatorios").EnumerateArray());
+        Assert.Equal((4006, 1, "MADRID", "Clasificatorio Madrid", "2027-02-01"), (c.GetProperty("id").GetInt32(), c.GetProperty("federacion").GetInt32(),
+            c.GetProperty("nombreFederacion").GetString(), c.GetProperty("nombre").GetString(), c.GetProperty("fechaInicio").GetString()));
+        Assert.Equal(JsonValueKind.Null, c.GetProperty("ciudad").ValueKind);
     }
 
     [Fact]

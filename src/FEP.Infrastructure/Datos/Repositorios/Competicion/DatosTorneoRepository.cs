@@ -158,6 +158,26 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones, ILo
         return [.. filas.Select(f => new DocumentoTorneoFila(f.Archivo, f.Link))];
     }
 
+    public async Task<IReadOnlyList<ClasificatorioFila>> ClasificatoriosAsync(int idPrueba, CancellationToken ct)
+    {
+        // El torneo que agrupa se tiene a sí mismo de padre (Torneos_Nuevo.asp): no sale porque es de la FEP (0). El ligado
+        // tiene que ser de la misma federación: en las fases previas de 2021 TorneoLigado guardaba federaciones, no torneos.
+        const string sql = """
+            SELECT t.IdPrueba, t.IdFederacion, CAST(f.Abreviatura AS nvarchar(100)) AS Federacion, CAST(t.Torneo AS nvarchar(400)) AS Torneo,
+                   t.FechaInicio, t.FechaFin, CAST(t.Ciudad AS nvarchar(200)) AS Ciudad
+            FROM SFEP_Torneos AS t
+            INNER JOIN SFEP_Federaciones AS f ON t.IdFederacion = f.IdFederacion
+            WHERE t.IdFederacion <> 0 AND t.Borrado = 'N' AND t.Visible = 'S'
+              AND (t.TorneoPadre = @Id
+                   OR EXISTS (SELECT 1 FROM SFEP_Torneos AS h
+                              WHERE h.TorneoPadre = @Id AND h.Borrado = 'N' AND h.IdFederacion = t.IdFederacion AND h.TorneoLigado = t.IdPrueba))
+            ORDER BY f.Abreviatura, t.FechaInicio, t.IdPrueba;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var filas = await conexion.QueryAsync<FilaClasificatorio>(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
+        return [.. filas.Select(f => new ClasificatorioFila(f.IdPrueba, f.IdFederacion, f.Federacion, f.Torneo, f.FechaInicio, f.FechaFin, f.Ciudad))];
+    }
+
     public async Task<(IReadOnlyList<GrupoCuadrosFila> Grupos, IReadOnlyList<CuadroTorneoFila> Cuadros)> CuadrosAsync(int idPrueba, CancellationToken ct)
     {
         const string sql = """
@@ -554,6 +574,17 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones, ILo
         public string? Tipo { get; set; }
         public int? IdJuez { get; set; }
         public bool Firmado { get; set; }
+    }
+
+    private sealed class FilaClasificatorio
+    {
+        public int IdPrueba { get; set; }
+        public int IdFederacion { get; set; }
+        public string? Federacion { get; set; }
+        public string? Torneo { get; set; }
+        public DateTime? FechaInicio { get; set; }
+        public DateTime? FechaFin { get; set; }
+        public string? Ciudad { get; set; }
     }
 
     private sealed class FilaDocumento
