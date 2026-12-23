@@ -7,8 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace FEP.Infrastructure.Tests.Datos;
 
 /// <summary>
-/// SQL del alta de una pareja contra el SQL Server temporal (117-competicion-alta-inscripciones.sql, con las fechas de la
-/// inscripción como texto). Cada prueba crea su torneo (7461) y lo borra al acabar.
+/// SQL del alta de una pareja contra el SQL Server temporal (117-competicion-alta-inscripciones.sql, con las fechas
+/// de nacimiento como texto y la de inscripción como fecha). Cada prueba crea su torneo (7461) y lo borra al acabar.
 /// </summary>
 [Collection(ColeccionBaseDatos.Nombre)]
 public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsyncLifetime
@@ -83,7 +83,8 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
             orden.Parameters.AddWithValue("@Id", g.Id);
             await using var fila = await orden.ExecuteReaderAsync();
             Assert.True(await fila.ReadAsync());
-            Assert.Equal(["Cat40", "S", "15/06/1985", "15/06/1985", "01/05/2031 10:30:00", "S"], Enumerable.Range(0, 6).Select(i => fila.GetString(i).Trim()));
+            Assert.Equal(["Cat40", "S", "15/06/1985", "15/06/1985"], Enumerable.Range(0, 4).Select(i => fila.GetString(i).Trim()));
+            Assert.Equal((new DateTime(2031, 5, 1, 10, 30, 0), "S"), (fila.GetDateTime(4), fila.GetString(5)));   // sin pagar, no cuenta
         }
 
         var pago = await Repo(r => r.PorPedidoAsync(g.Pedido, default));
