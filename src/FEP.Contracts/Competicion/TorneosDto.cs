@@ -71,7 +71,7 @@ public sealed record TorneoResumenDto(
 /// <param name="Copa">
 /// Copa de España de Ligas Autonómicas: los equipos los crea y los paga cada federación, con su propio proceso.
 /// </param>
-/// <param name="Liga">Liga por equipos (<c>Liga='S'</c>). Sus categorías llevan la cuota que se cobra a cada equipo.</param>
+/// <param name="Liga">Liga (<c>Liga='S'</c>), por equipos o por parejas. En las de equipos, las categorías llevan la cuota de cada equipo.</param>
 /// <param name="Inclusivo">
 /// Circuito inclusivo por parejas (<c>Circuito='INCLUSIVO'</c>): se inscribe en Camp_Parejas_Inclusivo.asp, que no cobra por la web.
 /// </param>

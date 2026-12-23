@@ -4437,7 +4437,7 @@
             }
           },
           "409": {
-            "description": "No se puede inscribir aquí ahora (`motivo`: `cancelado`, `cerrada`, `web-actual` o `sin-pago`).",
+            "description": "No se puede inscribir aquí ahora (`motivo`: `cancelado`, `cerrada`, `liga`, `web-actual` o `sin-pago`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -24746,7 +24746,7 @@
               "null",
               "string"
             ],
-            "description": "Por qué no se puede, si no se puede: `cancelado` (el torneo), `cerrada` (fuera de plazo), `web-actual` (este tipo de torneo se\ninscribe en la web actual) o `sin-pago` (la pasarela de pago no está configurada en el servidor)."
+            "description": "Por qué no se puede, si no se puede: `cancelado` (el torneo), `cerrada` (fuera de plazo), `liga` (liga por\nparejas: no se inscribe por la web), `web-actual` (este tipo de torneo se\ninscribe en la web actual) o `sin-pago` (la pasarela de pago no está configurada en el servidor)."
           },
           "soloUnJugador": {
             "type": "boolean",
@@ -33851,7 +33851,7 @@
           },
           "liga": {
             "type": "boolean",
-            "description": "Liga por equipos (`Liga='S'`). Sus categorías llevan la cuota que se cobra a cada equipo.",
+            "description": "Liga (`Liga='S'`), por equipos o por parejas. En las de equipos, las categorías llevan la cuota de cada equipo.",
             "default": false
           },
           "inclusivo": {
