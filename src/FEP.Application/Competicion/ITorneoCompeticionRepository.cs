@@ -5,9 +5,10 @@ namespace FEP.Application.Competicion;
 /// <param name="FechaInicio">Inicio del torneo.</param>
 /// <param name="FinInscripcion"><c>FechaInscripcion</c>: en equipos, el cierre de inscribir equipos y jugadores.</param>
 /// <param name="MinutosTopeAlineaciones">Equipos: minutos antes del partido en que se cierra la alineación; vacío o 0, los de siempre.</param>
+/// <param name="Provincia">Provincia donde se juega: en Canarias, los horarios de los partidos van en hora local.</param>
 public sealed record TorneoCompeticionFila(
     int IdPrueba, string? Visible, string? VerCuadros, string? TipoTorneo, string? ModalidadTorneo,
-    DateTime? FechaInicio = null, DateTime? FinInscripcion = null, int? MinutosTopeAlineaciones = null);
+    DateTime? FechaInicio = null, DateTime? FinInscripcion = null, int? MinutosTopeAlineaciones = null, int? Provincia = null);
 
 /// <summary>
 /// Fila del desglose de un torneo (<c>SFEP_Torneos_Desglose</c>) con TODAS sus columnas (los flags <c>Ver…</c>,

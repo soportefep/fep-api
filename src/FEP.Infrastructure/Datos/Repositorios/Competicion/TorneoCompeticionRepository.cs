@@ -20,7 +20,8 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
                CAST(t.ModalidadTorneo AS nvarchar(100)) AS ModalidadTorneo,
                (CASE WHEN ISDATE(CAST(t.FechaInicio AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaInicio, 103) END) AS FechaInicio,
                (CASE WHEN ISDATE(CAST(t.FechaInscripcion AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaInscripcion, 103) END) AS FinInscripcion,
-               (CASE WHEN LTRIM(RTRIM(CAST(t.MinutosTopeAlineaciones AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(t.MinutosTopeAlineaciones AS nvarchar(60))))) <= 5 AND LTRIM(RTRIM(CAST(t.MinutosTopeAlineaciones AS nvarchar(60)))) NOT LIKE '%[^0-9]%' THEN CONVERT(int, LTRIM(RTRIM(CAST(t.MinutosTopeAlineaciones AS nvarchar(60))))) END) AS MinutosTopeAlineaciones
+               (CASE WHEN LTRIM(RTRIM(CAST(t.MinutosTopeAlineaciones AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(t.MinutosTopeAlineaciones AS nvarchar(60))))) <= 5 AND LTRIM(RTRIM(CAST(t.MinutosTopeAlineaciones AS nvarchar(60)))) NOT LIKE '%[^0-9]%' THEN CONVERT(int, LTRIM(RTRIM(CAST(t.MinutosTopeAlineaciones AS nvarchar(60))))) END) AS MinutosTopeAlineaciones,
+               (CASE WHEN LTRIM(RTRIM(CAST(t.Provincia AS nvarchar(60)))) <> '' AND LEN(LTRIM(RTRIM(CAST(t.Provincia AS nvarchar(60))))) <= 5 AND LTRIM(RTRIM(CAST(t.Provincia AS nvarchar(60)))) NOT LIKE '%[^0-9]%' THEN CONVERT(int, LTRIM(RTRIM(CAST(t.Provincia AS nvarchar(60))))) END) AS Provincia
         FROM SFEP_Torneos AS t
         WHERE t.IdPrueba = @Id AND t.Borrado = 'N';
         """;
@@ -431,10 +432,11 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         public string? TipoTorneo { get; set; }
         public string? ModalidadTorneo { get; set; }
         public int? MinutosTopeAlineaciones { get; set; }
+        public int? Provincia { get; set; }
         public DateTime? FechaInicio { get; set; }
         public DateTime? FinInscripcion { get; set; }
 
-        public TorneoCompeticionFila ARecord() => new(IdPrueba, Visible, VerCuadros, TipoTorneo, ModalidadTorneo, FechaInicio, FinInscripcion, MinutosTopeAlineaciones);
+        public TorneoCompeticionFila ARecord() => new(IdPrueba, Visible, VerCuadros, TipoTorneo, ModalidadTorneo, FechaInicio, FinInscripcion, MinutosTopeAlineaciones, Provincia);
     }
 
     private sealed class FilaInscrito

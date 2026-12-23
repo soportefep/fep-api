@@ -46,6 +46,7 @@ public sealed class TorneoCompeticionRepositoryTests(BaseDatosPruebas bd)
 
         Assert.NotNull(d);
         Assert.Equal(45, d.Torneo.MinutosTopeAlineaciones);
+        Assert.Equal(35, d.Torneo.Provincia);
         // Orden de presentación: los de SFEP_Torneos_OrdenCuadros y después el resto (la previa, nivel 21).
         Assert.Equal([("Final", 1), ("Consola", 1), ("GrupoA", 1), ("Final", 21)], d.Cuadros.Select(c => (c.Cuadro?.Trim(), c.Nivel ?? 0)));
         Assert.Equal(14, d.Lineas.Count);

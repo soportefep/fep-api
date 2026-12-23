@@ -99,9 +99,9 @@ public sealed class AlineacionesEquipo(
         var eliminatorias = partidos
             .OrderBy(x => x.Horario?.Dia is null).ThenBy(x => x.Horario?.Dia).ThenByDescending(x => x.Avance)
             .Select(x => new EliminatoriaEquipoDto(
-                x.Clave, x.Titulo, x.Ronda, x.NombreRival, x.Horario?.Dia is { } dia ? HoraMadrid.ConDesfase(dia) : null,
+                x.Clave, x.Titulo, x.Ronda, x.NombreRival, x.Horario?.Dia is { } dia ? HoraMadrid.ConDesfase(dia, datos?.Torneo.Provincia) : null,
                 Texto.Limpio(x.Horario?.Lugar), Texto.Limpio(x.Horario?.Pista),
-                x.Horario?.Dia is { } d ? HoraMadrid.ConDesfase(ReglasAlineacion.Tope(d, minutos)) : null, x.Estado,
+                x.Horario?.Dia is { } d ? HoraMadrid.ConDesfase(ReglasAlineacion.Tope(d, minutos), datos?.Torneo.Provincia) : null, x.Estado,
                 [.. x.Topes.Select((tope, i) =>
                 {
                     var g = guardadas.GetValueOrDefault(x.Clave)?.GetValueOrDefault(i + 1);
@@ -241,7 +241,7 @@ public sealed class AlineacionesEquipo(
             return lista;
         }
 
-        var ahora = reloj.AhoraMadrid.DateTime;
+        var ahora = HoraMadrid.AhoraEn(datos.Torneo.Provincia, reloj.AhoraMadrid);
         var minutos = ReglasAlineacion.Minutos(datos.Torneo.MinutosTopeAlineaciones);
         foreach (var l in datos.Lineas.Where(l => l.Pareja == e.Id && l.Avance is >= 1 && l.Posicion is >= 1))
         {

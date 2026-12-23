@@ -267,6 +267,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         }
 
         var minutosAlineacion = ReglasAlineacion.Minutos(datos.Torneo.MinutosTopeAlineaciones);
+        var ahora = HoraMadrid.AhoraEn(datos.Torneo.Provincia, reloj?.AhoraMadrid ?? DateTimeOffset.Now);
         if (Texto.Limpio(datos.Torneo.VerCuadros) == "N")
         {
             return [];
@@ -323,7 +324,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                         idPartido, posicion, arriba, abajo,
                         Ganador(r), Texto.Limpio(r?.Resultado), h?.Dia is { } dia ? HoraMadrid.ConDesfase(dia) : null,
                         Texto.Limpio(h?.Lugar), Texto.Limpio(h?.Pista), null, Texto.Limpio(h?.Vs) == "S", Incidencia(r),
-                        partidosEquipos is null || !AlineacionesPublicas(r, partidosEquipos[(clave, avance, posicion)], h?.Dia, minutosAlineacion)
+                        partidosEquipos is null || !AlineacionesPublicas(r, partidosEquipos[(clave, avance, posicion)], h?.Dia, ahora, minutosAlineacion)
                             ? null : Enfrentamiento(partidosEquipos[(clave, avance, posicion)], abajo?.IdPareja)));
                 }
 
@@ -520,9 +521,9 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
     /// Si ya se pueden enseñar las parejas de una eliminatoria: cuando ningún capitán/a puede cambiar la suya (los minutos del torneo antes
     /// del partido) o ya se ha jugado. Antes no: el rival vería la alineación a tiempo de preparar la suya.
     /// </summary>
-    private bool AlineacionesPublicas(ResultadoTorneoFila? resultado, IEnumerable<PartidoEquiposFila> partidos, DateTime? horario, int minutos) =>
+    private static bool AlineacionesPublicas(ResultadoTorneoFila? resultado, IEnumerable<PartidoEquiposFila> partidos, DateTime? horario, DateTime ahora, int minutos) =>
         Jugada(resultado, partidos)
-        || (ReglasAlineacion.ConHora(horario) is { } dia && ReglasAlineacion.Cerrada(dia, (reloj?.AhoraMadrid ?? DateTimeOffset.Now).DateTime, minutos));
+        || (ReglasAlineacion.ConHora(horario) is { } dia && ReglasAlineacion.Cerrada(dia, ahora, minutos));
 
     /// <summary>Si una eliminatoria por equipos ya tiene algún resultado (global o de alguno de sus partidos).</summary>
     internal static bool Jugada(ResultadoTorneoFila? resultado, IEnumerable<PartidoEquiposFila> partidos) =>
