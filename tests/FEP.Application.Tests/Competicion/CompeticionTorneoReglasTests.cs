@@ -31,7 +31,7 @@ public sealed class CompeticionTorneoReglasTests
     [Fact]
     public void La_visibilidad_sigue_los_flags_del_desglose()
     {
-        var d = Desglose(("VerPrimera", "S"), ("VerSegunda", "N "), ("VerLiguilla", "N"), ("VerGrupoB", "N"), ("Consola1", 1), ("Consola3", "0"));
+        var d = Desglose(("VerPrimera", "S"), ("VerSegunda", "N "), ("VerLiguilla", "N"), ("VerGrupoB", "N"), ("Consola1", 1), ("VerTerceraC", "S"), ("Consola6", 1));
 
         Assert.True(ConsultarCompeticionTorneo.Visible(null, "Final", 2));            // sin desglose, se muestra
         Assert.True(ConsultarCompeticionTorneo.Visible(d, "Final", 1));
@@ -39,8 +39,9 @@ public sealed class CompeticionTorneoReglasTests
         Assert.False(ConsultarCompeticionTorneo.Visible(d, "Liguilla", 1));          // solo «LIGUILLA» usa VerLiguilla
         Assert.True(ConsultarCompeticionTorneo.Visible(d, "GrupoA", 1));
         Assert.False(ConsultarCompeticionTorneo.Visible(d, "GrupoB", 1));
-        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Consola", 1));            // consolación espejo
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Consola", 1));            // sin publicar (VerPrimeraC vacío)
         Assert.True(ConsultarCompeticionTorneo.Visible(d, "Consola", 3));
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Consola", 6));            // consolación espejo de un nivel sin Ver…C
         Assert.True(ConsultarCompeticionTorneo.Visible(d, "Final", 201));             // niveles sin columna: visibles
         Assert.False(ConsultarCompeticionTorneo.Visible(Desglose(("VerCuadros", "N")), "Final", 1));
     }
@@ -71,7 +72,32 @@ public sealed class CompeticionTorneoReglasTests
         Assert.True(ConsultarCompeticionTorneo.Visible(d, "Consola", 1, equipos: true));     // VerPrimeraC = S aunque sea «espejo»
         Assert.False(ConsultarCompeticionTorneo.Visible(d, "Consola", 2, equipos: true));
         Assert.True(ConsultarCompeticionTorneo.Visible(d, "Consola", 4, equipos: true));     // aunque el cuadro final (VerCuarta) esté oculto
-        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Consola", 1));                   // por parejas sigue la regla del espejo
+    }
+
+    /// <summary>Parejas (28412, 28518, 28612): la consolación sale con Ver…C = «S», aunque sea «espejo», y nunca sin publicar.</summary>
+    [Fact]
+    public void Por_parejas_la_consolacion_sale_solo_si_esta_publicada()
+    {
+        var d = Desglose(("VerPrimera", "S"), ("VerSegunda", "N"), ("VerPrimeraC", "S "), ("VerSegundaC", "S"), ("VerTerceraC", "N"),
+            ("VerPreviaC", "S"), ("Consola1", 1), ("Consola2", 1), ("ConsolaPrevia", 1));
+
+        Assert.True(ConsultarCompeticionTorneo.Visible(d, "Consola", 1));
+        Assert.True(ConsultarCompeticionTorneo.Visible(d, "Consola", 2));                    // aunque el cuadro final esté oculto
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Consola", 3));
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Consola", 4));                   // sin marcar: aún no publicada
+        Assert.True(ConsultarCompeticionTorneo.Visible(d, "Consola", 21));
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Consola", 31));
+    }
+
+    [Theory]
+    [InlineData("Consola", false, true)]      // vacía y partida en A y B: no se enseña
+    [InlineData("Consola", true, false)]
+    [InlineData("ConsolaA", false, false)]
+    [InlineData("FinalA", false, false)]
+    public void La_consolacion_vacia_partida_en_A_y_B_no_se_ensena(string fase, bool conParejas, bool oculta)
+    {
+        Assert.Equal(oculta, ConsultarCompeticionTorneo.ConsolacionPartidaVacia(fase, ["FinalA", "FinalB", "Consola   ", "ConsolaA ", "ConsolaB"], conParejas));
+        Assert.False(ConsultarCompeticionTorneo.ConsolacionPartidaVacia(fase, ["Final", "Consola"], conParejas));   // sin partir, sí
     }
 
     [Fact]

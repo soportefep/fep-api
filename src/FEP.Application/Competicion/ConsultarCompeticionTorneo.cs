@@ -299,6 +299,12 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             }
 
             var clave = Clave(genero, categoria, fase, nivel);
+            if (ConsolacionPartidaVacia(fase, datos.Cuadros.Where(o => Clave(o.Genero, o.Categoria, fase, o.Nivel) == clave).Select(o => o.Cuadro),
+                lineas[clave].Any(l => l.Pareja is > 0)))
+            {
+                continue;
+            }
+
             var deCategoria = Clave(genero, categoria, null, null);
             ParejaCuadroDto? ParejaDe(LineaTorneoFila? l) => l is null ? null : ParejaLinea(l, equipos, datos.Equipos, jugadores[(deCategoria, l.Pareja ?? 0)]);
 
@@ -374,13 +380,22 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
     internal static string NombreTriangulo(int avance, int primero) =>
         "Partido " + (primero - avance + 1).ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// La gestión deja un cuadro «Consola» sin parejas cuando la consolación va partida en «ConsolaA» y «ConsolaB» (menores,
+    /// 28612). No se enseña, como en el circuito de menores, que solo enlaza las dos partes.
+    /// </summary>
+    internal static bool ConsolacionPartidaVacia(string fase, IEnumerable<string?> fasesDelNivel, bool conParejas) =>
+        !conParejas && Igual.Equals(fase.Trim(), "Consola")
+        && fasesDelNivel.Any(f => Texto.Requerido(f) is { Length: 8 } parte && parte.StartsWith("Consola", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Plaza libre apuntada como si fuera un equipo, con el nombre «EXENTO» o «BYE».</summary>
     internal static bool EsExento(string? equipo) => Texto.Limpio(equipo) is { } n && (Igual.Equals(n, "EXENTO") || Igual.Equals(n, "BYE"));
 
     /// <summary>
     /// Si un cuadro se publica según la fila del desglose de su categoría y género (sin fila, sí). En los torneos por
     /// equipos (<paramref name="equipos"/>) las consolaciones se publican con <c>Ver{Primera…Quinta}C</c>, como los
-    /// enlaces de Camp_Equipos.asp, y no con la regla de la consolación «espejo» de los de parejas.
+    /// enlaces de Camp_Equipos.asp. En los de parejas también (y con las de previa y pre-previa), pero solo si vale «S»,
+    /// como en Camp_Parejas*.asp y Camp_Silla.asp: sin marcar, la gestión aún no la ha publicado.
     /// </summary>
     public static bool Visible(DesgloseFila? desglose, string fase, int nivel, bool equipos = false)
     {
@@ -398,7 +413,13 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         var consolacion = fase.StartsWith('C') || fase.StartsWith('c');
         if (equipos && consolacion)
         {
-            return ColumnaConsolacionEquipos(nivel) is not { } ver || desglose.Texto(ver) != "N";
+            return nivel > 5 || ColumnaConsolacion(nivel) is not { } ver || desglose.Texto(ver) != "N";
+        }
+
+        // Por parejas, igual, pero hace falta la «S»; «Consola…» = 1 no la esconde (28412, 28518: publicada y con resultados).
+        if (consolacion && ColumnaConsolacion(nivel) is { } verC)
+        {
+            return desglose.Texto(verC) == "S";
         }
 
         // Por equipos, un grupo solo depende de su VerGrupo… (aunque el cuadro final esté oculto o no exista).
@@ -418,18 +439,20 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             return false;
         }
 
-        // Consolación «espejo» (Cat_Visibles): no se muestra.
+        // Consolación «espejo» (Cat_Visibles) de los niveles sin Ver…C: no se muestra.
         return !consolacion || desglose.Entero(ColumnaConsola(nivel) ?? string.Empty) != 1;
     }
 
-    /// <summary>Columna que publica la consolación de un nivel en Camp_Equipos.asp (VerPrimeraC…VerQuintaC).</summary>
-    private static string? ColumnaConsolacionEquipos(int nivel) => nivel switch
+    /// <summary>Columna que publica la consolación de un nivel en Camp_*.asp (VerPrimeraC…VerQuintaC, previa y pre-previa).</summary>
+    private static string? ColumnaConsolacion(int nivel) => nivel switch
     {
         1 => "VerPrimeraC",
         2 => "VerSegundaC",
         3 => "VerTerceraC",
         4 => "VerCuartaC",
         5 => "VerQuintaC",
+        21 => "VerPreviaC",
+        31 => "VerPrePreviaC",
         _ => null,
     };
 
