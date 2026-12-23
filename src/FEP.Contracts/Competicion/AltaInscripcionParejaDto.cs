@@ -9,7 +9,7 @@ namespace FEP.Contracts.Competicion;
 /// <param name="FinInscripcion">Cierre de la inscripción (hora de Madrid).</param>
 /// <param name="Abierta">Se puede inscribir ahora (plazo abierto, torneo de parejas que se inscribe aquí y pago disponible).</param>
 /// <param name="Motivo">
-/// Por qué no se puede, si no se puede: <c>cerrada</c> (fuera de plazo), <c>web-actual</c> (este tipo de torneo se
+/// Por qué no se puede, si no se puede: <c>cancelado</c> (el torneo), <c>cerrada</c> (fuera de plazo), <c>web-actual</c> (este tipo de torneo se
 /// inscribe en la web actual) o <c>sin-pago</c> (la pasarela de pago no está configurada en el servidor).
 /// </param>
 /// <param name="SoloUnJugador">Inscripción individual (<c>InscripcionSolo</c>): sin jugador/a 2.</param>

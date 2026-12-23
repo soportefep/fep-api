@@ -40,6 +40,7 @@ public sealed class AltaInscripcionParejaTests
 
     private sealed class Falso : IAltaInscripcionesRepository, IEnvioCorreo
     {
+        public string Nombre { get; init; } = "OPEN PRUEBA ";
         public string Modalidad { get; init; } = "ABSOLUTO";
         public DateTime Fin { get; init; } = new(2026, 12, 20, 14, 0, 0);
         public string Solo { get; init; } = "N";
@@ -52,7 +53,7 @@ public sealed class AltaInscripcionParejaTests
         public bool Pagada { get; set; }
 
         public Task<TorneoAltaFila?> TorneoAsync(int idTorneo, CancellationToken ct) => Task.FromResult(idTorneo == 31400
-            ? new TorneoAltaFila(31400, "OPEN PRUEBA ", "S", 0, 2026, "PAREJAS", Modalidad, "", "N", Fin, Solo, "S", 50, "<p>Info</p>", "<p>&nbsp;</p>")
+            ? new TorneoAltaFila(31400, Nombre, "S", 0, 2026, "PAREJAS", Modalidad, "", "N", Fin, Solo, "S", 50, "<p>Info</p>", "<p>&nbsp;</p>")
             : null);
 
         public Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
@@ -411,6 +412,21 @@ public sealed class AltaInscripcionParejaTests
         var f = new Falso();
         await Caso(f).InscribirAsync(31400, Pareja() with { Categoria = "Cat40", AceptaReubicacion = true }, default);
         Assert.Equal(("ABSOLUTO", null), (f.Guardadas[0].Categoria, f.Guardadas[0].Reubicar));
+    }
+
+    [Theory]
+    [InlineData("&#128226;CANCELADO  &#10060; CIRCUITO DE VETERANOS 3")]
+    [InlineData("TYC 1 (cancelado)")]
+    [InlineData("Copa Cancelada")]
+    public async Task En_un_torneo_cancelado_no_se_inscribe_aunque_el_plazo_siga_abierto(string nombre)
+    {
+        var f = new Falso { Nombre = nombre };
+        var formulario = await Caso(f).FormularioAsync(31400, default);
+        Assert.Equal((false, "cancelado"), (formulario!.Abierta, formulario.Motivo));
+        var r = await Caso(f).InscribirAsync(31400, Pareja(), default);
+        Assert.Equal((EstadoAltaInscripcion.NoDisponible, "cancelado"), (r.Estado, r.Motivo));
+        Assert.Contains("se ha cancelado", r.Mensaje, StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
     }
 
     [Fact]

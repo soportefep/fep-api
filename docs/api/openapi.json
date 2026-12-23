@@ -4437,7 +4437,7 @@
             }
           },
           "409": {
-            "description": "No se puede inscribir aquí ahora (`motivo`: `cerrada`, `web-actual` o `sin-pago`).",
+            "description": "No se puede inscribir aquí ahora (`motivo`: `cancelado`, `cerrada`, `web-actual` o `sin-pago`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -24679,7 +24679,7 @@
               "null",
               "string"
             ],
-            "description": "Por qué no se puede, si no se puede: `cerrada` (fuera de plazo), `web-actual` (este tipo de torneo se\ninscribe en la web actual) o `sin-pago` (la pasarela de pago no está configurada en el servidor)."
+            "description": "Por qué no se puede, si no se puede: `cancelado` (el torneo), `cerrada` (fuera de plazo), `web-actual` (este tipo de torneo se\ninscribe en la web actual) o `sin-pago` (la pasarela de pago no está configurada en el servidor)."
           },
           "soloUnJugador": {
             "type": "boolean",

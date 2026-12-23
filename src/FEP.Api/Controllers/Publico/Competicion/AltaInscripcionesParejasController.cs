@@ -40,7 +40,7 @@ public sealed class AltaInscripcionesParejasController(AltaInscripcionPareja cas
     /// <response code="201">Guardada, pendiente de pago.</response>
     /// <response code="400">Faltan datos o algún jugador/a no cumple (el detalle dice qué).</response>
     /// <response code="404">No existe el torneo.</response>
-    /// <response code="409">No se puede inscribir aquí ahora (<c>motivo</c>: <c>cerrada</c>, <c>web-actual</c> o <c>sin-pago</c>).</response>
+    /// <response code="409">No se puede inscribir aquí ahora (<c>motivo</c>: <c>cancelado</c>, <c>cerrada</c>, <c>web-actual</c> o <c>sin-pago</c>).</response>
     /// <response code="429">Demasiadas peticiones.</response>
     [HttpPost("torneos/{idTorneo:int}")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]

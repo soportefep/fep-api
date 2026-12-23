@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using FEP.Application.Comun;
 using FEP.Application.Contenidos;
 using FEP.Contracts.Competicion;
@@ -266,6 +267,7 @@ public sealed class AltaInscripcionPareja(
         {
             return new(EstadoAltaInscripcion.NoDisponible, Mensaje: motivo switch
             {
+                "cancelado" => "Este torneo se ha cancelado: no admite inscripciones.",
                 "cerrada" => "La inscripción de este torneo está cerrada.",
                 "sin-pago" => "La inscripción con pago aún no está disponible en esta web. Inscríbete en la web actual de la FEP.",
                 _ => "Este torneo se inscribe en la web actual de la FEP.",
@@ -539,9 +541,17 @@ public sealed class AltaInscripcionPareja(
             ? [.. desgloses.Where(d => Si(d.Visible) && Texto.Limpio(d.Tipo) is not null)]
             : [.. desgloses.Where(d => Texto.Limpio(d.Tipo)?.ToUpperInvariant() == Categoria)];
 
+    /// <summary>
+    /// Torneo cancelado. La BD no tiene una marca para eso: comunicación lo escribe en el nombre («📢CANCELADO ❌ …»,
+    /// «TYC 1 (cancelado)»), y con el plazo abierto se habría podido pagar.
+    /// </summary>
+    private static bool Cancelado(string? nombre) =>
+        nombre is not null && Regex.IsMatch(nombre, @"\bcancelad[oa]s?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     /// <summary>Por qué no se puede inscribir ahora (<c>null</c> si se puede).</summary>
     private string? Motivo(TorneoAltaFila t, IReadOnlyList<DesgloseAltaFila> desgloses) =>
-        !TipoAdmitido(t.IdFederacion, t.TipoTorneo, t.ModalidadTorneo, t.Circuito, t.Liga)
+        Cancelado(t.Torneo) ? "cancelado"
+        : !TipoAdmitido(t.IdFederacion, t.TipoTorneo, t.ModalidadTorneo, t.Circuito, t.Liga)
             || !Admitidos(t, desgloses).Any(d => d.Cuota is > 0) ? "web-actual"
         : t.FinInscripcion is not { } fin || reloj.AhoraMadrid.DateTime >= fin ? "cerrada"
         : !pago.Configurado ? "sin-pago"
