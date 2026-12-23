@@ -15,10 +15,11 @@ namespace FEP.Contracts.Competicion;
 /// <param name="Grupos">Grupos de competición (<c>absoluto</c>, <c>menores</c>, <c>veteranos</c>, <c>silla</c>) según la
 /// categoría de su prueba en el calendario. Vacía si el torneo no está en el calendario o su categoría no es de ningún grupo.</param>
 /// <param name="FinPreinscripcion">Solo torneos por equipos con preinscripción: fin del plazo para preinscribirse (hora de Madrid).</param>
+/// <param name="Enlace">Página del torneo fuera de la FEP (la de su federación u organizador), si se gestiona allí. Solo en el listado del Programa Impulso.</param>
 public sealed record TorneoResumenDto(
     int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
     string? Club, string? Ciudad, string? Modalidad, string? Tipo, string? CartelUrl, IReadOnlyList<string> Grupos,
-    DateTime? FinPreinscripcion = null);
+    DateTime? FinPreinscripcion = null, string? Enlace = null);
 
 /// <summary>Ficha de un torneo (sin cuadros: están en los endpoints de cuadros).</summary>
 /// <param name="Id">Identificador público del torneo (<c>IdPrueba</c>).</param>

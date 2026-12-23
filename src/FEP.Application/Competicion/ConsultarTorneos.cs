@@ -108,6 +108,26 @@ public sealed class ConsultarTorneos(ICompeticionRepository repositorio, IReloj 
     public async Task<IReadOnlyList<TorneoResumenDto>> EmpresasAsync(CancellationToken ct) =>
         [.. (await repositorio.TorneosEmpresasAsync(ct).ConfigureAwait(false)).Select(f => Resumen(f.FechaInicio?.Year ?? 0, f))];
 
+    /// <summary>Torneos del Programa Impulso (antes Impulso.asp), de todos los años, del más reciente al más antiguo.</summary>
+    public async Task<IReadOnlyList<TorneoResumenDto>> ImpulsoAsync(CancellationToken ct) =>
+        [.. (await repositorio.TorneosImpulsoAsync(ct).ConfigureAwait(false))
+            .Select(f => Resumen(f.FechaInicio?.Year ?? 0, f) with { Enlace = EnlaceExterno(f.LinkCuadros) })];
+
+    /// <summary>
+    /// La gestión guarda la dirección sin «https://» (el ASP se lo pone delante); si ya lo lleva, vale igual. <c>null</c> si está
+    /// vacía o no es una dirección web: entonces el torneo tiene su ficha en la FEP.
+    /// </summary>
+    internal static string? EnlaceExterno(string? link)
+    {
+        if (TextoONulo(link)?.Replace('\\', '/') is not { } l)
+        {
+            return null;
+        }
+
+        var url = l.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || l.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? l : "https://" + l.TrimStart('/');
+        return Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Host.Contains('.', StringComparison.Ordinal) && u.UserInfo.Length == 0 ? u.AbsoluteUri : null;
+    }
+
     private TorneoResumenDto Resumen(int temporada, TorneoFila f) => new(
             // La gestión guarda algunos nombres con entidades HTML (emojis como «&#128104;»): se devuelven ya convertidos.
             f.IdPrueba, f.IdFederacion, System.Net.WebUtility.HtmlDecode(f.Torneo?.Trim() ?? string.Empty), Dia(f.FechaInicio), Dia(f.FechaFin), f.FechaInscripcion,

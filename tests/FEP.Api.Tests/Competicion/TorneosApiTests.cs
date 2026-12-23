@@ -51,6 +51,18 @@ public sealed class TorneosApiTests(FabricaApi fabrica) : IClassFixture<FabricaA
     }
 
     [Fact]
+    public async Task El_Programa_Impulso_sale_entero_y_cada_torneo_con_su_pagina_de_fuera_si_la_tiene()
+    {
+        var torneos = await new CompeticionFalsos().Api(fabrica).CreateClient()
+            .GetFromJsonAsync<JsonElement>(new Uri("/api/v1/competicion/torneos/impulso", UriKind.Relative));
+
+        Assert.Equal([2014, 2013], torneos.EnumerateArray().Select(t => t.GetProperty("id").GetInt32()));
+        Assert.Equal("Impulso Castellón", torneos[0].GetProperty("nombre").GetString());
+        Assert.Equal("https://ejemplo.test/torneos/impulso", torneos[0].GetProperty("enlace").GetString());
+        Assert.Equal(JsonValueKind.Null, torneos[1].GetProperty("enlace").ValueKind);
+    }
+
+    [Fact]
     public async Task Las_ligas_son_los_torneos_por_equipos_con_liga()
     {
         var falsos = new CompeticionFalsos();

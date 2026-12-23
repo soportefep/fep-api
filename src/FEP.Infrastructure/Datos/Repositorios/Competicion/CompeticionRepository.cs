@@ -96,6 +96,21 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
         return [.. filas.Select(f => f.ARecord())];
     }
 
+    public async Task<IReadOnlyList<TorneoFila>> TorneosImpulsoAsync(CancellationToken ct)
+    {
+        // Como Impulso.asp, con todos los años juntos.
+        const string sql = $"""
+            SELECT {ColumnasTorneo}, t.Circuito, t.FotoCartel, CAST(t.LinkCuadros AS nvarchar(400)) AS LinkCuadros
+            FROM SFEP_Torneos AS t
+            LEFT JOIN SFEP_Clubes AS c ON t.Club = c.IdClub
+            WHERE t.Borrado = 'N' AND t.Visible = 'S' AND t.IdFederacion = 0 AND t.ProgramaImpulso = 'S'
+            ORDER BY t.FechaInicio DESC, t.IdPrueba DESC;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var filas = await conexion.QueryAsync<FilaTorneo>(new CommandDefinition(sql, cancellationToken: ct)).ConfigureAwait(false);
+        return [.. filas.Select(f => f.ARecord())];
+    }
+
     public async Task<(int Total, IReadOnlyList<TorneoFila> Filas)> FinalizadosAsync(
         int idFederacion, DateTime antesDe, int saltar, int limite, CancellationToken ct)
     {
@@ -204,10 +219,11 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
         public string? CartelBanner { get; set; }
         public string? Circuito { get; set; }
         public DateTime? FinPreinscripcion { get; set; }
+        public string? LinkCuadros { get; set; }
 
         public TorneoFila ARecord() =>
             new(IdPrueba, IdFederacion, Torneo, Sede.Nombre(Club, Club2), FechaInicio, FechaFin, FechaInscripcion, TipoTorneo, ModalidadTorneo, Ciudad,
-                FotoCartel, CategoriaCalendario, TextoCategoriaCalendario, CartelBanner, Circuito, FinPreinscripcion);
+                FotoCartel, CategoriaCalendario, TextoCategoriaCalendario, CartelBanner, Circuito, FinPreinscripcion, LinkCuadros);
     }
 
     private sealed class FilaNacimiento

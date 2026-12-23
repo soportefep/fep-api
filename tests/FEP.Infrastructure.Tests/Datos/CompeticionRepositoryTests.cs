@@ -73,6 +73,16 @@ public sealed class CompeticionRepositoryTests(BaseDatosPruebas bd)
     }
 
     [FactConDocker]
+    public async Task Los_del_Programa_Impulso_son_los_visibles_de_la_FEP_con_su_pagina_de_fuera()
+    {
+        var torneos = await Repo(r => r.TorneosImpulsoAsync(default));
+
+        // Ni el oculto (90013) ni el de otra federación (2010).
+        Assert.Equal([90012, 90011], torneos.Select(t => t.IdPrueba));
+        Assert.Equal(["ejemplo.test/torneos/impulso", ""], torneos.Select(t => t.LinkCuadros));
+    }
+
+    [FactConDocker]
     public async Task Los_finalizados_son_de_parejas_de_su_federacion_y_de_la_FEP_y_se_paginan()
     {
         var antes = new DateTime(2026, 11, 30);

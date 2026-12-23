@@ -12,11 +12,12 @@ public sealed record CalendarioFila(DateTime FechaIni, DateTime? FechaFin, strin
 /// tipo Evento, <c>Link</c> con <c>IdTorneo=&lt;id&gt;</c>): ahí es donde comunicación sube los carteles. Solo en <c>TorneosAsync</c>.</param>
 /// <param name="Circuito">Circuito del torneo (<c>SILLA</c> en los de silla de ruedas). Solo en <c>TorneosAsync</c>.</param>
 /// <param name="FinPreinscripcion"><c>FechaPreInscripcion</c> de los de equipos con <c>Preinscripcion = S</c>. Solo en <c>TorneosAsync</c>.</param>
+/// <param name="LinkCuadros">Dirección, sin «https://», de la página del torneo en otra web. Solo en <c>TorneosImpulsoAsync</c>.</param>
 public sealed record TorneoFila(
     int IdPrueba, int IdFederacion, string? Torneo, string? Club, DateTime? FechaInicio, DateTime? FechaFin,
     DateTime? FechaInscripcion, string? TipoTorneo, string? ModalidadTorneo, string? Ciudad,
     string? FotoCartel = null, string? CategoriaCalendario = null, string? TextoCategoriaCalendario = null,
-    string? CartelBanner = null, string? Circuito = null, DateTime? FinPreinscripcion = null);
+    string? CartelBanner = null, string? Circuito = null, DateTime? FinPreinscripcion = null, string? LinkCuadros = null);
 
 /// <summary>Filtro del listado de torneos visibles y no borrados (como Listado_Torneos).</summary>
 /// <param name="Liga">«S» solo ligas; «N» el resto.</param>
@@ -50,6 +51,9 @@ public interface ICompeticionRepository
 
     /// <summary>Torneos de empresas de la FEP, visibles y no borrados, de todos los años, del más reciente al más antiguo.</summary>
     Task<IReadOnlyList<TorneoFila>> TorneosEmpresasAsync(CancellationToken ct);
+
+    /// <summary>Torneos del Programa Impulso de la FEP, visibles y no borrados, de todos los años, del más reciente al más antiguo.</summary>
+    Task<IReadOnlyList<TorneoFila>> TorneosImpulsoAsync(CancellationToken ct);
 
     /// <summary>
     /// Torneos de parejas visibles y no borrados de una federación o de la FEP (0) terminados antes de

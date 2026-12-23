@@ -11171,6 +11171,45 @@
         }
       }
     },
+    "/api/v1/competicion/torneos/impulso": {
+      "get": {
+        "tags": [
+          "Torneos"
+        ],
+        "summary": "Torneos del Programa Impulso de la FEP, de todos los años, del más reciente al más antiguo (antes Impulso.asp). El\nlistado de cada temporada no los incluye.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TorneoResumenDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TorneoResumenDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TorneoResumenDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/torneos/{id}": {
       "get": {
         "tags": [
@@ -34021,6 +34060,13 @@
             ],
             "description": "Solo torneos por equipos con preinscripción: fin del plazo para preinscribirse (hora de Madrid).",
             "format": "date-time"
+          },
+          "enlace": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Página del torneo fuera de la FEP (la de su federación u organizador), si se gestiona allí. Solo en el listado del Programa Impulso."
           }
         },
         "description": "Torneo en un listado."
