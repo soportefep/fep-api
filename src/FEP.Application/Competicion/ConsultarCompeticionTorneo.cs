@@ -504,7 +504,8 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                 ganador = 3 - g;
             }
             static string? Obs(string? valor) => Texto.Limpio(valor?.Replace("--", string.Empty, StringComparison.Ordinal));
-            var obs = Obs(p.ObsEquipo1) ?? Obs(p.ObsEquipo2);
+            var (obs1, obs2) = (Obs(p.ObsEquipo1), Obs(p.ObsEquipo2));
+            var obs = obs1 ?? obs2;
             if (j1.Count == 0 && j2.Count == 0 && sets.Count == 0 && obs is null)
             {
                 continue;   // partido aún sin alinear ni jugar
@@ -512,7 +513,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             lista.Add(new PartidoEliminatoriaDto(
                 p.Partido!.Value, alReves ? j2 : j1, alReves ? j1 : j2, ganador,
                 sets.Count == 0 ? null : string.Join('-', sets.Select(s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}/{s.Item2}"))),
-                obs));
+                obs, alReves ? obs2 : obs1, alReves ? obs1 : obs2));
         }
         return lista.Count == 0 ? null : lista;
     }

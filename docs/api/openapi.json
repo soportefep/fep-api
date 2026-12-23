@@ -30712,6 +30712,20 @@
               "string"
             ],
             "description": "Observación del partido («Abandono», «W.O.»…)."
+          },
+          "incidencia1": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Observación puesta al equipo de arriba."
+          },
+          "incidencia2": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Observación puesta al equipo de abajo."
           }
         },
         "description": "Partido de una eliminatoria por equipos."

@@ -384,6 +384,18 @@ public sealed class AlineacionesEquipoTests
         Assert.Equal(EstadoAccesoEquipo.Bloqueado, (await caso.ConsultarAsync(5, Codigo, default)).Estado);
     }
 
+    [Theory]
+    [InlineData(5, "WO", "Ren")]
+    [InlineData(6, "Ren", "WO")]   // guardado con el equipo de abajo primero: se da la vuelta
+    public void Cada_observacion_del_cruce_va_con_su_equipo(int equipo1, string arriba, string abajo)
+    {
+        PartidoEquiposFila P(int numero, string obs1, string obs2) => new("M", "ABSOLUTO", "Final", 1, 1, 1, numero, equipo1, 11 - equipo1,
+            "ANA", "BEA", "EVA", "FE", 0, 0, 0, 0, 0, 0, obs1, obs2, "0", "0");
+        var partidos = ConsultarCompeticionTorneo.Enfrentamiento([P(1, "WO", "Ren"), P(2, "--", "")], 6)!;
+        Assert.Equal((arriba, abajo, "WO"), (partidos[0].Incidencia1, partidos[0].Incidencia2, partidos[0].Incidencia));
+        Assert.Equal((null, null, null), (partidos[1].Incidencia1, partidos[1].Incidencia2, partidos[1].Incidencia));
+    }
+
     [Fact]
     public async Task Los_cuadros_no_ensenan_las_parejas_hasta_que_ya_no_se_pueden_cambiar()
     {

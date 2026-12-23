@@ -153,8 +153,11 @@ public sealed record PartidoDto(
 /// <param name="Ganador">1 o 2 si ya hay ganador; <c>null</c> si no.</param>
 /// <param name="Resultado">Juegos de cada set del equipo de arriba y del de abajo, «7/6-6/2» (<c>null</c> sin sets).</param>
 /// <param name="Incidencia">Observación del partido («Abandono», «W.O.»…).</param>
+/// <param name="Incidencia1">Observación puesta al equipo de arriba.</param>
+/// <param name="Incidencia2">Observación puesta al equipo de abajo.</param>
 public sealed record PartidoEliminatoriaDto(
-    int Numero, IReadOnlyList<string> Jugadores1, IReadOnlyList<string> Jugadores2, int? Ganador, string? Resultado, string? Incidencia);
+    int Numero, IReadOnlyList<string> Jugadores1, IReadOnlyList<string> Jugadores2, int? Ganador, string? Resultado, string? Incidencia,
+    string? Incidencia1 = null, string? Incidencia2 = null);
 
 /// <summary>Pareja (o equipo) en un cuadro.</summary>
 /// <param name="IdPareja">Número de la pareja en el cuadro (<c>null</c> en un bye o una plaza de previa).</param>
