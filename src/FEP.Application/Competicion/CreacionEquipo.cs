@@ -154,7 +154,8 @@ public sealed class CreacionEquipo(
         var t = await repositorio.TorneoAsync(idTorneo, club.IdAcceso, ct).ConfigureAwait(false);
         RespuestaAccesoEquipo<T>? no =
             t is null ? new(EstadoAccesoEquipo.NoExiste, Mensaje: "No hay ningún torneo con ese número.")
-            : t.OtroProceso || Igual(t.Empresas, "S") ? new(EstadoAccesoEquipo.Cerrada, Mensaje: "Este torneo tiene su propio formulario de inscripción.", Motivo: "otro-proceso")
+            : Igual(t.Empresas, "S") ? new(EstadoAccesoEquipo.Cerrada, Mensaje: "Los torneos de empresas ya no admiten inscripciones.", Motivo: "otro-proceso")
+            : t.OtroProceso ? new(EstadoAccesoEquipo.Cerrada, Mensaje: "Este torneo tiene su propio formulario de inscripción.", Motivo: "otro-proceso")
             : !(t.FinInscripcion is { } fin && reloj.AhoraMadrid.DateTime < fin) ? new(EstadoAccesoEquipo.Cerrada,
                 Mensaje: "La inscripción del torneo ya está cerrada: no se pueden crear equipos nuevos.", Motivo: "inscripcion-cerrada")
             : Texto.Limpio(t.Equipo) is null or "0" or "--" || (t.Copa && CopaDe(t) is null) ? new(EstadoAccesoEquipo.Cerrada,

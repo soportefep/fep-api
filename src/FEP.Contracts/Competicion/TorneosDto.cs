@@ -60,7 +60,7 @@ public sealed record TorneoResumenDto(
 /// La pareja se inscribe (y paga) en la web nueva: torneo de parejas de la FEP que antes se inscribía en Camp_Parejas.asp
 /// y la pasarela de pago está configurada. Si no, «Inscribirme» sigue llevando a la web actual.
 /// </param>
-/// <param name="Empresas">Torneo de empresas (<c>Empresas='S'</c>): las empresas se inscriben en la página inscribir-empresa.</param>
+/// <param name="Empresas">Torneo de empresas (<c>Empresas='S'</c>): ya no se organizan, solo queda su histórico.</param>
 /// <param name="ClaseEquipos">Solo torneos por equipos: de quién son los equipos (CLUBES, AUTONOMICA…).</param>
 /// <param name="FinPreinscripcionClub">
 /// Hasta cuándo puede un club preinscribirse (hora de Madrid); <c>null</c> si en este torneo no se preinscriben clubes.

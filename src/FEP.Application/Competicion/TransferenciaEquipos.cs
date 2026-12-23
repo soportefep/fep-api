@@ -113,7 +113,7 @@ public sealed class TransferenciaEquipos(
         }
 
         // Con una parte aleatoria: la carpeta se ve desde internet y el nombre no se tiene que poder adivinar.
-        var archivo = $"{prefijo}-transferencia-{RandomNumberGenerator.GetHexString(12, lowercase: true)}.{InscripcionEmpresa.ExtensionJustificante(justificante!)}";
+        var archivo = $"{prefijo}-transferencia-{RandomNumberGenerator.GetHexString(12, lowercase: true)}.{PreinscripcionClub.ExtensionJustificante(justificante!)}";
         if (!await repositorio.TransferenciaAsync(
             idTorneo, equipos, archivo, reloj.AhoraMadrid.DateTime, () => documentos.GuardarAsync(archivo, justificante!, ct), ct).ConfigureAwait(false))
         {

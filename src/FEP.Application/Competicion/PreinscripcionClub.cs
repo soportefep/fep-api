@@ -20,7 +20,7 @@ namespace FEP.Application.Competicion;
 /// Cierre de la inscripción (<c>FechaInscripcion</c>): es el plazo de los torneos sin preinscripción aparte
 /// (<c>Preinscripcion</c> distinto de «S»), en los que el club paga sus equipos y recibe la clave igual que en los demás.
 /// </param>
-/// <param name="Empresas">«S» si es de empresas: se inscriben en su propia página, no como clubes.</param>
+/// <param name="Empresas">«S» si es de empresas: no admite preinscripción de clubes.</param>
 /// <param name="IdFederacion">Federación organizadora (0 = FEP, la única que cobra con su pasarela).</param>
 public sealed record TorneoPreinscripcionFila(
     int IdTorneo, string? Torneo, string? Visible, string? Preinscripcion, string? ClaseEquipos, DateTime? FinPreinscripcion,
@@ -533,17 +533,17 @@ public sealed class PreinscripcionClub(
     internal static string? ErrorJustificante(byte[]? justificante) =>
         justificante is not { Length: > 0 } j ? "Adjunta el justificante de la transferencia."
         : j.Length > MaximoPdf ? $"El justificante no puede pasar de {MaximoPdf / 1024 / 1024} MB."
-        : InscripcionEmpresa.ExtensionJustificante(j) is null ? "El justificante tiene que ser un PDF, JPG o PNG."
+        : ExtensionJustificante(j) is null ? "El justificante tiene que ser un PDF, JPG o PNG."
         : null;
 
     /// <summary>Como el <c>{IdAcceso}-pago.pdf</c> de Camp_Equipos_AltaSubir2.asp, con la extensión que sea.</summary>
     private static string NombreJustificante(int idAcceso, byte[] justificante) =>
-        string.Create(CultureInfo.InvariantCulture, $"{idAcceso}-pago.{InscripcionEmpresa.ExtensionJustificante(justificante)}");
+        string.Create(CultureInfo.InvariantCulture, $"{idAcceso}-pago.{ExtensionJustificante(justificante)}");
 
     private static AdjuntoCorreo AdjuntoJustificante(int idAcceso, byte[] justificante) => Adjunto(NombreJustificante(idAcceso, justificante), justificante);
 
     internal static AdjuntoCorreo Adjunto(string nombre, byte[] justificante) => new(nombre, justificante,
-        InscripcionEmpresa.ExtensionJustificante(justificante) switch { "jpg" => "image/jpeg", "png" => "image/png", _ => "application/pdf" });
+        ExtensionJustificante(justificante) switch { "jpg" => "image/jpeg", "png" => "image/png", _ => "application/pdf" });
 
     private CorreoSaliente AvisoTransferencia(PreinscripcionPendienteFila p, string torneo, string club, string email, AdjuntoCorreo justificante)
     {
@@ -649,6 +649,13 @@ public sealed class PreinscripcionClub(
     private static bool EmailValido(string email) =>
         email.Length <= 150 && MailAddress.TryCreate(email, out var m) && m.Address == email && email.Contains('.', StringComparison.Ordinal);
 
+    /// <summary>pdf, jpg o png según los primeros bytes; <c>null</c> si no es ninguno.</summary>
+    internal static string? ExtensionJustificante(byte[] c) =>
+        EsPdf(c) ? "pdf"
+        : c.Length > 3 && c[0] == 0xFF && c[1] == 0xD8 && c[2] == 0xFF ? "jpg"
+        : c.Length > 8 && c[0] == 0x89 && c[1] == 0x50 && c[2] == 0x4E && c[3] == 0x47 ? "png"
+        : null;
+
     /// <summary>Empieza por «%PDF-» (se ignora lo que haya antes en los primeros bytes, como hacen los lectores).</summary>
     internal static bool EsPdf(byte[] contenido)
     {
@@ -703,7 +710,7 @@ public sealed class PreinscripcionClub(
         return new CorreoSaliente(para, email is not null && EmailValido(email) ? email : null, $"ERROR PREINSCRIPCIÓN: {club} · {torneo}", t.ToString(), copia,
             autorizacion is { Length: > 0 and <= MaximoPdf } && EsPdf(autorizacion) ? new($"autorizacion-{referencia}.pdf", autorizacion, "application/pdf") : null,
             justificante is not null && ErrorJustificante(justificante) is null
-                ? Adjunto($"justificante-{referencia}.{InscripcionEmpresa.ExtensionJustificante(justificante)}", justificante) : null);
+                ? Adjunto($"justificante-{referencia}.{ExtensionJustificante(justificante)}", justificante) : null);
     }
 
     /// <summary>Para competición: hay que comprobar si el club escrito a mano está en la base de datos.</summary>

@@ -332,7 +332,7 @@ public sealed partial class AltaLicencias(
             return Mal($"El justificante no puede pasar de {MaximoJustificante / 1024 / 1024} MB.");
         }
 
-        extension = InscripcionEmpresa.ExtensionJustificante(justificante);
+        extension = PreinscripcionClub.ExtensionJustificante(justificante);
         return extension is null ? Mal("El justificante tiene que ser un PDF, JPG o PNG.") : null;
     }
 

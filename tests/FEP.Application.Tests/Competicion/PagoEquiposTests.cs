@@ -75,7 +75,6 @@ public sealed class PagoEquiposTests
             4100 when Preinscripcion is { } p => new PedidoEquiposFila(PagoEquipos.Preinscripcion, p.IdAcceso, p.IdTorneo, p.Torneo, p.Club, p.Precio, p.CodigoPasarela == "0000"),
             4101 when Equipo is { } e => new PedidoEquiposFila(PagoEquipos.Equipo, e.IdEquipo, e.IdTorneo, e.Torneo, e.NombreEquipo, e.Cuota, e.ResultadoTpv == "0000"),
             4200 => new PedidoEquiposFila(PagoEquipos.Equipo, 801, 28854, "COPA DE ESPAÑA", "MADRID 1", 320m, false, 2, 1),
-            4300 => new PedidoEquiposFila(PagoEquipos.Empresa, 7, 40001, "CTO. EMPRESAS", "ACME", 350m, false),
             _ => (PedidoEquiposFila?)null,
         });
 
@@ -137,7 +136,7 @@ public sealed class PagoEquiposTests
     }
 
     internal static PagoEquipos Caso(Falso f, bool configurado = true, string? cuenta = null, EliminacionCopaSinPagar? sinPagar = null) =>
-        new(f, Pago(configurado), Opciones, null, new OpcionesPreinscripcion { Cuenta = cuenta }, null, sinPagar);
+        new(f, Pago(configurado), Opciones, new OpcionesPreinscripcion { Cuenta = cuenta }, null, sinPagar);
 
     private sealed class RelojEn(DateTime ahora) : FEP.Application.Comun.IReloj
     {
@@ -153,7 +152,7 @@ public sealed class PagoEquiposTests
     {
         var cierre = new DateTime(2026, 12, 20, 14, 0, 0);
         var f = new Falso { Preinscripcion = new(7, 30153, "CTO. EQUIPOS", "Club Uno", 120m, null, "P", 0, null, cierre) };
-        var caso = new PagoEquipos(f, Pago(true), Opciones, null, null, new RelojEn(cierre.AddMinutes(minutos)));
+        var caso = new PagoEquipos(f, Pago(true), Opciones, null, new RelojEn(cierre.AddMinutes(minutos)));
 
         Assert.Equal(esperado, (await caso.PagarPreinscripcionAsync(7, CancellationToken.None)).Estado);
 
@@ -315,22 +314,10 @@ public sealed class PagoEquiposTests
     }
 
     [Fact]
-    public async Task La_empresa_paga_el_precio_mas_IVA_y_Redsys_lo_confirma()
+    public async Task La_inscripcion_antigua_de_una_empresa_no_se_paga()
     {
         var f = new Falso { Preinscripcion = new(7, 40001, "CTO. EMPRESAS", "ACME", 350m, null, "P", 0, "S") };
         Assert.Equal(EstadoPagoEquipos.NoExiste, (await Caso(f).PagarPreinscripcionAsync(7, CancellationToken.None)).Estado);
-
-        var r = await Caso(f).PagarEmpresaAsync(7, CancellationToken.None);
-        Assert.Equal(("empresa", 423.5m), (r.Valor!.Tipo, r.Valor.Importe));
-        Assert.Equal("42350", FirmaRedsys.Valor(Parametros(r.Valor.Pago), "DS_MERCHANT_AMOUNT"));
-
-        var c = await Caso(f).ConfirmarPagoAsync(Respuesta("4300", "42350"), CancellationToken.None);
-        Assert.True(c.Valor!.Pagado);
-        Assert.Equal(("empresa", 423.5m), (c.Valor.Tipo, c.Valor.Importe));
-        Assert.Equal([("empresa", 7, "0000")], f.Anotados);
-
-        var transferencia = new Falso { Preinscripcion = new(7, 40001, "CTO. EMPRESAS", "ACME", 350m, null, "T", 0, "S") };
-        Assert.Equal(EstadoPagoEquipos.NoDisponible, (await Caso(transferencia).PagarEmpresaAsync(7, CancellationToken.None)).Estado);
     }
 
     [Fact]
