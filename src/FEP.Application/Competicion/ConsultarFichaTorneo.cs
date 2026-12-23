@@ -120,7 +120,8 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             equipos && TextoONulo(t.Empresas) != "S" && string.Equals(TextoONulo(t.ClaseEquipos), "CLUBES", StringComparison.OrdinalIgnoreCase)
                 ? PreinscripcionClub.Plazo(t.Preinscripcion, t.FechaPreInscripcion, t.FechaInscripcion) : null,
             equipos && TorneosCopa.Es(t.IdPrueba, t.Circuito),
-            equipos && TextoONulo(t.Liga) == "S");
+            equipos && TextoONulo(t.Liga) == "S",
+            !equipos && string.Equals(TextoONulo(t.Circuito), "INCLUSIVO", StringComparison.OrdinalIgnoreCase));
 
         static string Genero(string? genero) => TextoONulo(genero)?.ToUpperInvariant() ?? string.Empty;
     }

@@ -33786,6 +33786,11 @@
             "type": "boolean",
             "description": "Liga por equipos (`Liga='S'`). Sus categorías llevan la cuota que se cobra a cada equipo.",
             "default": false
+          },
+          "inclusivo": {
+            "type": "boolean",
+            "description": "Circuito inclusivo por parejas (`Circuito='INCLUSIVO'`): se inscribe en Camp_Parejas_Inclusivo.asp, que no cobra por la web.",
+            "default": false
           }
         },
         "description": "Ficha de un torneo (sin cuadros: están en los endpoints de cuadros)."

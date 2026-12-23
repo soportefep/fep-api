@@ -40,6 +40,10 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
                 4003, 0, 2027, "Liga de federaciones", new DateTime(2027, 2, 1), new DateTime(2027, 5, 1), "41", "Sevilla", "S",
                 "EQUIPOS", "ABSOLUTO", null, new DateTime(2027, 1, 20, 12, 0, 0), new DateTime(2027, 1, 15, 12, 0, 0),
                 null, null, null, null, null, null, "S", null, "S", "N", null, null, null, null, 2, ClaseEquipos: "AUTONOMICA"),
+            4004 => new TorneoDatosFila(
+                4004, 0, 2027, "Circuito inclusivo", new DateTime(2027, 2, 1), new DateTime(2027, 2, 2), "28", "Madrid", "S",
+                "PAREJAS", "ABSOLUTO", null, new DateTime(2027, 1, 20, 12, 0, 0), null,
+                null, null, null, null, null, null, "N", null, "S", "N", null, null, null, null, null, Circuito: "INCLUSIVO "),
             _ => (TorneoDatosFila?)null,
         });
 
@@ -193,6 +197,17 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
         Assert.True(ficha.GetProperty("liga").GetBoolean());
         Assert.Equal("Primera Equipos", ficha.GetProperty("categorias")[0].GetProperty("nombre").GetString());
         Assert.Equal(15.5m, ficha.GetProperty("categorias")[0].GetProperty("cuota").GetDecimal());   // la del desglose, no los 100 de la liga
+    }
+
+    [Theory]
+    [InlineData(4001, false)]
+    [InlineData(4004, true)]
+    public async Task La_ficha_dice_si_el_torneo_es_del_circuito_inclusivo(int id, bool inclusivo)
+    {
+        var ficha = await Api().CreateClient().GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/competicion/torneos/{id}", UriKind.Relative));
+
+        Assert.Equal(inclusivo, ficha.GetProperty("inclusivo").GetBoolean());
+        Assert.False(ficha.GetProperty("inscripcionWeb").GetBoolean());
     }
 
     [Fact]
