@@ -269,6 +269,7 @@ public sealed class AltaInscripcionPareja(
             {
                 TorneoCancelado.Motivo => TorneoCancelado.SinInscripciones,
                 "cerrada" => "La inscripción de este torneo está cerrada.",
+                "liga" => "Las ligas por parejas no se inscriben por la web. Escribe a competicion@padelfederacion.es.",
                 "sin-pago" => "La inscripción con pago aún no está disponible en esta web. Inscríbete en la web actual de la FEP.",
                 _ => "Este torneo se inscribe en la web actual de la FEP.",
             }, Motivo: motivo);
@@ -518,6 +519,13 @@ public sealed class AltaInscripcionPareja(
         && !Si(liga)
         && Texto.Limpio(circuito)?.ToUpperInvariant() is not ("INCLUSIVO" or "SILLA");
 
+    /// <summary>
+    /// Liga por parejas de la FEP: no se inscribe por la web, ni aquí ni en la actual, cuyo formulario (Camp_Liga.asp) es el
+    /// de una jornada de madres e hijas de 2022.
+    /// </summary>
+    private static bool EsLigaParejas(TorneoAltaFila t) =>
+        t.IdFederacion == 0 && Si(t.Liga) && string.Equals(Texto.Limpio(t.TipoTorneo), "PAREJAS", StringComparison.OrdinalIgnoreCase);
+
     private static bool EsVeteranos(string? modalidad) => string.Equals(Texto.Limpio(modalidad), "VETERANOS", StringComparison.OrdinalIgnoreCase);
 
     private static bool EsMenores(string? modalidad) => string.Equals(Texto.Limpio(modalidad), "MENORES", StringComparison.OrdinalIgnoreCase);
@@ -544,6 +552,7 @@ public sealed class AltaInscripcionPareja(
     /// <summary>Por qué no se puede inscribir ahora (<c>null</c> si se puede).</summary>
     private string? Motivo(TorneoAltaFila t, IReadOnlyList<DesgloseAltaFila> desgloses) =>
         TorneoCancelado.Es(t.Torneo) ? TorneoCancelado.Motivo
+        : EsLigaParejas(t) ? t.FinInscripcion is { } cierre && reloj.AhoraMadrid.DateTime < cierre ? "liga" : "cerrada"
         : !TipoAdmitido(t.IdFederacion, t.TipoTorneo, t.ModalidadTorneo, t.Circuito, t.Liga)
             || !Admitidos(t, desgloses).Any(d => d.Cuota is > 0) ? "web-actual"
         : t.FinInscripcion is not { } fin || reloj.AhoraMadrid.DateTime >= fin ? "cerrada"

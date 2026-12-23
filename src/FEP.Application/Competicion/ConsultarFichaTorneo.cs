@@ -133,7 +133,7 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             equipos && TextoONulo(t.Empresas) != "S" && string.Equals(TextoONulo(t.ClaseEquipos), "CLUBES", StringComparison.OrdinalIgnoreCase)
                 ? PreinscripcionClub.Plazo(t.Preinscripcion, t.FechaPreInscripcion, t.FechaInscripcion) : null,
             equipos && TorneosCopa.Es(t.IdPrueba, t.Circuito),
-            equipos && TextoONulo(t.Liga) == "S",
+            TextoONulo(t.Liga) == "S",
             !equipos && string.Equals(TextoONulo(t.Circuito), "INCLUSIVO", StringComparison.OrdinalIgnoreCase),
             [.. clasificatorios.Select(c => new ClasificatorioDto(
                 c.IdPrueba, c.IdFederacion, TextoONulo(c.Federacion), c.Torneo?.Trim() ?? string.Empty, Dia(c.FechaInicio), Dia(c.FechaFin), TextoONulo(c.Ciudad)))]);

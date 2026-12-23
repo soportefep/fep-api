@@ -42,6 +42,7 @@ public sealed class AltaInscripcionParejaTests
     {
         public string Nombre { get; init; } = "OPEN PRUEBA ";
         public string Modalidad { get; init; } = "ABSOLUTO";
+        public string Liga { get; init; } = "N";
         public DateTime Fin { get; init; } = new(2026, 12, 20, 14, 0, 0);
         public string Solo { get; init; } = "N";
         public int? ClubAutonomia { get; init; }
@@ -53,7 +54,7 @@ public sealed class AltaInscripcionParejaTests
         public bool Pagada { get; set; }
 
         public Task<TorneoAltaFila?> TorneoAsync(int idTorneo, CancellationToken ct) => Task.FromResult(idTorneo == 31400
-            ? new TorneoAltaFila(31400, Nombre, "S", 0, 2026, "PAREJAS", Modalidad, "", "N", Fin, Solo, "S", 50, "<p>Info</p>", "<p>&nbsp;</p>")
+            ? new TorneoAltaFila(31400, Nombre, "S", 0, 2026, "PAREJAS", Modalidad, "", Liga, Fin, Solo, "S", 50, "<p>Info</p>", "<p>&nbsp;</p>")
             : null);
 
         public Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
@@ -205,6 +206,8 @@ public sealed class AltaInscripcionParejaTests
 
         Assert.Equal("sin-pago", (await Caso(f, configurado: false).FormularioAsync(31400, default))!.Motivo);
         Assert.Equal("web-actual", (await Caso(new Falso { Modalidad = "PROMESAS" }).FormularioAsync(31400, default))!.Motivo);
+        Assert.Equal("liga", (await Caso(new Falso { Liga = "S" }).FormularioAsync(31400, default))!.Motivo);
+        Assert.Equal("cerrada", (await Caso(new Falso { Liga = "S" }, ahora: new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.FromHours(1))).FormularioAsync(31400, default))!.Motivo);
         Assert.Equal("cerrada", (await Caso(f, ahora: new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.FromHours(1))).FormularioAsync(31400, default))!.Motivo);
         Assert.Null(await Caso(f).FormularioAsync(1, default));
     }
