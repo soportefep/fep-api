@@ -57,6 +57,11 @@ public sealed class TorneosApiTests(FabricaApi fabrica) : IClassFixture<FabricaA
         await falsos.Api(fabrica).CreateClient().GetAsync(new Uri("/api/v1/competicion/torneos?federacion=13&temporada=2026&liga=true", UriKind.Relative));
 
         Assert.Equal(new FiltroTorneos(13, 2026, "S", null, "EQUIPOS"), falsos.UltimoFiltro);
+
+        // Las de parejas, si se piden.
+        await falsos.Api(fabrica).CreateClient().GetAsync(new Uri("/api/v1/competicion/torneos?federacion=13&temporada=2026&liga=true&tipo=PAREJAS", UriKind.Relative));
+
+        Assert.Equal(new FiltroTorneos(13, 2026, "S", null, "PAREJAS"), falsos.UltimoFiltro);
     }
 
     [Theory]

@@ -19,7 +19,7 @@ public sealed record TorneoFila(
     string? CartelBanner = null, string? Circuito = null, DateTime? FinPreinscripcion = null);
 
 /// <summary>Filtro del listado de torneos visibles y no borrados (como Listado_Torneos).</summary>
-/// <param name="Liga">«S» solo ligas por equipos; «N» el resto.</param>
+/// <param name="Liga">«S» solo ligas; «N» el resto.</param>
 /// <param name="Modalidad">Modalidad exacta, o <c>null</c> para todas.</param>
 /// <param name="Tipo">Tipo de torneo exacto (PAREJAS, EQUIPOS…), o <c>null</c> para todos.</param>
 public sealed record FiltroTorneos(int IdFederacion, int Anio, string Liga, string? Modalidad, string? Tipo);

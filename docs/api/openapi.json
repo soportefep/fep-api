@@ -11055,7 +11055,7 @@
           {
             "name": "liga",
             "in": "query",
-            "description": "Solo ligas por equipos (si no, se excluyen).",
+            "description": "Solo ligas: por equipos, o las de parejas con `tipo=PAREJAS` (si no, se excluyen).",
             "schema": {
               "type": "boolean",
               "default": false

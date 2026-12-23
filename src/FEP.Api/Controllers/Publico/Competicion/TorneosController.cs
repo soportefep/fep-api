@@ -20,7 +20,7 @@ public sealed class TorneosController(ConsultarTorneos casoDeUso, ConsultarFicha
     /// <param name="temporada">Año de la temporada.</param>
     /// <param name="modalidad">Modalidad exacta (sin distinguir mayúsculas).</param>
     /// <param name="tipo">Tipo de torneo exacto (PAREJAS, EQUIPOS…).</param>
-    /// <param name="liga">Solo ligas por equipos (si no, se excluyen).</param>
+    /// <param name="liga">Solo ligas: por equipos, o las de parejas con <c>tipo=PAREJAS</c> (si no, se excluyen).</param>
     /// <param name="inscripcion"><c>abierta</c>: solo los de plazo de inscripción abierto ahora (hora de Madrid), el que cierra antes primero; en equipos, el de preinscripción.</param>
     /// <param name="pagina">Página (desde 1).</param>
     /// <param name="limite">Torneos por página (1–100).</param>

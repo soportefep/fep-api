@@ -50,7 +50,7 @@ public sealed class ConsultarTorneos(ICompeticionRepository repositorio, IReloj 
 
     /// <summary>
     /// Torneos visibles de una federación y una temporada, por fin de inscripción (el más lejano primero).
-    /// <paramref name="liga"/>: solo ligas por equipos (si no, se excluyen).
+    /// <paramref name="liga"/>: solo ligas, por equipos salvo que <paramref name="tipo"/> diga otra cosa (sin ella, se excluyen).
     /// <paramref name="inscripcion"/> = <c>abierta</c>: solo los que tienen el plazo de inscripción abierto ahora (hora de
     /// Madrid), y entonces el que cierra antes, primero.
     /// </summary>
@@ -88,7 +88,7 @@ public sealed class ConsultarTorneos(ICompeticionRepository repositorio, IReloj 
             return Resultado<PaginaDto<TorneoResumenDto>>.Invalido(nameof(limite), "La página debe estar entre 1 y 10000 y el límite entre 1 y 100.");
         }
 
-        var filtro = new FiltroTorneos(federacion, temporada, liga ? "S" : "N", TextoONulo(modalidad), liga ? "EQUIPOS" : TextoONulo(tipo));
+        var filtro = new FiltroTorneos(federacion, temporada, liga ? "S" : "N", TextoONulo(modalidad), TextoONulo(tipo) ?? (liga ? "EQUIPOS" : null));
         var filas = await repositorio.TorneosAsync(filtro, ct).ConfigureAwait(false);
         if (soloAbiertas)
         {
