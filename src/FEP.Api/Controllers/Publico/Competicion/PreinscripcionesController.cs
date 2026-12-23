@@ -49,7 +49,7 @@ public sealed partial class PreinscripcionesController(
     /// <response code="201">Hecha: número, importe y dónde pagar.</response>
     /// <response code="400">Faltan datos o no valen.</response>
     /// <response code="404">No existe el torneo, no es visible o no es por clubes.</response>
-    /// <response code="409">Plazo cerrado (<c>cerrada</c>) o sin preinscripción (<c>sin-preinscripcion</c>).</response>
+    /// <response code="409">Plazo cerrado (<c>cerrada</c>), torneo cancelado (<c>cancelado</c>) o sin preinscripción (<c>sin-preinscripcion</c>).</response>
     /// <response code="429">Demasiadas peticiones.</response>
     /// <response code="503">Ha fallado al guardarse: se avisa por email a la federación (<c>fallo</c>).</response>
     [HttpPost("{id:int}/preinscripcion")]

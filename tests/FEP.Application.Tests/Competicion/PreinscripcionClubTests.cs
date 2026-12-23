@@ -22,6 +22,7 @@ public sealed class PreinscripcionClubTests
     private sealed class Falso : IPreinscripcionesRepository, IDocumentosPreinscripcion, IEnvioCorreo
     {
         public DateTime? Fin { get; init; } = new(2026, 12, 20, 14, 0, 0);
+        public string Torneo { get; init; } = "CTO. EQUIPOS VETERANOS";
         public string Preinscripcion { get; init; } = "S";
         public string[] Participantes { get; init; } = ["1111111"];
         public PreinscripcionPendienteFila? Pendiente { get; set; } =
@@ -40,7 +41,7 @@ public sealed class PreinscripcionClubTests
 
         public Task<TorneoPreinscripcionFila?> TorneoAsync(int idTorneo, CancellationToken ct) =>
             Task.FromResult(idTorneo == 30153
-                ? new TorneoPreinscripcionFila(30153, "CTO. EQUIPOS VETERANOS", "S", Preinscripcion, "CLUBES ", Fin, Participantes,
+                ? new TorneoPreinscripcionFila(30153, Torneo, "S", Preinscripcion, "CLUBES ", Fin, Participantes,
                     Participantes.Any(p => p is "0012345" or "0011111"),   // como la BD: algún participante es un club
                     FinInscripcion, Empresas, IdFederacion)
                 : idTorneo == 30154 ? new TorneoPreinscripcionFila(30154, "LIGA", "S", "S", "AUTONOMICA", Fin, []) : null);
@@ -571,5 +572,29 @@ public sealed class PreinscripcionClubTests
         Assert.Equal(EstadoPreinscripcion.DatosIncorrectos, (await Caso(f).PreinscribirAsync(30153, Datos(), null, null, default)).Estado);
 
         Assert.Empty(f.Correos);
+    }
+
+    [Fact]
+    public async Task En_un_torneo_cancelado_no_se_preinscribe_ni_se_paga_la_preinscripcion()
+    {
+        var f = new Falso { Torneo = "📢CANCELADO ❌ CTO. EQUIPOS VETERANOS" };
+        f.Pendiente = f.Pendiente! with { Torneo = f.Torneo };
+
+        var dto = await Caso(f).FormularioAsync(30153, default);
+        Assert.Equal((false, "cancelado"), (dto!.Abierta, dto.Motivo));
+        var r = await Caso(f).PreinscribirAsync(30153, Datos(), Pdf, null, default);
+        Assert.Equal((EstadoPreinscripcion.Cerrada, "cancelado"), (r.Estado, r.Motivo));
+        Assert.Contains("se ha cancelado", r.Mensaje!, StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
+
+        var p = await Caso(f).PendienteAsync(900, default);
+        Assert.Equal(("cancelado", null, false), (p!.Estado, p.Cuenta, p.ConTarjeta));
+        var t = await Caso(f).TransferenciaAsync(900, "12345678Z", Pdf, default);
+        Assert.Equal((EstadoPreinscripcion.Cerrada, "cancelado"), (t.Estado, t.Motivo));
+        Assert.Empty(f.Documentos);
+
+        // Lo que ya estaba pagado lo sigue diciendo.
+        f.Pendiente = f.Pendiente! with { CodigoPasarela = "0000" };
+        Assert.Equal("pagada", (await Caso(f).PendienteAsync(900, default))!.Estado);
     }
 }

@@ -71,7 +71,7 @@ public sealed class AccesoPagoCopa(
             Eliminados = [.. eliminados.Select(e => new EquipoCopaDto(
                 e.IdEquipo, EliminacionCopaSinPagar.Nombre(e), PagoEquipos.NombreGenero(e.Genero),
                 e.Categoria is >= 1 and <= 6 ? EquipoCopa.Categorias[e.Categoria.Value - 1] : null, null, false, false))],
-            InscripcionAbierta = fin is { } f && reloj.AhoraMadrid.DateTime < f,
+            InscripcionAbierta = !TorneoCancelado.Es(copa.Torneo) && fin is { } f && reloj.AhoraMadrid.DateTime < f,
         });
     }
 

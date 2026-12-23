@@ -147,4 +147,20 @@ public sealed class TransferenciaEquiposTests
         f.Claves.Clear();
         Assert.Equal("no-disponible", (await Caso(f, x).CopaAsync(28854, new PagarCopaDto(1, [801]), "X", Pdf, default)).Motivo);
     }
+
+    [Fact]
+    public async Task En_un_torneo_cancelado_no_se_paga_por_transferencia()
+    {
+        var (f, x) = (new PagoEquiposTests.Falso { NombreCopa = "COPA DE ESPAÑA (cancelada)" }, new Extras());
+        f.Equipo = f.Equipo! with { Torneo = "CTO. EQUIPOS (cancelado)" };
+
+        var pendiente = await Caso(f, x).EquipoPendienteAsync(10, default);
+        Assert.Equal(("cancelado", null, false), (pendiente!.Estado, pendiente.Cuenta, pendiente.ConTarjeta));
+        var equipo = await Caso(f, x).EquipoAsync(10, "COD-EQ", Pdf, default);
+        var copa = await Caso(f, x).CopaAsync(28854, new PagarCopaDto(1, [801]), "FED-MAD-1", Pdf, default);
+        Assert.Equal((EstadoPreinscripcion.Cerrada, "cancelado"), (equipo.Estado, equipo.Motivo));
+        Assert.Equal((EstadoPreinscripcion.Cerrada, "cancelado"), (copa.Estado, copa.Motivo));
+        Assert.Empty(f.Transferidos);
+        Assert.Empty(x.Documentos);
+    }
 }

@@ -194,14 +194,14 @@ public sealed class PagoEquipos(
 
     /// <summary>Si se puede pagar con tarjeta la preinscripción (sin pagar, con importe y torneo de la FEP).</summary>
     public bool SePuedePagar(PreinscripcionPagoFila p) =>
-        !PorTransferencia(p.Fp) && SePuedePagar(pago, p.CodigoPasarela, p.Precio, p.IdFederacion);
+        !TorneoCancelado.Es(p.Torneo) && !PorTransferencia(p.Fp) && SePuedePagar(pago, p.CodigoPasarela, p.Precio, p.IdFederacion);
 
     internal static bool SePuedePagar(OpcionesPagoInscripcion? pago, string? codigoPasarela, decimal? precio, int? idFederacion) =>
         pago is { Configurado: true } && !EsPagado(codigoPasarela) && precio is > 0 && idFederacion is 0;
 
     /// <summary>Si se puede pagar con tarjeta la cuota del equipo.</summary>
     public bool SePuedePagar(EquipoPagoFila e) =>
-        pago.Configurado && !EquipoPagado(e.ResultadoTpv, e.Transferencia) && e.Cuota is > 0 && e.IdFederacion is 0;
+        pago.Configurado && !TorneoCancelado.Es(e.Torneo) && !EquipoPagado(e.ResultadoTpv, e.Transferencia) && e.Cuota is > 0 && e.IdFederacion is 0;
 
     /// <summary>
     /// Cómo están los pagos de un club en la zona del club: su preinscripción y la cuota de cada uno de sus equipos (por
@@ -250,6 +250,11 @@ public sealed class PagoEquipos(
             return new(EstadoPagoEquipos.YaPagado, Mensaje: "Esta preinscripción ya está pagada.");
         }
 
+        if (TorneoCancelado.Es(p.Torneo))
+        {
+            return new(EstadoPagoEquipos.NoDisponible, Mensaje: TorneoCancelado.SinPagos);
+        }
+
         if (PorTransferencia(p.Fp))
         {
             return new(EstadoPagoEquipos.NoDisponible,
@@ -285,6 +290,11 @@ public sealed class PagoEquipos(
         if (EquipoPagado(e.ResultadoTpv, e.Transferencia))
         {
             return new(EstadoPagoEquipos.YaPagado, Mensaje: "La cuota de este equipo ya está pagada.");
+        }
+
+        if (TorneoCancelado.Es(e.Torneo))
+        {
+            return new(EstadoPagoEquipos.NoDisponible, Mensaje: TorneoCancelado.SinPagos);
         }
 
         if (!SePuedePagar(e))
@@ -324,8 +334,9 @@ public sealed class PagoEquipos(
         var lista = federaciones.Select(f => new FederacionCopaDto(f.IdFederacion, NombreFederacion(f))).ToList();
         var elegida = lista.FirstOrDefault(f => f.Id == idFederacion);
         IReadOnlyList<EquipoCopaDto> equipos = [];
-        var conTarjeta = pago.Configurado && t.IdFederacion is 0;
-        var cuenta = t.IdFederacion is 0 ? Cuenta : null;
+        var seCobra = t.IdFederacion is 0 && !TorneoCancelado.Es(t.Torneo);
+        var conTarjeta = pago.Configurado && seCobra;
+        var cuenta = seCobra ? Cuenta : null;
         var disponible = conTarjeta || cuenta is not null;
         if (elegida is not null)
         {
@@ -385,6 +396,11 @@ public sealed class PagoEquipos(
         if (copa.Federacion is null)
         {
             return No(EstadoPagoEquipos.DatosIncorrectos, "Elige la federación.");
+        }
+
+        if (TorneoCancelado.Es(copa.Torneo))
+        {
+            return No(EstadoPagoEquipos.NoDisponible, TorneoCancelado.SinPagos);
         }
 
         var marcados = (peticion!.Equipos ?? []).Distinct().ToList();

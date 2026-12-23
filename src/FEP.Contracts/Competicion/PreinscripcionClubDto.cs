@@ -5,7 +5,7 @@ namespace FEP.Contracts.Competicion;
 /// <param name="Torneo">Nombre del torneo.</param>
 /// <param name="FinPreinscripcion">Fin del plazo (hora de Madrid): el de preinscripción o, si el torneo no la tiene aparte, el de inscripción.</param>
 /// <param name="Abierta">Si ahora se puede preinscribir un club.</param>
-/// <param name="Motivo">Si no está abierta, por qué (<c>cerrada</c>; <c>sin-preinscripcion</c> en los torneos de empresas).</param>
+/// <param name="Motivo">Si no está abierta, por qué (<c>cerrada</c>; <c>cancelado</c>; <c>sin-preinscripcion</c> en los torneos de empresas).</param>
 /// <param name="ClubLibre">Torneo abierto («Alta Club AA»): el club se busca entre todos los de la FEP escribiendo su nombre. Si es
 /// <c>false</c>, cerrado («Alta Club AC»): solo los clubes de la lista del torneo o los que han renovado.</param>
 /// <param name="Clubes">Clubes que se pueden preinscribir, por nombre.</param>
@@ -83,7 +83,7 @@ public sealed record PreinscripcionHechaDto(
 /// <param name="Nombre">Nombre del club o del equipo.</param>
 /// <param name="Importe">Euros.</param>
 /// <param name="Estado"><c>pendiente</c>, <c>en-verificacion</c> (ya hay justificante), <c>pagada</c> o
-/// <c>fuera-de-plazo</c> (preinscripción sin pagar 5 minutos después del cierre: ya no se puede pagar).</param>
+/// <c>fuera-de-plazo</c> (preinscripción sin pagar 5 minutos después del cierre: ya no se puede pagar) o <c>cancelado</c> (torneo cancelado, sin pagar).</param>
 /// <param name="Cuenta">Cuenta de la FEP; <c>null</c> si no se puede pagar por transferencia.</param>
 /// <param name="ConTarjeta">Si se puede pagar con tarjeta.</param>
 public sealed record PagoPendienteDto(

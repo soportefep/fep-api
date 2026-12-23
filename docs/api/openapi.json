@@ -9252,7 +9252,7 @@
             }
           },
           "409": {
-            "description": "Plazo cerrado (`cerrada`) o sin preinscripción (`sin-preinscripcion`).",
+            "description": "Plazo cerrado (`cerrada`), torneo cancelado (`cancelado`) o sin preinscripción (`sin-preinscripcion`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -29713,7 +29713,7 @@
           },
           "estado": {
             "type": "string",
-            "description": "`pendiente`, `en-verificacion` (ya hay justificante), `pagada` o\n        `fuera-de-plazo` (preinscripción sin pagar 5 minutos después del cierre: ya no se puede pagar)."
+            "description": "`pendiente`, `en-verificacion` (ya hay justificante), `pagada` o\n        `fuera-de-plazo` (preinscripción sin pagar 5 minutos después del cierre: ya no se puede pagar) o `cancelado` (torneo cancelado, sin pagar)."
           },
           "cuenta": {
             "type": [
@@ -30959,7 +30959,7 @@
               "null",
               "string"
             ],
-            "description": "Si no está abierta, por qué (`cerrada`; `sin-preinscripcion` en los torneos de empresas)."
+            "description": "Si no está abierta, por qué (`cerrada`; `cancelado`; `sin-preinscripcion` en los torneos de empresas)."
           },
           "clubLibre": {
             "type": "boolean",
