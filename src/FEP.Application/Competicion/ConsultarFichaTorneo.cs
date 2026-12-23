@@ -70,6 +70,19 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             directo = null;   // el directo es un extra: sin él, la ficha sale igual
         }
 
+        IReadOnlyList<ClasificatorioFila> clasificatorios = [];
+        if (t.IdFederacion == 0 && string.Equals(TextoONulo(t.ModalidadTorneo), "MENORES", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                clasificatorios = await repositorio.ClasificatoriosAsync(idTorneo, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                clasificatorios = [];   // como el directo: sin la lista, la ficha sale igual
+            }
+        }
+
         var hoy = HoyMadrid(reloj ?? TimeProvider.System);
         var enCurso = Dia(t.FechaFin) is not { } fin || fin >= hoy;
 
@@ -121,7 +134,9 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
                 ? PreinscripcionClub.Plazo(t.Preinscripcion, t.FechaPreInscripcion, t.FechaInscripcion) : null,
             equipos && TorneosCopa.Es(t.IdPrueba, t.Circuito),
             equipos && TextoONulo(t.Liga) == "S",
-            !equipos && string.Equals(TextoONulo(t.Circuito), "INCLUSIVO", StringComparison.OrdinalIgnoreCase));
+            !equipos && string.Equals(TextoONulo(t.Circuito), "INCLUSIVO", StringComparison.OrdinalIgnoreCase),
+            [.. clasificatorios.Select(c => new ClasificatorioDto(
+                c.IdPrueba, c.IdFederacion, TextoONulo(c.Federacion), c.Torneo?.Trim() ?? string.Empty, Dia(c.FechaInicio), Dia(c.FechaFin), TextoONulo(c.Ciudad)))]);
 
         static string Genero(string? genero) => TextoONulo(genero)?.ToUpperInvariant() ?? string.Empty;
     }

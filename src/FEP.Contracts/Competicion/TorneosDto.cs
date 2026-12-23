@@ -75,6 +75,9 @@ public sealed record TorneoResumenDto(
 /// <param name="Inclusivo">
 /// Circuito inclusivo por parejas (<c>Circuito='INCLUSIVO'</c>): se inscribe en Camp_Parejas_Inclusivo.asp, que no cobra por la web.
 /// </param>
+/// <param name="Clasificatorios">
+/// Clasificatorios de menores de cada federación, si este torneo es el que los agrupa (Camp_Clasificatorio.asp); vacío en los demás.
+/// </param>
 public sealed record TorneoDetalleDto(
     int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
     DateTime? FinInscripcionJugadores, string? Tipo, string? Modalidad, string? Ciudad, int? Provincia, ClubTorneoDto? Club,
@@ -84,7 +87,18 @@ public sealed record TorneoDetalleDto(
     string? VideoUrl = null, IReadOnlyList<MarcadorTorneoDto>? Marcadores = null, IReadOnlyList<VideoPartidoDto>? Videos = null,
     IReadOnlyList<int>? Retransmitidos = null, string? Notificaciones = null, bool InscripcionWeb = false, bool Empresas = false,
     string? ClaseEquipos = null, DateTime? FinPreinscripcionClub = null, bool Copa = false, bool Liga = false,
-    bool Inclusivo = false);
+    bool Inclusivo = false, IReadOnlyList<ClasificatorioDto>? Clasificatorios = null);
+
+/// <summary>Clasificatorio de menores de una federación, con su propia ficha.</summary>
+/// <param name="Id">Torneo (el <c>id</c> de su ficha).</param>
+/// <param name="Federacion">Federación autonómica que lo organiza.</param>
+/// <param name="NombreFederacion">Nombre corto de la federación, como está en la gestión.</param>
+/// <param name="Nombre">Nombre del torneo.</param>
+/// <param name="FechaInicio">Primer día.</param>
+/// <param name="FechaFin">Último día.</param>
+/// <param name="Ciudad">Ciudad donde se juega.</param>
+public sealed record ClasificatorioDto(
+    int Id, int Federacion, string? NombreFederacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, string? Ciudad);
 
 /// <summary>Marcador on-line de un partido del torneo.</summary>
 /// <param name="IdPartido">Partido del cuadro (el <c>idPartido</c> de los cuadros y horarios), si se sabe.</param>

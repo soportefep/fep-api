@@ -19445,6 +19445,73 @@
         },
         "description": "`/API/Produccion/Ligas_Clasificacion`."
       },
+      "ClasificatorioDto": {
+        "required": [
+          "id",
+          "federacion",
+          "nombreFederacion",
+          "nombre",
+          "fechaInicio",
+          "fechaFin",
+          "ciudad"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (el `id` de su ficha).",
+            "format": "int32"
+          },
+          "federacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Federación autonómica que lo organiza.",
+            "format": "int32"
+          },
+          "nombreFederacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre corto de la federación, como está en la gestión."
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "fechaInicio": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Primer día.",
+            "format": "date"
+          },
+          "fechaFin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Último día.",
+            "format": "date"
+          },
+          "ciudad": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Ciudad donde se juega."
+          }
+        },
+        "description": "Clasificatorio de menores de una federación, con su propia ficha."
+      },
       "ClaveBuscoParejaDto": {
         "required": [
           "clave"
@@ -34012,6 +34079,16 @@
             "type": "boolean",
             "description": "Circuito inclusivo por parejas (`Circuito='INCLUSIVO'`): se inscribe en Camp_Parejas_Inclusivo.asp, que no cobra por la web.",
             "default": false
+          },
+          "clasificatorios": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ClasificatorioDto"
+            },
+            "description": "Clasificatorios de menores de cada federación, si este torneo es el que los agrupa (Camp_Clasificatorio.asp); vacío en los demás."
           }
         },
         "description": "Ficha de un torneo (sin cuadros: están en los endpoints de cuadros)."

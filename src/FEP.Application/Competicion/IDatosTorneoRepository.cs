@@ -50,6 +50,10 @@ public sealed record MarcadorFila(int? IdPartido, string? Aleatorio, bool Visibl
 /// <summary>Marcadores activos de un torneo y su vídeo (texto libre de la gestión: un enlace o el código de un iframe).</summary>
 public sealed record DirectoTorneoFila(IReadOnlyList<MarcadorFila> Marcadores, string? VisibleVideo, string? Youtube);
 
+/// <summary>Clasificatorio de menores de una federación que cuelga de otro torneo.</summary>
+public sealed record ClasificatorioFila(
+    int IdPrueba, int IdFederacion, string? Federacion, string? Torneo, DateTime? FechaInicio, DateTime? FechaFin, string? Ciudad);
+
 /// <summary>Lectura de la ficha completa de un torneo (Datos_Torneo).</summary>
 public interface IDatosTorneoRepository
 {
@@ -89,4 +93,11 @@ public interface IDatosTorneoRepository
     /// (Torneos_Video.asp: <c>Youtube</c> y <c>VisibleVideo</c>).
     /// </summary>
     Task<DirectoTorneoFila> DirectoAsync(int idPrueba, CancellationToken ct) => Task.FromResult(new DirectoTorneoFila([], null, null));
+
+    /// <summary>
+    /// Clasificatorios visibles de las federaciones que cuelgan del torneo (<c>TorneoPadre</c>, el selector de
+    /// Camp_Clasificatorio.asp) y sus torneos ligados (<c>TorneoLigado</c>, que esa página enseñaba debajo), por federación.
+    /// </summary>
+    Task<IReadOnlyList<ClasificatorioFila>> ClasificatoriosAsync(int idPrueba, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ClasificatorioFila>>([]);
 }
