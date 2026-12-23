@@ -7,7 +7,7 @@ namespace FEP.Application.Competicion;
 /// <summary>Preinscripción de un club (<c>SFEP_TorneosEquipos_Acesso</c>), con lo necesario para cobrarla.</summary>
 /// <param name="CodigoPasarela">Respuesta de Redsys anotada (<c>0000</c> = pagada).</param>
 /// <param name="Fp">Forma de pago elegida: <c>P</c> pasarela, <c>T</c> transferencia.</param>
-/// <param name="Empresas"><c>S</c> si el torneo es de empresas: entonces es la inscripción de una empresa, con el precio sin IVA.</param>
+/// <param name="Empresas"><c>S</c> si el torneo es de empresas: no se cobra desde la web (ya no se organizan).</param>
 /// <param name="Cierre">Hora de cierre del torneo, solo si está sin finalizar (<c>Borrado = 'S'</c>).</param>
 public sealed record PreinscripcionPagoFila(
     int IdAcceso, int IdTorneo, string? Torneo, string? Club, decimal? Precio, string? CodigoPasarela, string? Fp, int? IdFederacion,
@@ -161,7 +161,7 @@ public sealed record RespuestaConfirmacionEquipos(EstadoPagoInscripcion Estado, 
 /// mirar nada), cada intento lleva un pedido nuevo (Redsys no admite repetirlo) y no se cobra dos veces lo ya pagado.
 /// </summary>
 public sealed class PagoEquipos(
-    IPagosEquiposRepository repositorio, OpcionesPagoInscripcion pago, OpcionesPagoEquipos opciones, OpcionesInscripcionEmpresas? empresas = null,
+    IPagosEquiposRepository repositorio, OpcionesPagoInscripcion pago, OpcionesPagoEquipos opciones,
     OpcionesPreinscripcion? preinscripciones = null, IReloj? reloj = null, EliminacionCopaSinPagar? sinPagar = null)
 {
     /// <summary>Cuenta de la FEP para las transferencias; <c>null</c> si no se admiten.</summary>
@@ -169,42 +169,9 @@ public sealed class PagoEquipos(
 
     public const string Preinscripcion = "preinscripcion";
 
-    /// <summary>Inscripción de una empresa en un torneo de empresas (antes Empr_Equipos_Resumen.asp): mismo acceso, precio + IVA.</summary>
-    public const string Empresa = "empresa";
-
-    /// <summary>Si el pago es de una fila de <c>SFEP_TorneosEquipos_Acesso</c> (preinscripción de club o empresa).</summary>
-    public static bool EsDeAcceso(string? tipo) => tipo is Preinscripcion or Empresa;
-
-    /// <summary>Si la fila de acceso es la inscripción de una empresa.</summary>
+    /// <summary>Si la fila de acceso es la inscripción de una empresa en un torneo de empresas antiguo.</summary>
     public static bool EsEmpresa(PreinscripcionPagoFila p) => Texto.Limpio(p?.Empresas)?.ToUpperInvariant() == "S";
 
-    /// <summary>Lo que paga la empresa: el precio guardado (sin IVA) más el IVA, como Empr_Equipos_Resumen.asp.</summary>
-    public decimal ImporteEmpresa(decimal precio) => Math.Round(precio * (1 + (empresas?.Iva ?? 0.21m)), 2, MidpointRounding.AwayFromZero);
-
-    /// <summary>Prepara el pago con tarjeta de la inscripción de una empresa, con un pedido nuevo.</summary>
-    public async Task<RespuestaPagoEquipos> PagarEmpresaAsync(int idAcceso, CancellationToken ct)
-    {
-        if (idAcceso <= 0 || await repositorio.PreinscripcionAsync(idAcceso, ct).ConfigureAwait(false) is not { } p || !EsEmpresa(p))
-        {
-            return new(EstadoPagoEquipos.NoExiste, Mensaje: "No hay ninguna inscripción de empresa con ese número.");
-        }
-
-        if (PreinscripcionPagada(p))
-        {
-            return new(EstadoPagoEquipos.YaPagado, Mensaje: "Esta inscripción ya está pagada.");
-        }
-
-        if (!SePuedePagar(p))   // tampoco si mandó un justificante de transferencia
-        {
-            return new(EstadoPagoEquipos.NoDisponible, Mensaje: NoSeCobraAqui);
-        }
-
-        var importe = ImporteEmpresa(p.Precio!.Value);
-        var pedido = await repositorio.NuevoPedidoPreinscripcionAsync(p.IdAcceso, ct).ConfigureAwait(false);
-        var concepto = Corto($"Inscripción de {Texto.Limpio(p.Club) ?? "la empresa"} (IVA incluido)");
-        return new(EstadoPagoEquipos.Listo, new PagoEquiposDto(
-            Empresa, p.IdAcceso, p.IdTorneo, Texto.Limpio(p.Torneo) ?? "Torneo de empresas", concepto, importe, Formulario(pedido, importe, concepto, true, [p.IdAcceso])));
-    }
     public const string Equipo = "equipo";
 
     /// <summary>Varios equipos de una federación en la Copa, con un solo pedido (antes Copa_AbonoFed_TPV.asp).</summary>
@@ -498,11 +465,6 @@ public sealed class PagoEquipos(
             return new(EstadoPagoInscripcion.NoExiste);
         }
 
-        if (p.Tipo == Empresa && p.Importe is { } sinIva)
-        {
-            p = p with { Importe = ImporteEmpresa(sinIva) };
-        }
-
         var pagado = p.Pagado;
         string? motivo = null;
         IReadOnlyList<string>? eliminados = null;
@@ -537,7 +499,6 @@ public sealed class PagoEquipos(
         var concepto = tipo switch
         {
             Preinscripcion => $"Preinscripción de {Texto.Limpio(p.Nombre) ?? "club"}",
-            Empresa => $"Inscripción de {Texto.Limpio(p.Nombre) ?? "la empresa"} en el torneo de empresas",
             Copa => ConceptoEquiposCopa(p.Equipos),
             _ => $"Cuota del equipo {Texto.Limpio(p.Nombre) ?? p.Id.ToString(CultureInfo.InvariantCulture)}",
         };

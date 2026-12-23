@@ -78,13 +78,13 @@ internal sealed class PagosEquiposRepository(IDbConnectionFactory conexiones) : 
         // Solo en torneos de la FEP (IdFederacion 0), como Camp_Copa_TPV_Pago.asp: el contador es el de la FEP.
         var sql = $"""
             SELECT TOP (1) * FROM (
-                SELECT CASE WHEN {Txt("t.Empresas", 10)} = 'S' THEN '{PagoEquipos.Empresa}' ELSE '{PagoEquipos.Preinscripcion}' END AS Tipo, a.IdAcceso AS Id, a.IdPrueba AS IdTorneo, {Txt("t.Torneo", 400)} AS Torneo,
+                SELECT '{PagoEquipos.Preinscripcion}' AS Tipo, a.IdAcceso AS Id, a.IdPrueba AS IdTorneo, {Txt("t.Torneo", 400)} AS Torneo,
                        {Txt("a.NombreClub", 300)} AS Nombre, {Decimal("a.Precio")} AS Importe,
                        CAST(CASE WHEN {Txt("a.CodigoPasarela", 20)} = '{PagoEquipos.Pagado}' THEN 1 ELSE 0 END AS bit) AS Pagado, 1 AS Equipos,
                        CAST(NULL AS int) AS IdFederacion
                 FROM SFEP_TorneosEquipos_Acesso AS a
                 INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = a.IdPrueba
-                WHERE {Entero("a.OrderPasarela")} = @Pedido AND {AccesosSql.Vigente("a")} AND {Entero("t.IdFederacion")} = 0
+                WHERE {Entero("a.OrderPasarela")} = @Pedido AND {AccesosSql.Vigente("a")} AND {Entero("t.IdFederacion")} = 0 AND COALESCE({Txt("t.Empresas", 10)}, 'N') <> 'S'
                 UNION ALL
                 -- Los equipos del pedido: uno, o varios de una federación en la Copa (Copa_AbonoFed_TPV.asp), que se pagan juntos.
                 SELECT '{PagoEquipos.Equipo}', MIN(e.IdEquipo), e.IdPrueba, {Txt("t.Torneo", 400)}, MIN({Txt("e.NombreEquipo", 200)}),
@@ -116,7 +116,7 @@ internal sealed class PagosEquiposRepository(IDbConnectionFactory conexiones) : 
         ArgumentNullException.ThrowIfNull(p);
         // Como Camp_Equipos_TPV_Ok.asp (FP 'P', CodigoPasarela) y Camp_Liga/Copa_TPV_Pago.asp (ResultadoTPV de todos los
         // equipos del torneo con ese pedido), solo lo que no lo estaba. La preinscripción sin finalizar pasa a Borrado 'N'.
-        var sql = PagoEquipos.EsDeAcceso(p.Tipo)
+        var sql = p.Tipo == PagoEquipos.Preinscripcion
             ? $"UPDATE SFEP_TorneosEquipos_Acesso SET CodigoPasarela = '{PagoEquipos.Pagado}', FP = 'P', Borrado = 'N' WHERE IdAcceso = @Id AND {AccesosSql.Vigente("SFEP_TorneosEquipos_Acesso")} AND COALESCE({Txt("CodigoPasarela", 20)}, '') <> '{PagoEquipos.Pagado}';"
             : $"UPDATE SFEP_Inscripciones_Equipos SET ResultadoTPV = '{PagoEquipos.Pagado}' WHERE IdPrueba = @Torneo AND {Entero("IdTPV")} = @Pedido AND Borrado = 'N' AND COALESCE({Txt("ResultadoTPV", 20)}, '') <> '{PagoEquipos.Pagado}';";
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
@@ -126,7 +126,7 @@ internal sealed class PagosEquiposRepository(IDbConnectionFactory conexiones) : 
     public async Task AnotarRechazoAsync(PedidoEquiposFila p, int pedido, string respuesta, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(p);
-        var sql = PagoEquipos.EsDeAcceso(p.Tipo)
+        var sql = p.Tipo == PagoEquipos.Preinscripcion
             ? $"UPDATE SFEP_TorneosEquipos_Acesso SET CodigoPasarela = @Respuesta WHERE IdAcceso = @Id AND COALESCE({Txt("CodigoPasarela", 20)}, '') <> '{PagoEquipos.Pagado}';"
             : $"UPDATE SFEP_Inscripciones_Equipos SET ResultadoTPV = @Respuesta WHERE IdPrueba = @Torneo AND {Entero("IdTPV")} = @Pedido AND Borrado = 'N' AND COALESCE({Txt("ResultadoTPV", 20)}, '') <> '{PagoEquipos.Pagado}';";
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);

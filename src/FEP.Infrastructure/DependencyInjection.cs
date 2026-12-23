@@ -98,10 +98,8 @@ public static class DependencyInjection
         services.AddScoped<IAccesoClubRepository, AccesoClubRepository>();
         services.AddScoped<IExcelCopaRepository, ExcelCopaRepository>();
         services.AddScoped<IPreinscripcionesRepository, PreinscripcionesRepository>();
-        services.AddScoped<IInscripcionesEmpresaRepository, InscripcionesEmpresaRepository>();
         services.AddScoped<FEP.Application.Licencias.IAltaLicenciasRepository, FEP.Infrastructure.Datos.Repositorios.Licencias.AltaLicenciasRepository>();
         services.AddSingleton(configuracion.GetSection(FEP.Application.Licencias.OpcionesAltaLicencias.Seccion).Get<FEP.Application.Licencias.OpcionesAltaLicencias>() ?? new FEP.Application.Licencias.OpcionesAltaLicencias());
-        services.AddSingleton(configuracion.GetSection(OpcionesInscripcionEmpresas.Seccion).Get<OpcionesInscripcionEmpresas>() ?? new OpcionesInscripcionEmpresas());
         services.AddSingleton(configuracion.GetSection(OpcionesPreinscripcion.Seccion).Get<OpcionesPreinscripcion>() ?? new OpcionesPreinscripcion());
         services.AddSingleton<IDocumentosPreinscripcion, FEP.Infrastructure.Documentos.DocumentosPreinscripcionDisco>();
         services.AddSingleton<FEP.Application.Licencias.IDocumentosLicencias, FEP.Infrastructure.Documentos.DocumentosLicenciasDisco>();
