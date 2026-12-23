@@ -45,14 +45,14 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
                    {Entero("d.ResidenciaAutonomia")} AS ResidenciaAutonomia, {Entero("d.ResidenciaProvincia")} AS ResidenciaProvincia,
                    {Entero("d.ClubAutonomia")} AS ClubAutonomia, {Entero("d.ClubProvincia")} AS ClubProvincia,
                    {Txt("d.Comunitarios", 10)} AS Comunitarios, {Txt("d.Residentes", 10)} AS Residentes, {Txt("d.Extranjeros", 10)} AS Extranjeros,
-                   {Entero("d.RankingSorteo")} AS RankingSorteo
+                   {Entero("d.RankingSorteo")} AS RankingSorteo, {Txt("d.Visible", 10)} AS Visible
             FROM SFEP_Torneos_Desglose AS d
             WHERE d.IdPrueba = @Id AND (d.Borrado IS NULL OR d.Borrado <> 'S');
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var filas = await conexion.QueryAsync<FilaDesglose>(new CommandDefinition(sql, new { Id = idTorneo }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. filas.Select(d => new DesgloseAltaFila(d.Genero, d.Tipo, d.Cuota, d.AnoMin, d.AnoMax, d.ResidenciaAutonomia, d.ResidenciaProvincia,
-            d.ClubAutonomia, d.ClubProvincia, d.Comunitarios, d.Residentes, d.Extranjeros, d.RankingSorteo))];
+            d.ClubAutonomia, d.ClubProvincia, d.Comunitarios, d.Residentes, d.Extranjeros, d.RankingSorteo, d.Visible))];
     }
 
     public async Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct)
@@ -126,15 +126,16 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             WHERE c.object_id = OBJECT_ID(N'dbo.SFEP_Inscripciones') AND c.name IN (N'FechaInscripcion', N'Jug1_FechaNac', N'Jug2_FechaNac')
               AND TYPE_NAME(c.system_type_id) IN (N'char', N'nchar', N'varchar', N'nvarchar');
             """, cancellationToken: ct)).ConfigureAwait(false)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // El texto va como string: Dapper no admite un DbString en una propiedad de tipo object y el alta fallaba siempre.
         object FechaHora(string columna, DateTime valor) => texto.Contains(columna)
-            ? new DbString { Value = valor.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture), IsAnsi = true, Length = 30 }
+            ? valor.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)
             : valor;
         object? FechaNac(string columna, DateTime? valor) => valor is not { } v ? null : texto.Contains(columna)
-            ? new DbString { Value = v.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), IsAnsi = true, Length = 30 }
+            ? v.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)
             : v.Date;
 
         // Como Camp_Parejas_intro.asp: número de pedido = contador de la FEP + 1 (aquí en la misma sentencia, sin carreras),
-        // EstadoInscripcion 'A', Borrado 'S' hasta el pago, autorizaciones sin firmar ('-'), tallas y reubicar vacíos. El
+        // EstadoInscripcion 'A', Borrado 'S' hasta el pago, autorizaciones sin firmar ('-'), tallas vacías y reubicar solo en veteranos. El
         // código de inscripción (Aleatorio) es torneo-inscripción-número, como el del ASP pero con el id ya guardado.
         var sql = $"""
             SET NOCOUNT ON;
@@ -147,7 +148,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
                 AceptaLOPDJug2, AceptaCOVIDJug1, AceptaCOVIDJug2)
             VALUES (@IdPrueba, @L1, @N1, @A11, @A21, @F1, @T1, @E1, @D1, @L2, @N2, @A12, @A22, @T2, @E2, @D2,
                 @F2, 'A', @Ahora, @Genero, '', 'S', @P1, @P2, @P1 + @P2, @Categoria,
-                @Obs, '', '', @Coach, @Pedido, '', '-', '-', '-', '-', '-', '-');
+                @Obs, '', '', @Coach, @Pedido, @Reubicar, '-', '-', '-', '-', '-', '-');
             DECLARE @Id int = CONVERT(int, SCOPE_IDENTITY());
             DECLARE @Codigo varchar(40) = CAST(@IdPrueba AS varchar(12)) + '-' + CAST(@Id AS varchar(12)) + '-' + CAST(@Sufijo AS varchar(6));
             UPDATE SFEP_Inscripciones SET Aleatorio = @Codigo WHERE IdInsc = @Id;
@@ -171,6 +172,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             Categoria = A(p.Categoria, 50),
             Obs = A(p.Observaciones, 2000),
             p.Coach,
+            Reubicar = A(p.Reubicar, 1),
             p.Sufijo,
         };
 
@@ -269,6 +271,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
         public string? Residentes { get; set; }
         public string? Extranjeros { get; set; }
         public int? RankingSorteo { get; set; }
+        public string? Visible { get; set; }
     }
 
     private sealed class FilaJugador

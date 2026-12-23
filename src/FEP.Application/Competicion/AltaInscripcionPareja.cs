@@ -20,9 +20,11 @@ public sealed record TorneoAltaFila(
 /// <summary>Fila del desglose del torneo (<c>SFEP_Torneos_Desglose</c>) con la cuota y las restricciones de inscripción.</summary>
 /// <param name="Cuota">Por jugador/a.</param>
 /// <param name="RankingSorteo">Tipo de ranking (<c>SFEP_RankingFinal.TipoRanking</c>) con el que se sortea.</param>
+/// <param name="Visible">«S»: la categoría se ofrece (en veteranos, las que no se juegan se quedan sin marcar).</param>
 public sealed record DesgloseAltaFila(
     string? Genero, string? Tipo, decimal? Cuota, int? AnoMin, int? AnoMax, int? ResidenciaAutonomia, int? ResidenciaProvincia,
-    int? ClubAutonomia, int? ClubProvincia, string? Comunitarios, string? Residentes, string? Extranjeros, int? RankingSorteo);
+    int? ClubAutonomia, int? ClubProvincia, string? Comunitarios, string? Residentes, string? Extranjeros, int? RankingSorteo,
+    string? Visible = null);
 
 /// <summary>
 /// Jugador/a con licencia de jugador del año del torneo (<c>SFEP_Licencia</c> tipo J + <c>SFEP_Fichas</c>), con la comunidad
@@ -40,10 +42,11 @@ public sealed record JugadorNuevo(JugadorAltaFila Ficha, string? Movil, string? 
 /// Lo que se guarda en <c>SFEP_Inscripciones</c>, como Camp_Parejas_intro.asp: pendiente de pago (<c>Borrado = 'S'</c>)
 /// hasta que Redsys lo confirma.
 /// </summary>
+/// <param name="Reubicar">Veteranos: «S» o «N», si aceptan que se les cambie de categoría si en la suya no hay mínimo.</param>
 /// <param name="Sufijo">Número aleatorio del final del código de inscripción (<c>{torneo}-{inscripción}-{sufijo}</c>).</param>
 public sealed record NuevaInscripcionPareja(
     int IdTorneo, JugadorNuevo Jugador1, JugadorNuevo? Jugador2, string Genero, string Categoria, string? Observaciones,
-    int Coach, int Sufijo, DateTime Ahora);
+    int Coach, int Sufijo, DateTime Ahora, string? Reubicar = null);
 
 /// <summary>Inscripción guardada: su id, el número de pedido de la pasarela y el código de inscripción.</summary>
 public sealed record InscripcionGuardada(int Id, int Pedido, string Codigo);
@@ -166,13 +169,15 @@ public enum EstadoPagoInscripcion
 public sealed record RespuestaPagoInscripcion(EstadoPagoInscripcion Estado, PagoInscripcionParejaDto? Valor = null);
 
 /// <summary>
-/// Inscripción de una pareja en un torneo con pago por Redsys: sustituye a Camp_Parejas.asp (formulario),
+/// Inscripción de una pareja en un torneo con pago por Redsys: sustituye a Camp_Parejas.asp y Camp_Parejas_Veteranos.asp (formularios),
 /// Camp_Parejas_intro.asp (comprobaciones y alta), Camp_Parejas_TPV.asp (pago), Camp_Parejas_TPV_Pago.asp (notificación) y
 /// Camp_Parejas_TPV_OK.asp (vuelta y resguardo). Mismas comprobaciones que el ASP (licencia del año tramitada, DNI y fecha
 /// de nacimiento de la ficha, ya inscrito, incidencia, nacionalidad y comunidad o provincia de residencia o del club) y
 /// además: plazo, años de nacimiento del torneo, la misma licencia dos veces, coach con licencia de técnico renovada y email.
 /// A diferencia del ASP, solo da por pagada una inscripción con una respuesta de Redsys con la firma del comercio (la página
-/// de vuelta del ASP la daba por pagada con solo abrirla) y del importe que tocaba.
+/// de vuelta del ASP la daba por pagada con solo abrirla) y del importe que tocaba. En veteranos se elige además la
+/// categoría de edad y se dice si se acepta la reubicación; el género sale de las fichas, como en comboGenero.asp. La licencia
+/// tiene que ser la del año del torneo: el ASP pedía a la vez la del año en curso y en diciembre no dejaba apuntarse a enero.
 /// </summary>
 public sealed class AltaInscripcionPareja(
     IAltaInscripcionesRepository repositorio, IEnvioCorreo correo, IHtmlSeguro html, OpcionesPagoInscripcion pago, IReloj reloj)
@@ -180,7 +185,7 @@ public sealed class AltaInscripcionPareja(
     /// <summary>Caracteres de las observaciones si el torneo las pide sin decir cuántos.</summary>
     public const int ObservacionesPorDefecto = 200;
 
-    /// <summary>Categoría de las inscripciones de este formulario (el de Camp_Parejas.asp no la pide).</summary>
+    /// <summary>Categoría de las inscripciones absolutas (Camp_Parejas.asp no la pide); en veteranos se elige.</summary>
     public const string Categoria = "ABSOLUTO";
 
     private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-ES");
@@ -195,16 +200,30 @@ public sealed class AltaInscripcionPareja(
 
         var desgloses = await DesglosesAsync(idTorneo, ct).ConfigureAwait(false);
         var motivo = Motivo(t, desgloses);
+        var veteranos = EsVeteranos(t.ModalidadTorneo);
+        if (veteranos)
+        {
+            desgloses = Admitidos(t, desgloses);
+        }
+
         var anios = desgloses.Where(d => d.AnoMin is > 0).Select(d => d.AnoMin!.Value).DefaultIfEmpty().Min();
         var aniosMax = desgloses.Where(d => d.AnoMax is > 0).Select(d => d.AnoMax!.Value).DefaultIfEmpty().Max();
-        return new(idTorneo, Texto.Limpio(t.Torneo) ?? "Torneo", t.FinInscripcion, motivo is null, motivo, Si(t.InscripcionSolo),
+        return new(idTorneo, Texto.Limpio(t.Torneo) ?? "Torneo", t.FinInscripcion, motivo is null, motivo, Individual(t),
             MaxObservaciones(t), anios > 0 ? anios : null, aniosMax > 0 ? aniosMax : null,
             Html(t.InfoInscripcion), Html(t.InfFormulario),
-            [.. desgloses.Where(d => Texto.Limpio(d.Tipo)?.ToUpperInvariant() == Categoria)
+            veteranos ? CuotasVeteranos(desgloses) : [.. desgloses.Where(d => Texto.Limpio(d.Tipo)?.ToUpperInvariant() == Categoria)
                 .Select(d => Texto.Requerido(d.Genero).ToUpperInvariant()).Where(g => g is "M" or "F" or "X").Distinct()
                 .OrderBy(g => g switch { "M" => 0, "F" => 1, _ => 2 })
-                .Select(g => new CuotaInscripcionParejaDto(g, ConsultarCompeticionTorneo.NombreCategoria(Categoria, g), Cuota(desgloses, g)))]);
+                .Select(g => new CuotaInscripcionParejaDto(g, ConsultarCompeticionTorneo.NombreCategoria(Categoria, g), Cuota(desgloses, g)))], veteranos);
     }
+
+    /// <summary>Cada categoría de edad y género de un torneo de veteranos, con su cuota y sus años de nacimiento.</summary>
+    private static IReadOnlyList<CuotaInscripcionParejaDto> CuotasVeteranos(IReadOnlyList<DesgloseAltaFila> desgloses) =>
+        [.. desgloses.Select(d => (Fila: d, Tipo: Texto.Requerido(d.Tipo), Genero: Texto.Requerido(d.Genero).ToUpperInvariant()))
+            .Where(d => d.Genero is "M" or "F" or "X")
+            .OrderBy(d => d.Tipo, StringComparer.OrdinalIgnoreCase).ThenBy(d => d.Genero switch { "M" => 0, "F" => 1, _ => 2 })
+            .Select(d => new CuotaInscripcionParejaDto(d.Genero, ConsultarCompeticionTorneo.NombreCategoria(d.Tipo, d.Genero), Math.Max(d.Fila.Cuota ?? 0, 0),
+                d.Tipo, d.Fila.AnoMin is > 0 ? d.Fila.AnoMin : null, d.Fila.AnoMax is > 0 ? d.Fila.AnoMax : null))];
 
     /// <summary>Si en este torneo una pareja se inscribe (y paga) aquí: el «Inscribirme» de la ficha lleva al formulario nuevo.</summary>
     public static bool SeInscribeAqui(OpcionesPagoInscripcion pago, int idFederacion, string? tipoTorneo, string? modalidad, string? circuito, string? liga) =>
@@ -234,7 +253,7 @@ public sealed class AltaInscripcionPareja(
             return Mal("Faltan los datos del jugador/a 1.");
         }
 
-        var individual = Si(t.InscripcionSolo);
+        var individual = Individual(t);
         if (!individual && p.Jugador2 is null)
         {
             return Mal("Faltan los datos del jugador/a 2.");
@@ -280,6 +299,25 @@ public sealed class AltaInscripcionPareja(
             return Mal("Los dos jugadores/as no pueden tener la misma licencia.");
         }
 
+        // Veteranos: la categoría de edad (como se llama en el desglose) y la pregunta de la reubicación.
+        desgloses = Admitidos(t, desgloses);
+        var veteranos = EsVeteranos(t.ModalidadTorneo);
+        var categoria = Categoria;
+        if (veteranos)
+        {
+            var pedida = Texto.Limpio(p.Categoria);
+            if (pedida is null || desgloses.Select(d => Texto.Limpio(d.Tipo)).FirstOrDefault(c => string.Equals(c, pedida, StringComparison.OrdinalIgnoreCase)) is not { } elegida)
+            {
+                return Mal("Elige la categoría en la que vais a jugar.");
+            }
+
+            categoria = elegida;
+            if (p.AceptaReubicacion is null)
+            {
+                return Mal("Di si aceptáis que os cambiemos de categoría si en la vuestra no hay suficientes parejas.");
+            }
+        }
+
         var anio = t.Anio is > 2000 ? t.Anio.Value : reloj.AhoraMadrid.Year;
         var fichas = new List<JugadorAltaFila>();
         var errores = new List<string>();
@@ -304,11 +342,12 @@ public sealed class AltaInscripcionPareja(
         // Género de la inscripción, como el ASP: el de los dos si coincide; si no (o individual), mixta.
         var g1 = Texto.Limpio(fichas[0].Genero)?.ToUpperInvariant();
         var genero = fichas.Count == 2 && g1 is ("M" or "F") && g1 == Texto.Limpio(fichas[1].Genero)?.ToUpperInvariant() ? g1 : "X";
-        var desglose = desgloses.FirstOrDefault(d => Texto.Limpio(d.Tipo)?.ToUpperInvariant() == Categoria
+        var desglose = desgloses.FirstOrDefault(d => string.Equals(Texto.Limpio(d.Tipo), categoria, StringComparison.OrdinalIgnoreCase)
             && Texto.Limpio(d.Genero)?.ToUpperInvariant() == genero);
         if (desglose is null)
         {
-            return Mal($"Este torneo no tiene categoría {ConsultarCompeticionTorneo.NombreCategoria(Categoria, genero).ToLower(Es)}.");
+            var nombre = ConsultarCompeticionTorneo.NombreCategoria(categoria, genero).ToLower(Es);
+            return Mal($"Este torneo no tiene {(nombre.StartsWith("categoría", StringComparison.Ordinal) ? "" : "categoría ")}{nombre}.");
         }
 
         var cuota = Math.Max(desglose.Cuota ?? 0, 0);
@@ -357,15 +396,15 @@ public sealed class AltaInscripcionPareja(
         var j2 = fichas.Count == 2
             ? new JugadorNuevo(fichas[1], Campo(p.Jugador2!.Movil, 30), Campo(p.Jugador2.Email, 150), await Puntos(fichas[1]).ConfigureAwait(false))
             : null;
-        var nueva = new NuevaInscripcionPareja(idTorneo, j1, j2, genero, Categoria, observaciones, coach,
-            RandomNumberGenerator.GetInt32(1000, 10_000), reloj.AhoraMadrid.DateTime);
+        var nueva = new NuevaInscripcionPareja(idTorneo, j1, j2, genero, categoria, observaciones, coach,
+            RandomNumberGenerator.GetInt32(1000, 10_000), reloj.AhoraMadrid.DateTime, !veteranos ? null : p.AceptaReubicacion == true ? "S" : "N");
         var guardada = await repositorio.GuardarAsync(nueva, ct).ConfigureAwait(false);
 
         var importe = cuota * fichas.Count;
         var torneo = Texto.Limpio(t.Torneo) ?? "Torneo";
         var jugadores = fichas.Select(NombreCompleto).ToList();
         return new(EstadoAltaInscripcion.Creada, new InscripcionParejaCreadaDto(
-            guardada.Id, idTorneo, torneo, ConsultarCompeticionTorneo.NombreCategoria(Categoria, genero), jugadores, importe,
+            guardada.Id, idTorneo, torneo, ConsultarCompeticionTorneo.NombreCategoria(categoria, genero), jugadores, importe,
             Pago(guardada, importe, $"{torneo}-{guardada.Id.ToString(CultureInfo.InvariantCulture)}")));
     }
 
@@ -425,20 +464,38 @@ public sealed class AltaInscripcionPareja(
     private static bool Si(string? valor) => string.Equals(Texto.Limpio(valor), "S", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Torneos que se inscribían en Camp_Parejas.asp: de la FEP (la pasarela de la web antigua solo confirmaba esos), por
-    /// parejas absolutos (menores y veteranos tenían su formulario), que no son de liga, ni del circuito inclusivo o de silla (cada uno tenía su formulario).
+    /// Torneos que se inscribían en Camp_Parejas.asp y Camp_Parejas_Veteranos.asp: de la FEP (la pasarela de la web antigua solo confirmaba esos), por
+    /// parejas absolutos o de veteranos (menores tenía su formulario), que no son de liga, ni del circuito inclusivo o de silla (cada uno tenía su formulario).
     /// </summary>
     private static bool TipoAdmitido(int idFederacion, string? tipoTorneo, string? modalidad, string? circuito, string? liga) =>
         idFederacion == 0
         && string.Equals(Texto.Limpio(tipoTorneo), "PAREJAS", StringComparison.OrdinalIgnoreCase)
-        && string.Equals(Texto.Limpio(modalidad), "ABSOLUTO", StringComparison.OrdinalIgnoreCase)   // menores y veteranos tenían su formulario
+        && (string.Equals(Texto.Limpio(modalidad), "ABSOLUTO", StringComparison.OrdinalIgnoreCase) || EsVeteranos(modalidad))   // menores tenía su formulario
         && !Si(liga)
         && Texto.Limpio(circuito)?.ToUpperInvariant() is not ("INCLUSIVO" or "SILLA");
+
+    private static bool EsVeteranos(string? modalidad) => string.Equals(Texto.Limpio(modalidad), "VETERANOS", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Inscripción sin jugador/a 2. En veteranos siempre es de dos: su formulario no miraba <c>InscripcionSolo</c>.</summary>
+    private static bool Individual(TorneoAltaFila t) => Si(t.InscripcionSolo) && !EsVeteranos(t.ModalidadTorneo);
+
+    /// <summary>
+    /// Si una fila del desglose, con su cuota, es de una categoría que se inscribe aquí: la absoluta o, en veteranos,
+    /// cualquiera (la ficha solo trae las visibles).
+    /// </summary>
+    public static bool ConCuota(string? modalidad, string? tipo, decimal? cuota) =>
+        cuota is > 0 && (EsVeteranos(modalidad) ? Texto.Limpio(tipo) is not null : Texto.Limpio(tipo)?.ToUpperInvariant() == Categoria);
+
+    /// <summary>Las filas del desglose en las que se puede inscribir: la absoluta o, en veteranos, las categorías visibles.</summary>
+    private static IReadOnlyList<DesgloseAltaFila> Admitidos(TorneoAltaFila t, IReadOnlyList<DesgloseAltaFila> desgloses) =>
+        EsVeteranos(t.ModalidadTorneo)
+            ? [.. desgloses.Where(d => Si(d.Visible) && Texto.Limpio(d.Tipo) is not null)]
+            : [.. desgloses.Where(d => Texto.Limpio(d.Tipo)?.ToUpperInvariant() == Categoria)];
 
     /// <summary>Por qué no se puede inscribir ahora (<c>null</c> si se puede).</summary>
     private string? Motivo(TorneoAltaFila t, IReadOnlyList<DesgloseAltaFila> desgloses) =>
         !TipoAdmitido(t.IdFederacion, t.TipoTorneo, t.ModalidadTorneo, t.Circuito, t.Liga)
-            || !desgloses.Any(d => Texto.Limpio(d.Tipo)?.ToUpperInvariant() == Categoria && d.Cuota is > 0) ? "web-actual"
+            || !Admitidos(t, desgloses).Any(d => d.Cuota is > 0) ? "web-actual"
         : t.FinInscripcion is not { } fin || reloj.AhoraMadrid.DateTime >= fin ? "cerrada"
         : !pago.Configurado ? "sin-pago"
         : null;
@@ -489,7 +546,7 @@ public sealed class AltaInscripcionPareja(
         var anio = f.FechaNac!.Value.Year;
         if ((d.AnoMin is > 0 and var min && anio < min) || (d.AnoMax is > 0 and var max && anio > max))
         {
-            return "su año de nacimiento no está entre los que admite el torneo.";
+            return "su año de nacimiento no está entre los que admite la categoría.";
         }
 
         if (await repositorio.YaInscritoAsync(idTorneo, f.Licencia, genero, ct).ConfigureAwait(false))

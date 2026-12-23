@@ -1,0 +1,101 @@
+using FEP.Application.Competicion;
+using FEP.Infrastructure.Tests.Soporte;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FEP.Infrastructure.Tests.Datos;
+
+/// <summary>
+/// SQL del alta de una pareja contra el SQL Server temporal (117-competicion-alta-inscripciones.sql, con las fechas de la
+/// inscripción como texto). Cada prueba crea su torneo (7461) y lo borra al acabar.
+/// </summary>
+[Collection(ColeccionBaseDatos.Nombre)]
+public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsyncLifetime
+{
+    private const int Torneo = 7461;
+    private const string Limpiar = """
+        DELETE FROM dbo.SFEP_Inscripciones WHERE IdPrueba = 7461;
+        DELETE FROM dbo.SFEP_Torneos_Desglose WHERE IdPrueba = 7461;
+        DELETE FROM dbo.SFEP_Torneos WHERE IdPrueba = 7461;
+        """;
+
+    public async Task InitializeAsync()
+    {
+        if (Soporte.Docker.Disponible)
+        {
+            await Sql(Limpiar + """
+                INSERT INTO dbo.SFEP_Torneos (IdPrueba, IdTorneo, IdFederacion, Torneo, FechaInicio, FechaFin, FechaInscripcion,
+                    ModalidadTorneo, TipoTorneo, Liga, Borrado, Visible, [Año])
+                VALUES (7461, 746, 0, 'Veteranos Prueba', '2031-06-08', '2031-06-10', '2031-05-20T12:00:00', 'VETERANOS', 'PAREJAS', 'N', 'N', 'S', 2031);
+                INSERT INTO dbo.SFEP_Torneos_Desglose (IdPrueba, Tipo, Genero, AnoMin, AnoMax, Cuota, Visible, Borrado)
+                VALUES (7461, 'Cat35', 'M', 1920, 1996, 21, 'S', 'N'), (7461, 'Cat40', 'M', 1920, 1991, 23, 'S', 'N'), (7461, 'Cat60', 'M', 1920, 1971, 23, 'N', 'N');
+                """);
+        }
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (Soporte.Docker.Disponible)
+        {
+            await Sql(Limpiar);
+        }
+    }
+
+    private async Task Sql(string sql)
+    {
+        await using var conexion = new SqlConnection(bd.CadenaConexion);
+        await conexion.OpenAsync();
+        await using var orden = new SqlCommand(sql, conexion);
+        await orden.ExecuteNonQueryAsync();
+    }
+
+    private async Task<T> Repo<T>(Func<IAltaInscripcionesRepository, Task<T>> accion)
+    {
+        var configuracion = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:FEP"] = bd.CadenaConexion })
+            .Build();
+        await using var servicios = new ServiceCollection().AddFepInfrastructure(configuracion).BuildServiceProvider();
+        await using var ambito = servicios.CreateAsyncScope();
+        return await accion(ambito.ServiceProvider.GetRequiredService<IAltaInscripcionesRepository>());
+    }
+
+    private static JugadorNuevo Jugador(int licencia) => new(new JugadorAltaFila(licencia, "Persona", "Inventada", null,
+        new DateTime(1985, 6, 15), "00000001R", "M", 13, 28, "S", null, null, null, "S", "N", "N"), "600000000", "persona@ejemplo.invalid", 10m);
+
+    [FactConDocker]
+    public async Task El_desglose_dice_que_categorias_son_visibles()
+    {
+        var filas = await Repo(r => r.DesglosesAsync(Torneo, default));
+        Assert.Equal([("Cat35", "S"), ("Cat40", "S"), ("Cat60", "N")], filas.OrderBy(d => d.Tipo, StringComparer.Ordinal).Select(d => (d.Tipo!, d.Visible!)));
+    }
+
+    [FactConDocker]
+    public async Task Guarda_la_pareja_con_su_categoria_la_reubicacion_y_las_fechas_y_al_pagar_cuenta()
+    {
+        var g = await Repo(r => r.GuardarAsync(new NuevaInscripcionPareja(Torneo, Jugador(990001), Jugador(990002), "M", "Cat40", null, 0, 1234,
+            new DateTime(2031, 5, 1, 10, 30, 0), "S"), default));
+
+        await using (var conexion = new SqlConnection(bd.CadenaConexion))
+        {
+            await conexion.OpenAsync();
+            await using var orden = new SqlCommand("SELECT Categoria, reubicar, Jug1_FechaNac, Jug2_FechaNac, FechaInscripcion, Borrado FROM dbo.SFEP_Inscripciones WHERE IdInsc = @Id", conexion);
+            orden.Parameters.AddWithValue("@Id", g.Id);
+            await using var fila = await orden.ExecuteReaderAsync();
+            Assert.True(await fila.ReadAsync());
+            Assert.Equal(["Cat40", "S", "15/06/1985", "15/06/1985", "01/05/2031 10:30:00", "S"], Enumerable.Range(0, 6).Select(i => fila.GetString(i).Trim()));
+        }
+
+        var pago = await Repo(r => r.PorPedidoAsync(g.Pedido, default));
+        Assert.Equal((g.Id, 23m, false), (pago!.Id, pago.Cuota!.Value, pago.Pagada));   // la cuota de su categoría, no la de otra
+        Assert.True(await Repo(r => r.MarcarPagadaAsync(g.Id, "0000", default)));
+        Assert.True(await Repo(r => r.YaInscritoAsync(Torneo, 990002, "M", default)));
+    }
+
+    [FactConDocker]
+    public async Task Guarda_una_inscripcion_individual_sin_fecha_del_segundo()
+    {
+        var g = await Repo(r => r.GuardarAsync(new NuevaInscripcionPareja(Torneo, Jugador(990003), null, "X", "ABSOLUTO", null, 0, 1234, new DateTime(2031, 5, 1)), default));
+        Assert.True(g.Id > 0);
+    }
+}

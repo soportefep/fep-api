@@ -55,7 +55,11 @@ public sealed class AltaInscripcionParejaTests
             : null);
 
         public Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<DesgloseAltaFila>>([
+            Task.FromResult<IReadOnlyList<DesgloseAltaFila>>(Modalidad == "VETERANOS" ? [
+                new("M", "Cat40 ", 23m, 1920, 1991, 0, 0, 0, 0, "S", "S", "S", 7, "S"),
+                new("X", "Cat35", 24m, 1920, 1992, 0, 0, 0, 0, "S", "S", "S", 7, "S"),
+                new("M", "Cat35", 23m, 1920, 1992, 0, 0, 0, 0, "S", "S", "S", 7, "S"),
+                new("M", "Cat60", 23m, 1920, 1966, 0, 0, 0, 0, "S", "S", "S", 7, "N")] : [
                 new("M", "ABSOLUTO", 25m, 0, 2010, 0, 0, ClubAutonomia, 0, "S", "S", "S", 7),
                 new("X", "ABSOLUTO", 20m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0)]);
 
@@ -248,6 +252,55 @@ public sealed class AltaInscripcionParejaTests
     }
 
     [Fact]
+    public async Task En_veteranos_el_formulario_da_las_categorias_visibles_con_sus_anios()
+    {
+        var dto = await Caso(new Falso { Modalidad = "VETERANOS", Solo = "S" }).FormularioAsync(31400, default);
+        Assert.True(dto!.Abierta);
+        Assert.True(dto.Veteranos);
+        Assert.False(dto.SoloUnJugador);   // en veteranos siempre es una pareja
+        Assert.Equal([("Cat35", "M"), ("Cat35", "X"), ("Cat40", "M")], dto.Cuotas.Select(c => (c.Categoria!, c.Genero)));
+        Assert.Equal(1992, dto.Cuotas[0].AnioMax);
+        Assert.Equal("Categoría +40 años masculina", dto.Cuotas[2].Nombre);
+    }
+
+    [Theory]
+    [InlineData(true, "S")]
+    [InlineData(false, "N")]
+    public async Task En_veteranos_se_guarda_la_categoria_elegida_y_la_reubicacion(bool acepta, string guardado)
+    {
+        // Bea nació en 1992: en +35 de 2027 cabe (el formulario antiguo no dejaba elegir ese año).
+        var f = new Falso { Modalidad = "VETERANOS" };
+        var r = await Caso(f).InscribirAsync(31400, Pareja() with { Categoria = "cat35", AceptaReubicacion = acepta }, default);
+        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+        Assert.Equal(("Cat35", "M", guardado), (f.Guardadas[0].Categoria, f.Guardadas[0].Genero, f.Guardadas[0].Reubicar));
+        Assert.Equal("Categoría +35 años masculina", r.Valor!.Categoria);
+        Assert.Equal(46m, r.Valor.Importe);
+    }
+
+    [Fact]
+    public async Task En_veteranos_faltan_datos_o_no_se_cabe_en_la_categoria()
+    {
+        var f = new Falso { Modalidad = "VETERANOS" };
+        async Task<string?> Error(InscribirParejaDto p) => (await Caso(f).InscribirAsync(31400, p, default)).Mensaje;
+        var carlos = new JugadorAltaDto(1003, "11111111H", new DateOnly(1991, 2, 2), null, null);
+
+        Assert.Contains("Elige la categoría", await Error(Pareja() with { AceptaReubicacion = true }), StringComparison.Ordinal);
+        Assert.Contains("Elige la categoría", await Error(Pareja() with { Categoria = "Cat60", AceptaReubicacion = true }), StringComparison.Ordinal);   // no visible
+        Assert.Contains("os cambiemos de categoría", await Error(Pareja() with { Categoria = "Cat35" }), StringComparison.Ordinal);
+        Assert.Contains("Jugador/a 2: su año de nacimiento", await Error(Pareja() with { Categoria = "Cat40", AceptaReubicacion = true }), StringComparison.Ordinal);
+        Assert.Contains("no tiene categoría +40 años mixta", await Error(Pareja(j2: carlos) with { Categoria = "Cat40", AceptaReubicacion = true }), StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Fact]
+    public async Task En_un_torneo_absoluto_no_se_guarda_reubicacion()
+    {
+        var f = new Falso();
+        await Caso(f).InscribirAsync(31400, Pareja() with { Categoria = "Cat40", AceptaReubicacion = true }, default);
+        Assert.Equal(("ABSOLUTO", null), (f.Guardadas[0].Categoria, f.Guardadas[0].Reubicar));
+    }
+
+    [Fact]
     public async Task Fuera_de_plazo_o_sin_pasarela_no_se_guarda_nada()
     {
         var f = new Falso();
@@ -307,7 +360,10 @@ public sealed class AltaInscripcionParejaTests
     {
         Assert.True(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "ABSOLUTO", null, "N"));
         Assert.True(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "absoluto ", "", null));
-        Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "VETERANOS", "", null));   // Camp_Parejas_Veteranos.asp
+        Assert.True(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "VETERANOS", "", null));   // Camp_Parejas_Veteranos.asp
+        Assert.True(AltaInscripcionPareja.ConCuota("VETERANOS", "Cat40", 23m));
+        Assert.False(AltaInscripcionPareja.ConCuota("VETERANOS", "Cat40", 0m));
+        Assert.False(AltaInscripcionPareja.ConCuota("ABSOLUTO", "Cat40", 23m));
         Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(false), 0, "PAREJAS", "ABSOLUTO", null, "N"));
         Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 13, "PAREJAS", "ABSOLUTO", null, "N"));
         Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "EQUIPOS", "ABSOLUTO", null, "N"));

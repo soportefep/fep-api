@@ -21318,6 +21318,33 @@
             ],
             "description": "Euros por jugador/a.",
             "format": "double"
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Veteranos: la categoría que se manda al inscribirse («Cat40»)."
+          },
+          "anioMin": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Veteranos: año de nacimiento más antiguo que admite; `null` sin límite.",
+            "format": "int32"
+          },
+          "anioMax": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Veteranos: año de nacimiento más reciente que admite; `null` sin límite.",
+            "format": "int32"
           }
         },
         "description": "Cuota por jugador/a de un género."
@@ -24679,10 +24706,15 @@
             "items": {
               "$ref": "#/components/schemas/CuotaInscripcionParejaDto"
             },
-            "description": "Cuota por jugador/a de cada género del torneo."
+            "description": "Cuota por jugador/a de cada género del torneo; en veteranos, de cada categoría de edad y género."
+          },
+          "veteranos": {
+            "type": "boolean",
+            "description": "Hay que mandar también la categoría de edad y si se acepta la reubicación.",
+            "default": false
           }
         },
-        "description": "Formulario de inscripción de una pareja en un torneo (`GET /api/v1/competicion/inscripciones/parejas/torneos/{id}/formulario`).\nAntes, el formulario de Camp_Parejas.asp."
+        "description": "Formulario de inscripción de una pareja en un torneo (`GET /api/v1/competicion/inscripciones/parejas/torneos/{id}/formulario`).\nAntes, los formularios de Camp_Parejas.asp y Camp_Parejas_Veteranos.asp."
       },
       "FotoDto": {
         "required": [
@@ -25537,6 +25569,20 @@
           "aceptaPrivacidad": {
             "type": "boolean",
             "description": "Acepta la política de privacidad."
+          },
+          "categoria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Veteranos: categoría de edad, una de las del formulario. El género sale de las fichas."
+          },
+          "aceptaReubicacion": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Veteranos: si aceptan cambiar de categoría cuando en la suya no hay mínimo."
           }
         },
         "description": "Inscribir una pareja (`POST /api/v1/competicion/inscripciones/parejas/torneos/{id}`)."
