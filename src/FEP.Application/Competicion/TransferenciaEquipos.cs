@@ -22,6 +22,9 @@ public sealed class TransferenciaEquipos(
     private static readonly RespuestaTransferencia YaPagado = new(EstadoPreinscripcion.Cerrada,
         Mensaje: "Ya está pagado o ya tenemos su justificante. No hace falta mandarlo otra vez.", Motivo: "ya-pagado");
 
+    private static readonly RespuestaTransferencia Cancelado = new(EstadoPreinscripcion.Cerrada,
+        Mensaje: TorneoCancelado.SinPagos, Motivo: TorneoCancelado.Motivo);
+
     private static readonly RespuestaTransferencia NoDisponible = new(EstadoPreinscripcion.Cerrada, Motivo: "no-disponible",
         Mensaje: "Este pago no se puede hacer por transferencia desde la web. Ponte en contacto con la FEP.");
 
@@ -29,8 +32,9 @@ public sealed class TransferenciaEquipos(
     public async Task<PagoPendienteDto?> EquipoPendienteAsync(int idEquipo, CancellationToken ct) =>
         idEquipo > 0 && await repositorio.EquipoAsync(idEquipo, ct).ConfigureAwait(false) is { Cuota: > 0 } e
             ? new(e.IdEquipo, e.IdTorneo, Torneo(e.Torneo), Nombre(e), e.Cuota.Value,
-                PagoEquipos.EsPagado(e.ResultadoTpv) ? "pagada" : PagoEquipos.EquipoPagado(e.ResultadoTpv, e.Transferencia) ? "en-verificacion" : "pendiente",
-                e.IdFederacion is 0 ? pagos.Cuenta : null, pagos.SePuedePagar(e))
+                PagoEquipos.EsPagado(e.ResultadoTpv) ? "pagada" : PagoEquipos.EquipoPagado(e.ResultadoTpv, e.Transferencia) ? "en-verificacion"
+                    : TorneoCancelado.Es(e.Torneo) ? TorneoCancelado.Motivo : "pendiente",
+                e.IdFederacion is 0 && !TorneoCancelado.Es(e.Torneo) ? pagos.Cuenta : null, pagos.SePuedePagar(e))
             : null;
 
     /// <summary>Paga por transferencia la cuota de un equipo, con su código y el justificante.</summary>
@@ -45,6 +49,11 @@ public sealed class TransferenciaEquipos(
         if (PagoEquipos.EquipoPagado(e.ResultadoTpv, e.Transferencia))
         {
             return YaPagado;
+        }
+
+        if (TorneoCancelado.Es(e.Torneo))
+        {
+            return Cancelado;
         }
 
         if (e.IdFederacion is not 0 || pagos.Cuenta is null)
@@ -73,7 +82,7 @@ public sealed class TransferenciaEquipos(
                 EstadoPagoEquipos.NoExiste => new(EstadoPreinscripcion.NoExiste, Mensaje: fallo.Mensaje),
                 EstadoPagoEquipos.DatosIncorrectos => new(EstadoPreinscripcion.DatosIncorrectos, Mensaje: fallo.Mensaje),
                 EstadoPagoEquipos.YaPagado => new(EstadoPreinscripcion.Cerrada, Mensaje: fallo.Mensaje, Motivo: "ya-pagado"),
-                _ => NoDisponible,
+                _ => fallo.Mensaje == TorneoCancelado.SinPagos ? Cancelado : NoDisponible,
             };
         }
 

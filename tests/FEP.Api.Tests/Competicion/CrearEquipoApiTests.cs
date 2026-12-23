@@ -294,6 +294,7 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
 
     [Theory]
     [InlineData("cerrada", "inscripcion-cerrada")]
+    [InlineData("cancelado", "cancelado")]
     [InlineData("selecciones", "otro-proceso")]
     [InlineData("empresas", "otro-proceso")]
     [InlineData("sin-club", "sin-club")]
@@ -306,6 +307,7 @@ public sealed class CrearEquipoApiTests(FabricaApi fabrica) : IClassFixture<Fabr
         falso.Torneo = caso switch
         {
             "cerrada" => falso.Torneo with { FinInscripcion = Ahora.AddMinutes(-1) },
+            "cancelado" => falso.Torneo with { Torneo = "Cto. Equipos Prueba (cancelado)" },
             "selecciones" => falso.Torneo with { OtroProceso = true },
             "empresas" => falso.Torneo with { Empresas = "S" },
             "sin-club" => falso.Torneo with { Equipo = null },

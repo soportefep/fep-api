@@ -118,4 +118,15 @@ public sealed class CancelacionEquiposIncompletosTests
         Assert.Equal([5], await Caso(g).EjecutarAsync(default));
         Assert.Empty(g.Correos);
     }
+
+    [Fact]
+    public async Task En_un_torneo_cancelado_no_se_elimina_ni_se_avisa_a_nadie()
+    {
+        var f = new Falso(Ahora);
+        f.Incompletos.Add(Equipo(9, 1, 5) with { Torneo = "COPA DE PRUEBA (cancelada)" });
+
+        Assert.Empty(await Caso(f).EjecutarAsync(default));
+        Assert.Empty(f.Eliminados);
+        Assert.Empty(f.Correos);
+    }
 }

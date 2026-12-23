@@ -51,7 +51,8 @@ public sealed class CancelacionEquiposIncompletos(
         List<int> cancelados = [];
         foreach (var e in await incompletos.IncompletosAsync(desde, ahora, ct).ConfigureAwait(false))
         {
-            if (e.Minimo <= 0 || e.Jugadores >= e.Minimo || !await equipos.EliminarAsync(e.Id, ahora, ct).ConfigureAwait(false))
+            // Torneo cancelado: ni se eliminan ni se avisa de que es por no llegar al mínimo.
+            if (TorneoCancelado.Es(e.Torneo) || e.Minimo <= 0 || e.Jugadores >= e.Minimo || !await equipos.EliminarAsync(e.Id, ahora, ct).ConfigureAwait(false))
             {
                 continue;
             }

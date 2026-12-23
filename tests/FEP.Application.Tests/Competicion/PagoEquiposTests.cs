@@ -97,10 +97,12 @@ public sealed class PagoEquiposTests
             new(803, "MADRID 3", "M", 3, 160m, "0000", null),
         ];
 
+        public string NombreCopa { get; init; } = "COPA DE ESPAÑA";
+
         public List<(int, decimal)> PedidoCopa { get; } = [];
 
         public Task<TorneoPagoFila?> TorneoAsync(int idTorneo, CancellationToken ct) =>
-            Task.FromResult(idTorneo is 28854 or 30153 ? new TorneoPagoFila(idTorneo, "COPA DE ESPAÑA", 0) : null);
+            Task.FromResult(idTorneo is 28854 or 30153 ? new TorneoPagoFila(idTorneo, NombreCopa, 0) : null);
 
         public Task<IReadOnlyList<FederacionCopaFila>> FederacionesCopaAsync(int idTorneo, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<FederacionCopaFila>>(idTorneo == 28854 ? [new(1, "MAD", "FEDERACIÓN MADRILEÑA DE PÁDEL"), new(2, "CAT", null)] : []);
@@ -397,5 +399,34 @@ public sealed class PagoEquiposTests
 
         Assert.Equal(new PreinscripcionPagoDto(7, 120m, false, true), pre);
         Assert.True(Caso(new Falso()).SePuedePagar(equipos[10]));
+    }
+
+    [Fact]
+    public async Task En_un_torneo_cancelado_no_se_empieza_ningun_pago_pero_consta_lo_ya_cobrado()
+    {
+        var f = new Falso { NombreCopa = "COPA DE ESPAÑA (cancelada)" };
+        f.Preinscripcion = f.Preinscripcion! with { Torneo = "CTO. EQUIPOS (cancelado)" };
+        f.Equipo = f.Equipo! with { Torneo = "CTO. EQUIPOS (cancelado)" };
+        var caso = Caso(f, cuenta: "ES00");
+
+        foreach (var r in new[]
+        {
+            await caso.PagarPreinscripcionAsync(7, CancellationToken.None),
+            await caso.PagarEquipoAsync(10, CancellationToken.None),
+            await caso.PagarCopaAsync(28854, new PagarCopaDto(1, [801]), CancellationToken.None),
+        })
+        {
+            Assert.Equal(EstadoPagoEquipos.NoDisponible, r.Estado);
+            Assert.Contains("se ha cancelado", r.Mensaje!, StringComparison.Ordinal);
+        }
+
+        Assert.Empty(f.Pedidos);
+        Assert.Empty(f.PedidoCopa);
+        var copa = await caso.CopaConEquiposAsync(28854, 1, CancellationToken.None);
+        Assert.Equal((false, false, null, false), (copa!.Disponible, copa.ConTarjeta, copa.Cuenta, copa.Equipos[0].SePuedePagar));
+        Assert.False((await caso.ClubAsync(7, [10], CancellationToken.None)).Preinscripcion!.SePuedePagar);
+
+        // Si el banco ya lo había cobrado, consta como pagado.
+        Assert.True((await caso.ConfirmarPagoAsync(Respuesta("4100", "12000"), CancellationToken.None)).Valor!.Pagado);
     }
 }

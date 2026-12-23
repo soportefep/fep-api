@@ -280,9 +280,12 @@ public sealed class PreinscripcionClub(
         sabido.Torneo = Texto.Limpio(t.Torneo);
         if (Motivo(t, p?.Iniciada) is { } motivo)
         {
-            return new(EstadoPreinscripcion.Cerrada, Mensaje: motivo == "cerrada"
-                ? "El plazo de preinscripción de este torneo ya ha terminado."
-                : "Este torneo no tiene preinscripción de clubes.", Motivo: motivo);
+            return new(EstadoPreinscripcion.Cerrada, Mensaje: motivo switch
+            {
+                "cerrada" => "El plazo de preinscripción de este torneo ya ha terminado.",
+                TorneoCancelado.Motivo => TorneoCancelado.SinInscripciones,
+                _ => "Este torneo no tiene preinscripción de clubes.",
+            }, Motivo: motivo);
         }
 
         if (p is null)
@@ -458,9 +461,9 @@ public sealed class PreinscripcionClub(
         await PendienteFilaAsync(idAcceso, ct).ConfigureAwait(false) is { } p
             ? new(p.IdAcceso, p.IdTorneo, Texto.Limpio(p.Torneo) ?? "Torneo por equipos", Texto.Limpio(p.Club) ?? "Club", p.Precio!.Value,
                 PagoEquipos.EsPagado(p.CodigoPasarela) ? "pagada" : PagoEquipos.PorTransferencia(p.Fp) ? "en-verificacion"
-                    : FueraDePlazo(p.Cierre, reloj) ? "fuera-de-plazo" : "pendiente",
-                p.IdFederacion is 0 && !FueraDePlazo(p.Cierre, reloj) ? Cuenta : null,
-                !FueraDePlazo(p.Cierre, reloj) && !PagoEquipos.PorTransferencia(p.Fp) && PagoEquipos.SePuedePagar(pago, p.CodigoPasarela, p.Precio, p.IdFederacion))
+                    : TorneoCancelado.Es(p.Torneo) ? TorneoCancelado.Motivo : FueraDePlazo(p.Cierre, reloj) ? "fuera-de-plazo" : "pendiente",
+                p.IdFederacion is 0 && !TorneoCancelado.Es(p.Torneo) && !FueraDePlazo(p.Cierre, reloj) ? Cuenta : null,
+                !TorneoCancelado.Es(p.Torneo) && !FueraDePlazo(p.Cierre, reloj) && !PagoEquipos.PorTransferencia(p.Fp) && PagoEquipos.SePuedePagar(pago, p.CodigoPasarela, p.Precio, p.IdFederacion))
             : null;
 
     /// <summary>
@@ -478,6 +481,11 @@ public sealed class PreinscripcionClub(
         if (PagoEquipos.EsPagado(p.CodigoPasarela) || PagoEquipos.PorTransferencia(p.Fp))
         {
             return YaTerminada;
+        }
+
+        if (TorneoCancelado.Es(p.Torneo))
+        {
+            return new(EstadoPreinscripcion.Cerrada, Mensaje: TorneoCancelado.SinPagos, Motivo: TorneoCancelado.Motivo);
         }
 
         if (FueraDePlazo(p.Cierre, reloj))
@@ -594,6 +602,7 @@ public sealed class PreinscripcionClub(
     /// <summary>Por qué no se puede preinscribir ahora (<c>null</c> si se puede).</summary>
     private string? Motivo(TorneoPreinscripcionFila t, DateTimeOffset? iniciada = null) =>
         Texto.Limpio(t.Empresas)?.ToUpperInvariant() == "S" ? "sin-preinscripcion"
+        : TorneoCancelado.Es(t.Torneo) ? TorneoCancelado.Motivo
         : Plazo(t.Preinscripcion, t.FinPreinscripcion, t.FinInscripcion) is not { } fin
             || (reloj.AhoraMadrid.DateTime >= fin && (FueraDePlazo(fin, reloj) || !(iniciada < HoraMadrid.ConDesfase(fin)))) ? "cerrada"
         : null;
