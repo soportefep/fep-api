@@ -37,7 +37,9 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
         public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult<JugadorAltaFila?>(null);
         public Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(false);
         public Task<bool> YaInscritoAsync(int idTorneo, int licencia, string genero, CancellationToken ct) => Task.FromResult(false);
-        public Task<bool> SancionadoAsync(int licencia, CancellationToken ct) => Task.FromResult(false);
+        public Task<bool> YaInscritoMenoresAsync(int idTorneo, int licencia, string? categoria, CancellationToken ct) => Task.FromResult(false);
+        public Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct) => Task.FromResult(false);
+        public Task AnotarMenoresAsync(int id, DateTime ahora, CancellationToken ct) => Task.CompletedTask;
         public Task<decimal> PuntosAsync(int licencia, int idFederacion, int tipoRanking, CancellationToken ct) => Task.FromResult(0m);
 
         public Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct) =>

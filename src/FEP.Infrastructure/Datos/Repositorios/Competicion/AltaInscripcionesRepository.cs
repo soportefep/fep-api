@@ -1,7 +1,9 @@
 using System.Data;
 using System.Globalization;
+using System.Data.Common;
 using Dapper;
 using FEP.Application.Competicion;
+using Microsoft.Extensions.Logging;
 using static FEP.Infrastructure.Datos.SqlTolerante;
 
 namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
@@ -11,7 +13,7 @@ namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
 /// Camp_Parejas_TPV_Pago.asp y Camp_Parejas_TPV_OK.asp. Lectura tolerante (sin TRY_CONVERT: la BD está en compatibilidad
 /// 100), todo con parámetros, y las fechas se escriben según el tipo de su columna (texto dd/mm/aaaa como el ASP, o fecha).
 /// </summary>
-internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexiones) : IAltaInscripcionesRepository
+internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexiones, ILogger<AltaInscripcionesRepository>? log = null) : IAltaInscripcionesRepository
 {
     /// <summary>Torneo de la tabla de incidencias que impedía inscribirse en la web antigua (Camp_Parejas_intro.asp).</summary>
     private const int TorneoIncidencias = 18985;
@@ -45,14 +47,15 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
                    {Entero("d.ResidenciaAutonomia")} AS ResidenciaAutonomia, {Entero("d.ResidenciaProvincia")} AS ResidenciaProvincia,
                    {Entero("d.ClubAutonomia")} AS ClubAutonomia, {Entero("d.ClubProvincia")} AS ClubProvincia,
                    {Txt("d.Comunitarios", 10)} AS Comunitarios, {Txt("d.Residentes", 10)} AS Residentes, {Txt("d.Extranjeros", 10)} AS Extranjeros,
-                   {Entero("d.RankingSorteo")} AS RankingSorteo, {Txt("d.Visible", 10)} AS Visible
+                   {Entero("d.RankingSorteo")} AS RankingSorteo, {Txt("d.Visible", 10)} AS Visible,
+                   {Txt("d.DosCategorias", 10)} AS DosCategorias
             FROM SFEP_Torneos_Desglose AS d
             WHERE d.IdPrueba = @Id AND (d.Borrado IS NULL OR d.Borrado <> 'S');
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var filas = await conexion.QueryAsync<FilaDesglose>(new CommandDefinition(sql, new { Id = idTorneo }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. filas.Select(d => new DesgloseAltaFila(d.Genero, d.Tipo, d.Cuota, d.AnoMin, d.AnoMax, d.ResidenciaAutonomia, d.ResidenciaProvincia,
-            d.ClubAutonomia, d.ClubProvincia, d.Comunitarios, d.Residentes, d.Extranjeros, d.RankingSorteo, d.Visible))];
+            d.ClubAutonomia, d.ClubProvincia, d.Comunitarios, d.Residentes, d.Extranjeros, d.RankingSorteo, d.Visible, d.DosCategorias))];
     }
 
     public async Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct)
@@ -63,7 +66,8 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
                    {Fecha("f.FechaNac")} AS FechaNac, {Txt("f.DNI", 30)} AS Dni, {Txt("f.Genero", 10)} AS Genero,
                    {Entero("f.Comunidad")} AS Comunidad, {Entero("f.Provincia")} AS Provincia, {Txt("l.Tramitado", 10)} AS Tramitado,
                    {Txt("l.ClubLicencia", 20)} AS ClubLicencia, {Entero("c.Comunidad")} AS ClubComunidad, {Entero("c.Provincia")} AS ClubProvincia,
-                   {Txt("f.Espanol", 10)} AS Espanol, {Txt("f.Comunitario", 10)} AS Comunitario, {Txt("f.Residente", 10)} AS Residente
+                   {Txt("f.Espanol", 10)} AS Espanol, {Txt("f.Comunitario", 10)} AS Comunitario, {Txt("f.Residente", 10)} AS Residente,
+                   {Txt("f.AutorizadoFEP", 10)} AS AutorizadoFep
             FROM SFEP_Licencia AS l
             INNER JOIN SFEP_Fichas AS f ON f.LicenciaJugador = l.IdLicencia
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = l.ClubLicencia
@@ -73,7 +77,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var f = await conexion.QueryFirstOrDefaultAsync<FilaJugador>(new CommandDefinition(sql, new { Licencia = licencia, Anio = anio }, cancellationToken: ct)).ConfigureAwait(false);
         return f is null ? null : new(f.Licencia, f.Nombre, f.Apellido1, f.Apellido2, f.FechaNac, f.Dni, f.Genero, f.Comunidad, f.Provincia,
-            f.Tramitado, f.ClubLicencia, f.ClubComunidad, f.ClubProvincia, f.Espanol, f.Comunitario, f.Residente);
+            f.Tramitado, f.ClubLicencia, f.ClubComunidad, f.ClubProvincia, f.Espanol, f.Comunitario, f.Residente, f.AutorizadoFep);
     }
 
     public async Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct)
@@ -94,11 +98,24 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             new { Id = idTorneo, Licencia = licencia, Genero = new DbString { Value = genero, IsAnsi = true, Length = 1 } }, cancellationToken: ct)).ConfigureAwait(false) > 0;
     }
 
-    public async Task<bool> SancionadoAsync(int licencia, CancellationToken ct)
+    public async Task<bool> YaInscritoMenoresAsync(int idTorneo, int licencia, string? categoria, CancellationToken ct)
     {
         const string sql = """
+            SELECT COUNT(*) FROM SFEP_Inscripciones AS i
+            WHERE i.IdPrueba = @Id AND i.Borrado = 'N' AND (@Categoria IS NULL OR i.Categoria = @Categoria)
+              AND (i.Jug1_Licencia = @Licencia OR i.Jug2_Licencia = @Licencia);
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        return await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql,
+            new { Id = idTorneo, Licencia = licencia, Categoria = new DbString { Value = categoria, IsAnsi = true, Length = 50 } }, cancellationToken: ct)).ConfigureAwait(false) > 0;
+    }
+
+    public async Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct)
+    {
+        // Menores: Torneo_intro.asp de la web del circuito miraba la inhabilitación nacional.
+        var sql = $"""
             SELECT COUNT(*) FROM SFEP_Sanciones AS s INNER JOIN SFEP_Fichas AS f ON f.IdFicha = s.IdFicha
-            WHERE f.LicenciaJugador = @Licencia AND s.IdPrueba = @Torneo;
+            WHERE f.LicenciaJugador = @Licencia AND {(menores ? "s.InhabilitaNacional = 'S'" : "s.IdPrueba = @Torneo")};
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         return await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { Licencia = licencia, Torneo = TorneoIncidencias }, cancellationToken: ct)).ConfigureAwait(false) > 0;
@@ -152,6 +169,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             DECLARE @Id int = CONVERT(int, SCOPE_IDENTITY());
             DECLARE @Codigo varchar(40) = CAST(@IdPrueba AS varchar(12)) + '-' + CAST(@Id AS varchar(12)) + '-' + CAST(@Sufijo AS varchar(6));
             UPDATE SFEP_Inscripciones SET Aleatorio = @Codigo WHERE IdInsc = @Id;
+            {(p.CuotaMenores is null ? "" : "UPDATE SFEP_Inscripciones SET Coach2 = 0, PlazaPremium = '', PlazaFed = 0, ImporteJug1 = @Importe, ImporteJug2 = @Importe WHERE IdInsc = @Id;")}
             SELECT @Id AS Id, @Pedido AS Pedido, @Codigo AS Codigo;
             """;
         var j1 = p.Jugador1.Ficha;
@@ -174,6 +192,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             p.Coach,
             Reubicar = A(p.Reubicar, 1),
             p.Sufijo,
+            Importe = p.CuotaMenores,
         };
 
         await using var transaccion = await conexion.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct).ConfigureAwait(false);
@@ -195,7 +214,8 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
                    (SELECT TOP (1) {Decimal("d.Cuota")} FROM SFEP_Torneos_Desglose AS d
                     WHERE d.IdPrueba = i.IdPrueba AND d.Genero = i.Genero AND (d.Borrado IS NULL OR d.Borrado <> 'S')
                     ORDER BY CASE WHEN d.Tipo = i.Categoria THEN 0 ELSE 1 END) AS Cuota,
-                   CAST(CASE WHEN {Txt("i.PagoTPV", 20)} IN (N'0000', N'000', N'0') THEN 1 ELSE 0 END AS bit) AS Pagada
+                   CAST(CASE WHEN {Txt("i.PagoTPV", 20)} IN (N'0000', N'000', N'0') THEN 1 ELSE 0 END AS bit) AS Pagada,
+                   {Txt("t.ModalidadTorneo", 50)} AS Modalidad
             FROM SFEP_Inscripciones AS i
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = i.IdPrueba
             WHERE i.IdTPV = @Pedido AND t.IdFederacion = 0
@@ -210,7 +230,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
 
         var jugadores = new[] { f.Jugador1, f.Jugador2 }.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => string.Join(' ', n!.Split(' ', StringSplitOptions.RemoveEmptyEntries))).ToList();
         var emails = new[] { f.Email1, f.Email2 }.Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e!).ToList();
-        return new(f.Id, f.IdTorneo, f.Torneo, f.Codigo, f.Genero, f.Categoria, jugadores, emails, f.Cuota, f.Pagada);
+        return new(f.Id, f.IdTorneo, f.Torneo, f.Codigo, f.Genero, f.Categoria, jugadores, emails, f.Cuota, f.Pagada, f.Modalidad);
     }
 
     public async Task<bool> MarcarPagadaAsync(int id, string respuesta, CancellationToken ct)
@@ -224,6 +244,39 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         return await conexion.ExecuteAsync(new CommandDefinition(sql,
             new { Id = id, Respuesta = new DbString { Value = respuesta, IsAnsi = true, Length = 10 } }, cancellationToken: ct)).ConfigureAwait(false) > 0;
+    }
+
+    public async Task AnotarMenoresAsync(int id, DateTime ahora, CancellationToken ct)
+    {
+        // Como Torneo_intro.asp de la web del circuito, que lo hacía antes de pagar: así un intento sin pagar no deja un coach
+        // apuntado ni quita a nadie de «Busco pareja». 48 es el usuario con el que lo apuntaba. Los dos pasos van por separado.
+        const string coach = """
+            INSERT INTO SFEP_Torneos_Coach (IdPrueba, Coach, Tecnico, Fechains, Borrado, FechaMod, QuienMod)
+            SELECT i.IdPrueba, i.Coach,
+                   COALESCE((SELECT TOP (1) LTRIM(RTRIM(COALESCE(f.Nombre, '') + ' ' + COALESCE(f.Apellido1, '') + ' ' + COALESCE(f.Apellido2, '')))
+                             FROM SFEP_Fichas AS f WHERE f.LicenciaTecnico = i.Coach), ''), @Ahora, 'N', @Ahora, 48
+            FROM SFEP_Inscripciones AS i
+            WHERE i.IdInsc = @Id AND i.Coach > 0
+              AND NOT EXISTS (SELECT 1 FROM SFEP_Torneos_Coach AS c WHERE c.IdPrueba = i.IdPrueba AND c.Coach = i.Coach AND c.Borrado = 'N');
+            """;
+        const string busco = """
+            UPDATE b SET Estado = 'V', FechaEstado = @Ahora
+            FROM SFEP_Torneos_BuscoPareja AS b
+            INNER JOIN SFEP_Inscripciones AS i ON i.IdPrueba = b.Torneo AND b.Licencia IN (i.Jug1_Licencia, i.Jug2_Licencia)
+            WHERE i.IdInsc = @Id AND b.Estado = 'P';
+            """;
+        foreach (var sql in new[] { coach, busco })
+        {
+            try
+            {
+                await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+                await conexion.ExecuteAsync(new CommandDefinition(sql, new { Id = id, Ahora = ahora }, cancellationToken: ct)).ConfigureAwait(false);
+            }
+            catch (DbException ex)
+            {
+                log?.LogWarning(ex, "No se ha podido anotar el coach o «Busco pareja» de la inscripción de menores {Id}, ya pagada.", id);
+            }
+        }
     }
 
     public async Task AnotarRechazoAsync(int id, string respuesta, CancellationToken ct)
@@ -272,6 +325,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
         public string? Extranjeros { get; set; }
         public int? RankingSorteo { get; set; }
         public string? Visible { get; set; }
+        public string? DosCategorias { get; set; }
     }
 
     private sealed class FilaJugador
@@ -292,6 +346,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
         public string? Espanol { get; set; }
         public string? Comunitario { get; set; }
         public string? Residente { get; set; }
+        public string? AutorizadoFep { get; set; }
     }
 
     private sealed class FilaGuardada
@@ -315,5 +370,6 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
         public string? Email2 { get; set; }
         public decimal? Cuota { get; set; }
         public bool Pagada { get; set; }
+        public string? Modalidad { get; set; }
     }
 }

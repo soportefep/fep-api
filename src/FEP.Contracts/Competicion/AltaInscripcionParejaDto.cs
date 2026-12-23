@@ -2,7 +2,7 @@ namespace FEP.Contracts.Competicion;
 
 /// <summary>
 /// Formulario de inscripción de una pareja en un torneo (<c>GET /api/v1/competicion/inscripciones/parejas/torneos/{id}/formulario</c>).
-/// Antes, los formularios de Camp_Parejas.asp y Camp_Parejas_Veteranos.asp.
+/// Antes, los formularios de Camp_Parejas.asp, Camp_Parejas_Veteranos.asp y la web del circuito de menores.
 /// </summary>
 /// <param name="IdTorneo">Torneo (<c>IdPrueba</c>).</param>
 /// <param name="Torneo">Nombre del torneo.</param>
@@ -18,26 +18,27 @@ namespace FEP.Contracts.Competicion;
 /// <param name="AnioMax">Año de nacimiento más reciente admitido; <c>null</c> sin límite.</param>
 /// <param name="Informacion">«Información para la inscripción» (HTML saneado).</param>
 /// <param name="Condiciones">«Condiciones de inscripción» (HTML saneado).</param>
-/// <param name="Cuotas">Cuota por jugador/a de cada género del torneo; en veteranos, de cada categoría de edad y género.</param>
+/// <param name="Cuotas">Cuota por jugador/a de cada género del torneo; en veteranos y menores, de cada categoría de edad y género.</param>
 /// <param name="Veteranos">Hay que mandar también la categoría de edad y si se acepta la reubicación.</param>
+/// <param name="Menores">Hay que mandar también la categoría de edad; el DNI no hace falta.</param>
 public sealed record FormularioInscripcionParejaDto(
     int IdTorneo, string Torneo, DateTime? FinInscripcion, bool Abierta, string? Motivo, bool SoloUnJugador, int MaxObservaciones,
     int? AnioMin, int? AnioMax, string? Informacion, string? Condiciones, IReadOnlyList<CuotaInscripcionParejaDto> Cuotas,
-    bool Veteranos = false);
+    bool Veteranos = false, bool Menores = false);
 
 /// <summary>Cuota por jugador/a de un género.</summary>
 /// <param name="Genero">M, F o X.</param>
 /// <param name="Nombre">«Absoluta masculina»…</param>
 /// <param name="Cuota">Euros por jugador/a.</param>
-/// <param name="Categoria">Veteranos: la categoría que se manda al inscribirse («Cat40»).</param>
-/// <param name="AnioMin">Veteranos: año de nacimiento más antiguo que admite; <c>null</c> sin límite.</param>
-/// <param name="AnioMax">Veteranos: año de nacimiento más reciente que admite; <c>null</c> sin límite.</param>
+/// <param name="Categoria">Veteranos y menores: la categoría que se manda al inscribirse («Cat40»).</param>
+/// <param name="AnioMin">Veteranos y menores: año de nacimiento más antiguo que admite; <c>null</c> sin límite.</param>
+/// <param name="AnioMax">Veteranos y menores: año de nacimiento más reciente que admite; <c>null</c> sin límite.</param>
 public sealed record CuotaInscripcionParejaDto(
     string Genero, string Nombre, decimal Cuota, string? Categoria = null, int? AnioMin = null, int? AnioMax = null);
 
 /// <summary>Jugador/a que se inscribe: licencia y, para comprobar que es quien dice, DNI y fecha de nacimiento.</summary>
 /// <param name="Licencia">Número de licencia FEP.</param>
-/// <param name="Dni">DNI o NIE (tiene que ser el de su ficha).</param>
+/// <param name="Dni">DNI o NIE (tiene que ser el de su ficha); en menores no hace falta.</param>
 /// <param name="FechaNacimiento">Fecha de nacimiento (tiene que ser la de su ficha).</param>
 /// <param name="Movil">Móvil de contacto (opcional).</param>
 /// <param name="Email">Email de contacto: obligatorio en el jugador/a 1 (ahí llega el resguardo).</param>
@@ -49,7 +50,7 @@ public sealed record JugadorAltaDto(int? Licencia, string? Dni, DateOnly? FechaN
 /// <param name="LicenciaCoach">Licencia de técnico del coach (opcional).</param>
 /// <param name="Observaciones">Observaciones, si el torneo las pide.</param>
 /// <param name="AceptaPrivacidad">Acepta la política de privacidad.</param>
-/// <param name="Categoria">Veteranos: categoría de edad, una de las del formulario. El género sale de las fichas.</param>
+/// <param name="Categoria">Veteranos y menores: categoría de edad, una de las del formulario. El género sale de las fichas.</param>
 /// <param name="AceptaReubicacion">Veteranos: si aceptan cambiar de categoría cuando en la suya no hay mínimo.</param>
 public sealed record InscribirParejaDto(
     JugadorAltaDto? Jugador1, JugadorAltaDto? Jugador2, int? LicenciaCoach, string? Observaciones, bool AceptaPrivacidad,

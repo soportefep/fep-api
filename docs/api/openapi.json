@@ -21351,7 +21351,7 @@
               "null",
               "string"
             ],
-            "description": "Veteranos: la categoría que se manda al inscribirse («Cat40»)."
+            "description": "Veteranos y menores: la categoría que se manda al inscribirse («Cat40»)."
           },
           "anioMin": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -21360,7 +21360,7 @@
               "integer",
               "string"
             ],
-            "description": "Veteranos: año de nacimiento más antiguo que admite; `null` sin límite.",
+            "description": "Veteranos y menores: año de nacimiento más antiguo que admite; `null` sin límite.",
             "format": "int32"
           },
           "anioMax": {
@@ -21370,7 +21370,7 @@
               "integer",
               "string"
             ],
-            "description": "Veteranos: año de nacimiento más reciente que admite; `null` sin límite.",
+            "description": "Veteranos y menores: año de nacimiento más reciente que admite; `null` sin límite.",
             "format": "int32"
           }
         },
@@ -24733,15 +24733,20 @@
             "items": {
               "$ref": "#/components/schemas/CuotaInscripcionParejaDto"
             },
-            "description": "Cuota por jugador/a de cada género del torneo; en veteranos, de cada categoría de edad y género."
+            "description": "Cuota por jugador/a de cada género del torneo; en veteranos y menores, de cada categoría de edad y género."
           },
           "veteranos": {
             "type": "boolean",
             "description": "Hay que mandar también la categoría de edad y si se acepta la reubicación.",
             "default": false
+          },
+          "menores": {
+            "type": "boolean",
+            "description": "Hay que mandar también la categoría de edad; el DNI no hace falta.",
+            "default": false
           }
         },
-        "description": "Formulario de inscripción de una pareja en un torneo (`GET /api/v1/competicion/inscripciones/parejas/torneos/{id}/formulario`).\nAntes, los formularios de Camp_Parejas.asp y Camp_Parejas_Veteranos.asp."
+        "description": "Formulario de inscripción de una pareja en un torneo (`GET /api/v1/competicion/inscripciones/parejas/torneos/{id}/formulario`).\nAntes, los formularios de Camp_Parejas.asp, Camp_Parejas_Veteranos.asp y la web del circuito de menores."
       },
       "FotoDto": {
         "required": [
@@ -25602,7 +25607,7 @@
               "null",
               "string"
             ],
-            "description": "Veteranos: categoría de edad, una de las del formulario. El género sale de las fichas."
+            "description": "Veteranos y menores: categoría de edad, una de las del formulario. El género sale de las fichas."
           },
           "aceptaReubicacion": {
             "type": [
@@ -26416,7 +26421,7 @@
               "null",
               "string"
             ],
-            "description": "DNI o NIE (tiene que ser el de su ficha)."
+            "description": "DNI o NIE (tiene que ser el de su ficha); en menores no hace falta."
           },
           "fechaNacimiento": {
             "type": [

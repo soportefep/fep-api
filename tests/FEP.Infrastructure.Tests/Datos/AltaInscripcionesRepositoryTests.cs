@@ -15,6 +15,8 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
 {
     private const int Torneo = 7461;
     private const string Limpiar = """
+        DELETE FROM dbo.SFEP_Torneos_Coach WHERE IdPrueba = 7461;
+        DELETE FROM dbo.SFEP_Torneos_BuscoPareja WHERE Torneo = 7461;
         DELETE FROM dbo.SFEP_Inscripciones WHERE IdPrueba = 7461;
         DELETE FROM dbo.SFEP_Torneos_Desglose WHERE IdPrueba = 7461;
         DELETE FROM dbo.SFEP_Torneos WHERE IdPrueba = 7461;
@@ -91,6 +93,43 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
         Assert.Equal((g.Id, 23m, false), (pago!.Id, pago.Cuota!.Value, pago.Pagada));   // la cuota de su categoría, no la de otra
         Assert.True(await Repo(r => r.MarcarPagadaAsync(g.Id, "0000", default)));
         Assert.True(await Repo(r => r.YaInscritoAsync(Torneo, 990002, "M", default)));
+    }
+
+    [FactConDocker]
+    public async Task En_menores_guarda_los_importes_y_al_pagar_anota_el_coach_y_Busco_pareja_una_vez()
+    {
+        await Sql("""
+            UPDATE dbo.SFEP_Torneos SET ModalidadTorneo = 'MENORES' WHERE IdPrueba = 7461;
+            INSERT INTO dbo.SFEP_Torneos_BuscoPareja (Torneo, Licencia, Estado) VALUES (7461, 990005, 'P'), (7461, 990009, 'P');
+            """);
+        var ahora = new DateTime(2031, 5, 1, 10, 30, 0);
+        var g = await Repo(r => r.GuardarAsync(new NuevaInscripcionPareja(Torneo, Jugador(990004), Jugador(990005), "M", "Cat40", null, 990777, 1234,
+            ahora, CuotaMenores: 23m), default));
+        Assert.False(await Repo(r => r.YaInscritoMenoresAsync(Torneo, 990005, null, default)));   // sin pagar, no cuenta
+        Assert.Equal("MENORES", (await Repo(r => r.PorPedidoAsync(g.Pedido, default)))!.Modalidad);
+        Assert.True(await Repo(r => r.MarcarPagadaAsync(g.Id, "0000", default)));
+        for (var i = 0; i < 2; i++)
+        {
+            await Repo(async r => { await r.AnotarMenoresAsync(g.Id, ahora, default); return true; });
+        }
+
+        Assert.True(await Repo(r => r.YaInscritoMenoresAsync(Torneo, 990005, null, default)));
+        Assert.True(await Repo(r => r.YaInscritoMenoresAsync(Torneo, 990004, "Cat40", default)));
+        Assert.False(await Repo(r => r.YaInscritoMenoresAsync(Torneo, 990004, "Cat35", default)));
+        Assert.False(await Repo(r => r.SancionadoAsync(990004, true, default)));
+
+        await using var conexion = new SqlConnection(bd.CadenaConexion);
+        await conexion.OpenAsync();
+        await using var orden = new SqlCommand("""
+            SELECT (SELECT COUNT(*) FROM dbo.SFEP_Torneos_Coach WHERE IdPrueba = 7461 AND Coach = 990777 AND Borrado = 'N'),
+                   (SELECT COUNT(*) FROM dbo.SFEP_Torneos_BuscoPareja WHERE Torneo = 7461 AND Licencia = 990005 AND Estado = 'V'),
+                   (SELECT COUNT(*) FROM dbo.SFEP_Torneos_BuscoPareja WHERE Torneo = 7461 AND Licencia = 990009 AND Estado = 'P'),
+                   (SELECT CAST(ImporteJug1 + ImporteJug2 AS int) FROM dbo.SFEP_Inscripciones WHERE IdInsc = @Id);
+            """, conexion);
+        orden.Parameters.AddWithValue("@Id", g.Id);
+        await using var fila = await orden.ExecuteReaderAsync();
+        Assert.True(await fila.ReadAsync());
+        Assert.Equal([1, 1, 1, 46], Enumerable.Range(0, 4).Select(fila.GetInt32));
     }
 
     [FactConDocker]
