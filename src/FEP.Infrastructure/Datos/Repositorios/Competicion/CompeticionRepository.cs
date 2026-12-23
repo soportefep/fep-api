@@ -11,7 +11,7 @@ namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
 internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : ICompeticionRepository
 {
     private const string ColumnasTorneo = """
-        CAST(t.IdPrueba AS int) AS IdPrueba, CAST(t.IdFederacion AS int) AS IdFederacion, t.Torneo, c.Club,
+        CAST(t.IdPrueba AS int) AS IdPrueba, CAST(t.IdFederacion AS int) AS IdFederacion, t.Torneo, c.Club, CAST(t.Club2 AS nvarchar(300)) AS Club2,
         t.FechaInicio, t.FechaFin, t.FechaInscripcion, t.TipoTorneo, t.ModalidadTorneo, t.Ciudad
         """;
 
@@ -191,6 +191,7 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
         public int IdFederacion { get; set; }
         public string? Torneo { get; set; }
         public string? Club { get; set; }
+        public string? Club2 { get; set; }
         public DateTime? FechaInicio { get; set; }
         public DateTime? FechaFin { get; set; }
         public DateTime? FechaInscripcion { get; set; }
@@ -205,7 +206,7 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
         public DateTime? FinPreinscripcion { get; set; }
 
         public TorneoFila ARecord() =>
-            new(IdPrueba, IdFederacion, Torneo, Club, FechaInicio, FechaFin, FechaInscripcion, TipoTorneo, ModalidadTorneo, Ciudad,
+            new(IdPrueba, IdFederacion, Torneo, Sede.Nombre(Club, Club2), FechaInicio, FechaFin, FechaInscripcion, TipoTorneo, ModalidadTorneo, Ciudad,
                 FotoCartel, CategoriaCalendario, TextoCategoriaCalendario, CartelBanner, Circuito, FinPreinscripcion);
     }
 

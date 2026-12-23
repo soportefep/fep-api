@@ -29,6 +29,8 @@ public sealed class DatosTorneoRepositoryTests(BaseDatosPruebas bd)
         Assert.Equal("Línea 1\r\nPremios 2022", t.InfoAdicional);
         Assert.Null(t.NumCoach);
         Assert.Null(await Repo(r => r.TorneoAsync(2007, default)));   // borrado
+        Assert.Equal("Club de Pádel Ejemplo y Pistas Prueba", (await Repo(r => r.TorneoAsync(90002, default)))!.Club);
+        Assert.Equal("Polideportivo Prueba", (await Repo(r => r.TorneoAsync(90001, default)))!.Club);   // sin club, solo la segunda sede
     }
 
     [FactConDocker]

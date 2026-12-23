@@ -68,6 +68,8 @@ public sealed class CompeticionRepositoryTests(BaseDatosPruebas bd)
         // Ni el oculto (90003) ni el de otra federación (2009).
         Assert.Equal([90002, 90001], torneos.Select(t => t.IdPrueba));
         Assert.Equal(new DateTime(2018, 11, 30), torneos[0].FechaInicio);
+        // La sede: el club «y» la segunda, o solo la segunda si no hay club (137).
+        Assert.Equal(["Club de Pádel Ejemplo y Pistas Prueba", "Polideportivo Prueba"], torneos.Select(t => t.Club));
     }
 
     [FactConDocker]

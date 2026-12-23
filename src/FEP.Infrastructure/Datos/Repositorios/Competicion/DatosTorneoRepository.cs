@@ -27,7 +27,7 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones, ILo
                    CAST(t.TipoTorneo AS nvarchar(100)) AS TipoTorneo, CAST(t.ModalidadTorneo AS nvarchar(100)) AS ModalidadTorneo,
                    CAST(t.InfoAdicional AS nvarchar(max)) AS InfoAdicional, (CASE WHEN ISDATE(CAST(t.FechaInscripcion AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaInscripcion, 103) END) AS FechaInscripcion,
                    (CASE WHEN ISDATE(CAST(t.FechaPreInscripcion AS nvarchar(60))) = 1 THEN CONVERT(datetime, t.FechaPreInscripcion, 103) END) AS FechaPreInscripcion,
-                   c.Club, c.Direccion, c.IdClub, c.Latitud, c.Longitud, c.Web,
+                   c.Club, CAST(t.Club2 AS nvarchar(300)) AS Club2, c.Direccion, c.IdClub, c.Latitud, c.Longitud, c.Web,
                    CAST(t.Liga AS nvarchar(10)) AS Liga, CAST(t.FotoCartel AS nvarchar(400)) AS FotoCartel,
                    CAST(t.PagoTPV AS nvarchar(10)) AS PagoTpv, CAST(t.Wildcard AS nvarchar(10)) AS Wildcard,
                    CAST(t.InfoInscripcion AS nvarchar(max)) AS InfoInscripcion,
@@ -47,7 +47,7 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones, ILo
         var f = await conexion.QueryFirstOrDefaultAsync<FilaTorneo>(new CommandDefinition(sql, new { Id = idPrueba }, cancellationToken: ct)).ConfigureAwait(false);
         return f is null ? null : new TorneoDatosFila(
             f.IdPrueba, f.IdFederacion, f.Anio, f.Torneo, f.FechaInicio, f.FechaFin, f.Provincia, f.Ciudad, f.Visible, f.TipoTorneo,
-            f.ModalidadTorneo, f.InfoAdicional, f.FechaInscripcion, f.FechaPreInscripcion, f.Club, f.Direccion, f.IdClub, f.Latitud,
+            f.ModalidadTorneo, f.InfoAdicional, f.FechaInscripcion, f.FechaPreInscripcion, Sede.Nombre(f.Club, f.Club2), f.Direccion, f.IdClub, f.Latitud,
             f.Longitud, f.Web, f.Liga, f.FotoCartel, f.PagoTpv, f.Wildcard, f.InfoInscripcion, f.TextoInfoObservaciones,
             f.TextoInfoImagen, f.TextoInfoSeguridad, f.NumCoach, f.Notificaciones, f.Circuito, f.Empresas,
             f.Preinscripcion, f.ClaseEquipos);
@@ -498,6 +498,7 @@ internal sealed class DatosTorneoRepository(IDbConnectionFactory conexiones, ILo
         public DateTime? FechaInscripcion { get; set; }
         public DateTime? FechaPreInscripcion { get; set; }
         public string? Club { get; set; }
+        public string? Club2 { get; set; }
         public string? Direccion { get; set; }
         public string? IdClub { get; set; }
         public string? Latitud { get; set; }
