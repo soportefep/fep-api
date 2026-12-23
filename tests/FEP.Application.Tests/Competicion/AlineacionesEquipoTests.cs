@@ -438,15 +438,22 @@ public sealed class AlineacionesEquipoTests
     }
 
     [Fact]
-    public void En_menores_avisa_de_la_categoria_y_a_3_partidos_solo_compara_el_tercero_con_el_primero()
+    public void En_menores_exige_la_categoria_y_a_3_partidos_solo_compara_el_tercero_con_el_primero()
     {
         JugadorAlineacionFila[] equipo =
             [J(1, 50, categoria: "CAD"), J(2, 50, categoria: "CADETE"), J(3, 90, categoria: "INF"), J(4, 90), J(5, 60), J(6, 60)];
         Assert.Equal("Categoría cadete", ReglasAlineacion.Requisito("MENORES", 3, 5));
 
         var r = Comprobar("MENORES", [5, 6, null], equipo, (1, 2), (3, 4), (5, 6));
-        Assert.Equal(["La pareja del partido 3 (120 puntos) no puede tener más puntos que la del partido 1 (100 puntos)."], r.Errores);
-        Assert.Equal(["JUGADOR 4 no consta en la categoría infantil, la del partido 2."], r.Avisos);
+        Assert.Equal(
+            ["JUGADOR 4 no puede jugar el partido 2: no consta en la categoría infantil.",
+             "La pareja del partido 3 (120 puntos) no puede tener más puntos que la del partido 1 (100 puntos)."], r.Errores);
+        Assert.Empty(r.Avisos);
+
+        // Vale también la categoría superior que tenga puesta.
+        equipo[3] = equipo[3] with { CategoriaSuperior = "INF" };
+        equipo[4] = equipo[4] with { Puntos = 10 };
+        Assert.Empty(Comprobar("MENORES", [5, 6, null], equipo, (1, 2), (3, 4), (5, 6)).Errores);
     }
 
     [Theory]

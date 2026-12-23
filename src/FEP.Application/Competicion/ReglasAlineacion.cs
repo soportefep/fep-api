@@ -14,7 +14,7 @@ public sealed record JugadorAlineacionFila(
 
 /// <summary>
 /// Normas de las alineaciones, las de Equipos-Alineaciones-Absoluto/Menores/Veteranos.asp. Allí solo las miraba el navegador;
-/// aquí, el servidor. Lo que el ASP no impedía guardar sale como aviso.
+/// aquí, el servidor. Lo que el ASP no impedía guardar sale como aviso, menos la categoría del partido en menores (23/12/2026: no se guarda).
 /// </summary>
 public static class ReglasAlineacion
 {
@@ -168,7 +168,7 @@ public static class ReglasAlineacion
                 {
                     foreach (var j in elegidas[i].Where(j => !EsDe(j.Categoria, c.Codigo) && !EsDe(j.CategoriaSuperior, c.Codigo)))
                     {
-                        avisos.Add($"{Nombre(j)} no consta en la categoría {c.Nombre}, la del partido {N(i)}.");
+                        errores.Add($"{Nombre(j)} no puede jugar el partido {N(i)}: no consta en la categoría {c.Nombre}.");
                     }
                 }
             }
