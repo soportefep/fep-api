@@ -51,7 +51,7 @@ internal sealed class CompeticionFalsos : ICompeticionRepository, ICredencialesL
             filas.Add(new(2006, 13, "Plazo Cerrado", null, new DateTime(2026, 12, 20), null, new DateTime(2026, 11, 30, 9, 59, 0), "PAREJAS", "PADEL", null));
             // Sin FotoCartel pero con banner de eventos (como en la BD real), y la modalidad de una selección.
             filas.Add(new(2007, 13, "Cierra Mañana &#9917;", null, new DateTime(2026, 12, 5), null, new DateTime(2026, 12, 1, 12, 0, 0), "EQUIPOS", "SEL_VET", null,
-                CartelBanner: "Cartel Copa.png"));
+                CartelBanner: "Cartel Copa.png", FinPreinscripcion: new DateTime(2026, 11, 30, 12, 0, 0)));
         }
         return Task.FromResult<IReadOnlyList<TorneoFila>>(filas);
     }

@@ -76,6 +76,20 @@ public sealed class PreinscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsyn
         "responsable@ejemplo.invalid", "600000000", codigo, 2, 1, 0, 555m, new DateTime(2031, 4, 1, 10, 0, 0));
 
     [FactConDocker]
+    public async Task El_listado_de_torneos_trae_el_fin_de_la_preinscripcion_solo_si_la_hay()
+    {
+        async Task<TorneoFila> EnElListado() => Assert.Single(
+            await Con((ICompeticionRepository r) => r.TorneosAsync(new FiltroTorneos(0, 2031, "N", null, null), default)), t => t.IdPrueba == Torneo);
+
+        var con = await EnElListado();
+        await Sql("UPDATE dbo.SFEP_Torneos SET Preinscripcion = 'N' WHERE IdPrueba = 7451;");
+        var sin = await EnElListado();
+
+        Assert.Equal((new DateTime(2031, 5, 20, 12, 0, 0), new DateTime(2031, 4, 20, 14, 0, 0)), (con.FechaInscripcion!.Value, con.FinPreinscripcion!.Value));
+        Assert.Null(sin.FinPreinscripcion);
+    }
+
+    [FactConDocker]
     public async Task El_torneo_trae_los_dos_plazos_y_todos_los_equipos_no_lo_cierra_aunque_haya_un_club_con_ese_numero()
     {
         await Sql("INSERT INTO dbo.SFEP_Torneos_Equipos_Participantes (IdPrueba, Genero, Categoria, Equipo) VALUES (7451, 'M', 'ABSOLUTO', '1111111');");

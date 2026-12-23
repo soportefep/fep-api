@@ -74,6 +74,9 @@ public sealed class TorneosApiTests(FabricaApi fabrica) : IClassFixture<FabricaA
         // Sin cartel propio: el del banner de eventos que enlaza al torneo. Grupo por su modalidad (SEL_VET).
         Assert.Equal("https://www.padelfederacion.es/refs/images/Banners/Cartel%20Copa.png",
             pagina.GetProperty("items")[0].GetProperty("cartelUrl").GetString());
+        // Con preinscripción, también su fin; en los demás, nulo.
+        Assert.Equal("2026-11-30T12:00:00", pagina.GetProperty("items")[0].GetProperty("finPreinscripcion").GetString());
+        Assert.Equal(JsonValueKind.Null, pagina.GetProperty("items")[1].GetProperty("finPreinscripcion").ValueKind);
         Assert.Equal(["veteranos"], pagina.GetProperty("items")[0].GetProperty("grupos").EnumerateArray().Select(g => g.GetString()));
     }
 

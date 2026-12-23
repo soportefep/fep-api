@@ -113,5 +113,5 @@ public sealed class ConsultarTorneos(ICompeticionRepository repositorio, IReloj 
             f.IdPrueba, f.IdFederacion, System.Net.WebUtility.HtmlDecode(f.Torneo?.Trim() ?? string.Empty), Dia(f.FechaInicio), Dia(f.FechaFin), f.FechaInscripcion,
             TextoONulo(f.Club), TextoONulo(f.Ciudad), TextoONulo(f.ModalidadTorneo), TextoONulo(f.TipoTorneo),
             Cartel(temporada, f),
-            Grupos(f));
+            Grupos(f), f.FinPreinscripcion);
 }

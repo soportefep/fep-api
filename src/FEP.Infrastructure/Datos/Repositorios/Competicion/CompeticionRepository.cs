@@ -48,7 +48,9 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
         //   El id tiene que acabar ahí o ir seguido de algo que no sea un dígito (que 2867 no coja 28677).
         var sql = $"""
             SELECT {ColumnasTorneo}, t.Circuito, t.FotoCartel, cal.Categoria AS CategoriaCalendario, cal.TextoCategoria AS TextoCategoriaCalendario,
-                   ban.Imagen AS CartelBanner
+                   ban.Imagen AS CartelBanner,
+                   CASE WHEN t.TipoTorneo = 'EQUIPOS' AND LTRIM(RTRIM(CAST(t.Preinscripcion AS nvarchar(10)))) = 'S'
+                        THEN {SqlTolerante.Fecha("t.FechaPreInscripcion")} END AS FinPreinscripcion
             FROM SFEP_Torneos AS t
             LEFT JOIN SFEP_Clubes AS c ON t.Club = c.IdClub
             OUTER APPLY (
@@ -200,10 +202,11 @@ internal sealed class CompeticionRepository(IDbConnectionFactory conexiones) : I
         public string? TextoCategoriaCalendario { get; set; }
         public string? CartelBanner { get; set; }
         public string? Circuito { get; set; }
+        public DateTime? FinPreinscripcion { get; set; }
 
         public TorneoFila ARecord() =>
             new(IdPrueba, IdFederacion, Torneo, Club, FechaInicio, FechaFin, FechaInscripcion, TipoTorneo, ModalidadTorneo, Ciudad,
-                FotoCartel, CategoriaCalendario, TextoCategoriaCalendario, CartelBanner, Circuito);
+                FotoCartel, CategoriaCalendario, TextoCategoriaCalendario, CartelBanner, Circuito, FinPreinscripcion);
     }
 
     private sealed class FilaNacimiento

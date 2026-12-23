@@ -34516,6 +34516,14 @@
               "type": "string"
             },
             "description": "Grupos de competición (`absoluto`, `menores`, `veteranos`, `silla`) según la\n            categoría de su prueba en el calendario. Vacía si el torneo no está en el calendario o su categoría no es de ningún grupo."
+          },
+          "finPreinscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Solo torneos por equipos con preinscripción: fin del plazo para preinscribirse (hora de Madrid).",
+            "format": "date-time"
           }
         },
         "description": "Torneo en un listado."
