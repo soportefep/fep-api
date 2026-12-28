@@ -34,8 +34,9 @@ public sealed class ResponsablesEquipoApiTests(FabricaApi fabrica) : IClassFixtu
             [(RolResponsable.Coach, 11, 3)] = R(RolResponsable.Coach, 11, 3, 990302, "Luis Firmado", true, sorteado: false),
             [(RolResponsable.Arbitro, 5, 0)] = R(RolResponsable.Arbitro, 5, 0, 990311, "Ana Arbitro", true),
             // Coach de parejas: la inscripción sigue abierta y aun así puede firmar, como los jugadores/as de parejas.
-            [(RolResponsable.CoachPareja, 2001, 0)] = R(RolResponsable.CoachPareja, 2001, 0, 990301, "Carmen Coach", false, cierre: Ahora.AddDays(3)),
-            [(RolResponsable.CoachPareja, 2002, 0)] = R(RolResponsable.CoachPareja, 2002, 0, 990301, "Carmen Coach", false, inicio: new DateTime(2031, 6, 2)),
+            [(RolResponsable.CoachPareja, 2001, 1)] = R(RolResponsable.CoachPareja, 2001, 0, 990301, "Carmen Coach", false, cierre: Ahora.AddDays(3)),
+            [(RolResponsable.CoachPareja, 2001, 2)] = R(RolResponsable.CoachPareja, 2001, 2, 990303, "Segundo Coach", false, cierre: Ahora.AddDays(3)),
+            [(RolResponsable.CoachPareja, 2002, 1)] = R(RolResponsable.CoachPareja, 2002, 0, 990301, "Carmen Coach", false, inicio: new DateTime(2031, 6, 2)),
         };
 
         public List<string> Firmas { get; } = [];
@@ -46,12 +47,12 @@ public sealed class ResponsablesEquipoApiTests(FabricaApi fabrica) : IClassFixtu
 
         public Task<ResponsableFila?> ArbitroAsync(int idJuez, CancellationToken ct) => Buscar(RolResponsable.Arbitro, idJuez, 0);
 
-        public Task<ResponsableFila?> CoachParejaAsync(int idInsc, CancellationToken ct) => Buscar(RolResponsable.CoachPareja, idInsc, 0);
+        public Task<ResponsableFila?> CoachParejaAsync(int idInsc, int puesto, CancellationToken ct) => Buscar(RolResponsable.CoachPareja, idInsc, puesto);
 
         private Task<ResponsableFila?> Buscar(RolResponsable rol, int id, int hueco) => Task.FromResult(Filas.GetValueOrDefault((rol, id, hueco)));
 
         public Task<bool> ClaveCorrectaAsync(RolResponsable rol, int licencia, string clave, CancellationToken ct) =>
-            Task.FromResult((rol, licencia, clave) is (RolResponsable.Coach, 990301, "ClaveC1") or (RolResponsable.Coach, 990302, "ClaveC2") or (RolResponsable.CoachPareja, 990301, "ClaveC1")
+            Task.FromResult((rol, licencia, clave) is (RolResponsable.Coach, 990301, "ClaveC1") or (RolResponsable.Coach, 990302, "ClaveC2") or (RolResponsable.CoachPareja, 990301, "ClaveC1") or (RolResponsable.CoachPareja, 990303, "ClaveC3")
                 or (RolResponsable.Arbitro, 990311, "ClaveA1"));
 
         public Task FirmarCapitanAsync(int idEquipo, bool aceptaImagenes, DateTime ahora, CancellationToken ct) =>
@@ -158,7 +159,25 @@ public sealed class ResponsablesEquipoApiTests(FabricaApi fabrica) : IClassFixtu
         Assert.Equal((HttpStatusCode.Conflict, "plazo-cerrado"), (tarde.StatusCode, await Motivo(tarde)));
         Assert.Equal(HttpStatusCode.OK, (await Post(cliente, "coach-pareja/2001/firma", new { clave = "ClaveC1", aceptaLopd = true, aceptaImagenes = false })).StatusCode);
         Assert.Equal("coach-pareja:7221:990301:N", Assert.Single(falso.Firmas));
-        Assert.Equal(HttpStatusCode.NotFound, (await Post(cliente, "coach-pareja/2001/certificado", new { clave = "ClaveC1" })).StatusCode);
+        // No hay certificado del coach de parejas (405: la dirección encaja con la de consulta, que es solo GET).
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await Post(cliente, "coach-pareja/2001/certificado", new { clave = "ClaveC1" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task El_segundo_coach_de_una_pareja_firma_con_su_puesto_y_su_clave()
+    {
+        var falso = new Falso();
+        var cliente = Cliente(falso);
+
+        Assert.Equal("Segundo Coach", (await Get(cliente, "coach-pareja/2001/2")).GetProperty("nombre").GetString());
+        Assert.Equal("Carmen Coach", (await Get(cliente, "coach-pareja/2001/1")).GetProperty("nombre").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri(Base + "coach-pareja/2002/2", UriKind.Relative))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri(Base + "coach-pareja/2001/3", UriKind.Relative))).StatusCode);
+
+        // La clave del primero no vale para el segundo.
+        Assert.Equal(HttpStatusCode.Forbidden, (await Post(cliente, "coach-pareja/2001/2/firma", new { clave = "ClaveC1", aceptaLopd = true, aceptaImagenes = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post(cliente, "coach-pareja/2001/2/firma", new { clave = "ClaveC3", aceptaLopd = true, aceptaImagenes = true })).StatusCode);
+        Assert.Equal("coach-pareja:7221:990303:S", Assert.Single(falso.Firmas));
     }
 
     [Fact]

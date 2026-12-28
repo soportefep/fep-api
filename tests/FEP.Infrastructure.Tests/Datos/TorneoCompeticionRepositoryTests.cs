@@ -40,6 +40,16 @@ public sealed class TorneoCompeticionRepositoryTests(BaseDatosPruebas bd)
     }
 
     [FactConDocker]
+    public async Task Los_coach_inscritos_incluyen_al_segundo_de_la_pareja_una_vez_cada_uno()
+    {
+        var d = await Repo(r => r.InscritosAsync(7245, default));
+
+        // La que es primera coach en una pareja y segunda en otra enlaza la primera; el de la pareja borrada no sale.
+        Assert.Equal([(990345, "Primera Coach Prueba", 724503, 1), (990346, "Segundo Coach Prueba", 724501, 2)],
+            d!.Coaches!.OrderBy(c => c.IdLicencia).Select(c => (c.IdLicencia, c.Nombre!, c.IdInsc!.Value, c.Puesto)));
+    }
+
+    [FactConDocker]
     public async Task Los_cuadros_traen_todas_las_lineas_jugadores_y_solo_los_horarios_visibles()
     {
         var d = await Repo(r => r.CuadrosAsync(6001, default));

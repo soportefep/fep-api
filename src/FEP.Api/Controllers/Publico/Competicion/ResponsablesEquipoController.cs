@@ -48,18 +48,21 @@ public sealed class ResponsablesEquipoController(ResponsablesEquipo casoDeUso) :
 
     /// <summary>El coach de una pareja: nombre, torneo, si ha firmado y si aún se puede firmar.</summary>
     /// <param name="id">Inscripción de una pareja en la que es coach (<c>IdInsc</c>, el de los inscritos del torneo).</param>
+    /// <param name="puesto">Si es el primer coach de la pareja (1, si no se dice) o el segundo (2, torneos de menores).</param>
     /// <param name="ct">Cancelación de la petición.</param>
-    /// <response code="404">No existe esa inscripción o no tiene coach.</response>
+    /// <response code="404">No existe esa inscripción o no tiene ese coach.</response>
     [HttpGet("coach-pareja/{id:int}")]
+    [HttpGet("coach-pareja/{id:int}/{puesto:int}")]
     [ProducesResponseType(typeof(AutorizacionesResponsableDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public Task<ActionResult<AutorizacionesResponsableDto>> CoachPareja(int id, CancellationToken ct) => ConsultarAsync(RolResponsable.CoachPareja, id, 0, ct);
+    public Task<ActionResult<AutorizacionesResponsableDto>> CoachPareja(int id, CancellationToken ct, int puesto = 1) => ConsultarAsync(RolResponsable.CoachPareja, id, puesto, ct);
 
     /// <summary>
     /// Firma las autorizaciones del coach de una pareja con la clave personal de su licencia de técnico. Queda firmado en
     /// todas las parejas del torneo de las que es coach. No tiene certificado.
     /// </summary>
     /// <param name="id">Inscripción de una pareja en la que es coach.</param>
+    /// <param name="puesto">Si es el primer coach de la pareja (1, si no se dice) o el segundo (2, torneos de menores).</param>
     /// <param name="firma">Clave y respuestas a las cláusulas.</param>
     /// <param name="ct">Cancelación de la petición.</param>
     /// <response code="400">Falta aceptar la protección de datos o responder a la cesión de imágenes.</response>
@@ -68,6 +71,7 @@ public sealed class ResponsablesEquipoController(ResponsablesEquipo casoDeUso) :
     /// <response code="409">Fuera de plazo (<c>motivo</c>: <c>plazo-cerrado</c>).</response>
     /// <response code="429">Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.</response>
     [HttpPost("coach-pareja/{id:int}/firma")]
+    [HttpPost("coach-pareja/{id:int}/{puesto:int}/firma")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(AutorizacionesResponsableDto), StatusCodes.Status200OK)]
@@ -76,8 +80,8 @@ public sealed class ResponsablesEquipoController(ResponsablesEquipo casoDeUso) :
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
-    public async Task<ActionResult<AutorizacionesResponsableDto>> FirmarCoachPareja(int id, [FromBody] FirmaResponsableDto firma, CancellationToken ct) =>
-        Respuesta(await casoDeUso.FirmarAsync(RolResponsable.CoachPareja, id, 0, firma, ct));
+    public async Task<ActionResult<AutorizacionesResponsableDto>> FirmarCoachPareja(int id, [FromBody] FirmaResponsableDto firma, CancellationToken ct, int puesto = 1) =>
+        Respuesta(await casoDeUso.FirmarAsync(RolResponsable.CoachPareja, id, puesto, firma, ct));
 
     /// <summary>Firma las autorizaciones del capitán/a con el código del equipo.</summary>
     /// <param name="id">Equipo inscrito.</param>

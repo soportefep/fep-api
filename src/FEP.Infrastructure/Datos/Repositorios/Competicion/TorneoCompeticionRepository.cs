@@ -100,15 +100,21 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             ORDER BY i.IdInsc;
 
             -- Coach de las inscripciones (Camp_Parejas_Inscritos.asp?tipo=C): licencia de técnico tramitada del año del
-            -- torneo y su ficha (como Coach_Autorizados). Una fila por licencia; acepta si lo hizo en alguna inscripción.
+            -- torneo y su ficha (como Coach_Autorizados). También el segundo coach de la pareja (Coach2, torneos de menores),
+            -- con su propia firma. Una fila por licencia; acepta si lo hizo en alguna inscripción.
             SELECT CAST(l.IdLicencia AS int) AS IdLicencia, MAX(CAST(fi.NombreCompleto AS nvarchar(300))) AS Nombre,
-                   CAST(MAX(CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(CAST(i.AceptaLOPDCoach AS nvarchar(10)), N'')))) = N'S'
-                                   OR LTRIM(RTRIM(ISNULL(CAST(i.AceptaCOVIDCoach AS nvarchar(50)), N''))) <> N'' THEN 1 ELSE 0 END) AS bit) AS AceptaClausulas,
-                   MIN({Entero("i.IdInsc")}) AS IdInsc
+                   CAST(MAX(CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(x.Lopd, N'')))) = N'S'
+                                   OR LTRIM(RTRIM(ISNULL(x.Covid, N''))) <> N'' THEN 1 ELSE 0 END) AS bit) AS AceptaClausulas,
+                   MIN(CASE WHEN x.Puesto = 1 THEN {Entero("i.IdInsc")} END) AS IdInsc,
+                   MIN(CASE WHEN x.Puesto = 2 THEN {Entero("i.IdInsc")} END) AS IdInsc2
             FROM SFEP_Inscripciones AS i
-            INNER JOIN SFEP_Licencia AS l ON i.Coach = l.IdLicencia
+            CROSS APPLY (
+                SELECT 1 AS Puesto, {Entero("i.Coach")} AS Lic, CAST(i.AceptaLOPDCoach AS nvarchar(10)) AS Lopd, CAST(i.AceptaCOVIDCoach AS nvarchar(50)) AS Covid
+                UNION ALL
+                SELECT 2, {Entero("i.Coach2")}, CAST(i.AceptaLOPDCoach2 AS nvarchar(10)), CAST(i.AceptaCOVIDCoach2 AS nvarchar(50))) AS x
+            INNER JOIN SFEP_Licencia AS l ON x.Lic = l.IdLicencia
             INNER JOIN SFEP_Fichas AS fi ON l.IdFicha = fi.IdFicha
-            WHERE i.IdPrueba = @Id AND i.Borrado = 'N' AND i.Coach <> 0 AND l.Tipo = 'T' AND l.Tramitado = 'S'
+            WHERE i.IdPrueba = @Id AND i.Borrado = 'N' AND x.Lic > 0 AND l.Tipo = 'T' AND l.Tramitado = 'S'
               AND l.[Año] = (SELECT TOP (1) t.[Año] FROM SFEP_Torneos AS t WHERE t.IdPrueba = @Id)
             GROUP BY l.IdLicencia;
             """;
@@ -121,7 +127,7 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             f.Jug1Nombre, f.Jug1Apellido1, f.Jug1Apellido2, f.Jug1Fed, f.PtJug1,
             f.Jug2Licencia, f.Jug2Nombre, f.Jug2Apellido1, f.Jug2Apellido2, f.Jug2Fed, f.PtJug2, f.Jug1Firmado, f.Jug2Firmado)).ToList();
         var coaches = (await lector.ReadAsync<FilaCoachInscrito>().ConfigureAwait(false))
-            .Select(f => new CoachInscritoFila(f.IdLicencia, f.Nombre, f.AceptaClausulas, f.IdInsc)).ToList();
+            .Select(f => new CoachInscritoFila(f.IdLicencia, f.Nombre, f.AceptaClausulas, f.IdInsc ?? f.IdInsc2, f.IdInsc is null ? 2 : 1)).ToList();
         return torneo is null ? null : new InscritosTorneoDatos(torneo.ARecord(), desgloses, inscritos, coaches);
     }
 
@@ -131,6 +137,7 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
         public string? Nombre { get; set; }
         public bool AceptaClausulas { get; set; }
         public int? IdInsc { get; set; }
+        public int? IdInsc2 { get; set; }
     }
 
     /// <summary>

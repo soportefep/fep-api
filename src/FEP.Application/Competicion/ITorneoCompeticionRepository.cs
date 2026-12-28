@@ -40,13 +40,14 @@ public sealed record InscritoPublicoFila(
     bool Jug1Firmado = false, bool Jug2Firmado = false);
 
 /// <summary>
-/// Coach (técnico/a) que una inscripción no borrada ha pedido acreditar (<c>SFEP_Inscripciones.Coach</c>), con licencia de
+/// Coach (técnico/a) que una inscripción no borrada ha pedido acreditar (<c>SFEP_Inscripciones.Coach</c> o <c>Coach2</c>), con licencia de
 /// técnico (tipo T) tramitada en el año del torneo, como el listado «Coach» de Camp_Parejas_Inscritos.asp. Solo el nombre:
 /// la licencia sirve para no repetirlo y no sale de la API.
 /// </summary>
 /// <param name="AceptaClausulas">Ha aceptado las cláusulas (Aceptar_Coach_Clausulas.asp: <c>AceptaLOPDCoach</c> o <c>AceptaCOVIDCoach</c>).</param>
 /// <param name="IdInsc">Una inscripción en la que es coach (la primera), con la que firma sus autorizaciones.</param>
-public sealed record CoachInscritoFila(int IdLicencia, string? Nombre, bool AceptaClausulas, int? IdInsc = null);
+/// <param name="Puesto">Si en esa inscripción es el primer coach (1) o el segundo (2).</param>
+public sealed record CoachInscritoFila(int IdLicencia, string? Nombre, bool AceptaClausulas, int? IdInsc = null, int Puesto = 1);
 
 /// <summary>Torneo, desglose, inscripciones y sus coach (una ida a la BD).</summary>
 public sealed record InscritosTorneoDatos(

@@ -99,27 +99,31 @@ internal sealed class ResponsablesEquipoRepository(IDbConnectionFactory conexion
         return await LeerAsync(RolResponsable.Arbitro, sql, new { Id = idJuez }, ct).ConfigureAwait(false);
     }
 
-    public async Task<ResponsableFila?> CoachParejaAsync(int idInsc, CancellationToken ct)
+    public async Task<ResponsableFila?> CoachParejaAsync(int idInsc, int puesto, CancellationToken ct)
     {
+        // El segundo coach (Coach2, torneos de menores) tiene su propia firma (AceptaLOPDCoach2).
+        static string Acepta(string n) => $"""
+            ({Entero("o.Coach" + n)} = x.Lic
+             AND (UPPER(LTRIM(RTRIM(ISNULL(CAST(o.AceptaLOPDCoach{n} AS nvarchar(10)), N'')))) = N'S'
+                  OR LTRIM(RTRIM(ISNULL(CAST(o.AceptaCOVIDCoach{n} AS nvarchar(50)), N''))) <> N''))
+            """;
         // Ha firmado si aceptó en alguna de sus inscripciones del torneo, como la lista de coach de los inscritos (que
         // también da por firmadas las del ASP antiguo, que solo dejaban AceptaCOVIDCoach).
         var sql = $"""
-            SELECT TOP (1) {Entero("i.IdInsc")} AS Id, 0 AS Hueco, x.Lic AS Licencia,
+            SELECT TOP (1) {Entero("i.IdInsc")} AS Id, CAST(@Puesto AS int) AS Hueco, x.Lic AS Licencia,
                    CAST(fi.NombreCompleto AS nvarchar(300)) AS Nombre, CAST(fi.DNI AS nvarchar(40)) AS Dni,
                    CAST(CASE WHEN EXISTS (
                        SELECT 1 FROM SFEP_Inscripciones AS o
-                       WHERE o.IdPrueba = i.IdPrueba AND o.Borrado = 'N' AND {Entero("o.Coach")} = x.Lic
-                         AND (UPPER(LTRIM(RTRIM(ISNULL(CAST(o.AceptaLOPDCoach AS nvarchar(10)), N'')))) = N'S'
-                              OR LTRIM(RTRIM(ISNULL(CAST(o.AceptaCOVIDCoach AS nvarchar(50)), N''))) <> N'')) THEN 1 ELSE 0 END AS bit) AS Firmado,
+                       WHERE o.IdPrueba = i.IdPrueba AND o.Borrado = 'N' AND ({Acepta("")} OR {Acepta("2")})) THEN 1 ELSE 0 END AS bit) AS Firmado,
                    {Torneo}, CAST(NULL AS nvarchar(300)) AS Equipo, CAST(NULL AS nvarchar(100)) AS Codigo
             FROM SFEP_Inscripciones AS i
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = i.IdPrueba
-            CROSS APPLY (SELECT {Entero("i.Coach")} AS Lic) AS x
+            CROSS APPLY (SELECT CASE @Puesto WHEN 1 THEN {Entero("i.Coach")} WHEN 2 THEN {Entero("i.Coach2")} END AS Lic) AS x
             OUTER APPLY (SELECT TOP (1) f.NombreCompleto, f.DNI FROM SFEP_Fichas AS f WHERE f.LicenciaTecnico = x.Lic) AS fi
             {Club}
             WHERE i.IdInsc = @Id AND i.Borrado = 'N' AND t.Borrado = 'N' AND x.Lic > 0;
             """;
-        return await LeerAsync(RolResponsable.CoachPareja, sql, new { Id = idInsc }, ct).ConfigureAwait(false);
+        return await LeerAsync(RolResponsable.CoachPareja, sql, new { Id = idInsc, Puesto = puesto }, ct).ConfigureAwait(false);
     }
 
     public async Task<bool> ClaveCorrectaAsync(RolResponsable rol, int licencia, string clave, CancellationToken ct)
@@ -159,6 +163,9 @@ internal sealed class ResponsablesEquipoRepository(IDbConnectionFactory conexion
         UPDATE SFEP_Inscripciones
         SET AceptaLOPDCoach = 'S', AceptaFotosCoach = @Fotos
         WHERE IdPrueba = @Id AND Borrado = 'N' AND {Entero("Coach")} = @Licencia;
+        UPDATE SFEP_Inscripciones
+        SET AceptaLOPDCoach2 = 'S', AceptaFotosCoach2 = @Fotos
+        WHERE IdPrueba = @Id AND Borrado = 'N' AND {Entero("Coach2")} = @Licencia;
         """, idTorneo, licencia, aceptaImagenes, DateTime.MinValue, ct);
 
     public Task FirmarArbitroAsync(int idTorneo, int licencia, bool aceptaImagenes, DateTime ahora, CancellationToken ct) => EjecutarAsync("""
