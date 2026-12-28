@@ -318,6 +318,18 @@ public sealed class AltaInscripcionParejaTests
         Assert.Empty(f.Guardadas);
     }
 
+    [Theory]
+    [InlineData("12345678z")]
+    [InlineData(" 12 345 678 Z ")]
+    [InlineData("0012345678Z")]
+    public async Task El_DNI_vale_en_minusculas_con_espacios_y_con_ceros_delante(string dni)
+    {
+        var f = new Falso();
+        var r = await Caso(f).InscribirAsync(31400, Pareja(Ana(dni)), default);
+        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+        Assert.Single(f.Guardadas);
+    }
+
     [Fact]
     public async Task El_email_de_los_dos_es_obligatorio_y_el_movil_no()
     {
@@ -380,7 +392,11 @@ public sealed class AltaInscripcionParejaTests
 
         var ya = new Falso();
         ya.YaInscritos.Add(1002);
-        Assert.Contains("Jugador/a 2: ya está inscrito", await Error(Pareja(), ya), StringComparison.Ordinal);
+        Assert.Contains("Jugador/a 2: ya está inscrito/a en este torneo. Si es por un cambio de pareja, elimina antes", await Error(Pareja(), ya), StringComparison.Ordinal);
+        ya.YaInscritos.Add(1001);   // los dos: cómo se elimina, una sola vez
+        var losDos = await Error(Pareja(), ya);
+        Assert.StartsWith("Jugador/a 1: ya está inscrito/a en este torneo. Jugador/a 2: ya está inscrito/a en este torneo. Si es", losDos, StringComparison.Ordinal);
+        Assert.Contains("«Eliminar o modificar»", losDos, StringComparison.Ordinal);
 
         // Restricción de comunidad del club: Bea es de un club de otra comunidad.
         Assert.Contains("Jugador/a 2: el club de su licencia no es de la comunidad", await Error(Pareja(), new Falso { ClubAutonomia = 13 }), StringComparison.Ordinal);
@@ -751,7 +767,10 @@ public sealed class AltaInscripcionParejaTests
         Assert.Contains("incidencia", await Error(Silla(), Nuevo(1002)), StringComparison.Ordinal);
         var ya = Nuevo();
         ya.YaInscritos.Add(1001);
-        Assert.Contains("Jugador/a 1: ya está inscrito", await Error(Silla(), ya), StringComparison.Ordinal);
+        var repetido = await Error(Silla(), ya);
+        Assert.Contains("Jugador/a 1: ya está inscrito", repetido, StringComparison.Ordinal);
+        Assert.Contains("llama antes a la FEP (91 510 34 00)", repetido, StringComparison.Ordinal);   // sin código
+        Assert.DoesNotContain("código", repetido, StringComparison.Ordinal);
 
     }
 
