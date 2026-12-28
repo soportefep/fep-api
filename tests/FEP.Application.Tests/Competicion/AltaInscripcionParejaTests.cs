@@ -317,6 +317,18 @@ public sealed class AltaInscripcionParejaTests
         Assert.Empty(f.Guardadas);
     }
 
+    [Theory]
+    [InlineData("12345678z")]
+    [InlineData(" 12 345 678 Z ")]
+    [InlineData("0012345678Z")]
+    public async Task El_DNI_vale_en_minusculas_con_espacios_y_con_ceros_delante(string dni)
+    {
+        var f = new Falso();
+        var r = await Caso(f).InscribirAsync(31400, Pareja(Ana(dni)), default);
+        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+        Assert.Single(f.Guardadas);
+    }
+
     [Fact]
     public async Task El_email_de_los_dos_es_obligatorio_y_el_movil_no()
     {

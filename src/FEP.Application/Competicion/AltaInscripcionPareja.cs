@@ -832,7 +832,7 @@ public sealed partial class AltaInscripcionPareja(
             return "la fecha de nacimiento no coincide con la de su ficha en la FEP.";
         }
 
-        if (!menores && !string.Equals(dni, Dni(j.Dni), StringComparison.Ordinal))
+        if (!menores && !Texto.MismoDni(f.Dni, j.Dni))
         {
             return "el DNI no coincide con el de su ficha en la FEP.";
         }

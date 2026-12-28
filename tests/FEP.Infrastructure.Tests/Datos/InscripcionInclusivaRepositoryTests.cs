@@ -85,6 +85,7 @@ public sealed class InscripcionInclusivaRepositoryTests(BaseDatosPruebas bd) : I
         Assert.Equal($"7471-{g.Id}-1234", g.Codigo);
         var ficha = Assert.Single(await Repo(r => r.FichasAsync("00000023T", "x", "x", null, new DateOnly(1900, 1, 1), default)));
         Assert.Equal(("Nuria", new DateTime(1995, 4, 13)), (ficha.Nombre, ficha.FechaNac));
+        Assert.Equal(ficha.IdFicha, Assert.Single(await Repo(r => r.FichasAsync("23T", "x", "x", null, new DateOnly(1900, 1, 1), default))).IdFicha);   // sin los ceros
         Assert.True(ficha.Licencia > 0);
         Assert.Equal($"N|A|X|{ficha.Licencia}|0", await Escalar($"SELECT CONCAT(RTRIM(Borrado), '|', RTRIM(EstadoInscripcion), '|', RTRIM(Genero), '|', Jug1_Licencia, '|', Jug2_Licencia) FROM dbo.SFEP_Inscripciones WHERE IdInsc = {g.Id}"));
         Assert.Equal("PE|N|SILLA RUEDAS|0", await Escalar($"SELECT CONCAT(RTRIM(Estado), '|', RTRIM(Tramitado), '|', RTRIM(Categoria), '|', CAST(Precio AS int)) FROM dbo.SFEP_Licencia WHERE Tipo = 'J' AND IdFicha = {ficha.IdFicha}"));
