@@ -507,8 +507,14 @@ public sealed partial class AltaInscripcionPareja(
             }
         }
 
+        var comoEliminar = ComoEliminar(silla || cuota == 0);
         if (errores.Count > 0)
         {
+            if (errores.Any(e => e.EndsWith(YaInscrito, StringComparison.Ordinal)))
+            {
+                errores.Add(comoEliminar);   // una vez, aunque lo estén los dos
+            }
+
             return Mal(string.Join(" ", errores));
         }
 
@@ -552,7 +558,7 @@ public sealed partial class AltaInscripcionPareja(
             if (await repositorio.GuardarSinPagoAsync(nueva, ct, silla || menores ? null : genero,
                     menores && Texto.Limpio(desglose.DosCategorias)?.ToUpperInvariant() != "N" ? categoria : null).ConfigureAwait(false) is not { } hecha)
             {
-                return Mal("Alguno de los dos ya está inscrito/a en este torneo.");
+                return Mal($"Alguno de los dos {YaInscrito} {comoEliminar}");
             }
 
             await EnviarResguardoAsync(new InscripcionPagoFila(hecha.Id, idTorneo, t.Torneo, hecha.Codigo, genero, categoria, jugadores,
@@ -836,6 +842,13 @@ public sealed partial class AltaInscripcionPareja(
             : null;
     }
 
+    private const string YaInscrito = "ya está inscrito/a en este torneo.";
+
+    /// <summary>Cómo se quita la inscripción anterior: con su código desde los inscritos de la ficha o, donde no hay código, llamando.</summary>
+    private static string ComoEliminar(bool sinCodigo) => sinCodigo
+        ? "Si es por un cambio de pareja, llama antes a la FEP (91 510 34 00) para que elimine la inscripción anterior y después haced la nueva."
+        : "Si es por un cambio de pareja, elimina antes la inscripción anterior: en los inscritos de la ficha del torneo, pulsa «Eliminar o modificar» junto a esa pareja y escribe el código que llegó por email con el resguardo. Después, haced la nueva.";
+
     /// <summary>Restricciones del torneo, ya inscrito e incidencia, como el ASP.</summary>
     private async Task<string?> Restricciones(int idTorneo, JugadorAltaFila f, string genero, DesgloseAltaFila d, bool menores, bool silla, CancellationToken ct)
     {
@@ -853,7 +866,7 @@ public sealed partial class AltaInscripcionPareja(
             : await repositorio.YaInscritoAsync(idTorneo, f.Licencia, genero, ct).ConfigureAwait(false);
         if (ya)
         {
-            return "ya está inscrito/a en este torneo. Si es por un cambio de pareja, elimina antes la inscripción anterior y vuelve a inscribiros.";
+            return YaInscrito;
         }
 
         if (await repositorio.SancionadoAsync(f.Licencia, menores, ct, silla).ConfigureAwait(false))
