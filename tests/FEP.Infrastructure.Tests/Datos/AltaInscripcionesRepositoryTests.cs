@@ -120,7 +120,7 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
     }
 
     [FactConDocker]
-    public async Task Sin_codigo_en_silla_y_con_0_euros_pero_no_con_la_cuota_vacia_ni_en_inclusivo()
+    public async Task Sin_codigo_en_silla_en_inclusivo_y_con_0_euros_pero_no_con_la_cuota_vacia()
     {
         var g = (await Repo(r => r.GuardarSinPagoAsync(new NuevaInscripcionPareja(Torneo, Jugador(990811), Jugador(990812), "M", "Cat40", null, 0, 1234,
             new DateTime(2031, 5, 1, 10, 30, 0)), default)))!;
@@ -139,7 +139,7 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
         Assert.False(await SinCodigo("NULL", "NULL"));        // sin escribir no es 0 €
         Assert.False(await SinCodigo("NULL", "0", "'0000'")); // pagada: ya recibió su código
         Assert.True(await SinCodigo("'SILLA'", "25"));
-        Assert.False(await SinCodigo("'INCLUSIVO'", "0"));
+        Assert.True(await SinCodigo("'INCLUSIVO'", "10"));
     }
 
     [FactConDocker]

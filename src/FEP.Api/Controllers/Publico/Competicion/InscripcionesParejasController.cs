@@ -11,7 +11,7 @@ namespace FEP.Api.Controllers.Publico.Competicion;
 /// <summary>
 /// Eliminar la inscripción de una pareja hasta el cierre de la inscripción, con el código de inscripción que se le mandó
 /// por email. Antes Camp_Parejas_ModInscripcion.asp + Camp_Parejas_ModInscripcionOK.asp. En menores, con el mismo código también
-/// se cambian los coach (antes Torneo_CambiarInscripcion.asp de la web del circuito). En silla y en los torneos de 0 € no hay código: se elimina llamando a la FEP. Sin caché.
+/// se cambian los coach (antes Torneo_CambiarInscripcion.asp de la web del circuito). En silla, en inclusivo y en los torneos de 0 € no hay código: se elimina llamando a la FEP. Sin caché.
 /// </summary>
 [Route(RutasApi.Publico + "/competicion/inscripciones/parejas")]
 [OutputCache(NoStore = true)]
@@ -39,7 +39,7 @@ public sealed class InscripcionesParejasController(EliminacionInscripcion casoDe
     /// <response code="400">Falta el código.</response>
     /// <response code="403">El código no es el de esta pareja.</response>
     /// <response code="404">No existe esa pareja inscrita o ya se eliminó.</response>
-    /// <response code="409">Ya ha cerrado la inscripción (<c>motivo</c>: <c>inscripcion-cerrada</c>), o es de silla o de 0 € y hay que llamar a la FEP (<c>llamar-fep</c>).</response>
+    /// <response code="409">Ya ha cerrado la inscripción (<c>motivo</c>: <c>inscripcion-cerrada</c>), o es de silla, inclusivo o de 0 € y hay que llamar a la FEP (<c>llamar-fep</c>).</response>
     /// <response code="429">Demasiadas peticiones, o demasiados códigos equivocados para esta pareja.</response>
     [HttpPost("{id:int}/eliminar")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
@@ -70,7 +70,7 @@ public sealed class InscripcionesParejasController(EliminacionInscripcion casoDe
     /// <response code="400">Falta el código, una licencia no es de un técnico/a renovado/a este año, o el torneo no es de menores.</response>
     /// <response code="403">El código no es el de esta pareja.</response>
     /// <response code="404">No existe esa pareja inscrita o ya se eliminó.</response>
-    /// <response code="409">Ya ha cerrado la inscripción (<c>motivo</c>: <c>inscripcion-cerrada</c>), o es de silla o de 0 € y hay que llamar a la FEP (<c>llamar-fep</c>).</response>
+    /// <response code="409">Ya ha cerrado la inscripción (<c>motivo</c>: <c>inscripcion-cerrada</c>), o es de silla, inclusivo o de 0 € y hay que llamar a la FEP (<c>llamar-fep</c>).</response>
     /// <response code="429">Demasiadas peticiones, o demasiados códigos equivocados para esta pareja.</response>
     [HttpPost("{id:int}/coach")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]

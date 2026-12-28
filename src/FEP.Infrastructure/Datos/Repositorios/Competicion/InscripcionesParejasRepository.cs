@@ -25,12 +25,10 @@ internal sealed class InscripcionesParejasRepository(IDbConnectionFactory conexi
         $"(SELECT TOP (1) LTRIM(RTRIM(COALESCE(f.Nombre, '') + ' ' + COALESCE(f.Apellido1, '') + ' ' + COALESCE(f.Apellido2, ''))) FROM SFEP_Fichas AS f WHERE f.LicenciaTecnico = {licencia})";
 
     /// <summary>
-    /// Sin código: silla (no se cobra en la web) o categoría de 0 € sin un pago anotado. La cuota sin escribir no es 0 €. El
-    /// inclusivo, que se inscribe aparte, sigue con su código.
+    /// Sin código: silla e inclusivo (no se cobran en la web) o categoría de 0 € sin un pago anotado. La cuota sin escribir no es 0 €.
     /// </summary>
     private const string SinCodigo = """
-        CASE WHEN LTRIM(RTRIM(CAST(t.Circuito AS nvarchar(50)))) = N'SILLA' THEN 1
-             WHEN LTRIM(RTRIM(CAST(t.Circuito AS nvarchar(50)))) = N'INCLUSIVO' THEN 0
+        CASE WHEN LTRIM(RTRIM(CAST(t.Circuito AS nvarchar(50)))) IN (N'SILLA', N'INCLUSIVO') THEN 1
              WHEN LTRIM(RTRIM(CAST(i.PagoTPV AS nvarchar(20)))) IN (N'0000', N'000', N'0') THEN 0
              WHEN (SELECT TOP (1) CASE WHEN REPLACE(LTRIM(RTRIM(CAST(d.Cuota AS nvarchar(60)))), ',', '.') LIKE '0%'
                                         AND REPLACE(LTRIM(RTRIM(CAST(d.Cuota AS nvarchar(60)))), ',', '.') NOT LIKE '%[^0.]%' THEN 1 ELSE 0 END

@@ -52,7 +52,7 @@ public sealed class InscripcionInclusivaController(InscripcionInclusiva casoDeUs
     /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
     /// <param name="peticion">Los datos de la persona.</param>
     /// <param name="ct">Cancelación de la petición.</param>
-    /// <response code="201">Inscrita, con su código.</response>
+    /// <response code="201">Inscrita. Sin código: se elimina llamando a la FEP.</response>
     /// <response code="400">Faltan datos o no cumple (el detalle dice qué).</response>
     /// <response code="404">No existe el torneo.</response>
     /// <response code="409">No se puede inscribir ahora (<c>motivo</c>: <c>cancelado</c>, <c>cerrada</c> o <c>no-inclusivo</c>).</response>

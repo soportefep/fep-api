@@ -38,8 +38,7 @@ public sealed record InscribirInclusivoDto(
 /// <param name="IdTorneo">Torneo (<c>IdPrueba</c>).</param>
 /// <param name="Torneo">Nombre del torneo.</param>
 /// <param name="Jugador">Quién se ha inscrito.</param>
-/// <param name="Codigo">Código de inscripción, para eliminarla.</param>
 /// <param name="LicenciaNueva">No tenía licencia: se le ha creado una, pendiente de que la tramite su federación.</param>
 /// <param name="Resguardo">Se ha mandado el resguardo a su email.</param>
 public sealed record InscripcionInclusivaDto(
-    int IdInscripcion, int IdTorneo, string Torneo, string Jugador, string Codigo, bool LicenciaNueva, bool Resguardo);
+    int IdInscripcion, int IdTorneo, string Torneo, string Jugador, bool LicenciaNueva, bool Resguardo);

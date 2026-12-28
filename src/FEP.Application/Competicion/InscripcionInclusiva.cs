@@ -58,7 +58,7 @@ public sealed record RespuestaInclusiva(EstadoAltaInscripcion Estado, Inscripcio
 /// </summary>
 public sealed class InscripcionInclusiva(
     IInscripcionInclusivaRepository repositorio, IAltaInscripcionesRepository inscripciones, IEnvioCorreo correo, IHtmlSeguro html,
-    OpcionesPagoInscripcion opciones, IReloj reloj)
+    IReloj reloj)
 {
     /// <summary>«En silla» en <see cref="InscribirInclusivoDto.Tipo"/>.</summary>
     public const string Silla = "silla";
@@ -169,8 +169,8 @@ public sealed class InscripcionInclusiva(
         }
 
         var jugador = NombreCompleto(nueva.Nombre, nueva.Apellido1, nueva.Apellido2);
-        return new(EstadoAltaInscripcion.Creada, new InscripcionInclusivaDto(guardada.Id, idTorneo, Nombre(t), jugador, guardada.Codigo,
-            nueva.Alta is not null, await ResguardoAsync(Nombre(t), jugador, nueva, guardada, ct).ConfigureAwait(false)));
+        return new(EstadoAltaInscripcion.Creada, new InscripcionInclusivaDto(guardada.Id, idTorneo, Nombre(t), jugador,
+            nueva.Alta is not null, await ResguardoAsync(Nombre(t), jugador, nueva, ct).ConfigureAwait(false)));
     }
 
     /// <summary>En silla: por su DNI, con la licencia que tenga en la FEP (el ASP no miraba de qué año era) o con una nueva.</summary>
@@ -285,7 +285,8 @@ public sealed class InscripcionInclusiva(
         new(t.IdTorneo, silla, licencia, dni, nombre, apellido1, apellido2, nacimiento, Campo(p.Movil, 30), Campo(p.Email, 150), 0,
             AltaInscripcionPareja.Categoria, RandomNumberGenerator.GetInt32(1000, 10_000), reloj.AhoraMadrid.DateTime, alta);
 
-    private async Task<bool> ResguardoAsync(string torneo, string jugador, NuevaInscripcionInclusiva n, InscripcionInclusivaGuardada g, CancellationToken ct)
+    /// <summary>El resguardo, sin código: como no se cobra en la web, para eliminarla se llama a la FEP.</summary>
+    private async Task<bool> ResguardoAsync(string torneo, string jugador, NuevaInscripcionInclusiva n, CancellationToken ct)
     {
         if (n.Email is null || !correo.Configurado)
         {
@@ -297,13 +298,8 @@ public sealed class InscripcionInclusiva(
             .AppendLine(inv, $"Inscripción en el torneo {torneo}")
             .AppendLine()
             .AppendLine(inv, $"Jugador/a: {jugador}")
-            .AppendLine(inv, $"Código de inscripción: {g.Codigo}")
             .AppendLine()
-            .AppendLine("Guarda este código. Hasta el cierre de la inscripción puedes eliminar la inscripción con él.");
-        if (Texto.Limpio(opciones.UrlWeb) is { } web)
-        {
-            texto.AppendLine(inv, $"{web.TrimEnd('/')}/eliminar-inscripcion?pareja={g.Id}");
-        }
+            .AppendLine("Para eliminar o cambiar la inscripción, llama a la federación: 91 510 34 00.");
 
         return await correo.EnviarAsync(new CorreoSaliente(n.Email, null, $"Resguardo inscripción Torneo {torneo}", texto.ToString()), ct).ConfigureAwait(false);
     }

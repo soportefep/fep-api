@@ -8312,7 +8312,7 @@
             }
           },
           "409": {
-            "description": "Ya ha cerrado la inscripción (`motivo`: `inscripcion-cerrada`), o es de silla o de 0 € y hay que llamar a la FEP (`llamar-fep`).",
+            "description": "Ya ha cerrado la inscripción (`motivo`: `inscripcion-cerrada`), o es de silla, inclusivo o de 0 € y hay que llamar a la FEP (`llamar-fep`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -8454,7 +8454,7 @@
             }
           },
           "409": {
-            "description": "Ya ha cerrado la inscripción (`motivo`: `inscripcion-cerrada`), o es de silla o de 0 € y hay que llamar a la FEP (`llamar-fep`).",
+            "description": "Ya ha cerrado la inscripción (`motivo`: `inscripcion-cerrada`), o es de silla, inclusivo o de 0 € y hay que llamar a la FEP (`llamar-fep`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -8690,7 +8690,7 @@
         },
         "responses": {
           "201": {
-            "description": "Inscrita, con su código.",
+            "description": "Inscrita. Sin código: se elimina llamando a la FEP.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -27238,7 +27238,6 @@
           "idTorneo",
           "torneo",
           "jugador",
-          "codigo",
           "licenciaNueva",
           "resguardo"
         ],
@@ -27269,10 +27268,6 @@
           "jugador": {
             "type": "string",
             "description": "Quién se ha inscrito."
-          },
-          "codigo": {
-            "type": "string",
-            "description": "Código de inscripción, para eliminarla."
           },
           "licenciaNueva": {
             "type": "boolean",
@@ -27436,7 +27431,7 @@
           },
           "sinCodigo": {
             "type": "boolean",
-            "description": "Silla o torneo de 0 €: no hay código y la inscripción se cambia o se elimina llamando a la FEP.",
+            "description": "Silla, inclusivo o torneo de 0 €: no hay código y la inscripción se cambia o se elimina llamando a la FEP.",
             "default": false
           }
         },

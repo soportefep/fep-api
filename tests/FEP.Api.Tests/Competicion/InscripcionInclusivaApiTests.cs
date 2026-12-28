@@ -126,12 +126,17 @@ public sealed class InscripcionInclusivaApiTests(FabricaApi fabrica) : IClassFix
         var (estado, json) = await Inscribir(Cliente(falso), EnSilla("0000 0023-t", email: "nueva@ejemplo.test"));
 
         Assert.Equal(HttpStatusCode.Created, estado);
-        Assert.Equal(("7500-901-1234", true, true, "Nueva Prueba"), (json.GetProperty("codigo").GetString(), json.GetProperty("licenciaNueva").GetBoolean(),
+        Assert.Equal((901, true, true, "Nueva Prueba"), (json.GetProperty("idInscripcion").GetInt32(), json.GetProperty("licenciaNueva").GetBoolean(),
             json.GetProperty("resguardo").GetBoolean(), json.GetProperty("jugador").GetString()));
         var g = Assert.Single(falso.Guardadas);
         Assert.Equal((true, 0, "00000023T", "ABSOLUTO"), (g.Silla, g.Licencia, g.Dni, g.Categoria));
         Assert.Equal(new AltaLicenciaInclusiva(null, 2031, 13, "F", false), g.Alta);
-        Assert.Contains("7500-901-1234", Assert.Single(falso.Correos).Texto, StringComparison.Ordinal);
+        // Sin código en la respuesta ni en el email: se elimina llamando.
+        var texto = Assert.Single(falso.Correos).Texto;
+        Assert.Contains("llama a la federación: 91 510 34 00", texto, StringComparison.Ordinal);
+        Assert.DoesNotContain("7500-901-1234", texto + json.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("ódigo", texto, StringComparison.Ordinal);
+        Assert.DoesNotContain("eliminar-inscripcion", texto, StringComparison.Ordinal);
     }
 
     [Fact]

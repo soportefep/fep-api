@@ -11,7 +11,7 @@ namespace FEP.Application.Competicion;
 /// <param name="FinInscripcion">Cierre de la inscripción del torneo (hora de Madrid).</param>
 /// <param name="Modalidad"><c>ModalidadTorneo</c>: el coach solo se cambia en los de menores.</param>
 /// <param name="Coach">Los coach de la pareja (hasta dos), con su licencia de técnico.</param>
-/// <param name="SinCodigo">Silla o torneo de 0 €: la pareja no recibe código y no se elimina desde la web, sino llamando a la FEP.</param>
+/// <param name="SinCodigo">Silla, inclusivo o torneo de 0 €: la pareja no recibe código y no se elimina desde la web, sino llamando a la FEP.</param>
 public sealed record InscripcionParejaFila(
     int Id, int IdTorneo, string? Torneo, DateTime? FechaInicio, DateTime? FinInscripcion, string? Codigo, IReadOnlyList<string> Jugadores,
     string? Modalidad = null, IReadOnlyList<CoachParejaDto>? Coach = null,
@@ -54,7 +54,7 @@ public enum EstadoEliminacion
     /// <summary>Ya ha cerrado la inscripción (409, <c>motivo</c> <c>inscripcion-cerrada</c>).</summary>
     Cerrada,
 
-    /// <summary>Torneo gratuito o de silla: no hay código y se elimina llamando a la FEP (409, <c>motivo</c> <c>llamar-fep</c>).</summary>
+    /// <summary>Torneo gratuito, de silla o inclusivo: no hay código y se elimina llamando a la FEP (409, <c>motivo</c> <c>llamar-fep</c>).</summary>
     SinCodigo,
 
     /// <summary>Falta el código, o algún dato no vale (400).</summary>
@@ -84,7 +84,7 @@ public sealed class IntentosCodigoInscripcion(IReloj reloj)
 /// Camp_Parejas_ModInscripcionOK.asp. Solo hasta el cierre de la inscripción y con el código de inscripción de esa
 /// pareja. El ASP aceptaba el código de cualquier inscripción y además la página de eliminar no pedía nada; aquí el código
 /// tiene que ser el de la pareja y hay un máximo de códigos equivocados por pareja. Para cambiar de pareja se elimina y se
-/// vuelve a inscribir (pagando de nuevo); la devolución la gestiona la FEP en SFEP. En silla y en los torneos de 0 € no hay
+/// vuelve a inscribir (pagando de nuevo); la devolución la gestiona la FEP en SFEP. En silla, en inclusivo y en los torneos de 0 € no hay
 /// código: se elimina llamando a la FEP.
 /// <para>En menores, con el mismo código y el mismo plazo, también se cambian los coach (antes Torneo_CambiarInscripcion.asp de
 /// la web del circuito, que cambiaba o borraba cualquier inscripción con solo poner su número en la dirección).</para>
