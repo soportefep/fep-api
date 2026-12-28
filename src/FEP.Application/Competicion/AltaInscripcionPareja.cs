@@ -54,6 +54,15 @@ public sealed record NuevaInscripcionPareja(
 /// <summary>Inscripción guardada: su id, el número de pedido de la pasarela y el código de inscripción.</summary>
 public sealed record InscripcionGuardada(int Id, int Pedido, string Codigo);
 
+/// <summary>
+/// Menores, torneos «especiales» (los TyC Premium): pareja que la FEP ya tiene en la lista y que aún no ha pagado.
+/// </summary>
+/// <param name="Licencias">Las de sus jugadores, para no repetir una pareja con dos intentos.</param>
+/// <param name="Plaza">Por dónde tiene la plaza: una federación o «TYC» (<c>PlazaPremium</c>).</param>
+/// <param name="Llamar">La FEP pide que llamen en lugar de pagar por la web (<c>Newsletters = 'S'</c>).</param>
+public sealed record InscripcionPendienteFila(
+    int Id, string? Genero, string? Categoria, string? Plaza, bool Llamar, IReadOnlyList<int> Licencias, IReadOnlyList<string> Jugadores);
+
 /// <summary>Inscripción buscada por su número de pedido de la pasarela, para confirmar el pago.</summary>
 /// <param name="Cuota">Cuota por jugador/a de su género en el torneo.</param>
 /// <param name="Pagada">Ya consta el pago (<c>PagoTPV</c> autorizado).</param>
@@ -95,6 +104,18 @@ public interface IAltaInscripcionesRepository
 
     /// <summary>Guarda la inscripción pendiente de pago con un número de pedido nuevo del contador de la FEP.</summary>
     Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct);
+
+    /// <summary>
+    /// Parejas sin pagar de un torneo «especial» de menores (Torneo_Inscritos.asp de la web del circuito), de la última a la
+    /// primera; ninguna si no es especial. Sin las que ya tienen en su categoría otra inscripción que cuenta.
+    /// </summary>
+    Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct);
+
+    /// <summary>
+    /// Prepara el pago de una inscripción pendiente, con la cuota de cada uno: le da un pedido (el que tenía, si aún no se ha
+    /// usado) y un código, si no lo tenía. <c>null</c> si ya no está pendiente.
+    /// </summary>
+    Task<InscripcionGuardada?> PrepararPagoAsync(int id, decimal cuota, int sufijo, CancellationToken ct);
 
     /// <summary>La inscripción con ese número de pedido en un torneo de la FEP; <c>null</c> si no la hay.</summary>
     Task<InscripcionPagoFila?> PorPedidoAsync(int pedido, CancellationToken ct);
@@ -436,6 +457,85 @@ public sealed class AltaInscripcionPareja(
             guardada.Id, idTorneo, torneo, NombreCategoria(categoria, genero), jugadores, importe,
             Pago(guardada, importe, $"{torneo}-{guardada.Id.ToString(CultureInfo.InvariantCulture)}")));
     }
+
+    /// <summary>
+    /// Parejas de un torneo «especial» de menores (los TyC Premium) que están en la lista y aún no han pagado, mientras se
+    /// puede pagar; <c>null</c> si el torneo no existe o no es visible.
+    /// </summary>
+    public async Task<IReadOnlyList<InscripcionPendienteDto>?> PendientesAsync(int idTorneo, CancellationToken ct)
+    {
+        if (idTorneo < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t || !Visible(t))
+        {
+            return null;
+        }
+
+        if (!EsMenores(t.ModalidadTorneo))
+        {
+            return [];
+        }
+
+        var desgloses = await DesglosesAsync(idTorneo, ct).ConfigureAwait(false);
+        if (Motivo(t, desgloses) is not null)
+        {
+            return [];
+        }
+
+        return [.. (await repositorio.PendientesAsync(idTorneo, ct).ConfigureAwait(false))
+            .DistinctBy(p => (string.Join('-', p.Licencias.Order()), Clave(p.Genero), Clave(p.Categoria)))   // un intento por pareja: el último
+            .Select(p => new InscripcionPendienteDto(p.Id, NombreCategoria(Texto.Limpio(p.Categoria) ?? "", Clave(p.Genero)), p.Jugadores,
+                Texto.Limpio(p.Plaza), CuotaPendiente(desgloses, p) * p.Jugadores.Count, p.Llamar))];
+    }
+
+    /// <summary>Pago de una de esas parejas (antes Pagar-Inscripcion.asp de la web del circuito): lo que hay que mandar a Redsys.</summary>
+    public async Task<RespuestaAltaInscripcion> PagarPendienteAsync(int idTorneo, int id, CancellationToken ct)
+    {
+        if (idTorneo < 1 || id < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t || !Visible(t) || !EsMenores(t.ModalidadTorneo))
+        {
+            return NoPendiente();
+        }
+
+        var desgloses = await DesglosesAsync(idTorneo, ct).ConfigureAwait(false);
+        if (Motivo(t, desgloses) is { } motivo)
+        {
+            return new(EstadoAltaInscripcion.NoDisponible, Mensaje: motivo switch
+            {
+                TorneoCancelado.Motivo => TorneoCancelado.SinInscripciones,
+                "cerrada" => "La inscripción de este torneo está cerrada: ya no se puede pagar por la web. Ponte en contacto con la federación.",
+                _ => "Ahora mismo no se puede pagar por la web. Ponte en contacto con la federación.",
+            }, Motivo: motivo);
+        }
+
+        if ((await repositorio.PendientesAsync(idTorneo, ct).ConfigureAwait(false)).FirstOrDefault(p => p.Id == id) is not { } pareja)
+        {
+            return NoPendiente();
+        }
+
+        var cuota = CuotaPendiente(desgloses, pareja);
+        if (pareja.Llamar || cuota <= 0 || pareja.Jugadores.Count == 0)
+        {
+            return new(EstadoAltaInscripcion.NoDisponible, Mensaje: "Para pagar esta inscripción, llama a la federación.", Motivo: "llamar");
+        }
+
+        if (await repositorio.PrepararPagoAsync(id, cuota, RandomNumberGenerator.GetInt32(1000, 10_000), ct).ConfigureAwait(false) is not { } guardada)
+        {
+            return NoPendiente();
+        }
+
+        var importe = cuota * pareja.Jugadores.Count;
+        var torneo = Texto.Limpio(t.Torneo) ?? "Torneo";
+        return new(EstadoAltaInscripcion.Creada, new InscripcionParejaCreadaDto(
+            id, idTorneo, torneo, NombreCategoria(Texto.Limpio(pareja.Categoria) ?? "", Clave(pareja.Genero)), pareja.Jugadores, importe,
+            Pago(guardada, importe, $"{torneo}-{id.ToString(CultureInfo.InvariantCulture)}")));
+    }
+
+    private static RespuestaAltaInscripcion NoPendiente() =>
+        new(EstadoAltaInscripcion.NoExiste, Mensaje: "Esa inscripción no está pendiente de pago.");
+
+    private static string Clave(string? valor) => Texto.Requerido(valor).ToUpperInvariant();
+
+    /// <summary>La cuota de cada uno en su categoría y género; 0 si el torneo no la tiene.</summary>
+    private static decimal CuotaPendiente(IReadOnlyList<DesgloseAltaFila> desgloses, InscripcionPendienteFila p) =>
+        Math.Max(desgloses.FirstOrDefault(d => Clave(d.Tipo) == Clave(p.Categoria) && Clave(d.Genero) == Clave(p.Genero))?.Cuota ?? 0, 0);
 
     /// <summary>
     /// Respuesta de Redsys (la notificación o la vuelta a la web): si la firma es la del comercio y el pago está autorizado

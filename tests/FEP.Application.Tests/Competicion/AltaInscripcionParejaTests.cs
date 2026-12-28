@@ -117,6 +117,18 @@ public sealed class AltaInscripcionParejaTests
             return Task.FromResult(new InscripcionGuardada(5001, 42, $"31400-5001-{p.Sufijo}"));
         }
 
+        public List<InscripcionPendienteFila> Pendientes { get; } = [];
+        public List<(int Id, decimal Cuota)> Preparadas { get; } = [];
+
+        public Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<InscripcionPendienteFila>>(Pendientes);
+
+        public Task<InscripcionGuardada?> PrepararPagoAsync(int id, decimal cuota, int sufijo, CancellationToken ct)
+        {
+            Preparadas.Add((id, cuota));
+            return Task.FromResult<InscripcionGuardada?>(id == 63 ? null : new(id, 42, $"31400-{id}-{sufijo}"));   // la 63 se acaba de pagar
+        }
+
         public Task<InscripcionPagoFila?> PorPedidoAsync(int pedido, CancellationToken ct) => Task.FromResult(pedido == 42
             ? new InscripcionPagoFila(5001, 31400, "OPEN PRUEBA", "31400-5001-1234", "M", "ABSOLUTO", ["Ana Prueba Uno", "Bea Prueba Dos"],
                 ["ana@ejemplo.test", "bea@ejemplo.test"], 25m, Pagada, Modalidad)
@@ -399,6 +411,69 @@ public sealed class AltaInscripcionParejaTests
         await Caso(f).ConfirmarPagoAsync(Respuesta(), default);   // la notificación y la vuelta
         Assert.Equal(veces, f.MenoresAnotados.Count);
         Assert.Equal(veces == 1, Assert.Single(f.Correos).Texto.Contains("tutor/a legal", StringComparison.Ordinal));
+    }
+
+    /// <summary>Un TyC Premium: 61 y 60 son la misma pareja, 62 tiene que llamar, 63 se acaba de pagar y 64 no tiene cuota.</summary>
+    private static Falso Premium(string modalidad = "MENORES", DateTime? fin = null)
+    {
+        var f = new Falso { Modalidad = modalidad, Fin = fin ?? new(2026, 12, 20, 14, 0, 0) };
+        f.Pendientes.AddRange([
+            new(64, "F", "JUNIOR", null, false, [2009, 2010], ["Uno", "Dos"]),
+            new(63, "M", "ALEVIN", "", false, [2007, 2008], ["Uno", "Dos"]),
+            new(62, "M", "INFANTIL", "MADRILEÑA", true, [2005, 2006], ["Uno", "Dos"]),
+            new(61, "M", "ALEVIN ", "TYC", false, [2001, 2002], ["Hugo Menor", "Ivan Menor"]),
+            new(60, "m", "alevin", "TYC", false, [2002, 2001], ["Ivan Menor", "Hugo Menor"])]);
+        return f;
+    }
+
+    [Fact]
+    public async Task Las_parejas_pendientes_de_menores_salen_una_vez_con_su_importe()
+    {
+        var lista = await Caso(Premium()).PendientesAsync(31400, default);
+        Assert.Equal([64, 63, 62, 61], lista!.Select(p => p.IdInscripcion));
+        var hugo = lista![3];
+        Assert.Equal(("Alevín masculina", "TYC", 38m, false), (hugo.Categoria, hugo.Plaza, hugo.Importe, hugo.Llamar));
+        Assert.True(lista[2].Llamar);
+
+        Assert.Empty((await Caso(Premium("ABSOLUTO")).PendientesAsync(31400, default))!);
+        Assert.Empty((await Caso(Premium(fin: new(2025, 1, 1))).PendientesAsync(31400, default))!);   // cerrada
+        Assert.Null(await Caso(Premium()).PendientesAsync(1, default));
+    }
+
+    [Fact]
+    public async Task Una_pareja_pendiente_se_paga_con_la_cuota_de_su_categoria()
+    {
+        var f = Premium();
+        var r = await Caso(f).PagarPendienteAsync(31400, 61, default);
+
+        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+        Assert.Equal((61, "Alevín masculina", 38m), (r.Valor!.IdInscripcion, r.Valor.Categoria, r.Valor.Importe));
+        Assert.Equal((61, 19m), Assert.Single(f.Preparadas));
+        Assert.Contains("\"DS_MERCHANT_AMOUNT\":\"3800\"", System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(r.Valor.Pago.Parametros)), StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Theory]
+    [InlineData(62, EstadoAltaInscripcion.NoDisponible, "llamar")]   // la FEP pide que llamen
+    [InlineData(64, EstadoAltaInscripcion.NoDisponible, "llamar")]   // sin cuota en su categoría
+    [InlineData(63, EstadoAltaInscripcion.NoExiste, null)]           // se ha pagado mientras tanto
+    [InlineData(99, EstadoAltaInscripcion.NoExiste, null)]           // no está entre las pendientes
+    public async Task Lo_que_no_se_paga_por_la_web(int id, EstadoAltaInscripcion estado, string? motivo)
+    {
+        var r = await Caso(Premium()).PagarPendienteAsync(31400, id, default);
+        Assert.Equal((estado, motivo), (r.Estado, r.Motivo));
+        Assert.Null(r.Valor);
+    }
+
+    [Fact]
+    public async Task Con_la_inscripcion_cerrada_o_fuera_de_menores_no_se_paga_una_pendiente()
+    {
+        var cerrada = Premium(fin: new(2025, 1, 1));
+        Assert.Equal("cerrada", (await Caso(cerrada).PagarPendienteAsync(31400, 61, default)).Motivo);
+        var absoluto = Premium("ABSOLUTO");
+        Assert.Equal(EstadoAltaInscripcion.NoExiste, (await Caso(absoluto).PagarPendienteAsync(31400, 61, default)).Estado);
+        Assert.Empty(cerrada.Preparadas);
+        Assert.Empty(absoluto.Preparadas);
     }
 
     [Fact]

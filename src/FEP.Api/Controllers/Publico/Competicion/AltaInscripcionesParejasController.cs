@@ -57,7 +57,49 @@ public sealed class AltaInscripcionesParejasController(AltaInscripcionPareja cas
         {
             return StatusCode(StatusCodes.Status201Created, dto);
         }
+        return Fallo(r);
+    }
 
+    /// <summary>
+    /// Torneos «especiales» de menores (los TyC Premium): parejas que están en la lista de la FEP y aún no han pagado,
+    /// mientras se puede pagar. Vacía en los demás torneos.
+    /// </summary>
+    /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="404">No existe el torneo o no es visible.</response>
+    [HttpGet("torneos/{idTorneo:int}/pendientes")]
+    [ProducesResponseType(typeof(IReadOnlyList<InscripcionPendienteDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<InscripcionPendienteDto>>> Pendientes(int idTorneo, CancellationToken ct) =>
+        await casoDeUso.PendientesAsync(idTorneo, ct) is { } lista
+            ? Ok(lista)
+            : Problem(detail: "No hay ningún torneo con ese número.", statusCode: StatusCodes.Status404NotFound, title: "No encontrado");
+
+    /// <summary>
+    /// Pago de una de esas parejas (antes Pagar-Inscripcion.asp de la web del circuito). Devuelve lo que hay que mandar a
+    /// Redsys; la inscripción cuenta cuando Redsys confirma el pago.
+    /// </summary>
+    /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
+    /// <param name="id">Inscripción (<c>IdInsc</c>).</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="201">Pago preparado.</response>
+    /// <response code="404">Esa inscripción no está pendiente de pago en ese torneo.</response>
+    /// <response code="409">No se puede pagar por la web (<c>motivo</c>: <c>cancelado</c>, <c>cerrada</c>, <c>sin-pago</c>, <c>web-actual</c> o <c>llamar</c>).</response>
+    /// <response code="429">Demasiadas peticiones.</response>
+    [HttpPost("torneos/{idTorneo:int}/pendientes/{id:int}/pago")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [ProducesResponseType(typeof(InscripcionParejaCreadaDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<InscripcionParejaCreadaDto>> PagarPendiente(int idTorneo, int id, CancellationToken ct)
+    {
+        var r = await casoDeUso.PagarPendienteAsync(idTorneo, id, ct);
+        return r is { Estado: EstadoAltaInscripcion.Creada, Valor: { } dto } ? StatusCode(StatusCodes.Status201Created, dto) : Fallo(r);
+    }
+
+    private ObjectResult Fallo(RespuestaAltaInscripcion r)
+    {
         var (codigo, titulo) = r.Estado switch
         {
             EstadoAltaInscripcion.NoExiste => (StatusCodes.Status404NotFound, "No encontrado"),

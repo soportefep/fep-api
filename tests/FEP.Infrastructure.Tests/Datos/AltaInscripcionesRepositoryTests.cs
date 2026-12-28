@@ -157,6 +157,42 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
     }
 
     [FactConDocker]
+    public async Task Las_pendientes_de_un_torneo_especial_se_pagan_con_su_pedido_mientras_no_se_rechace()
+    {
+        async Task<IReadOnlyList<InscripcionPendienteFila>> Pendientes() => await Repo(r => r.PendientesAsync(Torneo, default));
+        async Task<InscripcionGuardada?> Preparar(int id) => await Repo(r => r.PrepararPagoAsync(id, 23m, 4321, default));
+        await Sql("UPDATE dbo.SFEP_Torneos SET ModalidadTorneo = 'MENORES' WHERE IdPrueba = 7461;");
+        var ahora = new DateTime(2031, 5, 1, 10, 30, 0);
+        var g = await Repo(r => r.GuardarAsync(new NuevaInscripcionPareja(Torneo, Jugador(990011), Jugador(990012), "M", "Cat40", null, 0, 1234, ahora, CuotaMenores: 23m), default));
+        Assert.Empty(await Pendientes());   // el torneo no es especial
+
+        // Como la carga la gestión: sin pedido ni código.
+        await Sql($"UPDATE dbo.SFEP_Torneos SET Especial = 'S' WHERE IdPrueba = 7461; UPDATE dbo.SFEP_Inscripciones SET IdTPV = NULL, Aleatorio = NULL, PlazaPremium = 'TYC', Newsletters = 'S' WHERE IdInsc = {g.Id};");
+        var p = Assert.Single(await Pendientes());
+        Assert.Equal((g.Id, "TYC", true), (p.Id, p.Plaza, p.Llamar));
+        Assert.Equal([990011, 990012], p.Licencias);
+        Assert.Equal(2, p.Jugadores.Count);
+
+        var primero = await Preparar(g.Id);
+        Assert.Equal($"7461-{g.Id}-4321", primero!.Codigo);
+        Assert.Equal(primero.Pedido, (await Preparar(g.Id))!.Pedido);   // abrirlo dos veces no pierde el primer pago
+        Assert.Equal(g.Id, (await Repo(r => r.PorPedidoAsync(primero.Pedido, default)))!.Id);
+
+        await Repo(async r => { await r.AnotarRechazoAsync(g.Id, "0190", default); return true; });
+        var segundo = await Preparar(g.Id);
+        Assert.True(segundo!.Pedido > primero.Pedido);
+        Assert.Equal(segundo, await Preparar(g.Id));
+
+        Assert.True(await Repo(r => r.MarcarPagadaAsync(g.Id, "0000", default)));
+        Assert.Empty(await Pendientes());
+        Assert.Null(await Preparar(g.Id));
+
+        // Otro intento de alguien que ya está dentro en esa categoría no sale.
+        await Repo(r => r.GuardarAsync(new NuevaInscripcionPareja(Torneo, Jugador(990012), Jugador(990013), "M", "Cat40", null, 0, 1234, ahora, CuotaMenores: 23m), default));
+        Assert.Empty(await Pendientes());
+    }
+
+    [FactConDocker]
     public async Task Guarda_una_inscripcion_individual_sin_fecha_del_segundo()
     {
         var g = await Repo(r => r.GuardarAsync(new NuevaInscripcionPareja(Torneo, Jugador(990003), null, "X", "ABSOLUTO", null, 0, 1234, new DateTime(2031, 5, 1)), default));

@@ -201,6 +201,80 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
         return new(g.Id, g.Pedido, g.Codigo ?? "");
     }
 
+    /// <summary>La inscripción no cuenta y no consta su pago.</summary>
+    private const string SinPagar = """
+        (i.Borrado IS NULL OR i.Borrado <> 'N') AND (i.PagoTPV IS NULL OR LTRIM(RTRIM(CAST(i.PagoTPV AS nvarchar(20)))) NOT IN (N'0000', N'000', N'0'))
+        """;
+
+    public async Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct)
+    {
+        // Torneo_Inscritos.asp de la web del circuito: con el torneo «Especial», la lista lleva también las no pagadas, con
+        // «Pagar» o, con Newsletters = 'S', «Llamar a FEP». Se quitan las que ya pagaron con otra inscripción.
+        static string Nombre(int n) => $"LTRIM(RTRIM(COALESCE({Txt($"i.Jug{n}_Nombre")}, N'') + N' ' + COALESCE({Txt($"i.Jug{n}_Apellido1")}, N'') + N' ' + COALESCE({Txt($"i.Jug{n}_Apellido2")}, N'')))";
+        var sql = $"""
+            SELECT i.IdInsc AS Id, {Txt("i.Genero", 10)} AS Genero, {Txt("i.Categoria", 50)} AS Categoria, {Txt("i.PlazaPremium", 50)} AS Plaza,
+                   CAST(CASE WHEN {Txt("i.Newsletters", 10)} = N'S' THEN 1 ELSE 0 END AS bit) AS Llamar,
+                   COALESCE(i.Jug1_Licencia, 0) AS Licencia1, COALESCE(i.Jug2_Licencia, 0) AS Licencia2, {Nombre(1)} AS Jugador1, {Nombre(2)} AS Jugador2
+            FROM SFEP_Inscripciones AS i
+            INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = i.IdPrueba
+            WHERE i.IdPrueba = @Id AND t.IdFederacion = 0 AND {Txt("t.Especial", 10)} = N'S' AND {SinPagar}
+              AND NOT EXISTS (SELECT 1 FROM SFEP_Inscripciones AS o
+                              WHERE o.IdPrueba = i.IdPrueba AND o.Borrado = 'N' AND o.Categoria = i.Categoria
+                                AND (o.Jug1_Licencia IN (i.Jug1_Licencia, NULLIF(i.Jug2_Licencia, 0)) OR NULLIF(o.Jug2_Licencia, 0) IN (i.Jug1_Licencia, i.Jug2_Licencia)))
+            ORDER BY i.IdInsc DESC;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var filas = await conexion.QueryAsync<FilaPendiente>(new CommandDefinition(sql, new { Id = idTorneo }, cancellationToken: ct)).ConfigureAwait(false);
+        return [.. filas.Select(f => new InscripcionPendienteFila(f.Id, f.Genero, f.Categoria, f.Plaza, f.Llamar,
+            [.. new[] { f.Licencia1, f.Licencia2 }.Where(l => l > 0)],
+            [.. new[] { f.Jugador1, f.Licencia2 > 0 ? f.Jugador2 : null }.Where(n => !string.IsNullOrWhiteSpace(n))
+                .Select(n => string.Join(' ', n!.Split(' ', StringSplitOptions.RemoveEmptyEntries)))]))];
+    }
+
+    public async Task<InscripcionGuardada?> PrepararPagoAsync(int id, decimal cuota, int sufijo, CancellationToken ct)
+    {
+        // Pagar-Inscripcion.asp daba un pedido nuevo cada vez: si se abría dos veces y se pagaba el primero, ese pago ya no se
+        // encontraba. Aquí se repite el que tiene mientras Redsys no haya contestado (rechaza un pedido ya cobrado, así que
+        // no se cobra dos veces) y solo se da otro si no lo tiene, no es de nuestro contador, es de otra o ya se rechazó.
+        var sql = $"""
+            SET NOCOUNT ON;
+            DECLARE @Contador int, @Pedido int, @Pago nvarchar(20), @Codigo nvarchar(100), @Torneo int;
+            SELECT @Contador = COALESCE({Entero("ContadorPasarela")}, 0) FROM SFEP_Federaciones WITH (UPDLOCK) WHERE IdFederacion = 0;
+            SELECT @Torneo = i.IdPrueba, @Pedido = {Entero("i.IdTPV")}, @Pago = COALESCE({Txt("i.PagoTPV", 20)}, N''), @Codigo = COALESCE({Txt("i.Aleatorio", 100)}, N'')
+            FROM SFEP_Inscripciones AS i WITH (UPDLOCK) WHERE i.IdInsc = @Id AND {SinPagar};
+            IF @Torneo IS NOT NULL
+            BEGIN
+                IF @Pago <> N'' OR @Pedido IS NULL OR @Pedido < 1 OR @Pedido > @Contador
+                   OR EXISTS (SELECT 1 FROM SFEP_Inscripciones AS o WHERE o.IdTPV = @Pedido AND o.IdInsc <> @Id)
+                    UPDATE SFEP_Federaciones SET @Pedido = ContadorPasarela = @Contador + 1 WHERE IdFederacion = 0;
+                IF @Codigo = N''
+                    SET @Codigo = CAST(@Torneo AS varchar(12)) + '-' + CAST(@Id AS varchar(12)) + '-' + CAST(@Sufijo AS varchar(6));
+                UPDATE SFEP_Inscripciones SET IdTPV = @Pedido, PagoTPV = NULL, Aleatorio = @Codigo, ImporteJug1 = @Cuota, ImporteJug2 = @Cuota
+                WHERE IdInsc = @Id;
+                SELECT @Id AS Id, @Pedido AS Pedido, @Codigo AS Codigo;
+            END
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        await using var transaccion = await conexion.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct).ConfigureAwait(false);
+        var g = (await conexion.QueryAsync<FilaGuardada>(new CommandDefinition(sql, new { Id = id, Cuota = cuota, Sufijo = sufijo }, transaccion,
+            cancellationToken: ct)).ConfigureAwait(false)).SingleOrDefault();
+        await transaccion.CommitAsync(ct).ConfigureAwait(false);
+        return g is null ? null : new(g.Id, g.Pedido, g.Codigo ?? "");
+    }
+
+    private sealed class FilaPendiente
+    {
+        public int Id { get; set; }
+        public string? Genero { get; set; }
+        public string? Categoria { get; set; }
+        public string? Plaza { get; set; }
+        public bool Llamar { get; set; }
+        public int Licencia1 { get; set; }
+        public int Licencia2 { get; set; }
+        public string? Jugador1 { get; set; }
+        public string? Jugador2 { get; set; }
+    }
+
     public async Task<InscripcionPagoFila?> PorPedidoAsync(int pedido, CancellationToken ct)
     {
         // Como Camp_Parejas_TPV_Pago.asp: la inscripción del pedido en un torneo de la FEP (IdFederacion 0), con la cuota de su género.

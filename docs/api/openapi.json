@@ -4479,6 +4479,192 @@
         }
       }
     },
+    "/api/v1/competicion/inscripciones/parejas/torneos/{idTorneo}/pendientes": {
+      "get": {
+        "tags": [
+          "AltaInscripcionesParejas"
+        ],
+        "summary": "Torneos «especiales» de menores (los TyC Premium): parejas que están en la lista de la FEP y aún no han pagado,\nmientras se puede pagar. Vacía en los demás torneos.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InscripcionPendienteDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InscripcionPendienteDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InscripcionPendienteDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo o no es visible.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/inscripciones/parejas/torneos/{idTorneo}/pendientes/{id}/pago": {
+      "post": {
+        "tags": [
+          "AltaInscripcionesParejas"
+        ],
+        "summary": "Pago de una de esas parejas (antes Pagar-Inscripcion.asp de la web del circuito). Devuelve lo que hay que mandar a\nRedsys; la inscripción cuenta cuando Redsys confirma el pago.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Inscripción (`IdInsc`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Pago preparado.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionParejaCreadaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionParejaCreadaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionParejaCreadaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Esa inscripción no está pendiente de pago en ese torneo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No se puede pagar por la web (`motivo`: `cancelado`, `cerrada`, `sin-pago`, `web-actual` o `llamar`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/inscripciones/parejas/pago/confirmacion": {
       "post": {
         "tags": [
@@ -26182,6 +26368,60 @@
           }
         },
         "description": "Pareja inscrita en un torneo, para eliminar la inscripción (antes Camp_Parejas_ModInscripcion.asp). Sin datos\npersonales ni el código de inscripción: solo lo que ya enseña la lista pública de inscritos."
+      },
+      "InscripcionPendienteDto": {
+        "required": [
+          "idInscripcion",
+          "categoria",
+          "jugadores",
+          "plaza",
+          "importe",
+          "llamar"
+        ],
+        "type": "object",
+        "properties": {
+          "idInscripcion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Inscripción (`IdInsc`).",
+            "format": "int32"
+          },
+          "categoria": {
+            "type": "string",
+            "description": "«Alevín masculina»…"
+          },
+          "jugadores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Nombres de los jugadores."
+          },
+          "plaza": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Por dónde tiene la plaza: una federación o «TYC»."
+          },
+          "importe": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Euros de la pareja.",
+            "format": "double"
+          },
+          "llamar": {
+            "type": "boolean",
+            "description": "No se paga por la web: hay que llamar a la FEP."
+          }
+        },
+        "description": "Pareja de un torneo «especial» de menores (los TyC Premium) que está en la lista de la FEP y aún no ha pagado: no cuenta\ncomo inscrita hasta que paga."
       },
       "InscripcionPortalDto": {
         "required": [

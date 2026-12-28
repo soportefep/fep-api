@@ -29,10 +29,12 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
 
         public Task<TorneoAltaFila?> TorneoAsync(int idTorneo, CancellationToken ct) => Task.FromResult(idTorneo == 7400
             ? new TorneoAltaFila(7400, "Open Prueba", "S", 0, 2031, "PAREJAS", "ABSOLUTO", null, "N", Ahora.AddDays(5), "N", "N", 0, null, null)
+            : idTorneo == 7401
+            ? new TorneoAltaFila(7401, "Premium Prueba", "S", 0, 2031, "PAREJAS", "MENORES", null, "N", Ahora.AddDays(5), "N", "N", 0, null, null)
             : null);
 
         public Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<DesgloseAltaFila>>([new("M", "ABSOLUTO", 25m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0)]);
+            Task.FromResult<IReadOnlyList<DesgloseAltaFila>>([new("M", "ABSOLUTO", 25m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0), new("M", "ALEVIN", 19m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0, "S")]);
 
         public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult<JugadorAltaFila?>(null);
         public Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(false);
@@ -44,6 +46,12 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
 
         public Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct) =>
             throw new InvalidOperationException("No debería guardarse nada en estos tests.");
+
+        public Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<InscripcionPendienteFila>>([new(61, "M", "ALEVIN", "TYC", false, [2001, 2002], ["Hugo Menor", "Ivan Menor"])]);
+
+        public Task<InscripcionGuardada?> PrepararPagoAsync(int id, decimal cuota, int sufijo, CancellationToken ct) =>
+            Task.FromResult<InscripcionGuardada?>(new(id, 77, "7401-61-1234"));
 
         public Task<InscripcionPagoFila?> PorPedidoAsync(int pedido, CancellationToken ct) => Task.FromResult(pedido == 77
             ? new InscripcionPagoFila(901, 7400, "Open Prueba", "7400-901-1234", "M", "ABSOLUTO", ["Rosa Prueba", "Tomas Prueba"], ["rosa@ejemplo.test"], 25m, Pagada)
@@ -152,6 +160,25 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
         using var mal = await Cliente(falso).PostAsJsonAsync(new Uri($"{Base}torneos/7400", UriKind.Relative), pareja);
         Assert.Equal(HttpStatusCode.BadRequest, mal.StatusCode);
         Assert.Contains("licencia", await mal.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Las_parejas_pendientes_de_un_premium_de_menores_se_ven_y_se_pagan()
+    {
+        var cliente = Cliente(new Falso());
+        var lista = await cliente.GetFromJsonAsync<JsonElement>(new Uri($"{Base}torneos/7401/pendientes", UriKind.Relative));
+        Assert.Equal((61, 38m), (lista[0].GetProperty("idInscripcion").GetInt32(), lista[0].GetProperty("importe").GetDecimal()));
+        Assert.Equal(0, (await cliente.GetFromJsonAsync<JsonElement>(new Uri($"{Base}torneos/7400/pendientes", UriKind.Relative))).GetArrayLength());
+        using var noExiste = await cliente.GetAsync(new Uri($"{Base}torneos/1/pendientes", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.NotFound, noExiste.StatusCode);
+
+        using var pago = await cliente.PostAsync(new Uri($"{Base}torneos/7401/pendientes/61/pago", UriKind.Relative), null);
+        Assert.Equal(HttpStatusCode.Created, pago.StatusCode);
+        Assert.Contains("redsys", (await pago.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("pago").GetProperty("url").GetString(), StringComparison.Ordinal);
+        using var otra = await cliente.PostAsync(new Uri($"{Base}torneos/7401/pendientes/99/pago", UriKind.Relative), null);
+        Assert.Equal(HttpStatusCode.NotFound, otra.StatusCode);
+        using var sinPago = await Cliente(new Falso(), conPago: false).PostAsync(new Uri($"{Base}torneos/7401/pendientes/61/pago", UriKind.Relative), null);
+        Assert.Equal(HttpStatusCode.Conflict, sinPago.StatusCode);
     }
 
     [Fact]
