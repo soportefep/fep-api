@@ -48,6 +48,11 @@ public sealed class AltaInscripcionParejaTests
         public string Solo { get; init; } = "N";
         public int? ClubAutonomia { get; init; }
         public string Mixta { get; init; } = "N";
+
+        /// <summary>Silla: la cuota de la categoría mixta, la única de esos torneos.</summary>
+        public decimal? CuotaSilla { get; init; }
+        public List<NuevaInscripcionPareja> SinPago { get; } = [];
+        public bool SeAdelanta { get; init; }
         public HashSet<int> YaInscritos { get; } = [];
         public List<NuevaInscripcionPareja> Guardadas { get; } = [];
         public List<CorreoSaliente> Correos { get; } = [];
@@ -59,7 +64,7 @@ public sealed class AltaInscripcionParejaTests
             : null);
 
         public Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<DesgloseAltaFila>>(Modalidad == "MENORES" ? [
+            Task.FromResult<IReadOnlyList<DesgloseAltaFila>>(Circuito == "SILLA" ? [new("X", "ABSOLUTO", CuotaSilla, 1920, 2007, 0, 0, 0, 0, "S", "S", "S", 15)] : Modalidad == "MENORES" ? [
                 new("M", "ALEVIN", 19m, 2014, 2024, 0, 0, 0, 0, "S", "S", "S", 7, "S", "S"),
                 new("F", "ALEVIN", 19m, 2014, 2024, 0, 0, 0, 0, "S", "S", "S", 7, "S", "S"),
                 new("X", "ALEVIN", 18m, 2014, 2024, 0, 0, 0, 0, "S", "S", "S", 7, Mixta, "S"),
@@ -72,7 +77,7 @@ public sealed class AltaInscripcionParejaTests
                 new("M", "ABSOLUTO", 25m, 0, 2010, 0, 0, ClubAutonomia, 0, "S", "S", "S", 7),
                 new("X", "ABSOLUTO", 20m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0)]);
 
-        public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(licencia switch
+        public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct, bool silla = false) => Task.FromResult(silla != (Circuito == "SILLA") ? null : licencia switch
         {
             1001 => new JugadorAltaFila(1001, "ANA", "PRUEBA", "UNO", new DateTime(1990, 5, 3), "12345678Z", "M", 13, 28, "S", "0012345", 13, 28, "S", "N", "N"),
             1002 => new JugadorAltaFila(1002, "BEA", "PRUEBA", "DOS", new DateTime(1992, 1, 9), "X1234567L", "M", 13, 28, "S", "0012345", 9, 8, "S", "N", "N"),
@@ -109,7 +114,7 @@ public sealed class AltaInscripcionParejaTests
             return Task.FromResult(YaInscritos.Contains(licencia));
         }
 
-        public Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct) => Task.FromResult(menores && licencia == InhabilitadoNacional);
+        public Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct, bool silla = false) => Task.FromResult((menores || silla) && licencia == InhabilitadoNacional);
 
         public Task AnotarMenoresAsync(int id, DateTime ahora, CancellationToken ct)
         {
@@ -123,6 +128,12 @@ public sealed class AltaInscripcionParejaTests
         {
             Guardadas.Add(p);
             return Task.FromResult(new InscripcionGuardada(5001, 42, $"31400-5001-{p.Sufijo}"));
+        }
+
+        public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct)
+        {
+            SinPago.Add(p);
+            return Task.FromResult(SeAdelanta ? null : new InscripcionGuardada(5002, 43, $"31400-5002-{p.Sufijo}"));
         }
 
         public List<InscripcionPendienteFila> Pendientes { get; } = [];
@@ -251,7 +262,8 @@ public sealed class AltaInscripcionParejaTests
         var dto = r.Valor!;
         Assert.Equal(50m, dto.Importe);   // 25 € × 2
         Assert.Equal(["ANA PRUEBA UNO", "BEA PRUEBA DOS"], dto.Jugadores);
-        Assert.Equal("https://sis-t.redsys.es:25443/sis/realizarPago", dto.Pago.Url);
+        Assert.Null(dto.Codigo);   // el código, al pagar
+        Assert.Equal("https://sis-t.redsys.es:25443/sis/realizarPago", dto.Pago!.Url);
         var parametros = JsonDocument.Parse(Convert.FromBase64String(dto.Pago.Parametros)).RootElement;
         Assert.Equal("5000", parametros.GetProperty("DS_MERCHANT_AMOUNT").GetString());
         Assert.Equal("0042", parametros.GetProperty("DS_MERCHANT_ORDER").GetString());
@@ -272,17 +284,24 @@ public sealed class AltaInscripcionParejaTests
     }
 
     [Fact]
-    public async Task Sin_movil_ni_email_se_inscribe_como_en_la_web_actual_pero_en_menores_no()
+    public async Task El_email_de_los_dos_es_obligatorio_y_el_movil_no()
     {
         var f = new Falso();
-        var r = await Caso(f).InscribirAsync(31400, Pareja(Ana() with { Email = null, Movil = null }, Bea with { Email = null, Movil = null }), default);
-        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
-        Assert.Null(Assert.Single(f.Guardadas).Jugador1.Email);
-
         var m = new Falso { Modalidad = "MENORES" };
-        var mal = await Caso(m).InscribirAsync(31400, Menores(Ivan) with { Jugador1 = Hugo with { Email = null } }, default);
-        Assert.Contains("email del jugador/a 1", mal.Mensaje, StringComparison.Ordinal);
-        Assert.Empty(m.Guardadas);
+        foreach (var (falso, pareja, n) in new[]
+        {
+            (f, Pareja(Ana() with { Email = null }), 1), (f, Pareja(j2: Bea with { Email = "  " }), 2),
+            (m, Menores(Ivan) with { Jugador1 = Hugo with { Email = null } }, 1), (m, Menores(Ivan with { Email = null }), 2),
+        })
+        {
+            var mal = await Caso(falso).InscribirAsync(31400, pareja, default);
+            Assert.StartsWith($"Escribe el email del jugador/a {n}", mal.Mensaje, StringComparison.Ordinal);
+            Assert.Empty(falso.Guardadas);
+        }
+
+        var r = await Caso(f).InscribirAsync(31400, Pareja(Ana() with { Movil = null }, Bea), default);
+        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+        Assert.Equal("bea@ejemplo.test", Assert.Single(f.Guardadas).Jugador2!.Email);
     }
 
     [Fact]
@@ -307,10 +326,10 @@ public sealed class AltaInscripcionParejaTests
         async Task<string?> Error(InscribirParejaDto p, Falso? otro = null) => (await Caso(otro ?? f).InscribirAsync(31400, p, default)).Mensaje;
 
         Assert.Contains("no encontramos su licencia", await Error(Pareja(j2: Bea with { Licencia = 9999 })), StringComparison.Ordinal);
-        Assert.Contains("incidencia en la renovación", await Error(Pareja(j2: new(1004, "22222222J", new DateOnly(1993, 3, 3), null, null))), StringComparison.Ordinal);
+        Assert.Contains("incidencia en la renovación", await Error(Pareja(j2: new(1004, "22222222J", new DateOnly(1993, 3, 3), null, "otro@ejemplo.test"))), StringComparison.Ordinal);
         Assert.Contains("misma licencia", await Error(Pareja(j2: Ana())), StringComparison.Ordinal);
         Assert.Contains("no es de un técnico", await Error(Pareja(coach: 123)), StringComparison.Ordinal);
-        Assert.Contains("Jugador/a 2: su año de nacimiento", await Error(Pareja(j2: new(1005, "33333333P", new DateOnly(2012, 4, 4), null, null))), StringComparison.Ordinal);
+        Assert.Contains("Jugador/a 2: su año de nacimiento", await Error(Pareja(j2: new(1005, "33333333P", new DateOnly(2012, 4, 4), null, "otro@ejemplo.test"))), StringComparison.Ordinal);
 
         var ya = new Falso();
         ya.YaInscritos.Add(1002);
@@ -325,7 +344,7 @@ public sealed class AltaInscripcionParejaTests
     public async Task Una_pareja_mixta_va_a_la_categoria_mixta_con_su_cuota()
     {
         var f = new Falso();
-        var r = await Caso(f).InscribirAsync(31400, Pareja(j2: new(1003, "11111111H", new DateOnly(1991, 2, 2), null, null)), default);
+        var r = await Caso(f).InscribirAsync(31400, Pareja(j2: new(1003, "11111111H", new DateOnly(1991, 2, 2), null, "otro@ejemplo.test")), default);
         Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
         Assert.Equal("X", f.Guardadas[0].Genero);
         Assert.Equal(40m, r.Valor!.Importe);
@@ -362,7 +381,7 @@ public sealed class AltaInscripcionParejaTests
     {
         var f = new Falso { Modalidad = "VETERANOS" };
         async Task<string?> Error(InscribirParejaDto p) => (await Caso(f).InscribirAsync(31400, p, default)).Mensaje;
-        var carlos = new JugadorAltaDto(1003, "11111111H", new DateOnly(1991, 2, 2), null, null);
+        var carlos = new JugadorAltaDto(1003, "11111111H", new DateOnly(1991, 2, 2), null, "otro@ejemplo.test");
 
         Assert.Contains("Elige la categoría", await Error(Pareja() with { AceptaReubicacion = true }), StringComparison.Ordinal);
         Assert.Contains("Elige la categoría", await Error(Pareja() with { Categoria = "Cat60", AceptaReubicacion = true }), StringComparison.Ordinal);   // no visible
@@ -426,7 +445,7 @@ public sealed class AltaInscripcionParejaTests
         Assert.Contains("la fecha de nacimiento no coincide", await Error(Menores(Ivan with { FechaNacimiento = new(2014, 6, 3) })), StringComparison.Ordinal);
         Assert.Contains("Jugador/a 2: no tiene nacionalidad española y le falta la autorización", await Error(Menores(Menor(2004, new(2014, 8, 4)))), StringComparison.Ordinal);
         Assert.Contains("Jugador/a 2: tiene una incidencia", await Error(Menores(Menor(2005, new(2014, 9, 5)))), StringComparison.Ordinal);
-        Assert.Contains("Jugador/a 2: su año de nacimiento", await Error(Menores(new(1005, null, new(2012, 4, 4), null, null))), StringComparison.Ordinal);
+        Assert.Contains("Jugador/a 2: su año de nacimiento", await Error(Menores(new(1005, null, new(2012, 4, 4), null, "otro@ejemplo.test"))), StringComparison.Ordinal);
 
         var ya = new Falso { Modalidad = "MENORES" };
         ya.YaInscritos.Add(2002);
@@ -485,7 +504,7 @@ public sealed class AltaInscripcionParejaTests
         Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
         Assert.Equal((61, "Alevín masculina", 38m), (r.Valor!.IdInscripcion, r.Valor.Categoria, r.Valor.Importe));
         Assert.Equal((61, 19m), Assert.Single(f.Preparadas));
-        Assert.Contains("\"DS_MERCHANT_AMOUNT\":\"3800\"", System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(r.Valor.Pago.Parametros)), StringComparison.Ordinal);
+        Assert.Contains("\"DS_MERCHANT_AMOUNT\":\"3800\"", System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(r.Valor!.Pago!.Parametros)), StringComparison.Ordinal);
         Assert.Empty(f.Guardadas);
     }
 
@@ -613,8 +632,81 @@ public sealed class AltaInscripcionParejaTests
         Assert.True(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "MENORES", null, "N"));   // web del circuito de menores
         Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "EQUIPOS", "MENORES", null, "N"));
         Assert.True(AltaInscripcionPareja.ConCuota("MENORES", "ALEVIN", 19m));
+        Assert.True(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "ABSOLUTO", "SILLA", "N"));   // Camp_Silla.asp
+        Assert.True(AltaInscripcionPareja.ConCuota("ABSOLUTO", "ABSOLUTO", 0m, "SILLA"));
+        Assert.True(AltaInscripcionPareja.ConCuota("ABSOLUTO", "ABSOLUTO", null, "SILLA"));
+        Assert.True(AltaInscripcionPareja.SeInscribeAqui(Pago(false), 0, "PAREJAS", "ABSOLUTO", "SILLA", "N"));   // no se cobra: sin pasarela también
+        Assert.False(AltaInscripcionPareja.ConCuota("ABSOLUTO", "ABSOLUTO", 0m, null));
         Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "ABSOLUTO", "INCLUSIVO", "N"));
         Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "ABSOLUTO", null, "S"));
+    }
+
+    private static InscribirParejaDto Silla(int? c1 = 2, int? c2 = 4) =>
+        Pareja(Ana() with { ClasificacionFuncional = c1 }, Bea with { ClasificacionFuncional = c2 });
+
+    /// <summary>Como Camp_Silla_intro.asp: con cuota, sin ella o sin escribir, no se cobra en la web.</summary>
+    [Theory]
+    [InlineData(25, true)]
+    [InlineData(25, false)]
+    [InlineData(0, true)]
+    [InlineData(null, true)]
+    public async Task En_silla_no_se_cobra_y_va_a_la_mixta_con_su_clasificacion(int? cuota, bool pasarela)
+    {
+        var f = new Falso { Circuito = "SILLA", CuotaSilla = cuota };
+        var dto = await Caso(f, pasarela).FormularioAsync(31400, default);
+        Assert.Equal((true, true, "X"), (dto!.Abierta, dto.Silla, Assert.Single(dto.Cuotas).Genero));
+        Assert.Equal("ANA PRUEBA UNO", (await Caso(f, pasarela).NombreAsync(31400, 1001, false, default))!.Nombre);
+
+        var r = await Caso(f, pasarela).InscribirAsync(31400, Silla(), default);
+        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+        Assert.Equal((0m, true, true), (r.Valor!.Importe, r.Valor.Pago is null, r.Valor.Codigo is not null));
+        var g = Assert.Single(f.SinPago);   // aunque los dos sean del mismo género, va a la mixta
+        Assert.Equal(("X", 2, 4), (g.Genero, g.Jugador1.ClasificacionFuncional, g.Jugador2!.ClasificacionFuncional));
+        Assert.Empty(f.Guardadas);
+        Assert.Single(f.Correos);
+        Assert.Equal([null, null], f.CategoriasMiradas);   // se mira en todo el torneo
+    }
+
+    [Fact]
+    public async Task En_silla_queda_hecha_al_momento_y_se_manda_el_resguardo()
+    {
+        var f = new Falso { Circuito = "SILLA", CuotaSilla = 25m };
+        var r = await Caso(f).InscribirAsync(31400, Silla(), default);
+        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+        Assert.Null(r.Valor!.Pago);
+        Assert.StartsWith("31400-5002-", r.Valor.Codigo, StringComparison.Ordinal);
+        Assert.Single(f.SinPago);
+        Assert.Empty(f.Guardadas);
+        var correo = Assert.Single(f.Correos);
+        Assert.Contains(r.Valor.Codigo!, correo.Texto, StringComparison.Ordinal);
+        Assert.DoesNotContain("Importe", correo.Texto, StringComparison.Ordinal);
+
+        // Dos envíos a la vez: el segundo no entra ni manda otro correo.
+        var doble = new Falso { Circuito = "SILLA", CuotaSilla = 0m, SeAdelanta = true };
+        Assert.Contains("ya está inscrito", (await Caso(doble).InscribirAsync(31400, Silla(), default)).Mensaje, StringComparison.Ordinal);
+        Assert.Empty(doble.Correos);
+    }
+
+    [Fact]
+    public async Task En_silla_comprueba_clasificacion_DNI_repetidos_y_sanciones()
+    {
+        async Task<string?> Error(InscribirParejaDto p, Falso f)
+        {
+            var r = await Caso(f).InscribirAsync(31400, p, default);
+            Assert.Empty(f.SinPago);
+            return r.Mensaje;
+        }
+
+        Falso Nuevo(int sancionado = 0) => new() { Circuito = "SILLA", CuotaSilla = 0m, InhabilitadoNacional = sancionado };
+        Assert.Contains("clasificación funcional del jugador/a 2", await Error(Silla(c2: null), Nuevo()), StringComparison.Ordinal);
+        Assert.Contains("clasificación funcional del jugador/a 1", await Error(Silla(c1: 5), Nuevo()), StringComparison.Ordinal);
+        Assert.Contains("licencia de silla", await Error(Silla() with { Jugador2 = Bea with { Licencia = 9999, ClasificacionFuncional = 1 } }, Nuevo()), StringComparison.Ordinal);
+        Assert.Contains("el DNI no coincide", await Error(Silla() with { Jugador1 = Ana("99999999R") with { ClasificacionFuncional = 1 } }, Nuevo()), StringComparison.Ordinal);
+        Assert.Contains("incidencia", await Error(Silla(), Nuevo(1002)), StringComparison.Ordinal);
+        var ya = Nuevo();
+        ya.YaInscritos.Add(1001);
+        Assert.Contains("Jugador/a 1: ya está inscrito", await Error(Silla(), ya), StringComparison.Ordinal);
+
     }
 
     /// <summary>Copa por parejas, con dos federaciones con clave (inventada).</summary>

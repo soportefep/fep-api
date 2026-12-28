@@ -29,25 +29,31 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
 
         public Task<TorneoAltaFila?> TorneoAsync(int idTorneo, CancellationToken ct) => Task.FromResult(idTorneo == 7400
             ? new TorneoAltaFila(7400, "Open Prueba", "S", 0, 2031, "PAREJAS", "ABSOLUTO", null, "N", Ahora.AddDays(5), "N", "N", 0, null, null)
+            : idTorneo == 7402
+            ? new TorneoAltaFila(7402, "Silla Prueba", "S", 0, 2031, "PAREJAS", "ABSOLUTO", "SILLA", "N", Ahora.AddDays(5), "N", "N", 0, null, null)
             : idTorneo == 7401
             ? new TorneoAltaFila(7401, "Premium Prueba", "S", 0, 2031, "PAREJAS", "MENORES", null, "N", Ahora.AddDays(5), "N", "N", 0, null, null)
             : null);
 
         public Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<DesgloseAltaFila>>([new("M", "ABSOLUTO", 25m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0), new("M", "ALEVIN", 19m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0, "S")]);
+            Task.FromResult<IReadOnlyList<DesgloseAltaFila>>(idTorneo == 7402 ? [new("X", "ABSOLUTO", 25m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0)] : [new("M", "ABSOLUTO", 25m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0), new("M", "ALEVIN", 19m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0, "S")]);
 
-        public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult<JugadorAltaFila?>(null);
+        public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct, bool silla = false) => Task.FromResult(!silla ? null
+            : new JugadorAltaFila(licencia, "Persona", "Inventada", null, new DateTime(1985, 6, 15), "00000001R", "M", 13, 28, "S", null, null, null, "S", "N", "N"));
         public Task<NombreTecnicoFila?> NombreTecnicoAsync(int licencia, int anio, CancellationToken ct) =>
             Task.FromResult(licencia == 777 ? new NombreTecnicoFila("Tina Prueba", true) : null);
         public Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(false);
         public Task<bool> YaInscritoAsync(int idTorneo, int licencia, string genero, CancellationToken ct) => Task.FromResult(false);
         public Task<bool> YaInscritoMenoresAsync(int idTorneo, int licencia, string? categoria, CancellationToken ct) => Task.FromResult(false);
-        public Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct) => Task.FromResult(false);
+        public Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct, bool silla = false) => Task.FromResult(false);
         public Task AnotarMenoresAsync(int id, DateTime ahora, CancellationToken ct) => Task.CompletedTask;
         public Task<decimal> PuntosAsync(int licencia, int idFederacion, int tipoRanking, CancellationToken ct) => Task.FromResult(0m);
 
         public Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct) =>
             throw new InvalidOperationException("No debería guardarse nada en estos tests.");
+
+        public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct) =>
+            Task.FromResult<InscripcionGuardada?>(new(902, 78, "7402-902-1234"));
 
         public Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<InscripcionPendienteFila>>([new(61, "M", "ALEVIN", "TYC", false, [2001, 2002], ["Hugo Menor", "Ivan Menor"])]);
@@ -127,6 +133,20 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
 
         using var pago = await cliente.PostAsync(new Uri($"{Base}torneos/7400/pendientes/901/pago", UriKind.Relative), null);
         Assert.Equal(HttpStatusCode.Created, pago.StatusCode);
+    }
+
+    [Fact]
+    public async Task En_silla_queda_inscrita_sin_pago_y_se_refresca_la_lista()
+    {
+        var falso = new Falso();
+        var jugador = new { licencia = 101113, dni = "00000001R", fechaNacimiento = "1985-06-15", clasificacionFuncional = 2, email = "pareja@ejemplo.test" };
+        using var r = await Cliente(falso).PostAsJsonAsync(new Uri($"{Base}torneos/7402", UriKind.Relative),
+            new { jugador1 = jugador, jugador2 = jugador with { licencia = 101114 }, aceptaPrivacidad = true });
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        var dto = JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("7402-902-1234", dto.GetProperty("codigo").GetString());
+        Assert.True(!dto.TryGetProperty("pago", out var pago) || pago.ValueKind == JsonValueKind.Null);
+        Assert.NotEmpty(falso.Cache.Etiquetas);
     }
 
     [Fact]
@@ -212,7 +232,7 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
         var pareja = new
         {
             jugador1 = new { licencia = 1001, dni = "12345678Z", fechaNacimiento = "1990-05-03", email = "rosa@ejemplo.test" },
-            jugador2 = new { licencia = 1002, dni = "X1234567L", fechaNacimiento = "1992-01-09" },
+            jugador2 = new { licencia = 1002, dni = "X1234567L", fechaNacimiento = "1992-01-09", email = "bea@ejemplo.test" },
             aceptaPrivacidad = true,
         };
         using var sinPago = await Cliente(falso, conPago: false).PostAsJsonAsync(new Uri($"{Base}torneos/7400", UriKind.Relative), pareja);

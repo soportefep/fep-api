@@ -4479,7 +4479,7 @@
         },
         "responses": {
           "201": {
-            "description": "Guardada, pendiente de pago.",
+            "description": "Guardada, pendiente de pago (en silla, ya hecha: sin `pago` y con el código).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -26076,6 +26076,11 @@
               "$ref": "#/components/schemas/FederacionCopaDto"
             },
             "description": "Copa por parejas: inscribe una de estas federaciones, con su clave en el torneo (`IdFederacion` y `ClaveFederacion`).\n`null` en los demás torneos."
+          },
+          "silla": {
+            "type": "boolean",
+            "description": "Torneo de silla de ruedas: las licencias son las de silla y hay que mandar la clasificación funcional de cada uno.",
+            "default": false
           }
         },
         "description": "Formulario de inscripción de una pareja en un torneo (`GET /api/v1/competicion/inscripciones/parejas/torneos/{id}/formulario`).\nAntes, los formularios de Camp_Parejas.asp, Camp_Parejas_Veteranos.asp y la web del circuito de menores."
@@ -27335,16 +27340,30 @@
             "format": "double"
           },
           "pago": {
-            "description": "Lo que hay que mandar por POST a Redsys para pagar.",
-            "$ref": "#/components/schemas/PagoRedsysDto"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Lo que hay que mandar por POST a Redsys para pagar; `null` si no hay nada que pagar y ya cuenta.",
+                "$ref": "#/components/schemas/PagoRedsysDto"
+              }
+            ]
           },
           "avisoPago": {
             "type": "boolean",
             "description": "Copa por parejas: se ha mandado a los jugadores el email con el enlace para pagar.",
             "default": false
+          },
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Código de inscripción, solo si ya cuenta; si se paga, llega al pagar."
           }
         },
-        "description": "Inscripción guardada, pendiente de pago: no cuenta (no sale en los inscritos) hasta que Redsys confirma el pago."
+        "description": "Inscripción guardada, pendiente de pago: no cuenta (no sale en los inscritos) hasta que Redsys confirma el pago. En silla\nno se cobra (ni con cuota) y ya cuenta: viene sin `Pago` y con el `Codigo`."
       },
       "InscripcionParejaDto": {
         "required": [
@@ -28004,7 +28023,7 @@
               "integer",
               "string"
             ],
-            "description": "Número de licencia FEP.",
+            "description": "Número de licencia FEP; en silla, el de la licencia de silla (sin «PS»).",
             "format": "int32"
           },
           "dni": {
@@ -28034,7 +28053,17 @@
               "null",
               "string"
             ],
-            "description": "Email de contacto, adonde llega el resguardo: opcional, salvo el del jugador/a 1 en menores y los de los dos en la Copa por parejas."
+            "description": "Email de contacto, adonde llega el resguardo: obligatorio para los dos."
+          },
+          "clasificacionFuncional": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Silla: clasificación funcional, de 1 a 4 (obligatoria).",
+            "format": "int32"
           }
         },
         "description": "Jugador/a que se inscribe: licencia y, para comprobar que es quien dice, DNI y fecha de nacimiento."

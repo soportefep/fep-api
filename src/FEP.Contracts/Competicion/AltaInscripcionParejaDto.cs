@@ -26,10 +26,11 @@ namespace FEP.Contracts.Competicion;
 /// Copa por parejas: inscribe una de estas federaciones, con su clave en el torneo (<c>IdFederacion</c> y <c>ClaveFederacion</c>).
 /// <c>null</c> en los demás torneos.
 /// </param>
+/// <param name="Silla">Torneo de silla de ruedas: las licencias son las de silla y hay que mandar la clasificación funcional de cada uno.</param>
 public sealed record FormularioInscripcionParejaDto(
     int IdTorneo, string Torneo, DateTime? FinInscripcion, bool Abierta, string? Motivo, bool SoloUnJugador, int MaxObservaciones,
     int? AnioMin, int? AnioMax, string? Informacion, string? Condiciones, IReadOnlyList<CuotaInscripcionParejaDto> Cuotas,
-    bool Veteranos = false, bool Menores = false, IReadOnlyList<FederacionCopaDto>? Federaciones = null);
+    bool Veteranos = false, bool Menores = false, IReadOnlyList<FederacionCopaDto>? Federaciones = null, bool Silla = false);
 
 /// <summary>Cuota por jugador/a de un género.</summary>
 /// <param name="Genero">M, F o X.</param>
@@ -49,12 +50,14 @@ public sealed record CuotaInscripcionParejaDto(
 public sealed record NombreLicenciaDto(bool Renovada, string? Nombre);
 
 /// <summary>Jugador/a que se inscribe: licencia y, para comprobar que es quien dice, DNI y fecha de nacimiento.</summary>
-/// <param name="Licencia">Número de licencia FEP.</param>
+/// <param name="Licencia">Número de licencia FEP; en silla, el de la licencia de silla (sin «PS»).</param>
 /// <param name="Dni">DNI o NIE (tiene que ser el de su ficha); en menores no hace falta.</param>
 /// <param name="FechaNacimiento">Fecha de nacimiento (tiene que ser la de su ficha).</param>
 /// <param name="Movil">Móvil de contacto (opcional).</param>
-/// <param name="Email">Email de contacto, adonde llega el resguardo: opcional, salvo el del jugador/a 1 en menores y los de los dos en la Copa por parejas.</param>
-public sealed record JugadorAltaDto(int? Licencia, string? Dni, DateOnly? FechaNacimiento, string? Movil, string? Email);
+/// <param name="Email">Email de contacto, adonde llega el resguardo: obligatorio para los dos.</param>
+/// <param name="ClasificacionFuncional">Silla: clasificación funcional, de 1 a 4 (obligatoria).</param>
+public sealed record JugadorAltaDto(
+    int? Licencia, string? Dni, DateOnly? FechaNacimiento, string? Movil, string? Email, int? ClasificacionFuncional = null);
 
 /// <summary>Inscribir una pareja (<c>POST /api/v1/competicion/inscripciones/parejas/torneos/{id}</c>).</summary>
 /// <param name="Jugador1">Jugador/a 1.</param>
@@ -75,7 +78,8 @@ public sealed record InscribirParejaDto(
 public sealed record PagarInscripcionParejaDto(string? Codigo);
 
 /// <summary>
-/// Inscripción guardada, pendiente de pago: no cuenta (no sale en los inscritos) hasta que Redsys confirma el pago.
+/// Inscripción guardada, pendiente de pago: no cuenta (no sale en los inscritos) hasta que Redsys confirma el pago. En silla
+/// no se cobra (ni con cuota) y ya cuenta: viene sin <c>Pago</c> y con el <c>Codigo</c>.
 /// </summary>
 /// <param name="IdInscripcion">Inscripción (<c>IdInsc</c>).</param>
 /// <param name="IdTorneo">Torneo.</param>
@@ -83,11 +87,12 @@ public sealed record PagarInscripcionParejaDto(string? Codigo);
 /// <param name="Categoria">«Absoluta masculina»…</param>
 /// <param name="Jugadores">Nombres de los jugadores según su ficha.</param>
 /// <param name="Importe">Euros (cuota × jugadores).</param>
-/// <param name="Pago">Lo que hay que mandar por POST a Redsys para pagar.</param>
+/// <param name="Pago">Lo que hay que mandar por POST a Redsys para pagar; <c>null</c> si no hay nada que pagar y ya cuenta.</param>
 /// <param name="AvisoPago">Copa por parejas: se ha mandado a los jugadores el email con el enlace para pagar.</param>
+/// <param name="Codigo">Código de inscripción, solo si ya cuenta; si se paga, llega al pagar.</param>
 public sealed record InscripcionParejaCreadaDto(
-    int IdInscripcion, int IdTorneo, string Torneo, string Categoria, IReadOnlyList<string> Jugadores, decimal Importe, PagoRedsysDto Pago,
-    bool AvisoPago = false);
+    int IdInscripcion, int IdTorneo, string Torneo, string Categoria, IReadOnlyList<string> Jugadores, decimal Importe, PagoRedsysDto? Pago,
+    bool AvisoPago = false, string? Codigo = null);
 
 /// <summary>
 /// Pareja que está en la lista y aún no ha pagado, así que todavía no cuenta como inscrita: la de un torneo «especial» de

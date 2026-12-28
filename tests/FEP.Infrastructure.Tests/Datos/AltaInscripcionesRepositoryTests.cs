@@ -222,6 +222,42 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
     }
 
     [FactConDocker]
+    public async Task En_silla_busca_por_su_licencia_y_sin_pago_cuenta_ya_y_no_entra_dos_veces()
+    {
+        const string quitar = "DELETE FROM dbo.SFEP_Licencia WHERE IdLicencia = 990791; DELETE FROM dbo.SFEP_Fichas WHERE LicenciaSilla = 990791;";
+        await Sql(quitar + """
+            INSERT INTO dbo.SFEP_Fichas (LicenciaSilla, Nombre, NombreCompleto) VALUES (990791, 'Sara', 'Sara Inventada');
+            INSERT INTO dbo.SFEP_Licencia (IdFicha, IdLicencia, [Año], Tipo, Tramitado)
+            SELECT IdFicha, LicenciaSilla, 2031, 'S', 'S' FROM dbo.SFEP_Fichas WHERE LicenciaSilla = 990791;
+            """);
+        try
+        {
+            Assert.Equal("Sara", (await Repo(r => r.JugadorAsync(990791, 2031, default, silla: true)))!.Nombre);
+            Assert.Null(await Repo(r => r.JugadorAsync(990791, 2031, default)));                // no es de jugador/a
+            Assert.Null(await Repo(r => r.JugadorAsync(990791, 2030, default, silla: true)));   // no renovada ese año
+            Assert.False(await Repo(r => r.SancionadoAsync(990791, false, default, silla: true)));
+
+            NuevaInscripcionPareja Pareja(int l1, int l2) => new(Torneo, Jugador(l1) with { ClasificacionFuncional = 2 },
+                Jugador(l2) with { ClasificacionFuncional = 4 }, "X", "ABSOLUTO", null, 0, 1234, new DateTime(2031, 5, 1, 10, 30, 0));
+            var dos = await Task.WhenAll(Repo(r => r.GuardarSinPagoAsync(Pareja(990791, 990792), default)), Repo(r => r.GuardarSinPagoAsync(Pareja(990791, 990792), default)));
+            var g = Assert.Single(dos, d => d is not null)!;
+            Assert.Null(await Repo(r => r.GuardarSinPagoAsync(Pareja(990793, 990791), default)));
+            Assert.NotNull(await Repo(r => r.GuardarSinPagoAsync(Pareja(990794, 990795), default)));
+            Assert.True(await Repo(r => r.YaInscritoMenoresAsync(Torneo, 990792, null, default)));
+
+            await using var conexion = new SqlConnection(bd.CadenaConexion);
+            await conexion.OpenAsync();
+            await using var orden = new SqlCommand("SELECT CAST(Borrado AS varchar(1)) + CAST(Jug1_Clasf_Func AS varchar(2)) + CAST(Jug2_Clasf_Func AS varchar(2)) FROM dbo.SFEP_Inscripciones WHERE IdInsc = @Id", conexion);
+            orden.Parameters.AddWithValue("@Id", g.Id);
+            Assert.Equal("N24", (string)(await orden.ExecuteScalarAsync())!);
+        }
+        finally
+        {
+            await Sql(quitar);
+        }
+    }
+
+    [FactConDocker]
     public async Task Guarda_una_inscripcion_individual_sin_fecha_del_segundo()
     {
         var g = await Repo(r => r.GuardarAsync(new NuevaInscripcionPareja(Torneo, Jugador(990003), null, "X", "ABSOLUTO", null, 0, 1234, new DateTime(2031, 5, 1)), default));

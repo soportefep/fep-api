@@ -58,9 +58,10 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             d.ClubAutonomia, d.ClubProvincia, d.Comunitarios, d.Residentes, d.Extranjeros, d.RankingSorteo, d.Visible, d.DosCategorias))];
     }
 
-    public async Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct)
+    public async Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct, bool silla = false)
     {
-        // Como Camp_Parejas_intro.asp: ficha + licencia de jugador (tipo J) del año del torneo, y el club de esa licencia.
+        // Como Camp_Parejas_intro.asp: ficha + licencia de jugador (tipo J) del año del torneo, y el club de esa licencia. En
+        // silla (Camp_Silla_intro.asp), la licencia de silla (tipo S).
         var sql = $"""
             SELECT TOP (1) l.IdLicencia AS Licencia, {Txt("f.Nombre")} AS Nombre, {Txt("f.Apellido1")} AS Apellido1, {Txt("f.Apellido2")} AS Apellido2,
                    {Fecha("f.FechaNac")} AS FechaNac, {Txt("f.DNI", 30)} AS Dni, {Txt("f.Genero", 10)} AS Genero,
@@ -69,9 +70,9 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
                    {Txt("f.Espanol", 10)} AS Espanol, {Txt("f.Comunitario", 10)} AS Comunitario, {Txt("f.Residente", 10)} AS Residente,
                    {Txt("f.AutorizadoFEP", 10)} AS AutorizadoFep
             FROM SFEP_Licencia AS l
-            INNER JOIN SFEP_Fichas AS f ON f.LicenciaJugador = l.IdLicencia
+            INNER JOIN SFEP_Fichas AS f ON f.{(silla ? "LicenciaSilla" : "LicenciaJugador")} = l.IdLicencia
             LEFT JOIN SFEP_Clubes AS c ON c.IdClub = l.ClubLicencia
-            WHERE l.IdLicencia = @Licencia AND l.Tipo = 'J' AND {Entero("l.[Año]")} = @Anio
+            WHERE l.IdLicencia = @Licencia AND l.Tipo = '{(silla ? "S" : "J")}' AND {Entero("l.[Año]")} = @Anio
             ORDER BY CASE WHEN l.Tramitado = 'S' THEN 0 ELSE 1 END;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
@@ -130,12 +131,13 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             new { Id = idTorneo, Licencia = licencia, Categoria = new DbString { Value = categoria, IsAnsi = true, Length = 50 } }, cancellationToken: ct)).ConfigureAwait(false) > 0;
     }
 
-    public async Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct)
+    public async Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct, bool silla = false)
     {
-        // Menores: Torneo_intro.asp de la web del circuito miraba la inhabilitación nacional.
+        // Menores: Torneo_intro.asp de la web del circuito miraba la inhabilitación nacional. Silla: Camp_Silla_intro.asp buscaba
+        // el número de silla en LicenciaJugador, que es de otra persona o de nadie.
         var sql = $"""
             SELECT COUNT(*) FROM SFEP_Sanciones AS s INNER JOIN SFEP_Fichas AS f ON f.IdFicha = s.IdFicha
-            WHERE f.LicenciaJugador = @Licencia AND {(menores ? "s.InhabilitaNacional = 'S'" : "s.IdPrueba = @Torneo")};
+            WHERE f.{(silla ? "LicenciaSilla" : "LicenciaJugador")} = @Licencia AND {(menores ? "s.InhabilitaNacional = 'S'" : "s.IdPrueba = @Torneo")};
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         return await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { Licencia = licencia, Torneo = TorneoIncidencias }, cancellationToken: ct)).ConfigureAwait(false) > 0;
@@ -152,7 +154,12 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             new { Licencia = licencia, Federacion = idFederacion, Tipo = tipoRanking }, cancellationToken: ct)).ConfigureAwait(false) ?? 0;
     }
 
-    public async Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct)
+    public async Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct) =>
+        (await GuardarAsync(p, sinPago: false, ct).ConfigureAwait(false))!;
+
+    public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct) => GuardarAsync(p, sinPago: true, ct);
+
+    private async Task<InscripcionGuardada?> GuardarAsync(NuevaInscripcionPareja p, bool sinPago, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(p);
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
@@ -173,23 +180,30 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
 
         // Como Camp_Parejas_intro.asp: número de pedido = contador de la FEP + 1 (aquí en la misma sentencia, sin carreras),
         // EstadoInscripcion 'A', Borrado 'S' hasta el pago, autorizaciones sin firmar ('-'), tallas vacías y reubicar solo en veteranos. El
-        // código de inscripción (Aleatorio) es torneo-inscripción-número, como el del ASP pero con el id ya guardado.
+        // código de inscripción (Aleatorio) es torneo-inscripción-número, como el del ASP pero con el id ya guardado. Sin pago
+        // (silla) cuenta ya; el contador, bloqueado hasta el final de la transacción, pone en fila las altas, así que dos
+        // envíos seguidos del mismo formulario no entran los dos.
         var sql = $"""
             SET NOCOUNT ON;
             DECLARE @Pedido int;
             UPDATE SFEP_Federaciones SET @Pedido = ContadorPasarela = COALESCE({Entero("ContadorPasarela")}, 0) + 1 WHERE IdFederacion = 0;
+            {(sinPago ? """
+                IF EXISTS (SELECT 1 FROM SFEP_Inscripciones AS i WHERE i.IdPrueba = @IdPrueba AND i.Borrado = 'N'
+                           AND (i.Jug1_Licencia IN (@L1, NULLIF(@L2, 0)) OR i.Jug2_Licencia IN (@L1, NULLIF(@L2, 0)))) RETURN;
+                """ : "")}
             INSERT INTO SFEP_Inscripciones (IdPrueba, Jug1_Licencia, Jug1_Nombre, Jug1_Apellido1, Jug1_Apellido2, Jug1_FechaNac, Jug1_Telf,
                 Jug1_Email, Jug1_DNI, Jug2_Licencia, Jug2_Nombre, Jug2_Apellido1, Jug2_Apellido2, Jug2_Telf, Jug2_Email, Jug2_DNI,
                 Jug2_FechaNac, EstadoInscripcion, FechaInscripcion, Genero, Aleatorio, Borrado, PtJug1, PtJug2, PtPareja, Categoria,
                 Observaciones, Jug1_Talla, Jug2_Talla, Coach, IdTPV, reubicar, AceptaFotosJug1, AceptaFotosJug2, AceptaLOPDJug1,
                 AceptaLOPDJug2, AceptaCOVIDJug1, AceptaCOVIDJug2)
             VALUES (@IdPrueba, @L1, @N1, @A11, @A21, @F1, @T1, @E1, @D1, @L2, @N2, @A12, @A22, @T2, @E2, @D2,
-                @F2, 'A', @Ahora, @Genero, '', 'S', @P1, @P2, @P1 + @P2, @Categoria,
+                @F2, 'A', @Ahora, @Genero, '', '{(sinPago ? "N" : "S")}', @P1, @P2, @P1 + @P2, @Categoria,
                 @Obs, '', '', @Coach, @Pedido, @Reubicar, '-', '-', '-', '-', '-', '-');
             DECLARE @Id int = CONVERT(int, SCOPE_IDENTITY());
             DECLARE @Codigo varchar(40) = CAST(@IdPrueba AS varchar(12)) + '-' + CAST(@Id AS varchar(12)) + '-' + CAST(@Sufijo AS varchar(6));
             UPDATE SFEP_Inscripciones SET Aleatorio = @Codigo WHERE IdInsc = @Id;
             {(p.CuotaMenores is null ? "" : "UPDATE SFEP_Inscripciones SET Coach2 = 0, PlazaPremium = '', PlazaFed = 0, ImporteJug1 = @Importe, ImporteJug2 = @Importe WHERE IdInsc = @Id;")}
+            {(p.Jugador1.ClasificacionFuncional is null ? "" : "UPDATE SFEP_Inscripciones SET Jug1_Clasf_Func = @C1, Jug2_Clasf_Func = @C2 WHERE IdInsc = @Id;")}
             {(p.Federacion is null ? "" : "UPDATE SFEP_Inscripciones SET Ayuntamiento = @Federacion WHERE IdInsc = @Id;")}
             SELECT @Id AS Id, @Pedido AS Pedido, @Codigo AS Codigo;
             """;
@@ -214,13 +228,20 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             Reubicar = A(p.Reubicar, 1),
             p.Sufijo,
             Importe = p.CuotaMenores,
+            C1 = p.Jugador1.ClasificacionFuncional ?? 0,
+            C2 = p.Jugador2?.ClasificacionFuncional ?? 0,
             Federacion = A(p.Federacion?.ToString(CultureInfo.InvariantCulture), 10),
         };
 
         await using var transaccion = await conexion.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct).ConfigureAwait(false);
-        var g = await conexion.QuerySingleAsync<FilaGuardada>(new CommandDefinition(sql, parametros, transaccion, cancellationToken: ct)).ConfigureAwait(false);
+        var g = (await conexion.QueryAsync<FilaGuardada>(new CommandDefinition(sql, parametros, transaccion, cancellationToken: ct)).ConfigureAwait(false)).SingleOrDefault();
+        if (g is null && !sinPago)
+        {
+            throw new InvalidOperationException("No se ha podido guardar la inscripción.");
+        }
+
         await transaccion.CommitAsync(ct).ConfigureAwait(false);
-        return new(g.Id, g.Pedido, g.Codigo ?? "");
+        return g is null ? null : new(g.Id, g.Pedido, g.Codigo ?? "");
     }
 
     /// <summary>La inscripción no cuenta y no consta su pago.</summary>

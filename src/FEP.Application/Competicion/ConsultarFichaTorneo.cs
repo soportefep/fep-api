@@ -96,7 +96,7 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
                 .GroupBy(d => Genero(d.Genero)).ToDictionary(g => g.Key, g => g.Max(d => d.Cuota))
             : [];
         var aqui = pago is not null && AltaInscripcionPareja.SeInscribeAqui(pago, t.IdFederacion, t.TipoTorneo, t.ModalidadTorneo, t.Circuito, t.Liga)
-            && categorias.Any(c => AltaInscripcionPareja.ConCuota(t.ModalidadTorneo, c.Categoria, c.Cuota));   // como el formulario: con cuota
+            && categorias.Any(c => AltaInscripcionPareja.ConCuota(t.ModalidadTorneo, c.Categoria, c.Cuota, t.Circuito));   // como el formulario: con cuota
         var copaParejas = false;
         if (aqui && copa is not null)
         {
