@@ -8496,6 +8496,302 @@
         }
       }
     },
+    "/api/v1/competicion/inscripciones/inclusivo/torneos/{idTorneo}/formulario": {
+      "get": {
+        "tags": [
+          "InscripcionInclusiva"
+        ],
+        "summary": "Formulario del torneo: si se puede inscribir ahora, los textos y las comunidades autónomas.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioInclusivoDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioInclusivoDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormularioInclusivoDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo o no es visible.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/inscripciones/inclusivo/torneos/{idTorneo}/licencias/{licencia}": {
+      "get": {
+        "tags": [
+          "InscripcionInclusiva"
+        ],
+        "summary": "De quién es una licencia de jugador/a, para verlo al escribirla. Solo con la inscripción del torneo abierta.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "licencia",
+            "in": "path",
+            "description": "Número de licencia.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/NombreLicenciaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NombreLicenciaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NombreLicenciaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo o su inscripción no está abierta.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/inscripciones/inclusivo/torneos/{idTorneo}": {
+      "post": {
+        "tags": [
+          "InscripcionInclusiva"
+        ],
+        "summary": "Inscribe a una persona, «en silla» o «federado/a». Cuenta desde ese momento: no se paga. A quien va en silla y no está\nen la FEP se le crean la ficha y una licencia pendiente de tramitar.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InscribirInclusivoDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/InscribirInclusivoDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Inscrita, con su código.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionInclusivaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionInclusivaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionInclusivaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan datos o no cumple (el detalle dice qué).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No se puede inscribir ahora (`motivo`: `cancelado`, `cerrada` o `no-inclusivo`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/equipos/pagos/equipos/{id}": {
       "get": {
         "tags": [
@@ -21460,6 +21756,27 @@
         },
         "description": "`/API/Produccion/comunidades`."
       },
+      "ComunidadInclusivoDto": {
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        },
+        "description": "Comunidad autónoma."
+      },
       "ComunidadLegacy": {
         "required": [
           "id",
@@ -25568,6 +25885,75 @@
         },
         "description": "Lo que hace falta para el formulario de crear un equipo, con la clave del club (antes Camp_Equipos_Nuevo.asp +\nCamp_Equipos_Equipo.asp)."
       },
+      "FormularioInclusivoDto": {
+        "required": [
+          "idTorneo",
+          "torneo",
+          "finInscripcion",
+          "abierta",
+          "motivo",
+          "informacion",
+          "condiciones",
+          "comunidades"
+        ],
+        "type": "object",
+        "properties": {
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "finInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cierre de la inscripción (hora de Madrid).",
+            "format": "date-time"
+          },
+          "abierta": {
+            "type": "boolean",
+            "description": "Se puede inscribir ahora."
+          },
+          "motivo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Por qué no: `cancelado`, `cerrada` o `no-inclusivo`."
+          },
+          "informacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Información para la inscripción (HTML saneado)."
+          },
+          "condiciones": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Condiciones de la inscripción (HTML saneado)."
+          },
+          "comunidades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComunidadInclusivoDto"
+            },
+            "description": "Comunidades autónomas, para quien va en silla."
+          }
+        },
+        "description": "Formulario de inscripción de un torneo del circuito inclusivo: se apunta una persona cada vez."
+      },
       "FormularioInscripcionParejaDto": {
         "required": [
           "idTorneo",
@@ -26495,6 +26881,114 @@
         },
         "description": "Primer paso para entrar en la gestión: el usuario y la clave del SFEP."
       },
+      "InscribirInclusivoDto": {
+        "required": [
+          "tipo",
+          "licencia",
+          "dni",
+          "fechaNacimiento",
+          "nombre",
+          "apellido1",
+          "apellido2",
+          "genero",
+          "idComunidad",
+          "movil",
+          "email",
+          "aceptaPrivacidad"
+        ],
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`silla` (jugador/a en silla de ruedas) o `federado` (jugador/a con licencia de la FEP)."
+          },
+          "licencia": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Federado/a: número de licencia de jugador/a.",
+            "format": "int32"
+          },
+          "dni": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "DNI o NIE."
+          },
+          "fechaNacimiento": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Tiene que ser la de su ficha, si la hay.",
+            "format": "date"
+          },
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "En silla."
+          },
+          "apellido1": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "En silla."
+          },
+          "apellido2": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "En silla (opcional)."
+          },
+          "genero": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "En silla: `M` o `F`, para la ficha si hay que crearla."
+          },
+          "idComunidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "En silla: comunidad autónoma, de la que salen la federación y el club si hay que crear la licencia.",
+            "format": "int32"
+          },
+          "movil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Opcional."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Opcional: ahí llega el resguardo."
+          },
+          "aceptaPrivacidad": {
+            "type": "boolean",
+            "description": "Acepta la política de privacidad."
+          }
+        },
+        "description": "Persona que se inscribe."
+      },
       "InscribirParejaDto": {
         "required": [
           "jugador1",
@@ -26732,6 +27226,59 @@
           }
         },
         "description": "Torneo en el que está inscrito. `Estado`: abierta (plazo de inscripción abierto), cerrada (sin empezar) o en-juego."
+      },
+      "InscripcionInclusivaDto": {
+        "required": [
+          "idInscripcion",
+          "idTorneo",
+          "torneo",
+          "jugador",
+          "codigo",
+          "licenciaNueva",
+          "resguardo"
+        ],
+        "type": "object",
+        "properties": {
+          "idInscripcion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Inscripción (`IdInsc`).",
+            "format": "int32"
+          },
+          "idTorneo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Torneo (`IdPrueba`).",
+            "format": "int32"
+          },
+          "torneo": {
+            "type": "string",
+            "description": "Nombre del torneo."
+          },
+          "jugador": {
+            "type": "string",
+            "description": "Quién se ha inscrito."
+          },
+          "codigo": {
+            "type": "string",
+            "description": "Código de inscripción, para eliminarla."
+          },
+          "licenciaNueva": {
+            "type": "boolean",
+            "description": "No tenía licencia: se le ha creado una, pendiente de que la tramite su federación."
+          },
+          "resguardo": {
+            "type": "boolean",
+            "description": "Se ha mandado el resguardo a su email."
+          }
+        },
+        "description": "Inscripción hecha. No se paga."
       },
       "InscripcionParejaCreadaDto": {
         "required": [
@@ -35589,6 +36136,9 @@
     },
     {
       "name": "InscripcionesParejas"
+    },
+    {
+      "name": "InscripcionInclusiva"
     },
     {
       "name": "PagosEquipos"

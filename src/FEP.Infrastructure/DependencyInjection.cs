@@ -91,6 +91,7 @@ public static class DependencyInjection
         services.AddScoped<ICertificadosRepository, CertificadosRepository>();
         services.AddScoped<IInscripcionesParejasRepository, InscripcionesParejasRepository>();
         services.AddScoped<IAltaInscripcionesRepository, AltaInscripcionesRepository>();
+        services.AddScoped<IInscripcionInclusivaRepository, InscripcionInclusivaRepository>();
         services.AddScoped<ICopaParejasRepository, CopaParejasRepository>();
         // Pasarela Redsys de las inscripciones: la clave del comercio, solo en la configuración del servidor. Se lee al resolverla.
         services.AddSingleton(sp => sp.GetRequiredService<IConfiguration>().GetSection(OpcionesPagoInscripcion.Seccion).Get<OpcionesPagoInscripcion>() ?? new OpcionesPagoInscripcion());
