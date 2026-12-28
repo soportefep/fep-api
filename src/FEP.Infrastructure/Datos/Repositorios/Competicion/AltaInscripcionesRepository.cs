@@ -170,6 +170,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             DECLARE @Codigo varchar(40) = CAST(@IdPrueba AS varchar(12)) + '-' + CAST(@Id AS varchar(12)) + '-' + CAST(@Sufijo AS varchar(6));
             UPDATE SFEP_Inscripciones SET Aleatorio = @Codigo WHERE IdInsc = @Id;
             {(p.CuotaMenores is null ? "" : "UPDATE SFEP_Inscripciones SET Coach2 = 0, PlazaPremium = '', PlazaFed = 0, ImporteJug1 = @Importe, ImporteJug2 = @Importe WHERE IdInsc = @Id;")}
+            {(p.Federacion is null ? "" : "UPDATE SFEP_Inscripciones SET Ayuntamiento = @Federacion WHERE IdInsc = @Id;")}
             SELECT @Id AS Id, @Pedido AS Pedido, @Codigo AS Codigo;
             """;
         var j1 = p.Jugador1.Ficha;
@@ -193,6 +194,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             Reubicar = A(p.Reubicar, 1),
             p.Sufijo,
             Importe = p.CuotaMenores,
+            Federacion = A(p.Federacion?.ToString(CultureInfo.InvariantCulture), 10),
         };
 
         await using var transaccion = await conexion.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct).ConfigureAwait(false);

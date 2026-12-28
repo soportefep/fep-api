@@ -9,7 +9,8 @@ namespace FEP.Application.Competicion;
 /// Ficha de un torneo para la cara nueva. Origen: Datos_Torneo de la API antigua, pero solo de torneos visibles, con los
 /// textos sin alterar, coordenadas y cuotas numéricas, fechas ISO y los jueces SIN datos de contacto.
 /// </summary>
-public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository repositorio, IHtmlSeguro html, TimeProvider? reloj = null, OpcionesPagoInscripcion? pago = null)
+public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository repositorio, IHtmlSeguro html, TimeProvider? reloj = null, OpcionesPagoInscripcion? pago = null,
+    ICopaParejasRepository? copa = null)
 {
     private const string UrlArchivos = "https://www.padelfederacion.es/Paginas/Torneos/";
 
@@ -94,6 +95,21 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             ? (await repositorio.CategoriasDesgloseAsync(idTorneo, ct).ConfigureAwait(false)).Where(d => d.Cuota is > 0)
                 .GroupBy(d => Genero(d.Genero)).ToDictionary(g => g.Key, g => g.Max(d => d.Cuota))
             : [];
+        var aqui = pago is not null && AltaInscripcionPareja.SeInscribeAqui(pago, t.IdFederacion, t.TipoTorneo, t.ModalidadTorneo, t.Circuito, t.Liga)
+            && categorias.Any(c => AltaInscripcionPareja.ConCuota(t.ModalidadTorneo, c.Categoria, c.Cuota));   // como el formulario: con cuota
+        var copaParejas = false;
+        if (aqui && copa is not null)
+        {
+            try
+            {
+                copaParejas = await AltaInscripcionPareja.EsCopaAsync(copa, idTorneo, t.ModalidadTorneo, t.Circuito, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                copaParejas = false;   // solo cambia un aviso de la ficha: el formulario lo vuelve a mirar
+            }
+        }
+
         return new TorneoDetalleDto(
             t.IdPrueba, t.IdFederacion, t.Torneo?.Trim() ?? string.Empty, Dia(t.FechaInicio), Dia(t.FechaFin),
             equipos ? t.FechaPreInscripcion : t.FechaInscripcion, equipos ? t.FechaInscripcion : null,
@@ -126,8 +142,7 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
                 .DistinctBy(v => v.IdPartido).Select(v => new VideoPartidoDto(v.IdPartido!.Value, v.Url!))],
             [.. (directo?.Marcadores ?? []).Select(m => m.IdPartido).OfType<int>().Where(id => id > 0).Distinct().Order()],
             html.Sanear(t.Notificaciones),
-            pago is not null && AltaInscripcionPareja.SeInscribeAqui(pago, t.IdFederacion, t.TipoTorneo, t.ModalidadTorneo, t.Circuito, t.Liga)
-                && categorias.Any(c => AltaInscripcionPareja.ConCuota(t.ModalidadTorneo, c.Categoria, c.Cuota)),   // como el formulario: con cuota
+            aqui,
             TextoONulo(t.Empresas) == "S" && equipos && TextoONulo(t.ModalidadTorneo) != "MENORES",
             equipos ? TextoONulo(t.ClaseEquipos)?.ToUpperInvariant() : null,
             equipos && TextoONulo(t.Empresas) != "S" && string.Equals(TextoONulo(t.ClaseEquipos), "CLUBES", StringComparison.OrdinalIgnoreCase)
@@ -137,6 +152,7 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             !equipos && string.Equals(TextoONulo(t.Circuito), "INCLUSIVO", StringComparison.OrdinalIgnoreCase),
             [.. clasificatorios.Select(c => new ClasificatorioDto(
                 c.IdPrueba, c.IdFederacion, TextoONulo(c.Federacion), c.Torneo?.Trim() ?? string.Empty, Dia(c.FechaInicio), Dia(c.FechaFin), TextoONulo(c.Ciudad)))],
+            copaParejas,
             GruposCompeticion.DeTorneo(t.ModalidadTorneo, t.Torneo, t.Circuito));
 
         static string Genero(string? genero) => TextoONulo(genero)?.ToUpperInvariant() ?? string.Empty;

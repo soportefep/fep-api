@@ -43,6 +43,7 @@ public sealed class AltaInscripcionParejaTests
         public string Nombre { get; init; } = "OPEN PRUEBA ";
         public string Modalidad { get; init; } = "ABSOLUTO";
         public string Liga { get; init; } = "N";
+        public string Circuito { get; init; } = "";
         public DateTime Fin { get; init; } = new(2026, 12, 20, 14, 0, 0);
         public string Solo { get; init; } = "N";
         public int? ClubAutonomia { get; init; }
@@ -54,7 +55,7 @@ public sealed class AltaInscripcionParejaTests
         public bool Pagada { get; set; }
 
         public Task<TorneoAltaFila?> TorneoAsync(int idTorneo, CancellationToken ct) => Task.FromResult(idTorneo == 31400
-            ? new TorneoAltaFila(31400, Nombre, "S", 0, 2026, "PAREJAS", Modalidad, "", Liga, Fin, Solo, "S", 50, "<p>Info</p>", "<p>&nbsp;</p>")
+            ? new TorneoAltaFila(31400, Nombre, "S", 0, 2026, "PAREJAS", Modalidad, Circuito, Liga, Fin, Solo, "S", 50, "<p>Info</p>", "<p>&nbsp;</p>")
             : null);
 
         public Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
@@ -505,4 +506,145 @@ public sealed class AltaInscripcionParejaTests
         Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "ABSOLUTO", "INCLUSIVO", "N"));
         Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "ABSOLUTO", null, "S"));
     }
+
+    /// <summary>Copa por parejas, con dos federaciones con clave (inventada).</summary>
+    private sealed class Copa : ICopaParejasRepository
+    {
+        public PendienteCopaFila? Pendiente { get; init; } = new(5001, "M", "ABSOLUTO", [1001, 1002], ["Ana Prueba Uno", "Bea Prueba Dos"], false, false);
+        public int Preparados { get; private set; }
+        public bool SinClaves { get; init; }
+
+        public Task<IReadOnlyList<FederacionConClaveFila>> FederacionesAsync(int idTorneo, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FederacionConClaveFila>>(SinClaves ? [] : [new(1, "Federación Uno", "UNO-111 "), new(13, "Federación Trece", "TRECE-333"), new(17, "Sin clave", " ")]);
+
+        public Task<PendienteCopaFila?> PorCodigoAsync(int idTorneo, string codigo, CancellationToken ct) =>
+            Task.FromResult(codigo == "31400-5001-1234" ? Pendiente : null);
+
+        public Task<InscripcionGuardada?> PrepararPagoAsync(int id, CancellationToken ct)
+        {
+            Preparados++;
+            return Task.FromResult<InscripcionGuardada?>(new(id, 42, "31400-5001-1234"));
+        }
+    }
+
+    private static AltaInscripcionPareja CasoCopa(Falso f, Copa copa, DateTimeOffset? ahora = null)
+    {
+        var reloj = new RelojFijo(ahora ?? Ahora);
+        return new(f, f, new HtmlTal(), Pago(), reloj, copa, new IntentosClaveClub(reloj));
+    }
+
+    [Fact]
+    public async Task En_la_Copa_inscribe_la_federacion_con_su_clave_y_la_pareja_recibe_el_enlace_para_pagar()
+    {
+        var f = new Falso();
+        var caso = CasoCopa(f, new Copa());
+        Assert.Equal([1, 13], (await caso.FormularioAsync(31400, default))!.Federaciones!.Select(x => x.Id));
+
+        var r = await caso.InscribirAsync(31400, Pareja() with { IdFederacion = 13, ClaveFederacion = " trece-333 " }, default);
+        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+        Assert.True(r.Valor!.AvisoPago);
+        Assert.Equal(13, Assert.Single(f.Guardadas).Federacion);
+        var aviso = Assert.Single(f.Correos);
+        Assert.Equal(("ana@ejemplo.test", "bea@ejemplo.test"), (aviso.Para, aviso.Copia));
+        Assert.Contains("Federación Trece os ha inscrito", aviso.Texto, StringComparison.Ordinal);
+        Assert.Contains("https://web.ejemplo.test/inscribirse?torneo=31400&codigo=31400-5001-", aviso.Texto, StringComparison.Ordinal);
+        Assert.Contains("Importe: 50,00 €", aviso.Texto, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null, "TRECE-333", "Elige la federación")]
+    [InlineData(17, "x", "Elige la federación")]
+    [InlineData(13, " ", "Escribe la clave")]
+    [InlineData(13, "UNO-111", "La clave no es la de esta federación")]   // la de otra
+    public async Task En_la_Copa_sin_la_clave_de_la_federacion_no_se_guarda_ni_se_mira_a_los_jugadores(int? federacion, string clave, string mensaje)
+    {
+        var f = new Falso();
+        var r = await CasoCopa(f, new Copa()).InscribirAsync(31400,
+            Pareja(new(9999, "1", null, null, null)) with { IdFederacion = federacion, ClaveFederacion = clave }, default);
+        Assert.Equal(EstadoAltaInscripcion.DatosIncorrectos, r.Estado);
+        Assert.StartsWith(mensaje, r.Mensaje, StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
+        Assert.Empty(f.Correos);
+    }
+
+    [Fact]
+    public async Task En_la_Copa_tras_muchas_claves_mal_se_bloquea_aunque_luego_sea_buena()
+    {
+        var f = new Falso();
+        var caso = CasoCopa(f, new Copa());
+        for (var i = 0; i < IntentosClaveClub.Maximo; i++)
+        {
+            await caso.InscribirAsync(31400, Pareja() with { IdFederacion = 13, ClaveFederacion = "mal" }, default);
+        }
+
+        var r = await caso.InscribirAsync(31400, Pareja() with { IdFederacion = 13, ClaveFederacion = "TRECE-333" }, default);
+        Assert.StartsWith("Demasiados intentos", r.Mensaje, StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Fact]
+    public async Task En_la_Copa_se_siguen_mirando_el_DNI_y_el_plazo()
+    {
+        var f = new Falso();
+        var buena = Pareja(Ana("00000000T")) with { IdFederacion = 13, ClaveFederacion = "TRECE-333" };
+        Assert.Contains("DNI", (await CasoCopa(f, new Copa()).InscribirAsync(31400, buena, default)).Mensaje, StringComparison.Ordinal);
+        Assert.Equal("cerrada", (await CasoCopa(f, new Copa(), Ahora.AddDays(20)).InscribirAsync(31400, buena, default)).Motivo);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Fact]
+    public async Task En_la_Copa_se_paga_con_el_codigo_solo_mientras_esta_pendiente()
+    {
+        var copa = new Copa();
+        var r = await CasoCopa(new Falso(), copa).PagarConCodigoAsync(31400, " 31400-5001-1234 ", default);
+        Assert.Equal((EstadoAltaInscripcion.Creada, 50m, "Absoluta masculina"), (r.Estado, r.Valor!.Importe, r.Valor.Categoria));
+        Assert.Equal(1, copa.Preparados);
+
+        Assert.Equal(EstadoAltaInscripcion.NoExiste, (await CasoCopa(new Falso(), copa).PagarConCodigoAsync(31400, "31400-5001-9999", default)).Estado);
+        Assert.Equal(EstadoAltaInscripcion.NoExiste, (await Caso(new Falso()).PagarConCodigoAsync(31400, "31400-5001-1234", default)).Estado);
+        Assert.Equal("cerrada", (await CasoCopa(new Falso(), copa, Ahora.AddDays(20)).PagarConCodigoAsync(31400, "31400-5001-1234", default)).Motivo);
+
+        var otra = new Falso();
+        otra.YaInscritos.Add(1002);
+        Assert.Equal("ya-inscrito", (await CasoCopa(otra, copa).PagarConCodigoAsync(31400, "31400-5001-1234", default)).Motivo);
+        var pagada = new Copa { Pendiente = copa.Pendiente! with { Cuenta = true } };
+        Assert.Equal("pagada", (await CasoCopa(new Falso(), pagada).PagarConCodigoAsync(31400, "31400-5001-1234", default)).Motivo);
+        var revision = new Copa { Pendiente = copa.Pendiente! with { EnRevision = true } };
+        Assert.Equal("revision", (await CasoCopa(new Falso(), revision).PagarConCodigoAsync(31400, "31400-5001-1234", default)).Motivo);
+        Assert.Equal(1, copa.Preparados);
+        Assert.Equal(0, pagada.Preparados + revision.Preparados);
+    }
+
+    [Fact]
+    public async Task Un_torneo_del_circuito_COPA_sin_claves_no_se_abre_a_cualquiera()
+    {
+        var f = new Falso { Circuito = "COPA" };
+        var caso = CasoCopa(f, new Copa { SinClaves = true });
+        var dto = await caso.FormularioAsync(31400, default);
+        Assert.Equal((false, "sin-claves"), (dto!.Abierta, dto.Motivo));
+        Assert.Equal("sin-claves", (await caso.InscribirAsync(31400, Pareja(), default)).Motivo);
+        Assert.Empty(f.Guardadas);
+        Assert.True((await CasoCopa(new Falso(), new Copa { SinClaves = true }).FormularioAsync(31400, default))!.Abierta);   // los normales, igual
+    }
+
+    [Fact]
+    public async Task En_la_Copa_hace_falta_el_email_de_los_dos()
+    {
+        var f = new Falso();
+        var r = await CasoCopa(f, new Copa()).InscribirAsync(31400, Pareja(j2: Bea with { Email = null }) with { IdFederacion = 13, ClaveFederacion = "TRECE-333" }, default);
+        Assert.StartsWith("Escribe el email del jugador/a 2", r.Mensaje, StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Theory]
+    [InlineData("ABSOLUTO", "", false, true)]
+    [InlineData("ABSOLUTO", "", true, false)]
+    [InlineData("ABSOLUTO", "COPA", true, true)]
+    [InlineData("MENORES", "COPA", false, false)]
+    public async Task La_ficha_sabe_si_inscribe_la_federacion(string modalidad, string circuito, bool sinClaves, bool copa) =>
+        Assert.Equal(copa, await AltaInscripcionPareja.EsCopaAsync(new Copa { SinClaves = sinClaves }, 31400, modalidad, circuito, default));
+
+    [Fact]
+    public async Task En_menores_no_se_pide_clave_de_federacion() =>
+        Assert.Null((await CasoCopa(new Falso { Modalidad = "MENORES" }, new Copa()).FormularioAsync(31400, default))!.Federaciones);
 }
