@@ -77,6 +77,35 @@ public sealed class CertificadosRepositoryTests(BaseDatosPruebas bd)
     }
 
     [FactConDocker]
+    public async Task En_una_pareja_de_menores_el_tutor_se_guarda_en_las_columnas_de_su_jugador()
+    {
+        var id = await IdInsc(bd, "N");
+        await using var conexion = new Microsoft.Data.SqlClient.SqlConnection(bd.CadenaConexion);
+        await conexion.OpenAsync();
+        async Task<string> Tutores()
+        {
+            await using var cmd = new Microsoft.Data.SqlClient.SqlCommand("SELECT CONCAT(AceptaTutor, '|', AceptaDNITutor, '|', AceptaTutor2, '|', AceptaDNITutor2, '|', AceptaFotosJug2) FROM dbo.SFEP_Inscripciones WHERE IdInsc = @Id", conexion);
+            cmd.Parameters.AddWithValue("@Id", id);
+            return (string)(await cmd.ExecuteScalarAsync())!;
+        }
+
+        try
+        {
+            await Repo(async r => { await r.FirmarParejaAsync(id, 2, false, "Ana Tutora", "00000009X", default); return true; });
+            Assert.Equal("||Ana Tutora|00000009X|N", await Tutores());
+            await Repo(async r => { await r.FirmarParejaAsync(id, 2, true, null, null, default); return true; });   // sin tutor no se toca
+            Assert.Equal("||Ana Tutora|00000009X|S", await Tutores());
+        }
+        finally
+        {
+            // Como estaba: las demás pruebas cuentan con que el jugador 2 no ha firmado.
+            await using var cmd = new Microsoft.Data.SqlClient.SqlCommand("UPDATE dbo.SFEP_Inscripciones SET AceptaLOPDJug2 = NULL, AceptaFotosJug2 = NULL, AceptaTutor2 = NULL, AceptaDNITutor2 = NULL WHERE IdInsc = @Id", conexion);
+            cmd.Parameters.AddWithValue("@Id", id);
+            await cmd.ExecuteNonQueryAsync();
+        }
+    }
+
+    [FactConDocker]
     public async Task La_clave_es_la_de_la_ficha_de_su_licencia()
     {
         Assert.True(await Repo(r => r.ClaveCorrectaAsync(990201, "ClaveR1", default)));

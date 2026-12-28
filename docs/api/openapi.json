@@ -24929,14 +24929,14 @@
               "null",
               "string"
             ],
-            "description": "Menores (equipos): nombre y apellidos del padre, la madre o el tutor legal que firma."
+            "description": "Menores: nombre y apellidos del padre, la madre o el tutor legal que firma."
           },
           "dniTutor": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Menores (equipos): su DNI."
+            "description": "Menores: su DNI."
           }
         },
         "description": "Firma de las autorizaciones de la inscripción con la clave personal de la licencia."

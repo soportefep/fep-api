@@ -122,16 +122,25 @@ internal sealed class CertificadosRepository(IDbConnectionFactory conexiones) : 
         await conexion.ExecuteAsync(new CommandDefinition(sql, parametros, cancellationToken: ct)).ConfigureAwait(false);
     }
 
-    public async Task FirmarParejaAsync(int idInscripcion, int num, bool aceptaImagenes, CancellationToken ct)
+    public async Task FirmarParejaAsync(int idInscripcion, int num, bool aceptaImagenes, string? tutor, string? dniTutor, CancellationToken ct)
     {
-        // Como Aceptar_Clausulas.asp: las cláusulas del jugador 1 o 2 de la pareja (LOPD «S» e imágenes S/N).
+        // Como Aceptar_Clausulas.asp: las cláusulas del jugador 1 o 2 de la pareja (LOPD «S» e imágenes S/N). En menores, como
+        // Autorizaciones-Firmar.asp del circuito, también su tutor: AceptaTutor y AceptaDNITutor (del 2, AceptaTutor2 y AceptaDNITutor2).
         if (num is not (1 or 2))
         {
             throw new ArgumentOutOfRangeException(nameof(num), num, "El jugador de una pareja es el 1 o el 2.");
         }
 
-        var sql = $"UPDATE SFEP_Inscripciones SET AceptaLOPDJug{num} = 'S', AceptaFotosJug{num} = @Fotos WHERE IdInsc = @Id AND Borrado = 'N';";
-        var parametros = new { Id = idInscripcion, Fotos = new DbString { Value = aceptaImagenes ? "S" : "N", IsAnsi = true, IsFixedLength = true, Length = 1 } };
+        var n = num == 1 ? "" : "2";
+        var conTutor = tutor is null ? "" : $", AceptaTutor{n} = @Tutor, AceptaDNITutor{n} = @DniTutor";
+        var sql = $"UPDATE SFEP_Inscripciones SET AceptaLOPDJug{num} = 'S', AceptaFotosJug{num} = @Fotos{conTutor} WHERE IdInsc = @Id AND Borrado = 'N';";
+        var parametros = new
+        {
+            Id = idInscripcion,
+            Fotos = new DbString { Value = aceptaImagenes ? "S" : "N", IsAnsi = true, IsFixedLength = true, Length = 1 },
+            Tutor = new DbString { Value = tutor ?? "", IsAnsi = true, Length = 50 },
+            DniTutor = new DbString { Value = dniTutor ?? "", IsAnsi = true, Length = 20 },
+        };
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         await conexion.ExecuteAsync(new CommandDefinition(sql, parametros, cancellationToken: ct)).ConfigureAwait(false);
     }
