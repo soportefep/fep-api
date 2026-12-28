@@ -18,6 +18,11 @@ internal sealed class InscripcionInclusivaRepository(IDbConnectionFactory conexi
 
     private static string DniLimpio => $"REPLACE(REPLACE(REPLACE({Txt("f.DNI", 30)}, '-', ''), '.', ''), ' ', '')";
 
+    /// <summary>La ficha tiene ese DNI, sin mirar guiones, puntos, espacios ni los ceros de delante (Texto.MismoDni).</summary>
+    private static string EseDni => $"{SinCeros(DniLimpio)} = {SinCeros("@Dni")}";
+
+    private static string SinCeros(string dni) => $"SUBSTRING({dni}, PATINDEX('%[^0]%', {dni} + '.'), 30)";
+
     private static string Txt(string columna, int largo) => $"LTRIM(RTRIM(CAST({columna} AS nvarchar({largo.ToString(CultureInfo.InvariantCulture)}))))";
 
     private static DbString Ansi(string? valor, int largo) => new() { Value = valor ?? "", IsAnsi = true, Length = largo };
@@ -38,7 +43,7 @@ internal sealed class InscripcionInclusivaRepository(IDbConnectionFactory conexi
             SELECT f.IdFicha, {Txt("f.DNI", 30)} AS Dni, {Txt("f.Nombre", 100)} AS Nombre, {Txt("f.Apellido1", 100)} AS Apellido1,
                    {Txt("f.Apellido2", 100)} AS Apellido2, {Fecha("f.FechaNac")} AS FechaNac, COALESCE({Entero("f.LicenciaJugador")}, 0) AS Licencia
             FROM SFEP_Fichas AS f
-            WHERE {DniLimpio} = @Dni
+            WHERE {EseDni}
                OR ({Txt("f.Nombre", 100)} COLLATE Modern_Spanish_CI_AI = @Nombre
                    AND {Txt("f.Apellido1", 100)} COLLATE Modern_Spanish_CI_AI = @Apellido1
                    AND COALESCE({Txt("f.Apellido2", 100)}, N'') COLLATE Modern_Spanish_CI_AI = @Apellido2
@@ -77,7 +82,7 @@ internal sealed class InscripcionInclusivaRepository(IDbConnectionFactory conexi
         var alta = n.Alta is null ? "" : $"""
             DECLARE @Ultima int, @Club varchar(20), @Provincia int, @Federacion int;
             SELECT @Ultima = COALESCE(MAX(IdFicha), 0) FROM SFEP_Fichas WITH (UPDLOCK, HOLDLOCK);
-            IF (@Ficha IS NULL AND EXISTS (SELECT 1 FROM SFEP_Fichas AS f WHERE {DniLimpio} = @Dni))
+            IF (@Ficha IS NULL AND EXISTS (SELECT 1 FROM SFEP_Fichas AS f WHERE {EseDni}))
                OR (@Ficha IS NOT NULL AND EXISTS (SELECT 1 FROM SFEP_Fichas AS f WHERE f.IdFicha = @Ficha AND COALESCE({Entero("f.LicenciaJugador")}, 0) > 0))
             BEGIN
                 SELECT 0 AS Id, '' AS Codigo;

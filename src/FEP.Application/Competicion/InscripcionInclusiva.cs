@@ -35,7 +35,7 @@ public interface IInscripcionInclusivaRepository
     /// <summary>Comunidades autónomas.</summary>
     Task<IReadOnlyList<ComunidadInclusivoDto>> ComunidadesAsync(CancellationToken ct);
 
-    /// <summary>Fichas con ese DNI (sin mirar guiones, puntos ni espacios) o con ese nombre y esa fecha de nacimiento.</summary>
+    /// <summary>Fichas con ese DNI (sin mirar guiones, puntos, espacios ni ceros de delante) o con ese nombre y esa fecha de nacimiento.</summary>
     Task<IReadOnlyList<FichaInclusivaFila>> FichasAsync(string dni, string nombre, string apellido1, string? apellido2, DateOnly fechaNacimiento, CancellationToken ct);
 
     /// <summary>Si está entre los primeros del ranking de la FEP, que no pueden jugar como federados/as.</summary>
@@ -195,7 +195,7 @@ public sealed class InscripcionInclusiva(
         }
 
         var fichas = await repositorio.FichasAsync(dni, nombre, apellido1, apellido2, nacimiento, ct).ConfigureAwait(false);
-        var suya = fichas.Where(f => Dni(f.Dni) == dni).OrderByDescending(f => f.Licencia > 0).ThenBy(f => f.IdFicha).FirstOrDefault();
+        var suya = fichas.Where(f => Texto.MismoDni(f.Dni, dni)).OrderByDescending(f => f.Licencia > 0).ThenBy(f => f.IdFicha).FirstOrDefault();
         // La letra solo se exige para crear la ficha: en la FEP hay fichas con pasaporte o con el DNI mal apuntado.
         if (suya is null && !MiClub.MiClub.DniONie(dni))
         {
@@ -242,7 +242,7 @@ public sealed class InscripcionInclusiva(
             return (null, "La fecha de nacimiento no coincide con la de su ficha en la FEP.");
         }
 
-        if (Dni(f.Dni) != dni)
+        if (!Texto.MismoDni(f.Dni, dni))
         {
             return (null, "El DNI no coincide con el de su ficha en la FEP.");
         }
