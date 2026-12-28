@@ -61,6 +61,9 @@ public sealed class AltaInscripcionParejaTests
         public List<(string? Genero, string? Categoria)> Repetidos { get; } = [];
         public bool SeAdelanta { get; init; }
         public HashSet<int> YaInscritos { get; } = [];
+
+        /// <summary>La FEP ya ha puesto el DNI o la fecha que faltaba en la ficha.</summary>
+        public bool FichaArreglada { get; set; }
         public List<NuevaInscripcionPareja> Guardadas { get; } = [];
         public List<CorreoSaliente> Correos { get; } = [];
         public List<string> Rechazos { get; } = [];
@@ -94,6 +97,8 @@ public sealed class AltaInscripcionParejaTests
             1003 => new JugadorAltaFila(1003, "CAR", "PRUEBA", null, new DateTime(1991, 2, 2), "11111111H", "F", 13, 28, "S", null, null, null, "S", "N", "N"),
             1005 => new JugadorAltaFila(1005, "EVA", "PRUEBA", null, new DateTime(2012, 4, 4), "33333333P", "M", 13, 28, "S", null, null, null, "S", "N", "N"),
             1004 => new JugadorAltaFila(1004, "DAN", "PRUEBA", null, new DateTime(1993, 3, 3), "22222222J", "M", 13, 28, "N", null, null, null, "S", "N", "N"),
+            1006 => new JugadorAltaFila(1006, "FER", "PRUEBA", null, new DateTime(1994, 6, 6), FichaArreglada ? "44444444A" : " ", "M", 13, 28, "S", null, null, null, "S", "N", "N"),
+            1007 => new JugadorAltaFila(1007, "GIL", "PRUEBA", null, FichaArreglada ? new DateTime(1994, 6, 6) : null, "44444444A", "M", 13, 28, "S", null, null, null, "S", "N", "N"),
             2001 => new JugadorAltaFila(2001, "HUGO", "MENOR", null, new DateTime(2015, 3, 1), null, "M", 13, 28, "S", null, null, null, "S", "N", "N"),
             2002 => new JugadorAltaFila(2002, "IVAN", "MENOR", null, new DateTime(2014, 6, 2), "", "M", 13, 28, "S", null, null, null, "S", "N", "N", "N"),
             2003 => new JugadorAltaFila(2003, "JULIA", "MENOR", null, new DateTime(2015, 7, 3), null, "F", 13, 28, "S", null, null, null, "S", "N", "N"),
@@ -279,6 +284,25 @@ public sealed class AltaInscripcionParejaTests
         Assert.Equal("0042", parametros.GetProperty("DS_MERCHANT_ORDER").GetString());
         Assert.Equal("https://web.ejemplo.test/inscripcion-pago", parametros.GetProperty("DS_MERCHANT_URLOK").GetString());
         Assert.Equal(FirmaRedsys.Firmar(Clave, "0042", dto.Pago.Parametros), dto.Pago.Firma);
+    }
+
+    [Theory]
+    [InlineData(1006)]   // ficha sin DNI
+    [InlineData(1007)]   // ficha sin fecha de nacimiento
+    public async Task Si_a_la_ficha_le_falta_el_DNI_o_la_fecha_no_se_guarda_nada_y_al_arreglarla_entra_con_los_mismos_datos(int licencia)
+    {
+        var f = new Falso();
+        var pareja = Pareja(j2: new(licencia, "44444444A", new DateOnly(1994, 6, 6), null, "dos@ejemplo.test"));
+
+        var r = await Caso(f).InscribirAsync(31400, pareja, default);
+        Assert.Equal(EstadoAltaInscripcion.DatosIncorrectos, r.Estado);
+        Assert.StartsWith("Jugador/a 2: en la FEP no tenemos su DNI o su fecha de nacimiento", r.Mensaje, StringComparison.Ordinal);
+        Assert.Contains("vuelve a mandar este formulario, antes del cierre", r.Mensaje, StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
+
+        f.FichaArreglada = true;
+        Assert.Equal(EstadoAltaInscripcion.Creada, (await Caso(f).InscribirAsync(31400, pareja, default)).Estado);
+        Assert.Single(f.Guardadas);
     }
 
     [Theory]

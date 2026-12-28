@@ -818,7 +818,7 @@ public sealed partial class AltaInscripcionPareja(
         var dni = Dni(f.Dni);
         if (f.FechaNac is null || (!menores && dni is not { Length: > 0 }))
         {
-            return $"en la FEP no tenemos {(menores ? "" : "su DNI o ")}su fecha de nacimiento para comprobar la inscripción. Ponte en contacto con la FEP.";
+            return $"en la FEP no tenemos {(menores ? "" : "su DNI o ")}su fecha de nacimiento y sin eso no se puede hacer la inscripción. Pide a la FEP que lo añada y después vuelve a mandar este formulario, antes del cierre de la inscripción.";
         }
 
         if (DateOnly.FromDateTime(f.FechaNac.Value) != j.FechaNacimiento)
