@@ -42,7 +42,8 @@ public sealed record JugadorAltaFila(
 public sealed record NombreTecnicoFila(string? Nombre, bool Registro);
 
 /// <summary>Jugador/a que se inscribe: su ficha y el contacto que deja en el formulario.</summary>
-public sealed record JugadorNuevo(JugadorAltaFila Ficha, string? Movil, string? Email, decimal Puntos);
+/// <param name="ClasificacionFuncional">Silla: de 1 a 4 (<c>Jug1_Clasf_Func</c> y <c>Jug2_Clasf_Func</c>).</param>
+public sealed record JugadorNuevo(JugadorAltaFila Ficha, string? Movil, string? Email, decimal Puntos, int? ClasificacionFuncional = null);
 
 /// <summary>
 /// Lo que se guarda en <c>SFEP_Inscripciones</c>, como Camp_Parejas_intro.asp: pendiente de pago (<c>Borrado = 'S'</c>)
@@ -88,8 +89,8 @@ public interface IAltaInscripcionesRepository
     /// <summary>Filas no borradas del desglose del torneo.</summary>
     Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct);
 
-    /// <summary>La licencia de jugador/a de ese año; <c>null</c> si no la hay.</summary>
-    Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct);
+    /// <summary>La licencia de jugador/a (o de silla) de ese año; <c>null</c> si no la hay.</summary>
+    Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct, bool silla = false);
 
     /// <summary>Si es una licencia de técnico tramitada de ese año.</summary>
     Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct);
@@ -105,20 +106,27 @@ public interface IAltaInscripcionesRepository
 
     /// <summary>
     /// Menores: si esa licencia ya está en una inscripción no borrada de esa categoría o, sin categoría (<c>null</c>), en
-    /// cualquiera del torneo.
+    /// cualquiera del torneo. Sin categoría vale también para silla, donde cada uno juega solo con una pareja.
     /// </summary>
     Task<bool> YaInscritoMenoresAsync(int idTorneo, int licencia, string? categoria, CancellationToken ct);
 
     /// <summary>
     /// Si tiene la incidencia que impedía inscribirse en la web antigua; en menores, si está inhabilitado/a a nivel nacional.
+    /// En silla, la ficha se busca por la licencia de silla.
     /// </summary>
-    Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct);
+    Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct, bool silla = false);
 
     /// <summary>Puntos de la licencia en ese ranking (0 si no está).</summary>
     Task<decimal> PuntosAsync(int licencia, int idFederacion, int tipoRanking, CancellationToken ct);
 
     /// <summary>Guarda la inscripción pendiente de pago con un número de pedido nuevo del contador de la FEP.</summary>
     Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct);
+
+    /// <summary>
+    /// Guarda una inscripción que no se paga: cuenta desde el primer momento (<c>Borrado = 'N'</c>). <c>null</c> si alguno de
+    /// los dos ya está en otra que cuenta (p. ej. si se manda el formulario dos veces seguidas).
+    /// </summary>
+    Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct);
 
     /// <summary>
     /// Parejas sin pagar de un torneo «especial» de menores (Torneo_Inscritos.asp de la web del circuito), de la última a la
@@ -182,13 +190,16 @@ public sealed class OpcionesPagoInscripcion
     public bool Configurado =>
         !string.IsNullOrWhiteSpace(CodigoComercio) && !string.IsNullOrWhiteSpace(Clave) && !string.IsNullOrWhiteSpace(Terminal)
         && Uri.TryCreate(UrlRedsys, UriKind.Absolute, out _) && Uri.TryCreate(UrlNotificacion, UriKind.Absolute, out _)
-        && Uri.TryCreate(UrlWeb, UriKind.Absolute, out _);
+        && ConWeb;
+
+    /// <summary>Está la dirección de la web, para los enlaces de los emails.</summary>
+    public bool ConWeb => Uri.TryCreate(UrlWeb, UriKind.Absolute, out _);
 }
 
 /// <summary>Qué ha pasado al inscribirse.</summary>
 public enum EstadoAltaInscripcion
 {
-    /// <summary>Guardada, pendiente de pago (201).</summary>
+    /// <summary>Guardada: pendiente de pago o, si el torneo es de silla, ya hecha (201).</summary>
     Creada,
 
     /// <summary>No existe el torneo o no es visible (404).</summary>
@@ -235,6 +246,9 @@ public sealed record RespuestaPagoInscripcion(EstadoPagoInscripcion Estado, Pago
 /// de edad, no se pide el DNI (muchos no lo tienen), los no españoles necesitan la autorización de la FEP y se mira la
 /// inhabilitación nacional. Chico y chica van a la categoría mixta, si el torneo la tiene: el ASP la ofrecía y luego guardaba
 /// la del jugador 1. El coach y «Busco pareja» se anotan al pagar, no al rellenar el formulario.</para>
+/// <para>Silla de ruedas (Camp_Silla.asp y Camp_Silla_intro.asp): con la licencia de silla y la clasificación funcional de cada
+/// uno, en la categoría mixta. Como en el ASP, no se cobra aunque haya cuota: queda hecha al
+/// momento (decidido el 28/12/2026). El DNI se comprueba (en el ASP estaba comentado) y nadie puede estar en dos parejas.</para>
 /// </summary>
 public sealed partial class AltaInscripcionPareja(
     IAltaInscripcionesRepository repositorio, IEnvioCorreo correo, IHtmlSeguro html, OpcionesPagoInscripcion pago, IReloj reloj,
@@ -275,7 +289,7 @@ public sealed partial class AltaInscripcionPareja(
                 .Select(d => Texto.Requerido(d.Genero).ToUpperInvariant()).Where(g => g is "M" or "F" or "X").Distinct()
                 .OrderBy(g => g switch { "M" => 0, "F" => 1, _ => 2 })
                 .Select(g => new CuotaInscripcionParejaDto(g, NombreCategoria(Categoria, g), Cuota(desgloses, g)))], veteranos, menores,
-            Opciones(federaciones));
+            Opciones(federaciones), EsSilla(t.Circuito));
     }
 
     /// <summary>
@@ -291,7 +305,7 @@ public sealed partial class AltaInscripcionPareja(
 
     /// <summary>Si en este torneo una pareja se inscribe (y paga) aquí: el «Inscribirme» de la ficha lleva al formulario nuevo.</summary>
     public static bool SeInscribeAqui(OpcionesPagoInscripcion pago, int idFederacion, string? tipoTorneo, string? modalidad, string? circuito, string? liga) =>
-        pago is { Configurado: true } && TipoAdmitido(idFederacion, tipoTorneo, modalidad, circuito, liga);
+        (pago.Configurado || (pago.ConWeb && EsSilla(circuito))) && TipoAdmitido(idFederacion, tipoTorneo, modalidad, circuito, liga);
 
     /// <summary>
     /// De quién es una licencia, para verlo al escribirla en el formulario (antes datonombre.asp, datoape1.asp, datoape2.asp y
@@ -314,7 +328,7 @@ public sealed partial class AltaInscripcionPareja(
                 : new(false, null);
         }
 
-        return await repositorio.JugadorAsync(licencia, anio, ct).ConfigureAwait(false) is { } f
+        return await repositorio.JugadorAsync(licencia, anio, ct, EsSilla(t.Circuito)).ConfigureAwait(false) is { } f
             ? new(true, EsMenores(t.ModalidadTorneo) ? Texto.Limpio(f.Nombre) : NombreCompleto(f))
             : new(false, null);
     }
@@ -322,7 +336,10 @@ public sealed partial class AltaInscripcionPareja(
     /// <summary>El año de las licencias: el del torneo.</summary>
     private int AnioLicencias(TorneoAltaFila t) => t.Anio is > 2000 ? t.Anio.Value : reloj.AhoraMadrid.Year;
 
-    /// <summary>Comprueba la pareja y guarda la inscripción pendiente de pago, con lo que hay que mandar a Redsys.</summary>
+    /// <summary>
+    /// Comprueba la pareja y guarda la inscripción pendiente de pago, con lo que hay que mandar a Redsys. En silla no se
+    /// cobra, aunque haya cuota (como Camp_Silla_intro.asp): queda hecha y se manda el resguardo.
+    /// </summary>
     public async Task<RespuestaAltaInscripcion> InscribirAsync(int idTorneo, InscribirParejaDto? p, CancellationToken ct)
     {
         if (idTorneo < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t || !Visible(t))
@@ -369,12 +386,18 @@ public sealed partial class AltaInscripcionPareja(
 
         // Datos del formulario. En menores no se pide el DNI, como en la web del circuito.
         var menores = EsMenores(t.ModalidadTorneo);
+        var silla = EsSilla(t.Circuito);
         var formulario = individual ? new[] { (1, p.Jugador1) } : new[] { (1, p.Jugador1), (2, p.Jugador2!) };
         foreach (var (n, j) in formulario)
         {
             if (j.Licencia is not > 0)
             {
-                return Mal($"Escribe el número de licencia del jugador/a {n}.");
+                return Mal($"Escribe el número de licencia{(silla ? " de silla" : "")} del jugador/a {n}.");
+            }
+
+            if (silla && j.ClasificacionFuncional is not (>= 1 and <= 4))
+            {
+                return Mal($"Elige la clasificación funcional del jugador/a {n}: de 1 a 4.");
             }
 
             if (!menores && Dni(j.Dni) is not { Length: >= 5 })
@@ -393,15 +416,16 @@ public sealed partial class AltaInscripcionPareja(
             }
         }
 
-        // Como en la web actual, en absolutos y veteranos el email no es obligatorio: el código sale también al terminar el pago.
-        if ((menores || federaciones.Count > 0) && Campo(p.Jugador1.Email, 150) is null)
+        // Obligatorio para los dos en todas las inscripciones (28/12/2026); en la web actual no lo es.
+        var aviso = federaciones.Count > 0 ? "a los dos les mandamos el enlace para pagar" : "ahí mandamos el resguardo con el código de inscripción";
+        if (Campo(p.Jugador1.Email, 150) is null)
         {
-            return Mal("Escribe el email del jugador/a 1: ahí os mandamos el resguardo con el código de inscripción.");
+            return Mal($"Escribe el email del jugador/a 1: {aviso}.");
         }
 
-        if (federaciones.Count > 0 && !individual && Campo(p.Jugador2!.Email, 150) is null)
+        if (!individual && Campo(p.Jugador2!.Email, 150) is null)
         {
-            return Mal("Escribe el email del jugador/a 2: a los dos les mandamos el enlace para pagar.");
+            return Mal($"Escribe el email del jugador/a 2: {aviso}.");
         }
 
         if (!individual && p.Jugador1.Licencia == p.Jugador2!.Licencia)
@@ -433,8 +457,8 @@ public sealed partial class AltaInscripcionPareja(
         var errores = new List<string>();
         foreach (var (n, j) in formulario)
         {
-            var f = await repositorio.JugadorAsync(j.Licencia!.Value, anio, ct).ConfigureAwait(false);
-            if (Identidad(f, j, menores) is { } error)
+            var f = await repositorio.JugadorAsync(j.Licencia!.Value, anio, ct, silla).ConfigureAwait(false);
+            if (Identidad(f, j, menores, silla) is { } error)
             {
                 errores.Add($"Jugador/a {n}: {error}");
             }
@@ -449,9 +473,11 @@ public sealed partial class AltaInscripcionPareja(
             return Mal(string.Join(" ", errores));
         }
 
-        // Género de la inscripción, como el ASP: el de los dos si coincide; si no (o individual), mixta.
+        // Género de la inscripción, como el ASP: el de los dos si coincide; si no (o individual), mixta. En silla el ASP guardaba
+        // siempre mixta, que es la única categoría de esos torneos; si uno no la tuviera, como en los demás.
         var g1 = Texto.Limpio(fichas[0].Genero)?.ToUpperInvariant();
-        var genero = fichas.Count == 2 && g1 is ("M" or "F") && g1 == Texto.Limpio(fichas[1].Genero)?.ToUpperInvariant() ? g1 : "X";
+        var soloMixta = silla && desgloses.Any(d => Clave(d.Genero) == "X");
+        var genero = !soloMixta && fichas.Count == 2 && g1 is ("M" or "F") && g1 == Texto.Limpio(fichas[1].Genero)?.ToUpperInvariant() ? g1 : "X";
         var desglose = desgloses.FirstOrDefault(d => string.Equals(Texto.Limpio(d.Tipo), categoria, StringComparison.OrdinalIgnoreCase)
             && Texto.Limpio(d.Genero)?.ToUpperInvariant() == genero);
         if (desglose is null)
@@ -461,14 +487,14 @@ public sealed partial class AltaInscripcionPareja(
         }
 
         var cuota = Math.Max(desglose.Cuota ?? 0, 0);
-        if (cuota <= 0)
+        if (cuota <= 0 && !silla)
         {
             return new(EstadoAltaInscripcion.NoDisponible, Mensaje: "Este torneo se inscribe en la web actual de la FEP.", Motivo: "web-actual");
         }
 
         for (var i = 0; i < fichas.Count; i++)
         {
-            if (await Restricciones(idTorneo, fichas[i], genero, desglose, menores, ct).ConfigureAwait(false) is { } error)
+            if (await Restricciones(idTorneo, fichas[i], genero, desglose, menores, silla, ct).ConfigureAwait(false) is { } error)
             {
                 errores.Add($"Jugador/a {i + 1}: {error}");
             }
@@ -502,18 +528,32 @@ public sealed partial class AltaInscripcionPareja(
             ? await repositorio.PuntosAsync(f.Licencia, t.IdFederacion, r, ct).ConfigureAwait(false)
             : 0;
 
-        var j1 = new JugadorNuevo(fichas[0], Campo(p.Jugador1.Movil, 30), Campo(p.Jugador1.Email, 150), await Puntos(fichas[0]).ConfigureAwait(false));
+        var j1 = new JugadorNuevo(fichas[0], Campo(p.Jugador1.Movil, 30), Campo(p.Jugador1.Email, 150), await Puntos(fichas[0]).ConfigureAwait(false),
+            silla ? p.Jugador1.ClasificacionFuncional : null);
         var j2 = fichas.Count == 2
-            ? new JugadorNuevo(fichas[1], Campo(p.Jugador2!.Movil, 30), Campo(p.Jugador2.Email, 150), await Puntos(fichas[1]).ConfigureAwait(false))
+            ? new JugadorNuevo(fichas[1], Campo(p.Jugador2!.Movil, 30), Campo(p.Jugador2.Email, 150), await Puntos(fichas[1]).ConfigureAwait(false),
+                silla ? p.Jugador2.ClasificacionFuncional : null)
             : null;
         var nueva = new NuevaInscripcionPareja(idTorneo, j1, j2, genero, categoria, observaciones, coach,
             RandomNumberGenerator.GetInt32(1000, 10_000), reloj.AhoraMadrid.DateTime, !veteranos ? null : p.AceptaReubicacion == true ? "S" : "N",
             menores ? cuota : null, federaciones.Count > 0 ? p.IdFederacion : null);
-        var guardada = await repositorio.GuardarAsync(nueva, ct).ConfigureAwait(false);
-
-        var importe = cuota * fichas.Count;
         var torneo = Texto.Limpio(t.Torneo) ?? "Torneo";
         var jugadores = fichas.Select(NombreCompleto).ToList();
+        if (silla)
+        {
+            if (await repositorio.GuardarSinPagoAsync(nueva, ct).ConfigureAwait(false) is not { } hecha)
+            {
+                return Mal("Alguno de los dos ya está inscrito/a en este torneo.");
+            }
+
+            await EnviarResguardoAsync(new InscripcionPagoFila(hecha.Id, idTorneo, t.Torneo, hecha.Codigo, genero, categoria, jugadores,
+                [.. new[] { j1.Email, j2?.Email }.OfType<string>()], null, false, t.ModalidadTorneo), null, ct).ConfigureAwait(false);
+            return new(EstadoAltaInscripcion.Creada, new InscripcionParejaCreadaDto(
+                hecha.Id, idTorneo, torneo, NombreCategoria(categoria, genero), jugadores, 0, null, Codigo: hecha.Codigo));
+        }
+
+        var guardada = await repositorio.GuardarAsync(nueva, ct).ConfigureAwait(false);
+        var importe = cuota * fichas.Count;
         var avisados = federaciones.Count > 0
             && await AvisarPagoAsync(NombreFederacion(federaciones.First(f => f.Id == p.IdFederacion)), t, nueva, guardada, importe, ct).ConfigureAwait(false);
         return new(EstadoAltaInscripcion.Creada, new InscripcionParejaCreadaDto(
@@ -689,14 +729,17 @@ public sealed partial class AltaInscripcionPareja(
 
     /// <summary>
     /// Torneos que se inscribían en Camp_Parejas.asp, Camp_Parejas_Veteranos.asp y la web del circuito de menores: de la FEP (la pasarela de la web
-    /// antigua solo confirmaba esos), por parejas absolutos, de veteranos o de menores, que no son de liga, ni del circuito inclusivo o de silla (cada uno tenía su formulario).
+    /// antigua solo confirmaba esos), por parejas absolutos (también los de silla, de Camp_Silla.asp), de veteranos o de menores, que no son de liga ni del circuito inclusivo.
     /// </summary>
     private static bool TipoAdmitido(int idFederacion, string? tipoTorneo, string? modalidad, string? circuito, string? liga) =>
         idFederacion == 0
         && string.Equals(Texto.Limpio(tipoTorneo), "PAREJAS", StringComparison.OrdinalIgnoreCase)
         && (string.Equals(Texto.Limpio(modalidad), "ABSOLUTO", StringComparison.OrdinalIgnoreCase) || PorEdad(modalidad))
         && !Si(liga)
-        && Texto.Limpio(circuito)?.ToUpperInvariant() is not ("INCLUSIVO" or "SILLA");
+        && Texto.Limpio(circuito)?.ToUpperInvariant() is not "INCLUSIVO";
+
+    /// <summary>Circuito de silla de ruedas: se inscriben con la licencia de silla.</summary>
+    private static bool EsSilla(string? circuito) => string.Equals(Texto.Limpio(circuito), "SILLA", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Liga por parejas de la FEP: no se inscribe por la web, ni aquí ni en la actual, cuyo formulario (Camp_Liga.asp) es el
@@ -717,10 +760,10 @@ public sealed partial class AltaInscripcionPareja(
 
     /// <summary>
     /// Si una fila del desglose, con su cuota, es de una categoría que se inscribe aquí: la absoluta o, en veteranos y menores,
-    /// cualquiera (la ficha solo trae las visibles).
+    /// cualquiera (la ficha solo trae las visibles). En silla no se paga aquí, así que valen también sin cuota.
     /// </summary>
-    public static bool ConCuota(string? modalidad, string? tipo, decimal? cuota) =>
-        cuota is > 0 && (PorEdad(modalidad) ? Texto.Limpio(tipo) is not null : Texto.Limpio(tipo)?.ToUpperInvariant() == Categoria);
+    public static bool ConCuota(string? modalidad, string? tipo, decimal? cuota, string? circuito = null) =>
+        (cuota is > 0 || EsSilla(circuito)) && (PorEdad(modalidad) ? Texto.Limpio(tipo) is not null : Texto.Limpio(tipo)?.ToUpperInvariant() == Categoria);
 
     /// <summary>Las filas del desglose en las que se puede inscribir: la absoluta o, en veteranos y menores, las categorías visibles.</summary>
     private static IReadOnlyList<DesgloseAltaFila> Admitidos(TorneoAltaFila t, IReadOnlyList<DesgloseAltaFila> desgloses) =>
@@ -733,8 +776,9 @@ public sealed partial class AltaInscripcionPareja(
         TorneoCancelado.Es(t.Torneo) ? TorneoCancelado.Motivo
         : EsLigaParejas(t) ? t.FinInscripcion is { } cierre && reloj.AhoraMadrid.DateTime < cierre ? "liga" : "cerrada"
         : !TipoAdmitido(t.IdFederacion, t.TipoTorneo, t.ModalidadTorneo, t.Circuito, t.Liga)
-            || !Admitidos(t, desgloses).Any(d => d.Cuota is > 0) ? "web-actual"
+            || !Admitidos(t, desgloses).Any(d => d.Cuota is > 0 || EsSilla(t.Circuito)) ? "web-actual"
         : t.FinInscripcion is not { } fin || reloj.AhoraMadrid.DateTime >= fin ? "cerrada"
+        : EsSilla(t.Circuito) ? pago.ConWeb ? null : "sin-pago"   // sin pasarela: solo hace falta la dirección de la web, para el resguardo
         : !pago.Configurado ? "sin-pago"
         : null;
 
@@ -754,11 +798,11 @@ public sealed partial class AltaInscripcionPareja(
     /// Que la licencia exista y sea de quien dice (DNI y fecha de nacimiento de la ficha), como el ASP. En menores, solo la
     /// fecha de nacimiento.
     /// </summary>
-    private static string? Identidad(JugadorAltaFila? f, JugadorAltaDto j, bool menores)
+    private static string? Identidad(JugadorAltaFila? f, JugadorAltaDto j, bool menores, bool silla)
     {
         if (f is null)
         {
-            return "no encontramos su licencia de jugador/a de este año en la FEP. Si no la encuentras, ponte en contacto con la FEP o con tu federación autonómica.";
+            return $"no encontramos su licencia de {(silla ? "silla" : "jugador/a")} de este año en la FEP. Si no la encuentras, ponte en contacto con la FEP o con tu federación autonómica.";
         }
 
         var dni = Dni(f.Dni);
@@ -783,7 +827,7 @@ public sealed partial class AltaInscripcionPareja(
     }
 
     /// <summary>Restricciones del torneo, ya inscrito e incidencia, como el ASP.</summary>
-    private async Task<string?> Restricciones(int idTorneo, JugadorAltaFila f, string genero, DesgloseAltaFila d, bool menores, CancellationToken ct)
+    private async Task<string?> Restricciones(int idTorneo, JugadorAltaFila f, string genero, DesgloseAltaFila d, bool menores, bool silla, CancellationToken ct)
     {
         var anio = f.FechaNac!.Value.Year;
         if ((d.AnoMin is > 0 and var min && anio < min) || (d.AnoMax is > 0 and var max && anio > max))
@@ -791,8 +835,10 @@ public sealed partial class AltaInscripcionPareja(
             return "su año de nacimiento no está entre los que admite la categoría.";
         }
 
-        // Menores: con DosCategorias «N» no puede estar en ninguna otra del torneo; si no, solo se mira la misma.
-        var ya = menores
+        // Menores: con DosCategorias «N» no puede estar en ninguna otra del torneo; si no, solo se mira la misma. Silla: en
+        // ninguna (el ASP miraba el género de la pareja pero guardaba «X», y la misma pareja podía entrar dos veces).
+        var ya = silla ? await repositorio.YaInscritoMenoresAsync(idTorneo, f.Licencia, null, ct).ConfigureAwait(false)
+            : menores
             ? await repositorio.YaInscritoMenoresAsync(idTorneo, f.Licencia, No(d.DosCategorias) ? null : Texto.Limpio(d.Tipo), ct).ConfigureAwait(false)
             : await repositorio.YaInscritoAsync(idTorneo, f.Licencia, genero, ct).ConfigureAwait(false);
         if (ya)
@@ -800,7 +846,7 @@ public sealed partial class AltaInscripcionPareja(
             return "ya está inscrito/a en este torneo. Si es por un cambio de pareja, elimina antes la inscripción anterior y vuelve a inscribiros.";
         }
 
-        if (await repositorio.SancionadoAsync(f.Licencia, menores, ct).ConfigureAwait(false))
+        if (await repositorio.SancionadoAsync(f.Licencia, menores, ct, silla).ConfigureAwait(false))
         {
             return "tiene una incidencia en un torneo anterior. Ponte en contacto con tu federación para aclararlo.";
         }
