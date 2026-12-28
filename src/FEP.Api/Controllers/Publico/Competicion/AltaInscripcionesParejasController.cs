@@ -40,7 +40,7 @@ public sealed class AltaInscripcionesParejasController(AltaInscripcionPareja cas
     /// <response code="201">Guardada, pendiente de pago.</response>
     /// <response code="400">Faltan datos o algún jugador/a no cumple (el detalle dice qué).</response>
     /// <response code="404">No existe el torneo.</response>
-    /// <response code="409">No se puede inscribir aquí ahora (<c>motivo</c>: <c>cancelado</c>, <c>cerrada</c>, <c>liga</c>, <c>web-actual</c> o <c>sin-pago</c>).</response>
+    /// <response code="409">No se puede inscribir aquí ahora (<c>motivo</c>: <c>cancelado</c>, <c>cerrada</c>, <c>liga</c>, <c>web-actual</c>, <c>sin-claves</c> o <c>sin-pago</c>).</response>
     /// <response code="429">Demasiadas peticiones.</response>
     [HttpPost("torneos/{idTorneo:int}")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
@@ -58,6 +58,35 @@ public sealed class AltaInscripcionesParejasController(AltaInscripcionPareja cas
             return StatusCode(StatusCodes.Status201Created, dto);
         }
 
+        return FalloAlta(r);
+    }
+
+    /// <summary>
+    /// Copa por parejas: prepara el pago de una pareja que inscribió su federación, con el código del email. Se puede repetir;
+    /// la inscripción cuenta cuando Redsys confirma el pago.
+    /// </summary>
+    /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
+    /// <param name="peticion">El código de la inscripción.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="201">Pago preparado.</response>
+    /// <response code="404">No hay ninguna inscripción pendiente con ese código en ese torneo.</response>
+    /// <response code="409">No se puede pagar (<c>motivo</c>: <c>pagada</c>, <c>ya-inscrito</c>, <c>revision</c>, <c>cancelado</c>, <c>cerrada</c>, <c>web-actual</c> o <c>sin-pago</c>).</response>
+    /// <response code="429">Demasiadas peticiones.</response>
+    [HttpPost("torneos/{idTorneo:int}/pago")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(InscripcionParejaCreadaDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<InscripcionParejaCreadaDto>> PagarConCodigo(int idTorneo, [FromBody] PagarInscripcionParejaDto peticion, CancellationToken ct)
+    {
+        var r = await casoDeUso.PagarConCodigoAsync(idTorneo, peticion?.Codigo, ct);
+        return r is { Estado: EstadoAltaInscripcion.Creada, Valor: { } dto } ? StatusCode(StatusCodes.Status201Created, dto) : FalloAlta(r);
+    }
+
+    private ObjectResult FalloAlta(RespuestaAltaInscripcion r)
+    {
         var (codigo, titulo) = r.Estado switch
         {
             EstadoAltaInscripcion.NoExiste => (StatusCodes.Status404NotFound, "No encontrado"),

@@ -78,6 +78,7 @@ public sealed record TorneoResumenDto(
 /// <param name="Clasificatorios">
 /// Clasificatorios de menores de cada federación, si este torneo es el que los agrupa (Camp_Clasificatorio.asp); vacío en los demás.
 /// </param>
+/// <param name="CopaParejas">Copa por parejas: a cada pareja la inscribe su federación, con su clave, y después paga la pareja.</param>
 public sealed record TorneoDetalleDto(
     int Id, int Federacion, string Nombre, DateOnly? FechaInicio, DateOnly? FechaFin, DateTime? FinInscripcion,
     DateTime? FinInscripcionJugadores, string? Tipo, string? Modalidad, string? Ciudad, int? Provincia, ClubTorneoDto? Club,
@@ -87,7 +88,7 @@ public sealed record TorneoDetalleDto(
     string? VideoUrl = null, IReadOnlyList<MarcadorTorneoDto>? Marcadores = null, IReadOnlyList<VideoPartidoDto>? Videos = null,
     IReadOnlyList<int>? Retransmitidos = null, string? Notificaciones = null, bool InscripcionWeb = false, bool Empresas = false,
     string? ClaseEquipos = null, DateTime? FinPreinscripcionClub = null, bool Copa = false, bool Liga = false,
-    bool Inclusivo = false, IReadOnlyList<ClasificatorioDto>? Clasificatorios = null);
+    bool Inclusivo = false, IReadOnlyList<ClasificatorioDto>? Clasificatorios = null, bool CopaParejas = false);
 
 /// <summary>Clasificatorio de menores de una federación, con su propia ficha.</summary>
 /// <param name="Id">Torneo (el <c>id</c> de su ficha).</param>

@@ -162,4 +162,51 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
         var g = await Repo(r => r.GuardarAsync(new NuevaInscripcionPareja(Torneo, Jugador(990003), null, "X", "ABSOLUTO", null, 0, 1234, new DateTime(2031, 5, 1)), default));
         Assert.True(g.Id > 0);
     }
+
+    [FactConDocker]
+    public async Task En_la_Copa_da_las_claves_guarda_la_federacion_y_repite_el_pedido_hasta_que_se_rechaza()
+    {
+        await Sql("""
+            IF NOT EXISTS (SELECT 1 FROM dbo.SFEP_Federaciones WHERE IdFederacion = 0) INSERT INTO dbo.SFEP_Federaciones (IdFederacion, Federacion) VALUES (0, 'FEP');
+            IF NOT EXISTS (SELECT 1 FROM dbo.SFEP_Federaciones WHERE IdFederacion = 48) INSERT INTO dbo.SFEP_Federaciones (IdFederacion, Federacion) VALUES (48, 'Federación Copa Prueba');
+            INSERT INTO dbo.SFEP_TorneosEquipos_Acesso (IdPrueba, IdFederacion, CodigoAcceso, Borrado)
+            VALUES (7461, 48, ' COPA48 ', 'N'), (7461, 48, 'VIEJA', 'S'), (7461, 48, '', 'N'), (7461, 0, 'FEP0', 'N');
+            """);
+        try
+        {
+            var fed = Assert.Single(await Con<ICopaParejasRepository, IReadOnlyList<FederacionConClaveFila>>(r => r.FederacionesAsync(Torneo, default)));
+            Assert.Equal((48, "COPA48"), (fed.Id, fed.Clave));
+
+            var g = await Repo(r => r.GuardarAsync(new NuevaInscripcionPareja(Torneo, Jugador(990011), Jugador(990012), "M", "Cat40", null, 0, 1234,
+                new DateTime(2031, 5, 1, 10, 30, 0), Federacion: 48), default));
+            await using (var conexion = new SqlConnection(bd.CadenaConexion))
+            {
+                await conexion.OpenAsync();
+                await using var orden = new SqlCommand("SELECT Ayuntamiento FROM dbo.SFEP_Inscripciones WHERE IdInsc = @Id", conexion);
+                orden.Parameters.AddWithValue("@Id", g.Id);
+                Assert.Equal("48", ((string)(await orden.ExecuteScalarAsync())!).Trim());
+            }
+
+            Task<PendienteCopaFila?> PorCodigo(int torneo) => Con<ICopaParejasRepository, PendienteCopaFila?>(r => r.PorCodigoAsync(torneo, g.Codigo, default));
+            Task<InscripcionGuardada?> Preparar() => Con<ICopaParejasRepository, InscripcionGuardada?>(r => r.PrepararPagoAsync(g.Id, default));
+            var p = await PorCodigo(Torneo);
+            Assert.Equal([990011, 990012], p!.Licencias);
+            Assert.False(p.Cuenta);
+            Assert.Null(await PorCodigo(Torneo + 1));
+
+            Assert.Equal(g, await Preparar());   // el mismo pedido
+            await Con<IAltaInscripcionesRepository, bool>(async r => { await r.AnotarRechazoAsync(g.Id, "0190", default); return true; });
+            var nuevo = await Preparar();
+            Assert.Equal((g.Id, g.Codigo, true), (nuevo!.Id, nuevo.Codigo, nuevo.Pedido > g.Pedido));
+            Assert.Equal(nuevo, await Preparar());
+
+            Assert.True(await Repo(r => r.MarcarPagadaAsync(g.Id, "0000", default)));
+            Assert.True((await PorCodigo(Torneo))!.Cuenta);
+            Assert.Null(await Preparar());
+        }
+        finally
+        {
+            await Sql("DELETE FROM dbo.SFEP_TorneosEquipos_Acesso WHERE IdPrueba = 7461; DELETE FROM dbo.SFEP_Federaciones WHERE IdFederacion = 48;");
+        }
+    }
 }
