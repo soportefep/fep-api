@@ -14,8 +14,9 @@ public sealed record InscritosTorneoDto(int IdTorneo, IReadOnlyList<CategoriaIns
 /// <summary>Coach inscrito en un torneo.</summary>
 /// <param name="Nombre">Nombre y apellidos.</param>
 /// <param name="AceptaClausulas">Ha aceptado las cláusulas del torneo.</param>
-/// <param name="Insc">Una inscripción en la que es coach, para firmar sus autorizaciones (<c>responsables/coach-pareja/{insc}</c>).</param>
-public sealed record CoachInscritoDto(string Nombre, bool AceptaClausulas, int? Insc = null);
+/// <param name="Insc">Una inscripción en la que es coach, para firmar sus autorizaciones (<c>responsables/coach-pareja/{insc}/{puesto}</c>).</param>
+/// <param name="Puesto">Si en esa inscripción es el primer coach (1) o el segundo (2, torneos de menores).</param>
+public sealed record CoachInscritoDto(string Nombre, bool AceptaClausulas, int? Insc = null, int Puesto = 1);
 
 /// <summary>Inscritos de una categoría y un género.</summary>
 /// <param name="Categoria">Categoría tal como está guardada (<c>ABSOLUTO</c>, <c>Cat40</c>…, o la categoría de liga).</param>

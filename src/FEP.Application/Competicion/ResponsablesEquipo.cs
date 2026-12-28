@@ -153,7 +153,8 @@ public sealed class ResponsablesEquipo(
         RolResponsable.Capitan => repositorio.CapitanAsync(id, ct),
         RolResponsable.Coach when hueco is >= 1 and <= MaximoCoach => repositorio.CoachAsync(id, hueco, ct),
         RolResponsable.Coach => Task.FromResult<ResponsableFila?>(null),
-        RolResponsable.CoachPareja => repositorio.CoachParejaAsync(id, ct),
+        RolResponsable.CoachPareja when hueco is 1 or 2 => repositorio.CoachParejaAsync(id, hueco, ct),
+        RolResponsable.CoachPareja => Task.FromResult<ResponsableFila?>(null),
         _ => repositorio.ArbitroAsync(id, ct),
     };
 

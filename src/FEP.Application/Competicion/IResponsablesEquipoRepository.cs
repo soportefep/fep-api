@@ -41,8 +41,11 @@ public interface IResponsablesEquipoRepository
     /// <summary>Juez-árbitro asignado a un torneo (<c>SFEP_Torneos_Jueces</c> no borrado, con ficha); <c>null</c> si no existe.</summary>
     Task<ResponsableFila?> ArbitroAsync(int idJuez, CancellationToken ct);
 
-    /// <summary>Coach de la inscripción de una pareja no borrada de un torneo no borrado; <c>null</c> si no existe o no tiene coach.</summary>
-    Task<ResponsableFila?> CoachParejaAsync(int idInsc, CancellationToken ct);
+    /// <summary>
+    /// Coach de la inscripción de una pareja no borrada de un torneo no borrado: el primero (<c>Coach</c>, puesto 1) o el
+    /// segundo (<c>Coach2</c>, puesto 2); <c>null</c> si no existe o no tiene ese coach.
+    /// </summary>
+    Task<ResponsableFila?> CoachParejaAsync(int idInsc, int puesto, CancellationToken ct);
 
     /// <summary>
     /// Si la clave personal (<c>SFEP_Fichas.ClaveMod</c>) de la ficha con esa licencia de técnico (coach) o de juez-árbitro
@@ -60,8 +63,9 @@ public interface IResponsablesEquipoRepository
     Task FirmarCoachAsync(int idTorneo, int licencia, bool aceptaImagenes, DateTime ahora, CancellationToken ct);
 
     /// <summary>
-    /// Firma del coach de parejas en todas las inscripciones del torneo donde es coach (AceptaLOPDCoach y AceptaFotosCoach),
-    /// como Aceptar_Coach_Clausulas.asp. La tabla de parejas no tiene columna para la fecha.
+    /// Firma del coach de parejas en todas las inscripciones del torneo donde es coach (AceptaLOPDCoach y AceptaFotosCoach,
+    /// o AceptaLOPDCoach2 y AceptaFotosCoach2 donde es el segundo), como Aceptar_Coach_Clausulas.asp y, en menores,
+    /// Autorizaciones-Coach-Firmar.asp. La tabla de parejas no tiene columna para la fecha.
     /// </summary>
     Task FirmarCoachParejaAsync(int idTorneo, int licencia, bool aceptaImagenes, CancellationToken ct);
 

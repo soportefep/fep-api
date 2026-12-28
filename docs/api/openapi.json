@@ -10455,7 +10455,82 @@
             }
           },
           "404": {
-            "description": "No existe esa inscripción o no tiene coach.",
+            "description": "No existe esa inscripción o no tiene ese coach.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/responsables/coach-pareja/{id}/{puesto}": {
+      "get": {
+        "tags": [
+          "ResponsablesEquipo"
+        ],
+        "summary": "El coach de una pareja: nombre, torneo, si ha firmado y si aún se puede firmar.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Inscripción de una pareja en la que es coach (`IdInsc`, el de los inscritos del torneo).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "puesto",
+            "in": "path",
+            "description": "Si es el primer coach de la pareja (1, si no se dice) o el segundo (2, torneos de menores).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesResponsableDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesResponsableDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesResponsableDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa inscripción o no tiene ese coach.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -10493,6 +10568,177 @@
               "pattern": "^-?(?:0|[1-9]\\d*)$",
               "type": "integer",
               "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmaResponsableDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirmaResponsableDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesResponsableDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesResponsableDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutorizacionesResponsableDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta aceptar la protección de datos o responder a la cesión de imágenes.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La clave no es la de su licencia de técnico.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa inscripción o no tiene coach.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fuera de plazo (`motivo`: `plazo-cerrado`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/responsables/coach-pareja/{id}/{puesto}/firma": {
+      "post": {
+        "tags": [
+          "ResponsablesEquipo"
+        ],
+        "summary": "Firma las autorizaciones del coach de una pareja con la clave personal de su licencia de técnico. Queda firmado en\ntodas las parejas del torneo de las que es coach. No tiene certificado.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Inscripción de una pareja en la que es coach.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "puesto",
+            "in": "path",
+            "description": "Si es el primer coach de la pareja (1, si no se dice) o el segundo (2, torneos de menores).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32",
+              "default": 1
             }
           }
         ],
@@ -20933,8 +21179,18 @@
               "integer",
               "string"
             ],
-            "description": "Una inscripción en la que es coach, para firmar sus autorizaciones (`responsables/coach-pareja/{insc}`).",
+            "description": "Una inscripción en la que es coach, para firmar sus autorizaciones (`responsables/coach-pareja/{insc}/{puesto}`).",
             "format": "int32"
+          },
+          "puesto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Si en esa inscripción es el primer coach (1) o el segundo (2, torneos de menores).",
+            "format": "int32",
+            "default": 1
           }
         },
         "description": "Coach inscrito en un torneo."

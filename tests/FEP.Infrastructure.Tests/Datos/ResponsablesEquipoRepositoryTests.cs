@@ -96,12 +96,12 @@ public sealed class ResponsablesEquipoRepositoryTests(BaseDatosPruebas bd)
     [FactConDocker]
     public async Task El_coach_de_parejas_firma_en_todas_sus_parejas_del_torneo()
     {
-        var c = await Repo(r => r.CoachParejaAsync(722201, default));
+        var c = await Repo(r => r.CoachParejaAsync(722201, 1, default));
         Assert.NotNull(c);
         Assert.Equal((RolResponsable.CoachPareja, 722201, 990301, "Carmen Coach Prueba", 7222, false),
             (c!.Rol, c.Id, c.Licencia, c.Nombre, c.IdTorneo, c.Firmado));
-        Assert.Null(await Repo(r => r.CoachParejaAsync(722203, default)));
-        Assert.Null(await Repo(r => r.CoachParejaAsync(722204, default)));
+        Assert.Null(await Repo(r => r.CoachParejaAsync(722203, 1, default)));
+        Assert.Null(await Repo(r => r.CoachParejaAsync(722204, 1, default)));
         Assert.True(await Repo(r => r.ClaveCorrectaAsync(RolResponsable.CoachPareja, 990301, "ClaveC1", default)));
 
         await Repo(async r =>
@@ -111,7 +111,30 @@ public sealed class ResponsablesEquipoRepositoryTests(BaseDatosPruebas bd)
         });
 
         Assert.Equal("S|S", await Escalar("SELECT AceptaLOPDCoach + '|' + AceptaFotosCoach FROM dbo.SFEP_Inscripciones WHERE IdInsc = 722202"));
-        Assert.True((await Repo(r => r.CoachParejaAsync(722201, default)))!.Firmado);
+        Assert.True((await Repo(r => r.CoachParejaAsync(722201, 1, default)))!.Firmado);
         Assert.Equal(DBNull.Value, await Escalar("SELECT AceptaFotosCoach FROM dbo.SFEP_Inscripciones WHERE IdInsc = 722204"));
+    }
+
+    [FactConDocker]
+    public async Task El_segundo_coach_de_una_pareja_firma_en_su_puesto()
+    {
+        var c = await Repo(r => r.CoachParejaAsync(724501, 2, default));
+        Assert.Equal((724501, 990346, "Segundo Coach Prueba", false), (c!.Id, c.Licencia, c.Nombre, c.Firmado));
+        Assert.Null(await Repo(r => r.CoachParejaAsync(724501, 1, default)));   // esa pareja no tiene primer coach
+        Assert.Null(await Repo(r => r.CoachParejaAsync(724503, 2, default)));   // ni esta segundo
+        Assert.Null(await Repo(r => r.CoachParejaAsync(724504, 2, default)));   // borrada
+
+        // 990345 es primera coach de una pareja y segunda de otra: firma cada una en su columna.
+        await Repo(async r =>
+        {
+            await r.FirmarCoachParejaAsync(7245, 990345, true, default);
+            return 0;
+        });
+
+        Assert.Equal("S|S", await Escalar("SELECT AceptaLOPDCoach2 + '|' + AceptaFotosCoach2 FROM dbo.SFEP_Inscripciones WHERE IdInsc = 724502"));
+        Assert.Equal("S|S", await Escalar("SELECT AceptaLOPDCoach + '|' + AceptaFotosCoach FROM dbo.SFEP_Inscripciones WHERE IdInsc = 724505"));
+        Assert.Equal(DBNull.Value, await Escalar("SELECT AceptaLOPDCoach2 FROM dbo.SFEP_Inscripciones WHERE IdInsc = 724505"));   // la del otro coach
+        Assert.True((await Repo(r => r.CoachParejaAsync(724502, 2, default)))!.Firmado);
+        Assert.False((await Repo(r => r.CoachParejaAsync(724505, 2, default)))!.Firmado);
     }
 }
