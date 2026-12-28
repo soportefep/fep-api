@@ -29,7 +29,7 @@ public sealed record JugadorAutorizacionesDto(string Nombre, bool Firmado);
 /// <param name="Clave">Clave personal de la licencia.</param>
 /// <param name="AceptaLopd">Acepta la cláusula de protección de datos (obligatorio para participar).</param>
 /// <param name="AceptaImagenes">Autoriza (o no) la cesión de imágenes.</param>
-/// <param name="Tutor">Menores (equipos): nombre y apellidos del padre, la madre o el tutor legal que firma.</param>
-/// <param name="DniTutor">Menores (equipos): su DNI.</param>
+/// <param name="Tutor">Menores: nombre y apellidos del padre, la madre o el tutor legal que firma.</param>
+/// <param name="DniTutor">Menores: su DNI.</param>
 public sealed record FirmaAutorizacionesDto(
     int? Licencia, string? Clave, bool? AceptaLopd, bool? AceptaImagenes, string? Tutor, string? DniTutor);

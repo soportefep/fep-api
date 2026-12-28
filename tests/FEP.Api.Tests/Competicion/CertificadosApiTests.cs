@@ -51,7 +51,7 @@ public sealed class CertificadosApiTests(FabricaApi fabrica) : IClassFixture<Fab
         public Task FirmarEquipoAsync(int id, bool aceptaImagenes, string? tutor, string? dniTutor, DateTime ahora, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public Task FirmarParejaAsync(int idInscripcion, int num, bool aceptaImagenes, CancellationToken ct) => throw new NotSupportedException();
+        public Task FirmarParejaAsync(int idInscripcion, int num, bool aceptaImagenes, string? tutor, string? dniTutor, CancellationToken ct) => throw new NotSupportedException();
 
         public DateTimeOffset AhoraUtc => new DateTimeOffset(Ahora, TimeSpan.FromHours(2)).ToUniversalTime();
         public DateTimeOffset AhoraMadrid => new(Ahora, TimeSpan.FromHours(2));

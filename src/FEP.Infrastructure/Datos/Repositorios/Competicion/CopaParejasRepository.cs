@@ -46,9 +46,35 @@ internal sealed class CopaParejasRepository(IDbConnectionFactory conexiones) : I
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var f = await conexion.QueryFirstOrDefaultAsync<FilaPendiente>(new CommandDefinition(sql, new { Torneo = idTorneo, Codigo = codigo }, cancellationToken: ct)).ConfigureAwait(false);
         return f is null ? null : new(f.Id, f.Genero, f.Categoria, [.. new[] { f.Licencia1, f.Licencia2 }.Where(l => l > 0)],
-            [.. new[] { f.Jugador1, f.Licencia2 > 0 ? f.Jugador2 : null }.Where(n => !string.IsNullOrWhiteSpace(n))
-                .Select(n => string.Join(' ', n!.Split(' ', StringSplitOptions.RemoveEmptyEntries)))], f.Cuenta, f.EnRevision);
+            Nombres(f), f.Cuenta, f.EnRevision);
     }
+
+    public async Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct)
+    {
+        static string Nombre(int n) => $"LTRIM(RTRIM(COALESCE({Txt($"i.Jug{n}_Nombre")}, N'') + N' ' + COALESCE({Txt($"i.Jug{n}_Apellido1")}, N'') + N' ' + COALESCE({Txt($"i.Jug{n}_Apellido2")}, N'')))";
+        var sql = $"""
+            SELECT i.IdInsc AS Id, {Txt("i.Genero", 10)} AS Genero, {Txt("i.Categoria", 50)} AS Categoria,
+                   COALESCE(i.Jug1_Licencia, 0) AS Licencia1, COALESCE(i.Jug2_Licencia, 0) AS Licencia2,
+                   {Nombre(1)} AS Jugador1, {Nombre(2)} AS Jugador2, {Txt("f.Federacion", 200)} AS Federacion,
+                   CAST(CASE WHEN {Txt("i.PagoTPV", 20)} = N'IMPORTE' THEN 1 ELSE 0 END AS bit) AS EnRevision
+            FROM SFEP_Inscripciones AS i
+            INNER JOIN SFEP_Federaciones AS f ON f.IdFederacion = {Entero("i.Ayuntamiento")}
+            WHERE i.IdPrueba = @Torneo AND f.IdFederacion BETWEEN 1 AND 50
+              AND (i.Borrado IS NULL OR i.Borrado <> 'N') AND COALESCE({Txt("i.PagoTPV", 20)}, N'') NOT IN ({PagoOk})
+              AND NOT EXISTS (SELECT 1 FROM SFEP_Inscripciones AS o
+                              WHERE o.IdPrueba = i.IdPrueba AND o.Borrado = 'N' AND o.Genero = i.Genero
+                                AND (o.Jug1_Licencia IN (i.Jug1_Licencia, NULLIF(i.Jug2_Licencia, 0)) OR NULLIF(o.Jug2_Licencia, 0) IN (i.Jug1_Licencia, i.Jug2_Licencia)))
+            ORDER BY i.IdInsc DESC;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        return [.. (await conexion.QueryAsync<FilaPendiente>(new CommandDefinition(sql, new { Torneo = idTorneo }, cancellationToken: ct)).ConfigureAwait(false))
+            .Select(f => new InscripcionPendienteFila(f.Id, f.Genero, f.Categoria, null, f.EnRevision,
+                [.. new[] { f.Licencia1, f.Licencia2 }.Where(l => l > 0)], Nombres(f), f.Federacion))];
+    }
+
+    private static IReadOnlyList<string> Nombres(FilaPendiente f) =>
+        [.. new[] { f.Jugador1, f.Licencia2 > 0 ? f.Jugador2 : null }.Where(n => !string.IsNullOrWhiteSpace(n))
+            .Select(n => string.Join(' ', n!.Split(' ', StringSplitOptions.RemoveEmptyEntries)))];
 
     public async Task<InscripcionGuardada?> PrepararPagoAsync(int id, CancellationToken ct)
     {
@@ -95,6 +121,7 @@ internal sealed class CopaParejasRepository(IDbConnectionFactory conexiones) : I
         public int Licencia2 { get; set; }
         public string? Jugador1 { get; set; }
         public string? Jugador2 { get; set; }
+        public string? Federacion { get; set; }
         public bool Cuenta { get; set; }
         public bool EnRevision { get; set; }
     }

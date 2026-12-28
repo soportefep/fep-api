@@ -24,6 +24,12 @@ public interface ICopaParejasRepository
     Task<PendienteCopaFila?> PorCodigoAsync(int idTorneo, string codigo, CancellationToken ct);
 
     /// <summary>
+    /// Las parejas que han inscrito las federaciones y no han pagado (Camp_Parejas_Copa_Inscritos.asp), de la última a la
+    /// primera. Sin las que tienen a alguno de los dos en otra inscripción que ya cuenta, que no se cobrarían.
+    /// </summary>
+    Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct);
+
+    /// <summary>
     /// El pedido con el que se paga: el que ya tenía o, si Redsys lo rechazó, uno nuevo. <c>null</c> si ya no está pendiente.
     /// </summary>
     Task<InscripcionGuardada?> PrepararPagoAsync(int id, CancellationToken ct);

@@ -50,6 +50,9 @@ public interface ICertificadosRepository
     /// </summary>
     Task FirmarEquipoAsync(int id, bool aceptaImagenes, string? tutor, string? dniTutor, DateTime ahora, CancellationToken ct);
 
-    /// <summary>Firma las cláusulas del jugador 1 o 2 de una pareja (como Aceptar_Clausulas.asp): LOPD e imágenes.</summary>
-    Task FirmarParejaAsync(int idInscripcion, int num, bool aceptaImagenes, CancellationToken ct);
+    /// <summary>
+    /// Firma las cláusulas del jugador 1 o 2 de una pareja (como Aceptar_Clausulas.asp): LOPD e imágenes. En menores, también
+    /// quién ha firmado por él (Autorizaciones-Firmar.asp del circuito); <c>null</c>: no se toca.
+    /// </summary>
+    Task FirmarParejaAsync(int idInscripcion, int num, bool aceptaImagenes, string? tutor, string? dniTutor, CancellationToken ct);
 }

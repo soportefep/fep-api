@@ -4586,7 +4586,7 @@
         "tags": [
           "AltaInscripcionesParejas"
         ],
-        "summary": "Torneos «especiales» de menores (los TyC Premium): parejas que están en la lista de la FEP y aún no han pagado,\nmientras se puede pagar. Vacía en los demás torneos.",
+        "summary": "Parejas que están en la lista y aún no han pagado, mientras se puede pagar: las de los torneos «especiales» de menores\n(los TyC Premium) y las que ha inscrito su federación en la Copa por parejas. Vacía en los demás torneos.",
         "parameters": [
           {
             "name": "idTorneo",
@@ -25031,14 +25031,14 @@
               "null",
               "string"
             ],
-            "description": "Menores (equipos): nombre y apellidos del padre, la madre o el tutor legal que firma."
+            "description": "Menores: nombre y apellidos del padre, la madre o el tutor legal que firma."
           },
           "dniTutor": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Menores (equipos): su DNI."
+            "description": "Menores: su DNI."
           }
         },
         "description": "Firma de las autorizaciones de la inscripción con la clave personal de la licencia."
@@ -26672,9 +26672,16 @@
           "llamar": {
             "type": "boolean",
             "description": "No se paga por la web: hay que llamar a la FEP."
+          },
+          "federacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Copa por parejas: la federación que la ha inscrito; `null` en los de menores."
           }
         },
-        "description": "Pareja de un torneo «especial» de menores (los TyC Premium) que está en la lista de la FEP y aún no ha pagado: no cuenta\ncomo inscrita hasta que paga."
+        "description": "Pareja que está en la lista y aún no ha pagado, así que todavía no cuenta como inscrita: la de un torneo «especial» de\nmenores (los TyC Premium) o la que ha inscrito su federación en la Copa por parejas."
       },
       "InscripcionPortalDto": {
         "required": [

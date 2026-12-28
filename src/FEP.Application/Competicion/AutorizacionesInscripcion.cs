@@ -63,17 +63,15 @@ public sealed partial class AutorizacionesInscripcion(ICertificadosRepository re
             return new(EstadoFirma.NoExiste, Mensaje: "No hay ningún jugador inscrito con ese número.");
         }
 
-        var tutor = Limpio(firma?.Tutor);
-        var dniTutor = Limpio(firma?.DniTutor)?.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
+        var (tutor, dniTutor) = TutorDe(firma);
         if (Comprobar([j], equipos: true, firma) is { } error)
         {
             return error;
         }
 
-        if (j.Menores && (tutor is not { Length: >= 3 and <= MaximoTutor } || dniTutor is null || !DniValido().IsMatch(dniTutor)))
+        if (j.Menores && FaltaTutor(tutor, dniTutor) is { } sinTutor)
         {
-            return new(EstadoFirma.DatosIncorrectos,
-                Mensaje: "Al ser un torneo de menores, las autorizaciones las firma su padre, madre o tutor legal: escribe su nombre y apellidos y su DNI o NIE.");
+            return sinTutor;
         }
 
         if (await ClaveAsync(j, firma!.Clave, ct).ConfigureAwait(false) is { } fallo)
@@ -86,7 +84,10 @@ public sealed partial class AutorizacionesInscripcion(ICertificadosRepository re
         return new(EstadoFirma.Ok, await EquipoAsync(id, ct).ConfigureAwait(false));
     }
 
-    /// <summary>Firma las cláusulas de uno de los dos jugadores de una pareja, el de la licencia que dice, con su clave.</summary>
+    /// <summary>
+    /// Firma las cláusulas de uno de los dos jugadores de una pareja, el de la licencia que dice, con su clave. En menores, como
+    /// Autorizaciones-Firmar.asp de la web del circuito, firma su padre, madre o tutor legal, con su nombre y su DNI.
+    /// </summary>
     public async Task<RespuestaFirma> FirmarParejaAsync(int id, FirmaAutorizacionesDto? firma, CancellationToken ct)
     {
         var jugadores = id > 0 ? await repositorio.ParejaAsync(id, ct).ConfigureAwait(false) : [];
@@ -100,6 +101,13 @@ public sealed partial class AutorizacionesInscripcion(ICertificadosRepository re
             return error;
         }
 
+        var (tutor, dniTutor) = TutorDe(firma);
+        var menores = jugadores[0].Menores;
+        if (menores && FaltaTutor(tutor, dniTutor) is { } sinTutor)
+        {
+            return sinTutor;
+        }
+
         if (firma!.Licencia is not > 0 || jugadores.FirstOrDefault(x => x.Licencia == firma.Licencia) is not { } j)
         {
             return new(EstadoFirma.ClaveIncorrecta, Mensaje: "Esa licencia no es la de ninguno de los dos jugadores de esta pareja.");
@@ -110,9 +118,19 @@ public sealed partial class AutorizacionesInscripcion(ICertificadosRepository re
             return fallo;
         }
 
-        await repositorio.FirmarParejaAsync(id, j.Num, firma.AceptaImagenes!.Value, ct).ConfigureAwait(false);
+        await repositorio.FirmarParejaAsync(id, j.Num, firma.AceptaImagenes!.Value, menores ? tutor : null, menores ? dniTutor : null, ct).ConfigureAwait(false);
         return new(EstadoFirma.Ok, await ParejaAsync(id, ct).ConfigureAwait(false));
     }
+
+    /// <summary>El nombre y el DNI del tutor que vienen en la firma, sin espacios de más.</summary>
+    private static (string? Nombre, string? Dni) TutorDe(FirmaAutorizacionesDto? firma) =>
+        (Limpio(firma?.Tutor), Limpio(firma?.DniTutor)?.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant());
+
+    /// <summary>En menores, el nombre y un DNI o NIE del tutor; <c>null</c> si están bien.</summary>
+    private static RespuestaFirma? FaltaTutor(string? tutor, string? dni) =>
+        tutor is { Length: >= 3 and <= MaximoTutor } && dni is not null && DniValido().IsMatch(dni) ? null
+            : new(EstadoFirma.DatosIncorrectos,
+                Mensaje: "Al ser un torneo de menores, las autorizaciones las firma su padre, madre o tutor legal: escribe su nombre y apellidos y su DNI o NIE.");
 
     /// <summary>Plazo y respuestas obligatorias (LOPD aceptada e imágenes sí o no).</summary>
     private RespuestaFirma? Comprobar(IReadOnlyList<JugadorCertificadoFila> jugadores, bool equipos, FirmaAutorizacionesDto? firma)

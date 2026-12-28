@@ -41,7 +41,8 @@ public sealed class AutorizacionesApiTests(FabricaApi fabrica) : IClassFixture<F
 
         // Pareja 301 con la inscripción aún abierta (en parejas se puede firmar igual): Rosa (firmada) y Tomás (sin firmar).
         public Task<IReadOnlyList<JugadorCertificadoFila>> ParejaAsync(int idInscripcion, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<JugadorCertificadoFila>>(idInscripcion != 301 ? [] :
+            Task.FromResult<IReadOnlyList<JugadorCertificadoFila>>(idInscripcion == 302 ? [J(302, 990206, "MENOR", false, new DateTime(2031, 5, 8), Ahora.AddDays(-10), menores: true, num: 1)]
+                : idInscripcion != 301 ? [] :
             [
                 J(301, 990201, "ROSA", Firmas.Contains("P1") || true, new DateTime(2031, 5, 8), Ahora.AddDays(3), num: 1),
                 J(301, 990202, "TOMAS", Firmas.Exists(f => f.StartsWith("P2", StringComparison.Ordinal)), new DateTime(2031, 5, 8), Ahora.AddDays(3), num: 2),
@@ -57,9 +58,9 @@ public sealed class AutorizacionesApiTests(FabricaApi fabrica) : IClassFixture<F
             return Task.CompletedTask;
         }
 
-        public Task FirmarParejaAsync(int idInscripcion, int num, bool aceptaImagenes, CancellationToken ct)
+        public Task FirmarParejaAsync(int idInscripcion, int num, bool aceptaImagenes, string? tutor, string? dniTutor, CancellationToken ct)
         {
-            Firmas.Add($"P{num}:{(aceptaImagenes ? "S" : "N")}");
+            Firmas.Add($"P{num}:{(aceptaImagenes ? "S" : "N")}{(tutor is null ? "" : $":{tutor}:{dniTutor}")}");
             return Task.CompletedTask;
         }
 
@@ -161,6 +162,25 @@ public sealed class AutorizacionesApiTests(FabricaApi fabrica) : IClassFixture<F
         Assert.Equal("P2:S", Assert.Single(falso.Firmas));
         Assert.True((await bien.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("jugadores")[1].GetProperty("firmado").GetBoolean());
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri(Base + "parejas/999", UriKind.Relative))).StatusCode);
+    }
+
+    [Fact]
+    public async Task En_una_pareja_de_menores_tambien_firma_el_tutor()
+    {
+        var falso = new Falso();
+        var cliente = Cliente(falso);
+
+        var sin = await Firmar(cliente, "parejas/302", new { licencia = 990206, clave = "ClaveM6", aceptaLopd = true, aceptaImagenes = true });
+        Assert.Equal(HttpStatusCode.BadRequest, sin.StatusCode);
+        Assert.Contains("tutor legal", (await sin.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Firmar(cliente, "parejas/302",
+            new { licencia = 990206, clave = "ClaveM6", aceptaLopd = true, aceptaImagenes = true, tutor = "Ana Tutora", dniTutor = "123" })).StatusCode);
+        Assert.Empty(falso.Firmas);
+
+        var bien = await Firmar(cliente, "parejas/302",
+            new { licencia = 990206, clave = "ClaveM6", aceptaLopd = true, aceptaImagenes = false, tutor = " Ana  Tutora ", dniTutor = "x0000009 t" });
+        Assert.Equal(HttpStatusCode.OK, bien.StatusCode);
+        Assert.Equal("P1:N:Ana Tutora:X0000009T", Assert.Single(falso.Firmas));
     }
 
     [Fact]

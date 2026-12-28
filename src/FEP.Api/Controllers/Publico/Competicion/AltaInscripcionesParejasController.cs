@@ -81,8 +81,8 @@ public sealed class AltaInscripcionesParejasController(AltaInscripcionPareja cas
     }
 
     /// <summary>
-    /// Torneos «especiales» de menores (los TyC Premium): parejas que están en la lista de la FEP y aún no han pagado,
-    /// mientras se puede pagar. Vacía en los demás torneos.
+    /// Parejas que están en la lista y aún no han pagado, mientras se puede pagar: las de los torneos «especiales» de menores
+    /// (los TyC Premium) y las que ha inscrito su federación en la Copa por parejas. Vacía en los demás torneos.
     /// </summary>
     /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
     /// <param name="ct">Cancelación de la petición.</param>
