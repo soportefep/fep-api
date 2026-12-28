@@ -6,23 +6,57 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace FEP.Infrastructure.Tests.Datos;
 
-/// <summary>SQL de la inscripción inclusiva: ficha, licencia pendiente e inscripción en la misma transacción. Torneo 7471, que se borra al acabar.</summary>
+/// <summary>
+/// SQL de la inscripción inclusiva: ficha, licencia pendiente e inscripción en la misma transacción. En una base propia, con
+/// copia de las tablas que usa: en la real <c>IdFicha</c> no se numera sola (lo escribe la aplicación, como el ASP) y las
+/// fichas y licencias tienen columnas que el esquema de pruebas no necesitaba. En compatibilidad 100, como la real.
+/// </summary>
 [Collection(ColeccionBaseDatos.Nombre)]
 public sealed class InscripcionInclusivaRepositoryTests(BaseDatosPruebas bd) : IAsyncLifetime
 {
-    private const string Limpiar = """
-        DELETE FROM dbo.SFEP_Inscripciones WHERE IdPrueba = 7471;
-        DELETE FROM dbo.SFEP_Licencia WHERE IdFicha IN (SELECT IdFicha FROM dbo.SFEP_Fichas WHERE Apellido1 = 'Inclusivaprueba');
-        DELETE FROM dbo.SFEP_Fichas WHERE Apellido1 = 'Inclusivaprueba';
+    private const string Base = "FEP_Pruebas_Inclusiva";
+    private const string Origen = BaseDatosPruebas.NombreBd + ".dbo.";
+
+    // El UNION ALL quita la numeración automática de IdFicha.
+    private const string Tablas = $"""
+        SELECT * INTO dbo.SFEP_Fichas FROM (SELECT * FROM {Origen}SFEP_Fichas UNION ALL SELECT * FROM {Origen}SFEP_Fichas WHERE 1 = 0) AS f;
+        SELECT * INTO dbo.SFEP_Licencia FROM {Origen}SFEP_Licencia;
+        SELECT * INTO dbo.SFEP_Inscripciones FROM {Origen}SFEP_Inscripciones;
+        SELECT * INTO dbo.SFEP_Clubes FROM {Origen}SFEP_Clubes;
+        SELECT * INTO dbo.SFEP_Federaciones FROM {Origen}SFEP_Federaciones;
+        SELECT * INTO dbo.SFEP_Comunidades FROM {Origen}SFEP_Comunidades;
+        SELECT * INTO dbo.SFEP_RankingFinal FROM {Origen}SFEP_RankingFinal;
+        ALTER TABLE dbo.SFEP_Fichas ADD Menor char(1) NULL, AfiliadoFIP char(1) NULL, DobleNacionalidad char(1) NULL, ModUsuario int NULL,
+            Apellidos varchar(200) NULL, ResidenciaPermanente char(1) NULL;
+        ALTER TABLE dbo.SFEP_Licencia ADD FechaRenovacion datetime NULL, FP varchar(5) NULL, Estado varchar(5) NULL, FechaCambioEstado datetime NULL,
+            FechaTramitado datetime NULL, Modfecha datetime NULL, ModUsuario int NULL, Inhabilitada char(1) NULL, OrderPasarela int NULL;
         """;
 
-    public Task InitializeAsync() => Soporte.Docker.Disponible ? Escalar(Limpiar) : Task.CompletedTask;
+    private string Cadena => new SqlConnectionStringBuilder(bd.CadenaConexion) { InitialCatalog = Base }.ConnectionString;
 
-    public Task DisposeAsync() => Soporte.Docker.Disponible ? Escalar(Limpiar) : Task.CompletedTask;
+    public async Task InitializeAsync()
+    {
+        if (Soporte.Docker.Disponible)
+        {
+            await BorrarAsync();
+            await BaseDatosPruebas.EjecutarAsync(bd.CadenaConexion, $"CREATE DATABASE {Base} COLLATE Modern_Spanish_CI_AS;");
+            await BaseDatosPruebas.EjecutarAsync(bd.CadenaConexion, $"ALTER DATABASE {Base} SET COMPATIBILITY_LEVEL = 100;");
+            await BaseDatosPruebas.EjecutarAsync(Cadena, Tablas);
+        }
+    }
+
+    public Task DisposeAsync() => Soporte.Docker.Disponible ? BorrarAsync() : Task.CompletedTask;
+
+    private Task BorrarAsync()
+    {
+        SqlConnection.ClearAllPools();
+        return BaseDatosPruebas.EjecutarAsync(bd.CadenaConexion,
+            $"IF DB_ID('{Base}') IS NOT NULL BEGIN ALTER DATABASE {Base} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE {Base}; END;");
+    }
 
     private async Task<object?> Escalar(string sql)
     {
-        await using var conexion = new SqlConnection(bd.CadenaConexion);
+        await using var conexion = new SqlConnection(Cadena);
         await conexion.OpenAsync();
         await using var orden = new SqlCommand(sql, conexion);
         return await orden.ExecuteScalarAsync();
@@ -31,7 +65,7 @@ public sealed class InscripcionInclusivaRepositoryTests(BaseDatosPruebas bd) : I
     private async Task<T> Repo<T>(Func<IInscripcionInclusivaRepository, Task<T>> accion)
     {
         var configuracion = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:FEP"] = bd.CadenaConexion })
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:FEP"] = Cadena })
             .Build();
         await using var servicios = new ServiceCollection().AddFepInfrastructure(configuracion).BuildServiceProvider();
         await using var ambito = servicios.CreateAsyncScope();
