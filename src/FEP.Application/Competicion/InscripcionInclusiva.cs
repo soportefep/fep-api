@@ -91,7 +91,7 @@ public sealed class InscripcionInclusiva(
 
         return await inscripciones.JugadorAsync(licencia, Anio(t), ct).ConfigureAwait(false) is { } f
             ? new(true, NombreCompleto(f.Nombre, f.Apellido1, f.Apellido2))
-            : new(false, null);
+            : new(false, null, Anio: Anio(t));
     }
 
     /// <summary>Comprueba a la persona y la inscribe.</summary>
@@ -229,7 +229,7 @@ public sealed class InscripcionInclusiva(
 
         if (await inscripciones.JugadorAsync(p.Licencia.Value, Anio(t), ct).ConfigureAwait(false) is not { } f)
         {
-            return (null, "No encontramos esa licencia de jugador/a de este año en la FEP. Ponte en contacto con la FEP o con tu federación autonómica.");
+            return (null, $"No encontramos esa licencia de jugador/a de {Anio(t).ToString(CultureInfo.InvariantCulture)} en la FEP. Comprueba el número y que esté renovada para ese año. Si no, ponte en contacto con la FEP o con tu federación autonómica.");
         }
 
         if (Dni(f.Dni).Length == 0 || f.FechaNac is not { } nacido)
@@ -249,7 +249,7 @@ public sealed class InscripcionInclusiva(
 
         if (Es(f.Tramitado, "N"))
         {
-            return (null, "Tenemos una incidencia en la renovación de su licencia de este año.");
+            return (null, $"Tenemos una incidencia en la renovación de su licencia de {Anio(t).ToString(CultureInfo.InvariantCulture)}. Ponte en contacto con tu federación autonómica.");
         }
 
         if (await inscripciones.SancionadoAsync(f.Licencia, false, ct).ConfigureAwait(false))

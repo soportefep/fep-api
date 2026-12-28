@@ -330,13 +330,13 @@ public sealed partial class AltaInscripcionPareja(
         {
             return await repositorio.NombreTecnicoAsync(licencia, anio, ct).ConfigureAwait(false) is { } n
                 ? new(true, n.Registro ? Texto.Limpio(n.Nombre) : null)
-                : new(false, null);
+                : new(false, null, Anio: anio);
         }
 
         return await repositorio.JugadorAsync(licencia, anio, ct, EsSilla(t.Circuito)).ConfigureAwait(false) is { } f
             ? new(true, EsMenores(t.ModalidadTorneo) ? Texto.Limpio(f.Nombre) : NombreCompleto(f),
                 EsVeteranos(t.ModalidadTorneo) ? Texto.Limpio(f.Genero)?.ToUpperInvariant() : null)
-            : new(false, null);
+            : new(false, null, Anio: anio);
     }
 
     /// <summary>El año de las licencias: el del torneo.</summary>
@@ -465,7 +465,7 @@ public sealed partial class AltaInscripcionPareja(
         foreach (var (n, j) in formulario)
         {
             var f = await repositorio.JugadorAsync(j.Licencia!.Value, anio, ct, silla).ConfigureAwait(false);
-            if (Identidad(f, j, menores, silla) is { } error)
+            if (Identidad(f, j, anio, menores, silla) is { } error)
             {
                 errores.Add($"Jugador/a {n}: {error}");
             }
@@ -518,7 +518,7 @@ public sealed partial class AltaInscripcionPareja(
         {
             if (!await repositorio.TecnicoAsync(lc, anio, ct).ConfigureAwait(false))
             {
-                return Mal($"La licencia {lc.ToString(CultureInfo.InvariantCulture)} no es de un técnico/a con la licencia renovada este año. Déjala en blanco si no lleváis coach.");
+                return Mal($"La licencia {lc.ToString(CultureInfo.InvariantCulture)} no es de un técnico/a con la licencia renovada para {anio.ToString(CultureInfo.InvariantCulture)}. Déjala en blanco si no lleváis coach.");
             }
 
             coach = lc;
@@ -808,11 +808,11 @@ public sealed partial class AltaInscripcionPareja(
     /// Que la licencia exista y sea de quien dice (DNI y fecha de nacimiento de la ficha), como el ASP. En menores, solo la
     /// fecha de nacimiento.
     /// </summary>
-    private static string? Identidad(JugadorAltaFila? f, JugadorAltaDto j, bool menores, bool silla)
+    private static string? Identidad(JugadorAltaFila? f, JugadorAltaDto j, int anio, bool menores, bool silla)
     {
         if (f is null)
         {
-            return $"no encontramos su licencia de {(silla ? "silla" : "jugador/a")} de este año en la FEP. Si no la encuentras, ponte en contacto con la FEP o con tu federación autonómica.";
+            return string.Create(CultureInfo.InvariantCulture, $"no encontramos su licencia de {(silla ? "silla" : "jugador/a")} de {anio} en la FEP. Comprueba el número y que esté renovada para ese año. Si no, ponte en contacto con la FEP o con tu federación autonómica.");
         }
 
         var dni = Dni(f.Dni);
@@ -832,7 +832,7 @@ public sealed partial class AltaInscripcionPareja(
         }
 
         return string.Equals(Texto.Limpio(f.Tramitado), "N", StringComparison.OrdinalIgnoreCase)
-            ? "tenemos una incidencia en la renovación de su licencia de este año."
+            ? string.Create(CultureInfo.InvariantCulture, $"tenemos una incidencia en la renovación de su licencia de {anio}. Ponte en contacto con tu federación autonómica.")
             : null;
     }
 

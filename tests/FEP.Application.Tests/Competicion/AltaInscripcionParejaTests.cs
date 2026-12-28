@@ -44,6 +44,7 @@ public sealed class AltaInscripcionParejaTests
         public string Modalidad { get; init; } = "ABSOLUTO";
         public string Liga { get; init; } = "N";
         public string Circuito { get; init; } = "";
+        public int Anio { get; init; } = 2026;
         public DateTime Fin { get; init; } = new(2026, 12, 20, 14, 0, 0);
         public string Solo { get; init; } = "N";
         public int? ClubAutonomia { get; init; }
@@ -70,7 +71,7 @@ public sealed class AltaInscripcionParejaTests
         public bool Pagada { get; set; }
 
         public Task<TorneoAltaFila?> TorneoAsync(int idTorneo, CancellationToken ct) => Task.FromResult(idTorneo == 31400
-            ? new TorneoAltaFila(31400, Nombre, "S", 0, 2026, "PAREJAS", Modalidad, Circuito, Liga, Fin, Solo, "S", 50, "<p>Info</p>", "<p>&nbsp;</p>")
+            ? new TorneoAltaFila(31400, Nombre, "S", 0, Anio, "PAREJAS", Modalidad, Circuito, Liga, Fin, Solo, "S", 50, "<p>Info</p>", "<p>&nbsp;</p>")
             : null);
 
         public async Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
@@ -339,14 +340,23 @@ public sealed class AltaInscripcionParejaTests
     }
 
     [Fact]
+    public async Task Los_avisos_de_la_licencia_dicen_el_anio_del_torneo_no_el_de_hoy()
+    {
+        var caso = Caso(new Falso { Anio = 2027 });   // hoy es diciembre de 2026
+        Assert.Equal(2027, (await caso.NombreAsync(31400, 9999, false, default))!.Anio);
+        Assert.Contains("jugador/a de 2027 en la FEP", (await caso.InscribirAsync(31400, Pareja(j2: Bea with { Licencia = 9999 }), default)).Mensaje, StringComparison.Ordinal);
+        Assert.Contains("renovada para 2027", (await caso.InscribirAsync(31400, Pareja() with { LicenciaCoach = 1001 }, default)).Mensaje, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Dice_de_quien_es_una_licencia_mientras_la_inscripcion_esta_abierta()
     {
         var caso = Caso(new Falso());
         Assert.Equal(new NombreLicenciaDto(true, "ANA PRUEBA UNO"), await caso.NombreAsync(31400, 1001, false, default));
-        Assert.Equal(new NombreLicenciaDto(false, null), await caso.NombreAsync(31400, 9999, false, default));
+        Assert.Equal(new NombreLicenciaDto(false, null, Anio: 2026), await caso.NombreAsync(31400, 9999, false, default));
         Assert.Equal(new NombreLicenciaDto(true, "TINA PRUEBA"), await caso.NombreAsync(31400, 777, true, default));
         Assert.Equal(new NombreLicenciaDto(true, null), await caso.NombreAsync(31400, 778, true, default));    // no está en el registro
-        Assert.Equal(new NombreLicenciaDto(false, null), await caso.NombreAsync(31400, 1001, true, default));  // no es de técnico
+        Assert.Equal(new NombreLicenciaDto(false, null, Anio: 2026), await caso.NombreAsync(31400, 1001, true, default));  // no es de técnico
 
         Assert.Equal("LUCA", (await Caso(new Falso { Modalidad = "MENORES" }).NombreAsync(31400, 2005, false, default))!.Nombre);
         // El género, solo en veteranos: decide las categorías que se ofrecen.
@@ -362,8 +372,8 @@ public sealed class AltaInscripcionParejaTests
         var f = new Falso();
         async Task<string?> Error(InscribirParejaDto p, Falso? otro = null) => (await Caso(otro ?? f).InscribirAsync(31400, p, default)).Mensaje;
 
-        Assert.Contains("no encontramos su licencia", await Error(Pareja(j2: Bea with { Licencia = 9999 })), StringComparison.Ordinal);
-        Assert.Contains("incidencia en la renovación", await Error(Pareja(j2: new(1004, "22222222J", new DateOnly(1993, 3, 3), null, "otro@ejemplo.test"))), StringComparison.Ordinal);
+        Assert.Contains("no encontramos su licencia de jugador/a de 2026", await Error(Pareja(j2: Bea with { Licencia = 9999 })), StringComparison.Ordinal);
+        Assert.Contains("incidencia en la renovación de su licencia de 2026", await Error(Pareja(j2: new(1004, "22222222J", new DateOnly(1993, 3, 3), null, "otro@ejemplo.test"))), StringComparison.Ordinal);
         Assert.Contains("misma licencia", await Error(Pareja(j2: Ana())), StringComparison.Ordinal);
         Assert.Contains("no es de un técnico", await Error(Pareja(coach: 123)), StringComparison.Ordinal);
         Assert.Contains("Jugador/a 2: su año de nacimiento", await Error(Pareja(j2: new(1005, "33333333P", new DateOnly(2012, 4, 4), null, "otro@ejemplo.test"))), StringComparison.Ordinal);

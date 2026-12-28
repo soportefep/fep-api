@@ -29811,6 +29811,16 @@
               "string"
             ],
             "description": "«M» o «F», solo en veteranos: con el de los dos se sabe qué categorías pueden elegir."
+          },
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Si no está renovada, el año de la licencia que hace falta: el del torneo.",
+            "format": "int32"
           }
         },
         "description": "De quién es una licencia, al escribirla en el formulario."
