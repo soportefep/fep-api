@@ -34089,6 +34089,16 @@
               "$ref": "#/components/schemas/ClasificatorioDto"
             },
             "description": "Clasificatorios de menores de cada federación, si este torneo es el que los agrupa (Camp_Clasificatorio.asp); vacío en los demás."
+          },
+          "grupos": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Grupo del torneo, como en el listado: `absoluto`, `menores`, `veteranos` o `silla` (que tiene la modalidad ABSOLUTO)."
           }
         },
         "description": "Ficha de un torneo (sin cuadros: están en los endpoints de cuadros)."

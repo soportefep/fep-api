@@ -48,6 +48,10 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
                 4005, 0, 2027, "Clasificatorio territorial", new DateTime(2027, 2, 1), new DateTime(2027, 2, 2), "28", "Varias", "S",
                 "PAREJAS", "MENORES ", null, new DateTime(2027, 1, 20, 12, 0, 0), null,
                 null, null, null, null, null, null, "N", null, "S", "N", null, null, null, null, null),
+            4015 => new TorneoDatosFila(
+                4015, 0, 2019, "Open Nacional", new DateTime(2019, 2, 1), new DateTime(2019, 2, 2), "28", "Madrid", "S",
+                "PAREJAS", "ABSOLUTO", null, new DateTime(2019, 1, 20, 12, 0, 0), null,
+                null, null, null, null, null, null, "N", null, "S", "N", null, null, null, null, null, Circuito: "SILLA "),
             _ => (TorneoDatosFila?)null,
         });
 
@@ -205,6 +209,16 @@ public sealed class DatosTorneoLegacyTests(FabricaApi fabrica) : IClassFixture<F
         Assert.True(ficha.GetProperty("liga").GetBoolean());
         Assert.Equal("Primera Equipos", ficha.GetProperty("categorias")[0].GetProperty("nombre").GetString());
         Assert.Equal(15.5m, ficha.GetProperty("categorias")[0].GetProperty("cuota").GetDecimal());   // la del desglose, no los 100 de la liga
+    }
+
+    [Theory]
+    [InlineData(4003, "absoluto")]
+    [InlineData(4015, "silla")]   // su modalidad también es ABSOLUTO
+    public async Task La_ficha_dice_el_grupo_del_torneo(int id, string grupo)
+    {
+        var ficha = await Api().CreateClient().GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/competicion/torneos/{id}", UriKind.Relative));
+
+        Assert.Equal(grupo, Assert.Single(ficha.GetProperty("grupos").EnumerateArray()).GetString());
     }
 
     [Theory]

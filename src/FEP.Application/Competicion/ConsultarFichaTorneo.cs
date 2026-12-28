@@ -136,7 +136,8 @@ public sealed partial class ConsultarFichaTorneo(IDatosTorneoRepository reposito
             TextoONulo(t.Liga) == "S",
             !equipos && string.Equals(TextoONulo(t.Circuito), "INCLUSIVO", StringComparison.OrdinalIgnoreCase),
             [.. clasificatorios.Select(c => new ClasificatorioDto(
-                c.IdPrueba, c.IdFederacion, TextoONulo(c.Federacion), c.Torneo?.Trim() ?? string.Empty, Dia(c.FechaInicio), Dia(c.FechaFin), TextoONulo(c.Ciudad)))]);
+                c.IdPrueba, c.IdFederacion, TextoONulo(c.Federacion), c.Torneo?.Trim() ?? string.Empty, Dia(c.FechaInicio), Dia(c.FechaFin), TextoONulo(c.Ciudad)))],
+            GruposCompeticion.DeTorneo(t.ModalidadTorneo, t.Torneo, t.Circuito));
 
         static string Genero(string? genero) => TextoONulo(genero)?.ToUpperInvariant() ?? string.Empty;
     }
