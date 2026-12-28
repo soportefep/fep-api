@@ -96,10 +96,41 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
             ValueTask.CompletedTask;
     }
 
-    private HttpClient Cliente(Falso falso, bool conPago = true) => fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+    /// <summary>Copa por parejas: sin federaciones con clave, el torneo es de los normales.</summary>
+    private sealed class CopaFalsa(params FederacionConClaveFila[] federaciones) : ICopaParejasRepository
+    {
+        public Task<IReadOnlyList<FederacionConClaveFila>> FederacionesAsync(int idTorneo, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FederacionConClaveFila>>(federaciones);
+
+        public Task<PendienteCopaFila?> PorCodigoAsync(int idTorneo, string codigo, CancellationToken ct) => Task.FromResult(codigo == "7400-901-1234"
+            ? new PendienteCopaFila(901, "M", "ABSOLUTO", [1001, 1002], ["Rosa Prueba", "Tomas Prueba"], false, false) : null);
+
+        public Task<InscripcionGuardada?> PrepararPagoAsync(int id, CancellationToken ct) =>
+            Task.FromResult<InscripcionGuardada?>(new(id, 77, "7400-901-1234"));
+    }
+
+    [Fact]
+    public async Task En_la_Copa_se_paga_con_el_codigo_y_la_clave_no_sale_nunca()
+    {
+        var copa = new CopaFalsa(new FederacionConClaveFila(13, "Federación Prueba", "SECRETA1"));
+        var cliente = Cliente(new Falso(), copa: copa);
+        var formulario = await cliente.GetStringAsync(new Uri($"{Base}torneos/7400/formulario", UriKind.Relative));
+        Assert.Equal(13, JsonDocument.Parse(formulario).RootElement.GetProperty("federaciones")[0].GetProperty("id").GetInt32());
+        Assert.DoesNotContain("SECRETA1", formulario, StringComparison.Ordinal);
+
+        using var bien = await cliente.PostAsJsonAsync(new Uri($"{Base}torneos/7400/pago", UriKind.Relative), new { codigo = "7400-901-1234" });
+        Assert.Equal(HttpStatusCode.Created, bien.StatusCode);
+        Assert.Equal(50m, JsonDocument.Parse(await bien.Content.ReadAsStringAsync()).RootElement.GetProperty("importe").GetDecimal());
+
+        using var mal = await cliente.PostAsJsonAsync(new Uri($"{Base}torneos/7400/pago", UriKind.Relative), new { codigo = "7400-901-9999" });
+        Assert.Equal(HttpStatusCode.NotFound, mal.StatusCode);
+    }
+
+    private HttpClient Cliente(Falso falso, bool conPago = true, CopaFalsa? copa = null) => fabrica.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
     {
         s.AddSingleton<IAltaInscripcionesRepository>(falso);
         s.AddSingleton<IEnvioCorreo>(falso);
+        s.AddSingleton<ICopaParejasRepository>(copa ?? new CopaFalsa());
         s.AddSingleton<IReloj>(falso);
         s.AddSingleton<IOutputCacheStore>(falso.Cache);
         s.AddSingleton(conPago

@@ -170,6 +170,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             DECLARE @Codigo varchar(40) = CAST(@IdPrueba AS varchar(12)) + '-' + CAST(@Id AS varchar(12)) + '-' + CAST(@Sufijo AS varchar(6));
             UPDATE SFEP_Inscripciones SET Aleatorio = @Codigo WHERE IdInsc = @Id;
             {(p.CuotaMenores is null ? "" : "UPDATE SFEP_Inscripciones SET Coach2 = 0, PlazaPremium = '', PlazaFed = 0, ImporteJug1 = @Importe, ImporteJug2 = @Importe WHERE IdInsc = @Id;")}
+            {(p.Federacion is null ? "" : "UPDATE SFEP_Inscripciones SET Ayuntamiento = @Federacion WHERE IdInsc = @Id;")}
             SELECT @Id AS Id, @Pedido AS Pedido, @Codigo AS Codigo;
             """;
         var j1 = p.Jugador1.Ficha;
@@ -193,6 +194,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             Reubicar = A(p.Reubicar, 1),
             p.Sufijo,
             Importe = p.CuotaMenores,
+            Federacion = A(p.Federacion?.ToString(CultureInfo.InvariantCulture), 10),
         };
 
         await using var transaccion = await conexion.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct).ConfigureAwait(false);
@@ -209,11 +211,12 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
     public async Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct)
     {
         // Torneo_Inscritos.asp de la web del circuito: con el torneo «Especial», la lista lleva también las no pagadas, con
-        // «Pagar» o, con Newsletters = 'S', «Llamar a FEP». Se quitan las que ya pagaron con otra inscripción.
+        // «Pagar» o, con Newsletters = 'S', «Llamar a FEP». También si Redsys cobró otro importe
+        // (IMPORTE): lo mira la FEP y no se cobra otra vez. Se quitan las que ya pagaron con otra inscripción.
         static string Nombre(int n) => $"LTRIM(RTRIM(COALESCE({Txt($"i.Jug{n}_Nombre")}, N'') + N' ' + COALESCE({Txt($"i.Jug{n}_Apellido1")}, N'') + N' ' + COALESCE({Txt($"i.Jug{n}_Apellido2")}, N'')))";
         var sql = $"""
             SELECT i.IdInsc AS Id, {Txt("i.Genero", 10)} AS Genero, {Txt("i.Categoria", 50)} AS Categoria, {Txt("i.PlazaPremium", 50)} AS Plaza,
-                   CAST(CASE WHEN {Txt("i.Newsletters", 10)} = N'S' THEN 1 ELSE 0 END AS bit) AS Llamar,
+                   CAST(CASE WHEN {Txt("i.Newsletters", 10)} = N'S' OR {Txt("i.PagoTPV", 20)} = N'IMPORTE' THEN 1 ELSE 0 END AS bit) AS Llamar,
                    COALESCE(i.Jug1_Licencia, 0) AS Licencia1, COALESCE(i.Jug2_Licencia, 0) AS Licencia2, {Nombre(1)} AS Jugador1, {Nombre(2)} AS Jugador2
             FROM SFEP_Inscripciones AS i
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = i.IdPrueba
@@ -241,7 +244,8 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             DECLARE @Contador int, @Pedido int, @Pago nvarchar(20), @Codigo nvarchar(100), @Torneo int;
             SELECT @Contador = COALESCE({Entero("ContadorPasarela")}, 0) FROM SFEP_Federaciones WITH (UPDLOCK) WHERE IdFederacion = 0;
             SELECT @Torneo = i.IdPrueba, @Pedido = {Entero("i.IdTPV")}, @Pago = COALESCE({Txt("i.PagoTPV", 20)}, N''), @Codigo = COALESCE({Txt("i.Aleatorio", 100)}, N'')
-            FROM SFEP_Inscripciones AS i WITH (UPDLOCK) WHERE i.IdInsc = @Id AND {SinPagar};
+            FROM SFEP_Inscripciones AS i WITH (UPDLOCK)
+            WHERE i.IdInsc = @Id AND {SinPagar} AND COALESCE({Txt("i.PagoTPV", 20)}, N'') <> N'IMPORTE';
             IF @Torneo IS NOT NULL
             BEGIN
                 IF @Pago <> N'' OR @Pedido IS NULL OR @Pedido < 1 OR @Pedido > @Contador

@@ -46,10 +46,12 @@ public sealed record JugadorNuevo(JugadorAltaFila Ficha, string? Movil, string? 
 /// </summary>
 /// <param name="Reubicar">Veteranos: «S» o «N», si aceptan que se les cambie de categoría si en la suya no hay mínimo.</param>
 /// <param name="CuotaMenores">Menores: la cuota de cada uno, que la gestión lee de la inscripción (<c>ImporteJug1</c> y <c>ImporteJug2</c>).</param>
+/// <param name="Federacion">Copa por parejas: la federación que inscribe, donde la guardaba el ASP (<c>Ayuntamiento</c>).</param>
 /// <param name="Sufijo">Número aleatorio del final del código de inscripción (<c>{torneo}-{inscripción}-{sufijo}</c>).</param>
 public sealed record NuevaInscripcionPareja(
     int IdTorneo, JugadorNuevo Jugador1, JugadorNuevo? Jugador2, string Genero, string Categoria, string? Observaciones,
-    int Coach, int Sufijo, DateTime Ahora, string? Reubicar = null, decimal? CuotaMenores = null);
+    int Coach, int Sufijo, DateTime Ahora, string? Reubicar = null, decimal? CuotaMenores = null,
+    int? Federacion = null);
 
 /// <summary>Inscripción guardada: su id, el número de pedido de la pasarela y el código de inscripción.</summary>
 public sealed record InscripcionGuardada(int Id, int Pedido, string Codigo);
@@ -59,7 +61,7 @@ public sealed record InscripcionGuardada(int Id, int Pedido, string Codigo);
 /// </summary>
 /// <param name="Licencias">Las de sus jugadores, para no repetir una pareja con dos intentos.</param>
 /// <param name="Plaza">Por dónde tiene la plaza: una federación o «TYC» (<c>PlazaPremium</c>).</param>
-/// <param name="Llamar">La FEP pide que llamen en lugar de pagar por la web (<c>Newsletters = 'S'</c>).</param>
+/// <param name="Llamar">Tienen que llamar en lugar de pagar por la web: lo pide la FEP (<c>Newsletters = 'S'</c>) o Redsys ya les cobró otro importe.</param>
 public sealed record InscripcionPendienteFila(
     int Id, string? Genero, string? Categoria, string? Plaza, bool Llamar, IReadOnlyList<int> Licencias, IReadOnlyList<string> Jugadores);
 
@@ -221,8 +223,9 @@ public sealed record RespuestaPagoInscripcion(EstadoPagoInscripcion Estado, Pago
 /// inhabilitación nacional. Chico y chica van a la categoría mixta, si el torneo la tiene: el ASP la ofrecía y luego guardaba
 /// la del jugador 1. El coach y «Busco pareja» se anotan al pagar, no al rellenar el formulario.</para>
 /// </summary>
-public sealed class AltaInscripcionPareja(
-    IAltaInscripcionesRepository repositorio, IEnvioCorreo correo, IHtmlSeguro html, OpcionesPagoInscripcion pago, IReloj reloj)
+public sealed partial class AltaInscripcionPareja(
+    IAltaInscripcionesRepository repositorio, IEnvioCorreo correo, IHtmlSeguro html, OpcionesPagoInscripcion pago, IReloj reloj,
+    ICopaParejasRepository? copa = null, IntentosClaveClub? intentos = null)
 {
     /// <summary>Caracteres de las observaciones si el torneo las pide sin decir cuántos.</summary>
     public const int ObservacionesPorDefecto = 200;
@@ -241,7 +244,8 @@ public sealed class AltaInscripcionPareja(
         }
 
         var desgloses = await DesglosesAsync(idTorneo, ct).ConfigureAwait(false);
-        var motivo = Motivo(t, desgloses);
+        var federaciones = await FederacionesCopaAsync(t, ct).ConfigureAwait(false);
+        var motivo = Motivo(t, desgloses) ?? FaltanClaves(t, federaciones);
         var veteranos = EsVeteranos(t.ModalidadTorneo);
         var menores = EsMenores(t.ModalidadTorneo);
         if (veteranos || menores)
@@ -257,7 +261,8 @@ public sealed class AltaInscripcionPareja(
             veteranos || menores ? CuotasPorEdad(desgloses, menores) : [.. desgloses.Where(d => Texto.Limpio(d.Tipo)?.ToUpperInvariant() == Categoria)
                 .Select(d => Texto.Requerido(d.Genero).ToUpperInvariant()).Where(g => g is "M" or "F" or "X").Distinct()
                 .OrderBy(g => g switch { "M" => 0, "F" => 1, _ => 2 })
-                .Select(g => new CuotaInscripcionParejaDto(g, NombreCategoria(Categoria, g), Cuota(desgloses, g)))], veteranos, menores);
+                .Select(g => new CuotaInscripcionParejaDto(g, NombreCategoria(Categoria, g), Cuota(desgloses, g)))], veteranos, menores,
+            Opciones(federaciones));
     }
 
     /// <summary>
@@ -284,12 +289,14 @@ public sealed class AltaInscripcionPareja(
         }
 
         var desgloses = await DesglosesAsync(idTorneo, ct).ConfigureAwait(false);
-        if (Motivo(t, desgloses) is { } motivo)
+        var federaciones = await FederacionesCopaAsync(t, ct).ConfigureAwait(false);
+        if ((Motivo(t, desgloses) ?? FaltanClaves(t, federaciones)) is { } motivo)
         {
             return new(EstadoAltaInscripcion.NoDisponible, Mensaje: motivo switch
             {
                 TorneoCancelado.Motivo => TorneoCancelado.SinInscripciones,
                 "cerrada" => "La inscripción de este torneo está cerrada.",
+                SinClaves => "En este torneo inscribe la federación autonómica y aún no están dadas las claves. Ponte en contacto con la FEP.",
                 "liga" => "Las ligas por parejas no se inscriben por la web. Escribe a competicion@padelfederacion.es.",
                 "sin-pago" => "La inscripción con pago aún no está disponible en esta web. Inscríbete en la web actual de la FEP.",
                 _ => "Este torneo se inscribe en la web actual de la FEP.",
@@ -310,6 +317,12 @@ public sealed class AltaInscripcionPareja(
         if (!p.AceptaPrivacidad)
         {
             return Mal("Tienes que aceptar la política de privacidad.");
+        }
+
+        // Copa por parejas: antes de mirar a los jugadores, la clave de la federación.
+        if (federaciones.Count > 0 && ErrorClave(idTorneo, federaciones, p) is { } errorClave)
+        {
+            return Mal(errorClave);
         }
 
         // Datos del formulario. En menores no se pide el DNI, como en la web del circuito.
@@ -341,6 +354,11 @@ public sealed class AltaInscripcionPareja(
         if (Campo(p.Jugador1.Email, 150) is null)
         {
             return Mal("Escribe el email del jugador/a 1: ahí os mandamos el resguardo con el código de inscripción.");
+        }
+
+        if (federaciones.Count > 0 && !individual && Campo(p.Jugador2!.Email, 150) is null)
+        {
+            return Mal("Escribe el email del jugador/a 2: a los dos les mandamos el enlace para pagar.");
         }
 
         if (!individual && p.Jugador1.Licencia == p.Jugador2!.Licencia)
@@ -447,15 +465,17 @@ public sealed class AltaInscripcionPareja(
             : null;
         var nueva = new NuevaInscripcionPareja(idTorneo, j1, j2, genero, categoria, observaciones, coach,
             RandomNumberGenerator.GetInt32(1000, 10_000), reloj.AhoraMadrid.DateTime, !veteranos ? null : p.AceptaReubicacion == true ? "S" : "N",
-            menores ? cuota : null);
+            menores ? cuota : null, federaciones.Count > 0 ? p.IdFederacion : null);
         var guardada = await repositorio.GuardarAsync(nueva, ct).ConfigureAwait(false);
 
         var importe = cuota * fichas.Count;
         var torneo = Texto.Limpio(t.Torneo) ?? "Torneo";
         var jugadores = fichas.Select(NombreCompleto).ToList();
+        var avisados = federaciones.Count > 0
+            && await AvisarPagoAsync(NombreFederacion(federaciones.First(f => f.Id == p.IdFederacion)), t, nueva, guardada, importe, ct).ConfigureAwait(false);
         return new(EstadoAltaInscripcion.Creada, new InscripcionParejaCreadaDto(
             guardada.Id, idTorneo, torneo, NombreCategoria(categoria, genero), jugadores, importe,
-            Pago(guardada, importe, $"{torneo}-{guardada.Id.ToString(CultureInfo.InvariantCulture)}")));
+            Pago(guardada, importe, $"{torneo}-{guardada.Id.ToString(CultureInfo.InvariantCulture)}"), avisados));
     }
 
     /// <summary>

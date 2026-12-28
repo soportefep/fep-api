@@ -11,7 +11,7 @@ namespace FEP.Contracts.Competicion;
 /// <param name="Motivo">
 /// Por qué no se puede, si no se puede: <c>cancelado</c> (el torneo), <c>cerrada</c> (fuera de plazo), <c>liga</c> (liga por
 /// parejas: no se inscribe por la web), <c>web-actual</c> (este tipo de torneo se
-/// inscribe en la web actual) o <c>sin-pago</c> (la pasarela de pago no está configurada en el servidor).
+/// inscribe en la web actual), <c>sin-claves</c> (Copa por parejas sin claves de federación todavía) o <c>sin-pago</c> (la pasarela de pago no está configurada en el servidor).
 /// </param>
 /// <param name="SoloUnJugador">Inscripción individual (<c>InscripcionSolo</c>): sin jugador/a 2.</param>
 /// <param name="MaxObservaciones">Caracteres máximos de las observaciones; 0 si el torneo no las pide.</param>
@@ -22,10 +22,14 @@ namespace FEP.Contracts.Competicion;
 /// <param name="Cuotas">Cuota por jugador/a de cada género del torneo; en veteranos y menores, de cada categoría de edad y género.</param>
 /// <param name="Veteranos">Hay que mandar también la categoría de edad y si se acepta la reubicación.</param>
 /// <param name="Menores">Hay que mandar también la categoría de edad; el DNI no hace falta.</param>
+/// <param name="Federaciones">
+/// Copa por parejas: inscribe una de estas federaciones, con su clave en el torneo (<c>IdFederacion</c> y <c>ClaveFederacion</c>).
+/// <c>null</c> en los demás torneos.
+/// </param>
 public sealed record FormularioInscripcionParejaDto(
     int IdTorneo, string Torneo, DateTime? FinInscripcion, bool Abierta, string? Motivo, bool SoloUnJugador, int MaxObservaciones,
     int? AnioMin, int? AnioMax, string? Informacion, string? Condiciones, IReadOnlyList<CuotaInscripcionParejaDto> Cuotas,
-    bool Veteranos = false, bool Menores = false);
+    bool Veteranos = false, bool Menores = false, IReadOnlyList<FederacionCopaDto>? Federaciones = null);
 
 /// <summary>Cuota por jugador/a de un género.</summary>
 /// <param name="Genero">M, F o X.</param>
@@ -53,9 +57,15 @@ public sealed record JugadorAltaDto(int? Licencia, string? Dni, DateOnly? FechaN
 /// <param name="AceptaPrivacidad">Acepta la política de privacidad.</param>
 /// <param name="Categoria">Veteranos y menores: categoría de edad, una de las del formulario. El género sale de las fichas.</param>
 /// <param name="AceptaReubicacion">Veteranos: si aceptan cambiar de categoría cuando en la suya no hay mínimo.</param>
+/// <param name="IdFederacion">Copa por parejas: la federación que inscribe, una de las del formulario.</param>
+/// <param name="ClaveFederacion">Copa por parejas: la clave de esa federación en el torneo.</param>
 public sealed record InscribirParejaDto(
     JugadorAltaDto? Jugador1, JugadorAltaDto? Jugador2, int? LicenciaCoach, string? Observaciones, bool AceptaPrivacidad,
-    string? Categoria = null, bool? AceptaReubicacion = null);
+    string? Categoria = null, bool? AceptaReubicacion = null, int? IdFederacion = null, string? ClaveFederacion = null);
+
+/// <summary>Pagar una inscripción que hizo la federación (<c>POST /api/v1/competicion/inscripciones/parejas/torneos/{id}/pago</c>).</summary>
+/// <param name="Codigo">Número de inscripción de la pareja, el del email.</param>
+public sealed record PagarInscripcionParejaDto(string? Codigo);
 
 /// <summary>
 /// Inscripción guardada, pendiente de pago: no cuenta (no sale en los inscritos) hasta que Redsys confirma el pago.
@@ -67,8 +77,10 @@ public sealed record InscribirParejaDto(
 /// <param name="Jugadores">Nombres de los jugadores según su ficha.</param>
 /// <param name="Importe">Euros (cuota × jugadores).</param>
 /// <param name="Pago">Lo que hay que mandar por POST a Redsys para pagar.</param>
+/// <param name="AvisoPago">Copa por parejas: se ha mandado a los jugadores el email con el enlace para pagar.</param>
 public sealed record InscripcionParejaCreadaDto(
-    int IdInscripcion, int IdTorneo, string Torneo, string Categoria, IReadOnlyList<string> Jugadores, decimal Importe, PagoRedsysDto Pago);
+    int IdInscripcion, int IdTorneo, string Torneo, string Categoria, IReadOnlyList<string> Jugadores, decimal Importe, PagoRedsysDto Pago,
+    bool AvisoPago = false);
 
 /// <summary>
 /// Pareja de un torneo «especial» de menores (los TyC Premium) que está en la lista de la FEP y aún no ha pagado: no cuenta

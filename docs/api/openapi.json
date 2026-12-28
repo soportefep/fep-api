@@ -4437,7 +4437,7 @@
             }
           },
           "409": {
-            "description": "No se puede inscribir aquí ahora (`motivo`: `cancelado`, `cerrada`, `liga`, `web-actual` o `sin-pago`).",
+            "description": "No se puede inscribir aquí ahora (`motivo`: `cancelado`, `cerrada`, `liga`, `web-actual`, `sin-claves` o `sin-pago`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -4624,6 +4624,125 @@
           },
           "409": {
             "description": "No se puede pagar por la web (`motivo`: `cancelado`, `cerrada`, `sin-pago`, `web-actual` o `llamar`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/inscripciones/parejas/torneos/{idTorneo}/pago": {
+      "post": {
+        "tags": [
+          "AltaInscripcionesParejas"
+        ],
+        "summary": "Copa por parejas: prepara el pago de una pareja que inscribió su federación, con el código del email. Se puede repetir;\nla inscripción cuenta cuando Redsys confirma el pago.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PagarInscripcionParejaDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PagarInscripcionParejaDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Pago preparado.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionParejaCreadaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionParejaCreadaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InscripcionParejaCreadaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay ninguna inscripción pendiente con ese código en ese torneo.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No se puede pagar (`motivo`: `pagada`, `ya-inscrito`, `revision`, `cancelado`, `cerrada`, `web-actual` o `sin-pago`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -25138,7 +25257,7 @@
               "null",
               "string"
             ],
-            "description": "Por qué no se puede, si no se puede: `cancelado` (el torneo), `cerrada` (fuera de plazo), `liga` (liga por\nparejas: no se inscribe por la web), `web-actual` (este tipo de torneo se\ninscribe en la web actual) o `sin-pago` (la pasarela de pago no está configurada en el servidor)."
+            "description": "Por qué no se puede, si no se puede: `cancelado` (el torneo), `cerrada` (fuera de plazo), `liga` (liga por\nparejas: no se inscribe por la web), `web-actual` (este tipo de torneo se\ninscribe en la web actual), `sin-claves` (Copa por parejas sin claves de federación todavía) o `sin-pago` (la pasarela de pago no está configurada en el servidor)."
           },
           "soloUnJugador": {
             "type": "boolean",
@@ -25203,6 +25322,16 @@
             "type": "boolean",
             "description": "Hay que mandar también la categoría de edad; el DNI no hace falta.",
             "default": false
+          },
+          "federaciones": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FederacionCopaDto"
+            },
+            "description": "Copa por parejas: inscribe una de estas federaciones, con su clave en el torneo (`IdFederacion` y `ClaveFederacion`).\n`null` en los demás torneos."
           }
         },
         "description": "Formulario de inscripción de una pareja en un torneo (`GET /api/v1/competicion/inscripciones/parejas/torneos/{id}/formulario`).\nAntes, los formularios de Camp_Parejas.asp, Camp_Parejas_Veteranos.asp y la web del circuito de menores."
@@ -26074,6 +26203,23 @@
               "boolean"
             ],
             "description": "Veteranos: si aceptan cambiar de categoría cuando en la suya no hay mínimo."
+          },
+          "idFederacion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Copa por parejas: la federación que inscribe, una de las del formulario.",
+            "format": "int32"
+          },
+          "claveFederacion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Copa por parejas: la clave de esa federación en el torneo."
           }
         },
         "description": "Inscribir una pareja (`POST /api/v1/competicion/inscripciones/parejas/torneos/{id}`)."
@@ -26286,6 +26432,11 @@
           "pago": {
             "description": "Lo que hay que mandar por POST a Redsys para pagar.",
             "$ref": "#/components/schemas/PagoRedsysDto"
+          },
+          "avisoPago": {
+            "type": "boolean",
+            "description": "Copa por parejas: se ha mandado a los jugadores el email con el enlace para pagar.",
+            "default": false
           }
         },
         "description": "Inscripción guardada, pendiente de pago: no cuenta (no sale en los inscritos) hasta que Redsys confirma el pago."
@@ -29525,6 +29676,22 @@
           }
         },
         "description": "Los equipos de una federación que se pagan juntos con tarjeta en la Copa."
+      },
+      "PagarInscripcionParejaDto": {
+        "required": [
+          "codigo"
+        ],
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Número de inscripción de la pareja, el del email."
+          }
+        },
+        "description": "Pagar una inscripción que hizo la federación (`POST /api/v1/competicion/inscripciones/parejas/torneos/{id}/pago`)."
       },
       "PaginaDtoOfCircularDto": {
         "required": [
@@ -34329,6 +34496,21 @@
               "$ref": "#/components/schemas/ClasificatorioDto"
             },
             "description": "Clasificatorios de menores de cada federación, si este torneo es el que los agrupa (Camp_Clasificatorio.asp); vacío en los demás."
+          },
+          "copaParejas": {
+            "type": "boolean",
+            "description": "Copa por parejas: a cada pareja la inscribe su federación, con su clave, y después paga la pareja.",
+            "default": false
+          },
+          "grupos": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Grupo del torneo, como en el listado: `absoluto`, `menores`, `veteranos` o `silla` (que tiene la modalidad ABSOLUTO)."
           }
         },
         "description": "Ficha de un torneo (sin cuadros: están en los endpoints de cuadros)."
