@@ -13,7 +13,7 @@ INSERT INTO dbo.SFEP_Fichas (LicenciaJugador, Nombre, Apellido1, Apellido2, Gene
     (NULL, 'Segundo', 'Coach', 'Prueba', 'M', '01/01/1981', 'Segundo Coach Prueba', 990346, NULL, NULL, NULL),
     (NULL, 'Tercero', 'Coach', 'Prueba', 'M', '01/01/1982', 'Tercero Coach Prueba', 990347, NULL, NULL, NULL);
 INSERT INTO dbo.SFEP_Licencia (IdLicencia, [Año], Tipo, Tramitado, ClubLicencia, ClubNacional, Federacion, IdFicha)
-SELECT f.LicenciaTecnico, 2031, 'T', 'S', '0280001', NULL, 13, f.IdFicha FROM dbo.SFEP_Fichas AS f WHERE f.LicenciaTecnico IN (990345, 990346, 990347);
+SELECT f.LicenciaTecnico, 2031, 'T', 'S', '0280001', NULL, NULL, f.IdFicha FROM dbo.SFEP_Fichas AS f WHERE f.LicenciaTecnico IN (990345, 990346, 990347);
 GO
 
 SET IDENTITY_INSERT dbo.SFEP_Inscripciones ON;
