@@ -90,7 +90,7 @@ public sealed class InscripcionInclusivaRepositoryTests(BaseDatosPruebas bd) : I
         Assert.Equal("PE|N|SILLA RUEDAS|0", await Escalar($"SELECT CONCAT(RTRIM(Estado), '|', RTRIM(Tramitado), '|', RTRIM(Categoria), '|', CAST(Precio AS int)) FROM dbo.SFEP_Licencia WHERE Tipo = 'J' AND IdFicha = {ficha.IdFicha}"));
 
         // Por el nombre y la fecha también se encuentra, y ni la misma alta ni la misma licencia se guardan dos veces.
-        Assert.Single(await Repo(r => r.FichasAsync("00000001R", "nuria", "INCLUSIVAPRUEBA", null, new DateOnly(1995, 4, 13), default)));
+        Assert.Single(await Repo(r => r.FichasAsync("00007471X", "nuria", "INCLUSIVAPRUEBA", null, new DateOnly(1995, 4, 13), default)));
         Assert.Equal(0, (await Repo(r => r.GuardarAsync(Nueva(true, 0, alta), default))).Id);
         Assert.Equal(0, (await Repo(r => r.GuardarAsync(Nueva(true, ficha.Licencia, null), default))).Id);
         Assert.Equal(1, await Escalar("SELECT COUNT(*) FROM dbo.SFEP_Inscripciones WHERE IdPrueba = 7471"));
