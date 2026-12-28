@@ -239,6 +239,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
         // Pagar-Inscripcion.asp daba un pedido nuevo cada vez: si se abría dos veces y se pagaba el primero, ese pago ya no se
         // encontraba. Aquí se repite el que tiene mientras Redsys no haya contestado (rechaza un pedido ya cobrado, así que
         // no se cobra dos veces) y solo se da otro si no lo tiene, no es de nuestro contador, es de otra o ya se rechazó.
+        // El pedido se compara como texto: IdTPV puede tener letras en filas antiguas.
         var sql = $"""
             SET NOCOUNT ON;
             DECLARE @Contador int, @Pedido int, @Pago nvarchar(20), @Codigo nvarchar(100), @Torneo int;
@@ -249,7 +250,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             IF @Torneo IS NOT NULL
             BEGIN
                 IF @Pago <> N'' OR @Pedido IS NULL OR @Pedido < 1 OR @Pedido > @Contador
-                   OR EXISTS (SELECT 1 FROM SFEP_Inscripciones AS o WHERE o.IdTPV = @Pedido AND o.IdInsc <> @Id)
+                   OR EXISTS (SELECT 1 FROM SFEP_Inscripciones AS o WHERE o.IdTPV = CAST(@Pedido AS varchar(12)) AND o.IdInsc <> @Id)
                     UPDATE SFEP_Federaciones SET @Pedido = ContadorPasarela = @Contador + 1 WHERE IdFederacion = 0;
                 IF @Codigo = N''
                     SET @Codigo = CAST(@Torneo AS varchar(12)) + '-' + CAST(@Id AS varchar(12)) + '-' + CAST(@Sufijo AS varchar(6));
@@ -296,7 +297,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
                    {Txt("t.ModalidadTorneo", 50)} AS Modalidad
             FROM SFEP_Inscripciones AS i
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = i.IdPrueba
-            WHERE i.IdTPV = @Pedido AND t.IdFederacion = 0
+            WHERE i.IdTPV = CAST(@Pedido AS varchar(12)) AND t.IdFederacion = 0
             ORDER BY i.IdInsc DESC;
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
