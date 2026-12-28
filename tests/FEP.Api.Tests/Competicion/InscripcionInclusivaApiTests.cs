@@ -40,7 +40,7 @@ public sealed class InscripcionInclusivaApiTests(FabricaApi fabrica) : IClassFix
         public Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<DesgloseAltaFila>>([new("X", "ABSOLUTO", 0m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0)]);
 
-        public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(licencia == 6001 && anio == 2031
+        public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct, bool silla = false) => Task.FromResult(licencia == 6001 && anio == 2031
             ? new JugadorAltaFila(6001, "Tomas", "Federado", null, new DateTime(1985, 6, 15), "00000001R", "M", 13, 28, "S", "28001", 13, 28, "S", "N", "N")
             : null);
 
@@ -72,9 +72,10 @@ public sealed class InscripcionInclusivaApiTests(FabricaApi fabrica) : IClassFix
         public Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(false);
         public Task<NombreTecnicoFila?> NombreTecnicoAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult<NombreTecnicoFila?>(null);
         public Task<bool> YaInscritoMenoresAsync(int idTorneo, int licencia, string? categoria, CancellationToken ct) => Task.FromResult(false);
-        public Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct) => Task.FromResult(false);
+        public Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct, bool silla = false) => Task.FromResult(false);
         public Task<decimal> PuntosAsync(int licencia, int idFederacion, int tipoRanking, CancellationToken ct) => Task.FromResult(0m);
         public Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct) => throw new NotSupportedException();
+        public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct) => throw new NotSupportedException();
         public Task<InscripcionGuardada?> PrepararPagoAsync(int id, decimal cuota, int sufijo, CancellationToken ct) => throw new NotSupportedException();
         public Task<InscripcionPagoFila?> PorPedidoAsync(int pedido, CancellationToken ct) => throw new NotSupportedException();
