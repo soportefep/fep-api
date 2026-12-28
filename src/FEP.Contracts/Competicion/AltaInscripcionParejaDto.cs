@@ -47,7 +47,8 @@ public sealed record CuotaInscripcionParejaDto(
 /// <param name="Nombre">
 /// Nombre y apellidos; en menores, solo el nombre. <c>null</c> si no la hay o si el técnico/a no está en el Registro Nacional de Técnicos.
 /// </param>
-public sealed record NombreLicenciaDto(bool Renovada, string? Nombre);
+/// <param name="Genero">«M» o «F», solo en veteranos: con el de los dos se sabe qué categorías pueden elegir.</param>
+public sealed record NombreLicenciaDto(bool Renovada, string? Nombre, string? Genero = null);
 
 /// <summary>Jugador/a que se inscribe: licencia y, para comprobar que es quien dice, DNI y fecha de nacimiento.</summary>
 /// <param name="Licencia">Número de licencia FEP; en silla, el de la licencia de silla (sin «PS»).</param>

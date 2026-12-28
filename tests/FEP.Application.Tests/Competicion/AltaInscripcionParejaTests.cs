@@ -349,6 +349,9 @@ public sealed class AltaInscripcionParejaTests
         Assert.Equal(new NombreLicenciaDto(false, null), await caso.NombreAsync(31400, 1001, true, default));  // no es de técnico
 
         Assert.Equal("LUCA", (await Caso(new Falso { Modalidad = "MENORES" }).NombreAsync(31400, 2005, false, default))!.Nombre);
+        // El género, solo en veteranos: decide las categorías que se ofrecen.
+        Assert.Equal(new NombreLicenciaDto(true, "CAR PRUEBA", "F"), await Caso(new Falso { Modalidad = "VETERANOS" }).NombreAsync(31400, 1003, false, default));
+        Assert.Null((await Caso(new Falso { Modalidad = "MENORES" }).NombreAsync(31400, 2005, false, default))!.Genero);
         Assert.Null(await caso.NombreAsync(1, 1001, false, default));
         Assert.Null(await Caso(new Falso(), ahora: new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.FromHours(1))).NombreAsync(31400, 1001, false, default));
     }
