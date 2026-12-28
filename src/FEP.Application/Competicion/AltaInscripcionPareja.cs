@@ -314,7 +314,8 @@ public sealed partial class AltaInscripcionPareja(
     /// <summary>
     /// De quién es una licencia, para verlo al escribirla en el formulario (antes datonombre.asp, datoape1.asp, datoape2.asp y
     /// datotecnico.asp). Solo con la inscripción del torneo abierta. En menores, solo el nombre de pila, como en la web del
-    /// circuito; de un técnico/a, si está en el Registro Nacional de Técnicos. <c>null</c> si el torneo no existe o no está abierto.
+    /// circuito; en veteranos, también el género, que decide las categorías (antes comboCatVeteranos.asp y comboGenero.asp); de un
+    /// técnico/a, si está en el Registro Nacional de Técnicos. <c>null</c> si el torneo no existe o no está abierto.
     /// </summary>
     public async Task<NombreLicenciaDto?> NombreAsync(int idTorneo, int licencia, bool tecnico, CancellationToken ct)
     {
@@ -333,7 +334,8 @@ public sealed partial class AltaInscripcionPareja(
         }
 
         return await repositorio.JugadorAsync(licencia, anio, ct, EsSilla(t.Circuito)).ConfigureAwait(false) is { } f
-            ? new(true, EsMenores(t.ModalidadTorneo) ? Texto.Limpio(f.Nombre) : NombreCompleto(f))
+            ? new(true, EsMenores(t.ModalidadTorneo) ? Texto.Limpio(f.Nombre) : NombreCompleto(f),
+                EsVeteranos(t.ModalidadTorneo) ? Texto.Limpio(f.Genero)?.ToUpperInvariant() : null)
             : new(false, null);
     }
 
