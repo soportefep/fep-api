@@ -4340,6 +4340,108 @@
         }
       }
     },
+    "/api/v1/competicion/inscripciones/parejas/torneos/{idTorneo}/licencias/{licencia}": {
+      "get": {
+        "tags": [
+          "AltaInscripcionesParejas"
+        ],
+        "summary": "De quién es una licencia, para verlo al escribirla en el formulario. Solo con la inscripción del torneo abierta.",
+        "parameters": [
+          {
+            "name": "idTorneo",
+            "in": "path",
+            "description": "Torneo (`IdPrueba`).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "licencia",
+            "in": "path",
+            "description": "Número de licencia.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "tecnico",
+            "in": "query",
+            "description": "Es la licencia de técnico del coach; si no, la de un jugador/a.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/NombreLicenciaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NombreLicenciaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NombreLicenciaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe el torneo o su inscripción no está abierta.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/competicion/inscripciones/parejas/torneos/{idTorneo}": {
       "post": {
         "tags": [
@@ -27122,7 +27224,7 @@
               "null",
               "string"
             ],
-            "description": "Email de contacto: obligatorio en el jugador/a 1 (ahí llega el resguardo)."
+            "description": "Email de contacto, adonde llega el resguardo: opcional, salvo el del jugador/a 1 en menores y los de los dos en la Copa por parejas."
           }
         },
         "description": "Jugador/a que se inscribe: licencia y, para comprobar que es quien dice, DNI y fecha de nacimiento."
@@ -28853,6 +28955,27 @@
         },
         "description": "Cambios de un equipo inscrito, con su código (antes el formulario de Camp_Equipos_Equipo_Modificar.asp). Se mandan todos\nlos datos: los jugadores que ya no estén se dan de baja y los nuevos se dan de alta; los que siguen no se tocan (conservan\nsus puntos y sus autorizaciones firmadas)."
       },
+      "NombreLicenciaDto": {
+        "required": [
+          "renovada",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "renovada": {
+            "type": "boolean",
+            "description": "Hay una licencia con ese número del año del torneo."
+          },
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Nombre y apellidos; en menores, solo el nombre. `null` si no la hay o si el técnico/a no está en el Registro Nacional de Técnicos."
+          }
+        },
+        "description": "De quién es una licencia, al escribirla en el formulario."
+      },
       "NoticiaDestacadaDto": {
         "required": [
           "id",
@@ -30307,6 +30430,11 @@
             ],
             "description": "Euros de la inscripción.",
             "format": "double"
+          },
+          "conEmail": {
+            "type": "boolean",
+            "description": "Hay algún email al que mandar el resguardo.",
+            "default": true
           }
         },
         "description": "Estado del pago de una inscripción tras volver de Redsys."

@@ -31,6 +31,25 @@ public sealed class AltaInscripcionesParejasController(AltaInscripcionPareja cas
             : Problem(detail: "No hay ningún torneo con ese número.", statusCode: StatusCodes.Status404NotFound, title: "No encontrado");
 
     /// <summary>
+    /// De quién es una licencia, para verlo al escribirla en el formulario. Solo con la inscripción del torneo abierta.
+    /// </summary>
+    /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
+    /// <param name="licencia">Número de licencia.</param>
+    /// <param name="tecnico">Es la licencia de técnico del coach; si no, la de un jugador/a.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="404">No existe el torneo o su inscripción no está abierta.</response>
+    /// <response code="429">Demasiadas peticiones.</response>
+    [HttpGet("torneos/{idTorneo:int}/licencias/{licencia:int}")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [ProducesResponseType(typeof(NombreLicenciaDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<NombreLicenciaDto>> Nombre(int idTorneo, int licencia, [FromQuery] bool tecnico, CancellationToken ct) =>
+        await casoDeUso.NombreAsync(idTorneo, licencia, tecnico, ct) is { } dto
+            ? Ok(dto)
+            : Problem(detail: "No hay ningún torneo con la inscripción abierta con ese número.", statusCode: StatusCodes.Status404NotFound, title: "No encontrado");
+
+    /// <summary>
     /// Comprueba la pareja (licencias del año, DNI y fecha de nacimiento de la ficha, restricciones del torneo) y guarda la
     /// inscripción pendiente de pago. Devuelve lo que hay que mandar a Redsys para pagarla.
     /// </summary>

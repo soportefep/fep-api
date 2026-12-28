@@ -41,12 +41,19 @@ public sealed record FormularioInscripcionParejaDto(
 public sealed record CuotaInscripcionParejaDto(
     string Genero, string Nombre, decimal Cuota, string? Categoria = null, int? AnioMin = null, int? AnioMax = null);
 
+/// <summary>De quién es una licencia, al escribirla en el formulario.</summary>
+/// <param name="Renovada">Hay una licencia con ese número del año del torneo.</param>
+/// <param name="Nombre">
+/// Nombre y apellidos; en menores, solo el nombre. <c>null</c> si no la hay o si el técnico/a no está en el Registro Nacional de Técnicos.
+/// </param>
+public sealed record NombreLicenciaDto(bool Renovada, string? Nombre);
+
 /// <summary>Jugador/a que se inscribe: licencia y, para comprobar que es quien dice, DNI y fecha de nacimiento.</summary>
 /// <param name="Licencia">Número de licencia FEP.</param>
 /// <param name="Dni">DNI o NIE (tiene que ser el de su ficha); en menores no hace falta.</param>
 /// <param name="FechaNacimiento">Fecha de nacimiento (tiene que ser la de su ficha).</param>
 /// <param name="Movil">Móvil de contacto (opcional).</param>
-/// <param name="Email">Email de contacto: obligatorio en el jugador/a 1 (ahí llega el resguardo).</param>
+/// <param name="Email">Email de contacto, adonde llega el resguardo: opcional, salvo el del jugador/a 1 en menores y los de los dos en la Copa por parejas.</param>
 public sealed record JugadorAltaDto(int? Licencia, string? Dni, DateOnly? FechaNacimiento, string? Movil, string? Email);
 
 /// <summary>Inscribir una pareja (<c>POST /api/v1/competicion/inscripciones/parejas/torneos/{id}</c>).</summary>
@@ -123,6 +130,7 @@ public sealed record ConfirmarPagoInscripcionDto(string? VersionFirma, string? P
 /// <param name="Jugadores">Nombres de los jugadores.</param>
 /// <param name="Categoria">«Absoluta masculina»…</param>
 /// <param name="Importe">Euros de la inscripción.</param>
+/// <param name="ConEmail">Hay algún email al que mandar el resguardo.</param>
 public sealed record PagoInscripcionParejaDto(
     int IdInscripcion, int IdTorneo, string Torneo, bool Pagada, string? Codigo, IReadOnlyList<string> Jugadores, string? Categoria,
-    decimal? Importe);
+    decimal? Importe, bool ConEmail = true);

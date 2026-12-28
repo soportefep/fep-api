@@ -37,6 +37,8 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
             Task.FromResult<IReadOnlyList<DesgloseAltaFila>>([new("M", "ABSOLUTO", 25m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0), new("M", "ALEVIN", 19m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0, "S")]);
 
         public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult<JugadorAltaFila?>(null);
+        public Task<NombreTecnicoFila?> NombreTecnicoAsync(int licencia, int anio, CancellationToken ct) =>
+            Task.FromResult(licencia == 777 ? new NombreTecnicoFila("Tina Prueba", true) : null);
         public Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(false);
         public Task<bool> YaInscritoAsync(int idTorneo, int licencia, string genero, CancellationToken ct) => Task.FromResult(false);
         public Task<bool> YaInscritoMenoresAsync(int idTorneo, int licencia, string? categoria, CancellationToken ct) => Task.FromResult(false);
@@ -154,6 +156,18 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
             ["Ds_MerchantParameters"] = parametros,
             ["Ds_Signature"] = FirmaRedsys.Firmar(clave, "0077", parametros).Replace('+', '-').Replace('/', '_'),
         };
+    }
+
+    [Fact]
+    public async Task El_nombre_de_una_licencia_solo_con_la_inscripcion_abierta()
+    {
+        var cliente = Cliente(new Falso());
+        using var r = await cliente.GetAsync(new Uri($"{Base}torneos/7400/licencias/777?tecnico=true", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal("Tina Prueba", JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.GetProperty("nombre").GetString());
+
+        using var no = await cliente.GetAsync(new Uri($"{Base}torneos/1/licencias/777?tecnico=true", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.NotFound, no.StatusCode);
     }
 
     [Fact]

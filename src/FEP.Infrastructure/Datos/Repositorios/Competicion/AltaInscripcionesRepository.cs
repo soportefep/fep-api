@@ -80,6 +80,26 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             f.Tramitado, f.ClubLicencia, f.ClubComunidad, f.ClubProvincia, f.Espanol, f.Comunitario, f.Residente, f.AutorizadoFep);
     }
 
+    public async Task<NombreTecnicoFila?> NombreTecnicoAsync(int licencia, int anio, CancellationToken ct)
+    {
+        // datotecnico.asp: el nombre solo sale si está en el registro de técnicos.
+        var sql = $"""
+            SELECT TOP (1) {Txt("f.NombreCompleto", 300)} AS Nombre,
+                   CAST(CASE WHEN {Txt("f.AutorizacionLOPDTecnico", 10)} = N'S' THEN 1 ELSE 0 END AS bit) AS Registro
+            FROM SFEP_Licencia AS l INNER JOIN SFEP_Fichas AS f ON f.IdFicha = l.IdFicha
+            WHERE l.IdLicencia = @Licencia AND l.Tipo = 'T' AND l.Tramitado = 'S' AND {Entero("l.[Año]")} = @Anio;
+            """;
+        await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
+        var f = await conexion.QueryFirstOrDefaultAsync<FilaTecnico>(new CommandDefinition(sql, new { Licencia = licencia, Anio = anio }, cancellationToken: ct)).ConfigureAwait(false);
+        return f is null ? null : new(f.Nombre, f.Registro);
+    }
+
+    private sealed class FilaTecnico
+    {
+        public string? Nombre { get; set; }
+        public bool Registro { get; set; }
+    }
+
     public async Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct)
     {
         var sql = $"SELECT COUNT(*) FROM SFEP_Licencia AS l WHERE l.IdLicencia = @Licencia AND l.Tipo = 'T' AND l.Tramitado = 'S' AND {Entero("l.[Año]")} = @Anio;";

@@ -87,6 +87,13 @@ public sealed class AltaInscripcionParejaTests
             _ => (JugadorAltaFila?)null,
         });
 
+        public Task<NombreTecnicoFila?> NombreTecnicoAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(licencia switch
+        {
+            777 => new NombreTecnicoFila("TINA PRUEBA ", true),
+            778 => new NombreTecnicoFila("TONI PRUEBA", false),
+            _ => null,
+        });
+
         public Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(licencia == 777);
 
         public Task<bool> YaInscritoAsync(int idTorneo, int licencia, string genero, CancellationToken ct) => Task.FromResult(YaInscritos.Contains(licencia));
@@ -265,6 +272,35 @@ public sealed class AltaInscripcionParejaTests
     }
 
     [Fact]
+    public async Task Sin_movil_ni_email_se_inscribe_como_en_la_web_actual_pero_en_menores_no()
+    {
+        var f = new Falso();
+        var r = await Caso(f).InscribirAsync(31400, Pareja(Ana() with { Email = null, Movil = null }, Bea with { Email = null, Movil = null }), default);
+        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+        Assert.Null(Assert.Single(f.Guardadas).Jugador1.Email);
+
+        var m = new Falso { Modalidad = "MENORES" };
+        var mal = await Caso(m).InscribirAsync(31400, Menores(Ivan) with { Jugador1 = Hugo with { Email = null } }, default);
+        Assert.Contains("email del jugador/a 1", mal.Mensaje, StringComparison.Ordinal);
+        Assert.Empty(m.Guardadas);
+    }
+
+    [Fact]
+    public async Task Dice_de_quien_es_una_licencia_mientras_la_inscripcion_esta_abierta()
+    {
+        var caso = Caso(new Falso());
+        Assert.Equal(new NombreLicenciaDto(true, "ANA PRUEBA UNO"), await caso.NombreAsync(31400, 1001, false, default));
+        Assert.Equal(new NombreLicenciaDto(false, null), await caso.NombreAsync(31400, 9999, false, default));
+        Assert.Equal(new NombreLicenciaDto(true, "TINA PRUEBA"), await caso.NombreAsync(31400, 777, true, default));
+        Assert.Equal(new NombreLicenciaDto(true, null), await caso.NombreAsync(31400, 778, true, default));    // no está en el registro
+        Assert.Equal(new NombreLicenciaDto(false, null), await caso.NombreAsync(31400, 1001, true, default));  // no es de técnico
+
+        Assert.Equal("LUCA", (await Caso(new Falso { Modalidad = "MENORES" }).NombreAsync(31400, 2005, false, default))!.Nombre);
+        Assert.Null(await caso.NombreAsync(1, 1001, false, default));
+        Assert.Null(await Caso(new Falso(), ahora: new DateTimeOffset(2026, 12, 20, 14, 0, 0, TimeSpan.FromHours(1))).NombreAsync(31400, 1001, false, default));
+    }
+
+    [Fact]
     public async Task Comprueba_lo_que_comprobaba_el_ASP_y_algo_mas()
     {
         var f = new Falso();
@@ -273,7 +309,6 @@ public sealed class AltaInscripcionParejaTests
         Assert.Contains("no encontramos su licencia", await Error(Pareja(j2: Bea with { Licencia = 9999 })), StringComparison.Ordinal);
         Assert.Contains("incidencia en la renovación", await Error(Pareja(j2: new(1004, "22222222J", new DateOnly(1993, 3, 3), null, null))), StringComparison.Ordinal);
         Assert.Contains("misma licencia", await Error(Pareja(j2: Ana())), StringComparison.Ordinal);
-        Assert.Contains("email del jugador/a 1", await Error(Pareja(Ana() with { Email = null })), StringComparison.Ordinal);
         Assert.Contains("no es de un técnico", await Error(Pareja(coach: 123)), StringComparison.Ordinal);
         Assert.Contains("Jugador/a 2: su año de nacimiento", await Error(Pareja(j2: new(1005, "33333333P", new DateOnly(2012, 4, 4), null, null))), StringComparison.Ordinal);
 

@@ -37,6 +37,10 @@ public sealed record JugadorAltaFila(
     int? Comunidad, int? Provincia, string? Tramitado, string? ClubLicencia, int? ClubComunidad, int? ClubProvincia,
     string? Espanol, string? Comunitario, string? Residente, string? AutorizadoFep = null);
 
+/// <summary>Técnico/a con licencia renovada, para enseñar su nombre en el formulario.</summary>
+/// <param name="Registro">Está en el Registro Nacional de Técnicos (<c>AutorizacionLOPDTecnico</c>): su nombre se puede enseñar.</param>
+public sealed record NombreTecnicoFila(string? Nombre, bool Registro);
+
 /// <summary>Jugador/a que se inscribe: su ficha y el contacto que deja en el formulario.</summary>
 public sealed record JugadorNuevo(JugadorAltaFila Ficha, string? Movil, string? Email, decimal Puntos);
 
@@ -86,6 +90,12 @@ public interface IAltaInscripcionesRepository
 
     /// <summary>Si es una licencia de técnico tramitada de ese año.</summary>
     Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct);
+
+    /// <summary>
+    /// El nombre de quien tiene esa licencia de técnico tramitada de ese año y si está en el Registro Nacional de Técnicos;
+    /// <c>null</c> si no la hay.
+    /// </summary>
+    Task<NombreTecnicoFila?> NombreTecnicoAsync(int licencia, int anio, CancellationToken ct);
 
     /// <summary>Si esa licencia ya está en una inscripción no borrada de ese género en el torneo.</summary>
     Task<bool> YaInscritoAsync(int idTorneo, int licencia, string genero, CancellationToken ct);
@@ -280,6 +290,35 @@ public sealed partial class AltaInscripcionPareja(
     public static bool SeInscribeAqui(OpcionesPagoInscripcion pago, int idFederacion, string? tipoTorneo, string? modalidad, string? circuito, string? liga) =>
         pago is { Configurado: true } && TipoAdmitido(idFederacion, tipoTorneo, modalidad, circuito, liga);
 
+    /// <summary>
+    /// De quién es una licencia, para verlo al escribirla en el formulario (antes datonombre.asp, datoape1.asp, datoape2.asp y
+    /// datotecnico.asp). Solo con la inscripción del torneo abierta. En menores, solo el nombre de pila, como en la web del
+    /// circuito; de un técnico/a, si está en el Registro Nacional de Técnicos. <c>null</c> si el torneo no existe o no está abierto.
+    /// </summary>
+    public async Task<NombreLicenciaDto?> NombreAsync(int idTorneo, int licencia, bool tecnico, CancellationToken ct)
+    {
+        if (idTorneo < 1 || licencia < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t || !Visible(t)
+            || Motivo(t, await DesglosesAsync(idTorneo, ct).ConfigureAwait(false)) is not null)
+        {
+            return null;
+        }
+
+        var anio = AnioLicencias(t);
+        if (tecnico)
+        {
+            return await repositorio.NombreTecnicoAsync(licencia, anio, ct).ConfigureAwait(false) is { } n
+                ? new(true, n.Registro ? Texto.Limpio(n.Nombre) : null)
+                : new(false, null);
+        }
+
+        return await repositorio.JugadorAsync(licencia, anio, ct).ConfigureAwait(false) is { } f
+            ? new(true, EsMenores(t.ModalidadTorneo) ? Texto.Limpio(f.Nombre) : NombreCompleto(f))
+            : new(false, null);
+    }
+
+    /// <summary>El año de las licencias: el del torneo.</summary>
+    private int AnioLicencias(TorneoAltaFila t) => t.Anio is > 2000 ? t.Anio.Value : reloj.AhoraMadrid.Year;
+
     /// <summary>Comprueba la pareja y guarda la inscripción pendiente de pago, con lo que hay que mandar a Redsys.</summary>
     public async Task<RespuestaAltaInscripcion> InscribirAsync(int idTorneo, InscribirParejaDto? p, CancellationToken ct)
     {
@@ -351,7 +390,8 @@ public sealed partial class AltaInscripcionPareja(
             }
         }
 
-        if (Campo(p.Jugador1.Email, 150) is null)
+        // Como en la web actual, en absolutos y veteranos el email no es obligatorio: el código sale también al terminar el pago.
+        if ((menores || federaciones.Count > 0) && Campo(p.Jugador1.Email, 150) is null)
         {
             return Mal("Escribe el email del jugador/a 1: ahí os mandamos el resguardo con el código de inscripción.");
         }
@@ -385,7 +425,7 @@ public sealed partial class AltaInscripcionPareja(
             }
         }
 
-        var anio = t.Anio is > 2000 ? t.Anio.Value : reloj.AhoraMadrid.Year;
+        var anio = AnioLicencias(t);
         var fichas = new List<JugadorAltaFila>();
         var errores = new List<string>();
         foreach (var (n, j) in formulario)
@@ -608,7 +648,7 @@ public sealed partial class AltaInscripcionPareja(
         return new(EstadoPagoInscripcion.Valida, new PagoInscripcionParejaDto(
             insc.Id, insc.IdTorneo, Texto.Limpio(insc.Torneo) ?? "Torneo", pagada, pagada ? Texto.Limpio(insc.Codigo) : null, insc.Jugadores,
             Texto.Limpio(insc.Genero) is { } g ? NombreCategoria(Texto.Limpio(insc.Categoria) ?? Categoria, g.ToUpperInvariant()) : null,
-            importe));
+            importe, Destinatarios(insc).Count > 0));
     }
 
     private static RespuestaAltaInscripcion Mal(string mensaje) => new(EstadoAltaInscripcion.DatosIncorrectos, Mensaje: mensaje);
@@ -809,10 +849,13 @@ public sealed partial class AltaInscripcionPareja(
 
     private static long Centimos(decimal euros) => (long)Math.Round(euros * 100, MidpointRounding.AwayFromZero);
 
+    /// <summary>Los emails a los que va el resguardo: puede no haber ninguno.</summary>
+    private static List<string> Destinatarios(InscripcionPagoFila insc) =>
+        [.. insc.Emails.Select(e => Campo(e, 150)).OfType<string>().Where(EmailValido).Distinct(StringComparer.OrdinalIgnoreCase)];
+
     private async Task EnviarResguardoAsync(InscripcionPagoFila insc, decimal? importe, CancellationToken ct)
     {
-        var emails = insc.Emails.Select(e => Campo(e, 150)).OfType<string>().Where(EmailValido)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var emails = Destinatarios(insc);
         if (emails.Count == 0 || !correo.Configurado)
         {
             return;

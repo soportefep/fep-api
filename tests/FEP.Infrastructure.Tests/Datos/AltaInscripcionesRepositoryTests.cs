@@ -68,6 +68,28 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
         new DateTime(1985, 6, 15), "00000001R", "M", 13, 28, "S", null, null, null, "S", "N", "N"), "600000000", "persona@ejemplo.invalid", 10m);
 
     [FactConDocker]
+    public async Task El_nombre_de_un_tecnico_solo_con_licencia_renovada_y_dice_si_esta_en_el_registro()
+    {
+        const string quitar = "DELETE FROM dbo.SFEP_Licencia WHERE IdLicencia IN (990781, 990782); DELETE FROM dbo.SFEP_Fichas WHERE LicenciaTecnico IN (990781, 990782);";
+        await Sql(quitar + """
+            INSERT INTO dbo.SFEP_Fichas (LicenciaTecnico, Nombre, NombreCompleto, AutorizacionLOPDTecnico)
+            VALUES (990781, 'Tina', 'Tina Inventada', 'S'), (990782, 'Toni', 'Toni Inventado', NULL);
+            INSERT INTO dbo.SFEP_Licencia (IdFicha, IdLicencia, [Año], Tipo, Tramitado)
+            SELECT IdFicha, LicenciaTecnico, 2031, 'T', 'S' FROM dbo.SFEP_Fichas WHERE LicenciaTecnico IN (990781, 990782);
+            """);
+        try
+        {
+            Assert.Equal(new NombreTecnicoFila("Tina Inventada", true), await Repo(r => r.NombreTecnicoAsync(990781, 2031, default)));
+            Assert.False((await Repo(r => r.NombreTecnicoAsync(990782, 2031, default)))!.Registro);
+            Assert.Null(await Repo(r => r.NombreTecnicoAsync(990781, 2030, default)));   // no renovada ese año
+        }
+        finally
+        {
+            await Sql(quitar);
+        }
+    }
+
+    [FactConDocker]
     public async Task El_desglose_dice_que_categorias_son_visibles()
     {
         var filas = await Repo(r => r.DesglosesAsync(Torneo, default));
