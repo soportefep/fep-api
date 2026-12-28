@@ -124,9 +124,10 @@ public interface IAltaInscripcionesRepository
 
     /// <summary>
     /// Guarda una inscripción que no se paga: cuenta desde el primer momento (<c>Borrado = 'N'</c>). <c>null</c> si alguno de
-    /// los dos ya está en otra que cuenta (p. ej. si se manda el formulario dos veces seguidas).
+    /// los dos ya está en otra que cuenta (p. ej. si se manda el formulario dos veces seguidas): de ese género o de esa
+    /// categoría, si se dicen, o en cualquiera del torneo.
     /// </summary>
-    Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct);
+    Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct, string? genero = null, string? categoria = null);
 
     /// <summary>
     /// Parejas sin pagar de un torneo «especial» de menores (Torneo_Inscritos.asp de la web del circuito), de la última a la
@@ -199,7 +200,7 @@ public sealed class OpcionesPagoInscripcion
 /// <summary>Qué ha pasado al inscribirse.</summary>
 public enum EstadoAltaInscripcion
 {
-    /// <summary>Guardada: pendiente de pago o, si el torneo es de silla, ya hecha (201).</summary>
+    /// <summary>Guardada: pendiente de pago o, si no hay nada que pagar aquí (silla o cuota de 0 €), ya hecha (201).</summary>
     Creada,
 
     /// <summary>No existe el torneo o no es visible (404).</summary>
@@ -303,9 +304,12 @@ public sealed partial class AltaInscripcionPareja(
             .Select(d => new CuotaInscripcionParejaDto(d.Genero, NombreCategoria(d.Tipo, d.Genero), Math.Max(d.Fila.Cuota ?? 0, 0),
                 d.Tipo, d.Fila.AnoMin is > 0 ? d.Fila.AnoMin : null, d.Fila.AnoMax is > 0 ? d.Fila.AnoMax : null))];
 
-    /// <summary>Si en este torneo una pareja se inscribe (y paga) aquí: el «Inscribirme» de la ficha lleva al formulario nuevo.</summary>
-    public static bool SeInscribeAqui(OpcionesPagoInscripcion pago, int idFederacion, string? tipoTorneo, string? modalidad, string? circuito, string? liga) =>
-        (pago.Configurado || (pago.ConWeb && EsSilla(circuito))) && TipoAdmitido(idFederacion, tipoTorneo, modalidad, circuito, liga);
+    /// <summary>
+    /// Si en este torneo una pareja se inscribe (y paga) aquí: el «Inscribirme» de la ficha lleva al formulario nuevo. Si no se
+    /// cobra nada (silla o, con <paramref name="cobra"/> a <c>false</c>, todas las categorías de 0 €), no hace falta la pasarela.
+    /// </summary>
+    public static bool SeInscribeAqui(OpcionesPagoInscripcion pago, int idFederacion, string? tipoTorneo, string? modalidad, string? circuito, string? liga, bool cobra = true) =>
+        (pago.Configurado || (pago.ConWeb && (!cobra || EsSilla(circuito)))) && TipoAdmitido(idFederacion, tipoTorneo, modalidad, circuito, liga);
 
     /// <summary>
     /// De quién es una licencia, para verlo al escribirla en el formulario (antes datonombre.asp, datoape1.asp, datoape2.asp y
@@ -338,7 +342,8 @@ public sealed partial class AltaInscripcionPareja(
 
     /// <summary>
     /// Comprueba la pareja y guarda la inscripción pendiente de pago, con lo que hay que mandar a Redsys. En silla no se
-    /// cobra, aunque haya cuota (como Camp_Silla_intro.asp): queda hecha y se manda el resguardo.
+    /// cobra, aunque haya cuota (como Camp_Silla_intro.asp), ni en las categorías de 0 € (el ASP mandaba a pagar 0 € al banco):
+    /// queda hecha y se manda el resguardo.
     /// </summary>
     public async Task<RespuestaAltaInscripcion> InscribirAsync(int idTorneo, InscribirParejaDto? p, CancellationToken ct)
     {
@@ -487,7 +492,7 @@ public sealed partial class AltaInscripcionPareja(
         }
 
         var cuota = Math.Max(desglose.Cuota ?? 0, 0);
-        if (cuota <= 0 && !silla)
+        if (desglose.Cuota is not >= 0 && !silla)   // sin escribir no es lo mismo que 0 €
         {
             return new(EstadoAltaInscripcion.NoDisponible, Mensaje: "Este torneo se inscribe en la web actual de la FEP.", Motivo: "web-actual");
         }
@@ -539,17 +544,19 @@ public sealed partial class AltaInscripcionPareja(
             menores ? cuota : null, federaciones.Count > 0 ? p.IdFederacion : null);
         var torneo = Texto.Limpio(t.Torneo) ?? "Torneo";
         var jugadores = fichas.Select(NombreCompleto).ToList();
-        if (silla)
+        if (silla || cuota == 0)
         {
-            if (await repositorio.GuardarSinPagoAsync(nueva, ct).ConfigureAwait(false) is not { } hecha)
+            // Los repetidos, como en Restricciones: en silla, en todo el torneo; en menores, según DosCategorias; si no, por género.
+            if (await repositorio.GuardarSinPagoAsync(nueva, ct, silla || menores ? null : genero,
+                    menores && Texto.Limpio(desglose.DosCategorias)?.ToUpperInvariant() != "N" ? categoria : null).ConfigureAwait(false) is not { } hecha)
             {
                 return Mal("Alguno de los dos ya está inscrito/a en este torneo.");
             }
 
             await EnviarResguardoAsync(new InscripcionPagoFila(hecha.Id, idTorneo, t.Torneo, hecha.Codigo, genero, categoria, jugadores,
-                [.. new[] { j1.Email, j2?.Email }.OfType<string>()], null, false, t.ModalidadTorneo), null, ct).ConfigureAwait(false);
+                [.. new[] { j1.Email, j2?.Email }.OfType<string>()], null, false, t.ModalidadTorneo), null, ct, conCodigo: false).ConfigureAwait(false);
             return new(EstadoAltaInscripcion.Creada, new InscripcionParejaCreadaDto(
-                hecha.Id, idTorneo, torneo, NombreCategoria(categoria, genero), jugadores, 0, null, Codigo: hecha.Codigo));
+                hecha.Id, idTorneo, torneo, NombreCategoria(categoria, genero), jugadores, 0, null));
         }
 
         var guardada = await repositorio.GuardarAsync(nueva, ct).ConfigureAwait(false);
@@ -760,10 +767,11 @@ public sealed partial class AltaInscripcionPareja(
 
     /// <summary>
     /// Si una fila del desglose, con su cuota, es de una categoría que se inscribe aquí: la absoluta o, en veteranos y menores,
-    /// cualquiera (la ficha solo trae las visibles). En silla no se paga aquí, así que valen también sin cuota.
+    /// cualquiera (la ficha solo trae las visibles). Con 0 € vale: no se
+    /// paga. Sin escribir (<c>null</c>), solo en silla, donde nunca se paga aquí.
     /// </summary>
     public static bool ConCuota(string? modalidad, string? tipo, decimal? cuota, string? circuito = null) =>
-        (cuota is > 0 || EsSilla(circuito)) && (PorEdad(modalidad) ? Texto.Limpio(tipo) is not null : Texto.Limpio(tipo)?.ToUpperInvariant() == Categoria);
+        (cuota is >= 0 || EsSilla(circuito)) && (PorEdad(modalidad) ? Texto.Limpio(tipo) is not null : Texto.Limpio(tipo)?.ToUpperInvariant() == Categoria);
 
     /// <summary>Las filas del desglose en las que se puede inscribir: la absoluta o, en veteranos y menores, las categorías visibles.</summary>
     private static IReadOnlyList<DesgloseAltaFila> Admitidos(TorneoAltaFila t, IReadOnlyList<DesgloseAltaFila> desgloses) =>
@@ -776,9 +784,9 @@ public sealed partial class AltaInscripcionPareja(
         TorneoCancelado.Es(t.Torneo) ? TorneoCancelado.Motivo
         : EsLigaParejas(t) ? t.FinInscripcion is { } cierre && reloj.AhoraMadrid.DateTime < cierre ? "liga" : "cerrada"
         : !TipoAdmitido(t.IdFederacion, t.TipoTorneo, t.ModalidadTorneo, t.Circuito, t.Liga)
-            || !Admitidos(t, desgloses).Any(d => d.Cuota is > 0 || EsSilla(t.Circuito)) ? "web-actual"
+            || !Admitidos(t, desgloses).Any(d => d.Cuota is >= 0 || EsSilla(t.Circuito)) ? "web-actual"
         : t.FinInscripcion is not { } fin || reloj.AhoraMadrid.DateTime >= fin ? "cerrada"
-        : EsSilla(t.Circuito) ? pago.ConWeb ? null : "sin-pago"   // sin pasarela: solo hace falta la dirección de la web, para el resguardo
+        : EsSilla(t.Circuito) || !Admitidos(t, desgloses).Any(d => d.Cuota is > 0) ? pago.ConWeb ? null : "sin-pago"   // sin pasarela: solo hace falta la dirección de la web, para el resguardo
         : !pago.Configurado ? "sin-pago"
         : null;
 
@@ -918,7 +926,8 @@ public sealed partial class AltaInscripcionPareja(
     private static List<string> Destinatarios(InscripcionPagoFila insc) =>
         [.. insc.Emails.Select(e => Campo(e, 150)).OfType<string>().Where(EmailValido).Distinct(StringComparer.OrdinalIgnoreCase)];
 
-    private async Task EnviarResguardoAsync(InscripcionPagoFila insc, decimal? importe, CancellationToken ct)
+    /// <summary>El resguardo. El código solo va en los torneos que se pagan: en silla y en los de 0 €, para eliminarla se llama a la FEP.</summary>
+    private async Task EnviarResguardoAsync(InscripcionPagoFila insc, decimal? importe, CancellationToken ct, bool conCodigo = true)
     {
         var emails = Destinatarios(insc);
         if (emails.Count == 0 || !correo.Configurado)
@@ -931,10 +940,13 @@ public sealed partial class AltaInscripcionPareja(
         var web = pago.UrlWeb!.EndsWith('/') ? pago.UrlWeb : pago.UrlWeb + "/";
         var t = new StringBuilder()
             .AppendLine(inv, $"Inscripción en el torneo {torneo}")
-            .AppendLine()
-            .AppendLine(inv, $"Código de inscripción de la pareja: {Texto.Limpio(insc.Codigo)}")
-            .AppendLine()
-            .AppendLine(inv, $"Jugadores/as: {string.Join(" y ", insc.Jugadores)}");
+            .AppendLine();
+        if (conCodigo)
+        {
+            t.AppendLine(inv, $"Código de inscripción de la pareja: {Texto.Limpio(insc.Codigo)}").AppendLine();
+        }
+
+        t.AppendLine(inv, $"Jugadores/as: {string.Join(" y ", insc.Jugadores)}");
         if (Texto.Limpio(insc.Genero) is { } g)
         {
             t.AppendLine(inv, $"Categoría: {NombreCategoria(Texto.Limpio(insc.Categoria) ?? Categoria, g.ToUpperInvariant())}");
@@ -945,14 +957,22 @@ public sealed partial class AltaInscripcionPareja(
             t.AppendLine(inv, $"Importe pagado: {imp.ToString("0.00", Es)} €");
         }
 
-        t.AppendLine()
-            .AppendLine("Guarda este código. Hasta el cierre de la inscripción puedes eliminar la inscripción con él (por un cambio de pareja")
+        t.AppendLine();
+        if (conCodigo)
+        {
+            t.AppendLine("Guarda este código. Hasta el cierre de la inscripción puedes eliminar la inscripción con él (por un cambio de pareja")
             .AppendLine("o una lesión) y volver a inscribiros:")
-            .AppendLine(inv, $"{web}eliminar-inscripcion?pareja={insc.Id.ToString(inv)}")
-            .AppendLine()
+            .AppendLine(inv, $"{web}eliminar-inscripcion?pareja={insc.Id.ToString(inv)}");
+        }
+        else
+        {
+            t.AppendLine("Para eliminar o cambiar la inscripción (por un cambio de pareja o una lesión), llama a la federación: 91 510 34 00.");
+        }
+
+        t.AppendLine()
             .AppendLine(EsMenores(insc.Modalidad)
                 ? "Tras el cierre de la inscripción, el padre, la madre o el tutor/a legal de cada menor tiene que firmar sus autorizaciones desde la ficha del torneo."
-                : "Tras el cierre de la inscripción, cada jugador/a tiene que firmar sus autorizaciones desde la ficha del torneo.");
+                : "Tras el cierre de la inscripción, cada jugador/a tiene que firmar sus autorizaciones desde la ficha del torneo, con su número de licencia y su clave personal.");
         await correo.EnviarAsync(new CorreoSaliente(emails[0], null, $"Resguardo inscripción Torneo {torneo}", t.ToString(),
             emails.Count > 1 ? emails[1] : null), ct).ConfigureAwait(false);
     }

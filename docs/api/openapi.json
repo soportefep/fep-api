@@ -4479,7 +4479,7 @@
         },
         "responses": {
           "201": {
-            "description": "Guardada, pendiente de pago (en silla, ya hecha: sin `pago` y con el código).",
+            "description": "Guardada, pendiente de pago (en silla y en las categorías de 0 €, ya hecha: sin `pago` ni código).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -8312,7 +8312,7 @@
             }
           },
           "409": {
-            "description": "Ya ha cerrado la inscripción (`motivo`: `inscripcion-cerrada`).",
+            "description": "Ya ha cerrado la inscripción (`motivo`: `inscripcion-cerrada`), o es de silla o de 0 € y hay que llamar a la FEP (`llamar-fep`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -8454,7 +8454,7 @@
             }
           },
           "409": {
-            "description": "Ya ha cerrado la inscripción (`motivo`: `inscripcion-cerrada`).",
+            "description": "Ya ha cerrado la inscripción (`motivo`: `inscripcion-cerrada`), o es de silla o de 0 € y hay que llamar a la FEP (`llamar-fep`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -27354,16 +27354,9 @@
             "type": "boolean",
             "description": "Copa por parejas: se ha mandado a los jugadores el email con el enlace para pagar.",
             "default": false
-          },
-          "codigo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Código de inscripción, solo si ya cuenta; si se paga, llega al pagar."
           }
         },
-        "description": "Inscripción guardada, pendiente de pago: no cuenta (no sale en los inscritos) hasta que Redsys confirma el pago. En silla\nno se cobra (ni con cuota) y ya cuenta: viene sin `Pago` y con el `Codigo`."
+        "description": "Inscripción guardada, pendiente de pago: no cuenta (no sale en los inscritos) hasta que Redsys confirma el pago. En silla\nno se cobra (ni con cuota), ni en las categorías de 0 €, y ya cuenta: viene sin `Pago` y con el `Codigo`."
       },
       "InscripcionParejaDto": {
         "required": [
@@ -27440,6 +27433,11 @@
               "$ref": "#/components/schemas/CoachParejaDto"
             },
             "description": "Menores: los coach de la pareja, hasta dos (los que ya enseña la lista de coach); en los demás, `null`."
+          },
+          "sinCodigo": {
+            "type": "boolean",
+            "description": "Silla o torneo de 0 €: no hay código y la inscripción se cambia o se elimina llamando a la FEP.",
+            "default": false
           }
         },
         "description": "Pareja inscrita en un torneo, para eliminar la inscripción (antes Camp_Parejas_ModInscripcion.asp). Sin datos\npersonales ni el código de inscripción: solo lo que ya enseña la lista pública de inscritos."

@@ -56,7 +56,7 @@ public sealed class AltaInscripcionesParejasController(AltaInscripcionPareja cas
     /// <param name="idTorneo">Torneo (<c>IdPrueba</c>).</param>
     /// <param name="peticion">Los jugadores, el coach y las observaciones.</param>
     /// <param name="ct">Cancelación de la petición.</param>
-    /// <response code="201">Guardada, pendiente de pago (en silla, ya hecha: sin <c>pago</c> y con el código).</response>
+    /// <response code="201">Guardada, pendiente de pago (en silla y en las categorías de 0 €, ya hecha: sin <c>pago</c> ni código).</response>
     /// <response code="400">Faltan datos o algún jugador/a no cumple (el detalle dice qué).</response>
     /// <response code="404">No existe el torneo.</response>
     /// <response code="409">No se puede inscribir aquí ahora (<c>motivo</c>: <c>cancelado</c>, <c>cerrada</c>, <c>liga</c>, <c>web-actual</c>, <c>sin-claves</c> o <c>sin-pago</c>).</response>
@@ -74,7 +74,7 @@ public sealed class AltaInscripcionesParejasController(AltaInscripcionPareja cas
         var r = await casoDeUso.InscribirAsync(idTorneo, peticion, ct);
         if (r is { Estado: EstadoAltaInscripcion.Creada, Valor: { } dto })
         {
-            if (dto.Codigo is not null)   // silla: ya cuenta, así que cambia la lista de inscritos
+            if (dto.Pago is null)   // silla o 0 €: ya cuenta, así que cambia la lista de inscritos
             {
                 await cache.EvictByTagAsync(PoliticasCache.Inscritos, ct);
             }

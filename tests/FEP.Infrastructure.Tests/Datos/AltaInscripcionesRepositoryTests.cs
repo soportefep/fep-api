@@ -120,6 +120,29 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
     }
 
     [FactConDocker]
+    public async Task Sin_codigo_en_silla_y_con_0_euros_pero_no_con_la_cuota_vacia_ni_en_inclusivo()
+    {
+        var g = (await Repo(r => r.GuardarSinPagoAsync(new NuevaInscripcionPareja(Torneo, Jugador(990811), Jugador(990812), "M", "Cat40", null, 0, 1234,
+            new DateTime(2031, 5, 1, 10, 30, 0)), default)))!;
+        async Task<bool> SinCodigo(string circuito, string cuota, string pago = "NULL")
+        {
+            await Sql($"""
+                UPDATE dbo.SFEP_Torneos SET Circuito = {circuito} WHERE IdPrueba = 7461;
+                UPDATE dbo.SFEP_Torneos_Desglose SET Cuota = {cuota} WHERE IdPrueba = 7461 AND Tipo = 'Cat40';
+                UPDATE dbo.SFEP_Inscripciones SET PagoTPV = {pago} WHERE IdPrueba = 7461;
+                """);
+            return (await Con((IInscripcionesParejasRepository r) => r.ParejaAsync(g.Id, default)))!.SinCodigo;
+        }
+
+        Assert.False(await SinCodigo("NULL", "23"));
+        Assert.True(await SinCodigo("NULL", "0"));            // la de su categoría: las demás se pagan
+        Assert.False(await SinCodigo("NULL", "NULL"));        // sin escribir no es 0 €
+        Assert.False(await SinCodigo("NULL", "0", "'0000'")); // pagada: ya recibió su código
+        Assert.True(await SinCodigo("'SILLA'", "25"));
+        Assert.False(await SinCodigo("'INCLUSIVO'", "0"));
+    }
+
+    [FactConDocker]
     public async Task En_menores_se_cambian_los_coach_y_se_apuntan_en_la_lista_del_torneo_una_vez()
     {
         await Sql("UPDATE dbo.SFEP_Torneos SET ModalidadTorneo = 'MENORES' WHERE IdPrueba = 7461;");
@@ -244,6 +267,12 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
             Assert.Null(await Repo(r => r.GuardarSinPagoAsync(Pareja(990793, 990791), default)));
             Assert.NotNull(await Repo(r => r.GuardarSinPagoAsync(Pareja(990794, 990795), default)));
             Assert.True(await Repo(r => r.YaInscritoMenoresAsync(Torneo, 990792, null, default)));
+
+            // Torneo de 0 €: solo se mira el género o la categoría que se dicen.
+            Assert.Null(await Repo(r => r.GuardarSinPagoAsync(Pareja(990791, 990796), default, genero: "X")));
+            Assert.Null(await Repo(r => r.GuardarSinPagoAsync(Pareja(990791, 990796), default, categoria: "ABSOLUTO")));
+            Assert.NotNull(await Repo(r => r.GuardarSinPagoAsync(Pareja(990791, 990796) with { Genero = "M" }, default, genero: "M")));
+            Assert.NotNull(await Repo(r => r.GuardarSinPagoAsync(Pareja(990792, 990797) with { Categoria = "Cat40" }, default, categoria: "Cat40")));
 
             await using var conexion = new SqlConnection(bd.CadenaConexion);
             await conexion.OpenAsync();

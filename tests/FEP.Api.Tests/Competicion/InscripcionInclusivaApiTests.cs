@@ -75,7 +75,7 @@ public sealed class InscripcionInclusivaApiTests(FabricaApi fabrica) : IClassFix
         public Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct, bool silla = false) => Task.FromResult(false);
         public Task<decimal> PuntosAsync(int licencia, int idFederacion, int tipoRanking, CancellationToken ct) => Task.FromResult(0m);
         public Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct) => throw new NotSupportedException();
-        public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct) => throw new NotSupportedException();
+        public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct, string? genero = null, string? categoria = null) => throw new NotSupportedException();
         public Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct) => throw new NotSupportedException();
         public Task<InscripcionGuardada?> PrepararPagoAsync(int id, decimal cuota, int sufijo, CancellationToken ct) => throw new NotSupportedException();
         public Task<InscripcionPagoFila?> PorPedidoAsync(int pedido, CancellationToken ct) => throw new NotSupportedException();

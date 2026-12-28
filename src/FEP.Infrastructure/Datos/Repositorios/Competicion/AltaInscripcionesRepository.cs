@@ -155,11 +155,12 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
     }
 
     public async Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct) =>
-        (await GuardarAsync(p, sinPago: false, ct).ConfigureAwait(false))!;
+        (await GuardarAsync(p, sinPago: false, null, null, ct).ConfigureAwait(false))!;
 
-    public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct) => GuardarAsync(p, sinPago: true, ct);
+    public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct, string? genero = null, string? categoria = null) =>
+        GuardarAsync(p, sinPago: true, genero, categoria, ct);
 
-    private async Task<InscripcionGuardada?> GuardarAsync(NuevaInscripcionPareja p, bool sinPago, CancellationToken ct)
+    private async Task<InscripcionGuardada?> GuardarAsync(NuevaInscripcionPareja p, bool sinPago, string? soloGenero, string? soloCategoria, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(p);
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
@@ -181,7 +182,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
         // Como Camp_Parejas_intro.asp: número de pedido = contador de la FEP + 1 (aquí en la misma sentencia, sin carreras),
         // EstadoInscripcion 'A', Borrado 'S' hasta el pago, autorizaciones sin firmar ('-'), tallas vacías y reubicar solo en veteranos. El
         // código de inscripción (Aleatorio) es torneo-inscripción-número, como el del ASP pero con el id ya guardado. Sin pago
-        // (silla) cuenta ya; el contador, bloqueado hasta el final de la transacción, pone en fila las altas, así que dos
+        // (silla o 0 €) cuenta ya; el contador, bloqueado hasta el final de la transacción, pone en fila las altas, así que dos
         // envíos seguidos del mismo formulario no entran los dos.
         var sql = $"""
             SET NOCOUNT ON;
@@ -189,6 +190,7 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             UPDATE SFEP_Federaciones SET @Pedido = ContadorPasarela = COALESCE({Entero("ContadorPasarela")}, 0) + 1 WHERE IdFederacion = 0;
             {(sinPago ? """
                 IF EXISTS (SELECT 1 FROM SFEP_Inscripciones AS i WHERE i.IdPrueba = @IdPrueba AND i.Borrado = 'N'
+                           AND (@SoloGenero IS NULL OR i.Genero = @SoloGenero) AND (@SoloCategoria IS NULL OR i.Categoria = @SoloCategoria)
                            AND (i.Jug1_Licencia IN (@L1, NULLIF(@L2, 0)) OR i.Jug2_Licencia IN (@L1, NULLIF(@L2, 0)))) RETURN;
                 """ : "")}
             INSERT INTO SFEP_Inscripciones (IdPrueba, Jug1_Licencia, Jug1_Nombre, Jug1_Apellido1, Jug1_Apellido2, Jug1_FechaNac, Jug1_Telf,
@@ -228,6 +230,8 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             Reubicar = A(p.Reubicar, 1),
             p.Sufijo,
             Importe = p.CuotaMenores,
+            SoloGenero = new DbString { Value = soloGenero, IsAnsi = true, Length = 1 },
+            SoloCategoria = new DbString { Value = soloCategoria, IsAnsi = true, Length = 50 },
             C1 = p.Jugador1.ClasificacionFuncional ?? 0,
             C2 = p.Jugador2?.ClasificacionFuncional ?? 0,
             Federacion = A(p.Federacion?.ToString(CultureInfo.InvariantCulture), 10),

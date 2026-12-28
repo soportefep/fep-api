@@ -52,6 +52,13 @@ public sealed class AltaInscripcionParejaTests
         /// <summary>Silla: la cuota de la categoría mixta, la única de esos torneos.</summary>
         public decimal? CuotaSilla { get; init; }
         public List<NuevaInscripcionPareja> SinPago { get; } = [];
+
+        /// <summary>La cuota de todas las categorías, en vez de la de cada una: 0 o sin escribir.</summary>
+        public bool SinCuota { get; init; }
+        public decimal? Cuota { get; init; }
+
+        /// <summary>Dónde se ha buscado a los repetidos al guardar sin pago: género y categoría.</summary>
+        public List<(string? Genero, string? Categoria)> Repetidos { get; } = [];
         public bool SeAdelanta { get; init; }
         public HashSet<int> YaInscritos { get; } = [];
         public List<NuevaInscripcionPareja> Guardadas { get; } = [];
@@ -63,7 +70,10 @@ public sealed class AltaInscripcionParejaTests
             ? new TorneoAltaFila(31400, Nombre, "S", 0, 2026, "PAREJAS", Modalidad, Circuito, Liga, Fin, Solo, "S", 50, "<p>Info</p>", "<p>&nbsp;</p>")
             : null);
 
-        public Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
+        public async Task<IReadOnlyList<DesgloseAltaFila>> DesglosesAsync(int idTorneo, CancellationToken ct) =>
+            await Desgloses() is var filas && SinCuota ? [.. filas.Select(d => d with { Cuota = Cuota })] : filas;
+
+        private Task<IReadOnlyList<DesgloseAltaFila>> Desgloses() =>
             Task.FromResult<IReadOnlyList<DesgloseAltaFila>>(Circuito == "SILLA" ? [new("X", "ABSOLUTO", CuotaSilla, 1920, 2007, 0, 0, 0, 0, "S", "S", "S", 15)] : Modalidad == "MENORES" ? [
                 new("M", "ALEVIN", 19m, 2014, 2024, 0, 0, 0, 0, "S", "S", "S", 7, "S", "S"),
                 new("F", "ALEVIN", 19m, 2014, 2024, 0, 0, 0, 0, "S", "S", "S", 7, "S", "S"),
@@ -130,8 +140,9 @@ public sealed class AltaInscripcionParejaTests
             return Task.FromResult(new InscripcionGuardada(5001, 42, $"31400-5001-{p.Sufijo}"));
         }
 
-        public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct)
+        public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct, string? genero = null, string? categoria = null)
         {
+            Repetidos.Add((genero, categoria));
             SinPago.Add(p);
             return Task.FromResult(SeAdelanta ? null : new InscripcionGuardada(5002, 43, $"31400-5002-{p.Sufijo}"));
         }
@@ -262,7 +273,6 @@ public sealed class AltaInscripcionParejaTests
         var dto = r.Valor!;
         Assert.Equal(50m, dto.Importe);   // 25 € × 2
         Assert.Equal(["ANA PRUEBA UNO", "BEA PRUEBA DOS"], dto.Jugadores);
-        Assert.Null(dto.Codigo);   // el código, al pagar
         Assert.Equal("https://sis-t.redsys.es:25443/sis/realizarPago", dto.Pago!.Url);
         var parametros = JsonDocument.Parse(Convert.FromBase64String(dto.Pago.Parametros)).RootElement;
         Assert.Equal("5000", parametros.GetProperty("DS_MERCHANT_AMOUNT").GetString());
@@ -624,7 +634,7 @@ public sealed class AltaInscripcionParejaTests
         Assert.True(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "absoluto ", "", null));
         Assert.True(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "VETERANOS", "", null));   // Camp_Parejas_Veteranos.asp
         Assert.True(AltaInscripcionPareja.ConCuota("VETERANOS", "Cat40", 23m));
-        Assert.False(AltaInscripcionPareja.ConCuota("VETERANOS", "Cat40", 0m));
+        Assert.False(AltaInscripcionPareja.ConCuota("VETERANOS", "Cat40", null));
         Assert.False(AltaInscripcionPareja.ConCuota("ABSOLUTO", "Cat40", 23m));
         Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(false), 0, "PAREJAS", "ABSOLUTO", null, "N"));
         Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 13, "PAREJAS", "ABSOLUTO", null, "N"));
@@ -636,7 +646,7 @@ public sealed class AltaInscripcionParejaTests
         Assert.True(AltaInscripcionPareja.ConCuota("ABSOLUTO", "ABSOLUTO", 0m, "SILLA"));
         Assert.True(AltaInscripcionPareja.ConCuota("ABSOLUTO", "ABSOLUTO", null, "SILLA"));
         Assert.True(AltaInscripcionPareja.SeInscribeAqui(Pago(false), 0, "PAREJAS", "ABSOLUTO", "SILLA", "N"));   // no se cobra: sin pasarela también
-        Assert.False(AltaInscripcionPareja.ConCuota("ABSOLUTO", "ABSOLUTO", 0m, null));
+        Assert.False(AltaInscripcionPareja.ConCuota("ABSOLUTO", "ABSOLUTO", null, null));
         Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "ABSOLUTO", "INCLUSIVO", "N"));
         Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(), 0, "PAREJAS", "ABSOLUTO", null, "S"));
     }
@@ -659,7 +669,7 @@ public sealed class AltaInscripcionParejaTests
 
         var r = await Caso(f, pasarela).InscribirAsync(31400, Silla(), default);
         Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
-        Assert.Equal((0m, true, true), (r.Valor!.Importe, r.Valor.Pago is null, r.Valor.Codigo is not null));
+        Assert.Equal((0m, true), (r.Valor!.Importe, r.Valor.Pago is null));
         var g = Assert.Single(f.SinPago);   // aunque los dos sean del mismo género, va a la mixta
         Assert.Equal(("X", 2, 4), (g.Genero, g.Jugador1.ClasificacionFuncional, g.Jugador2!.ClasificacionFuncional));
         Assert.Empty(f.Guardadas);
@@ -674,11 +684,10 @@ public sealed class AltaInscripcionParejaTests
         var r = await Caso(f).InscribirAsync(31400, Silla(), default);
         Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
         Assert.Null(r.Valor!.Pago);
-        Assert.StartsWith("31400-5002-", r.Valor.Codigo, StringComparison.Ordinal);
         Assert.Single(f.SinPago);
         Assert.Empty(f.Guardadas);
         var correo = Assert.Single(f.Correos);
-        Assert.Contains(r.Valor.Codigo!, correo.Texto, StringComparison.Ordinal);
+        SinCodigo(correo.Texto);
         Assert.DoesNotContain("Importe", correo.Texto, StringComparison.Ordinal);
 
         // Dos envíos a la vez: el segundo no entra ni manda otro correo.
@@ -707,6 +716,51 @@ public sealed class AltaInscripcionParejaTests
         ya.YaInscritos.Add(1001);
         Assert.Contains("Jugador/a 1: ya está inscrito", await Error(Silla(), ya), StringComparison.Ordinal);
 
+    }
+
+    /// <summary>El código es solo de los torneos que se pagan: sin él, se firma con licencia y clave y se elimina llamando.</summary>
+    private static void SinCodigo(string correo)
+    {
+        Assert.DoesNotContain("ódigo", correo, StringComparison.Ordinal);
+        Assert.DoesNotContain("31400-5002-", correo, StringComparison.Ordinal);
+        Assert.DoesNotContain("eliminar-inscripcion", correo, StringComparison.Ordinal);
+        Assert.Contains("llama a la federación: 91 510 34 00", correo, StringComparison.Ordinal);
+        Assert.Contains("su número de licencia y su clave personal", correo, StringComparison.Ordinal);
+    }
+
+    /// <summary>Torneo de 0 €: el mismo formulario y, sin pasar por el banco (el ASP mandaba a pagar 0 €), queda hecha.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Con_cuota_0_queda_hecha_sin_pago_aunque_no_haya_pasarela(bool pasarela)
+    {
+        var f = new Falso { SinCuota = true, Cuota = 0m };
+        var dto = await Caso(f, pasarela).FormularioAsync(31400, default);
+        Assert.Equal((true, false), (dto!.Abierta, dto.Silla));
+        Assert.All(dto.Cuotas, c => Assert.Equal(0m, c.Cuota));
+
+        var r = await Caso(f, pasarela).InscribirAsync(31400, Pareja(Ana(), Bea), default);
+        Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+        Assert.Equal((0m, true), (r.Valor!.Importe, r.Valor.Pago is null));
+        Assert.Null(Assert.Single(f.SinPago).Jugador1.ClasificacionFuncional);
+        Assert.Empty(f.Guardadas);
+        SinCodigo(Assert.Single(f.Correos).Texto);
+        Assert.Equal((f.SinPago[0].Genero, null), Assert.Single(f.Repetidos));   // se puede jugar también en la otra categoría
+    }
+
+    /// <summary>La cuota sin escribir no es 0 €: no se sabe si se cobra, así que no se abre aquí.</summary>
+    [Fact]
+    public async Task Con_la_cuota_sin_escribir_no_se_inscribe_aqui()
+    {
+        var f = new Falso { SinCuota = true };
+        Assert.Equal("web-actual", (await Caso(f).FormularioAsync(31400, default))!.Motivo);
+        Assert.Equal("web-actual", (await Caso(f).InscribirAsync(31400, Pareja(Ana(), Bea), default)).Motivo);
+        Assert.Empty(f.SinPago);
+        Assert.Empty(f.Guardadas);
+        Assert.True(AltaInscripcionPareja.ConCuota("ABSOLUTO", "ABSOLUTO", 0m));
+        Assert.False(AltaInscripcionPareja.ConCuota("ABSOLUTO", "ABSOLUTO", null));
+        Assert.True(AltaInscripcionPareja.SeInscribeAqui(Pago(false), 0, "PAREJAS", "ABSOLUTO", null, "N", cobra: false));
+        Assert.False(AltaInscripcionPareja.SeInscribeAqui(Pago(false), 0, "PAREJAS", "ABSOLUTO", "INCLUSIVO", "N", cobra: false));
     }
 
     /// <summary>Copa por parejas, con dos federaciones con clave (inventada).</summary>

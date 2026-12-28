@@ -11,9 +11,11 @@ namespace FEP.Application.Competicion;
 /// <param name="FinInscripcion">Cierre de la inscripción del torneo (hora de Madrid).</param>
 /// <param name="Modalidad"><c>ModalidadTorneo</c>: el coach solo se cambia en los de menores.</param>
 /// <param name="Coach">Los coach de la pareja (hasta dos), con su licencia de técnico.</param>
+/// <param name="SinCodigo">Silla o torneo de 0 €: la pareja no recibe código y no se elimina desde la web, sino llamando a la FEP.</param>
 public sealed record InscripcionParejaFila(
     int Id, int IdTorneo, string? Torneo, DateTime? FechaInicio, DateTime? FinInscripcion, string? Codigo, IReadOnlyList<string> Jugadores,
-    string? Modalidad = null, IReadOnlyList<CoachParejaDto>? Coach = null);
+    string? Modalidad = null, IReadOnlyList<CoachParejaDto>? Coach = null,
+    bool SinCodigo = false);
 
 /// <summary>Inscripciones de parejas: leer una y darla de baja.</summary>
 public interface IInscripcionesParejasRepository
@@ -52,6 +54,9 @@ public enum EstadoEliminacion
     /// <summary>Ya ha cerrado la inscripción (409, <c>motivo</c> <c>inscripcion-cerrada</c>).</summary>
     Cerrada,
 
+    /// <summary>Torneo gratuito o de silla: no hay código y se elimina llamando a la FEP (409, <c>motivo</c> <c>llamar-fep</c>).</summary>
+    SinCodigo,
+
     /// <summary>Falta el código, o algún dato no vale (400).</summary>
     DatosIncorrectos,
 
@@ -79,7 +84,8 @@ public sealed class IntentosCodigoInscripcion(IReloj reloj)
 /// Camp_Parejas_ModInscripcionOK.asp. Solo hasta el cierre de la inscripción y con el código de inscripción de esa
 /// pareja. El ASP aceptaba el código de cualquier inscripción y además la página de eliminar no pedía nada; aquí el código
 /// tiene que ser el de la pareja y hay un máximo de códigos equivocados por pareja. Para cambiar de pareja se elimina y se
-/// vuelve a inscribir (pagando de nuevo); la devolución la gestiona la FEP en SFEP.
+/// vuelve a inscribir (pagando de nuevo); la devolución la gestiona la FEP en SFEP. En silla y en los torneos de 0 € no hay
+/// código: se elimina llamando a la FEP.
 /// <para>En menores, con el mismo código y el mismo plazo, también se cambian los coach (antes Torneo_CambiarInscripcion.asp de
 /// la web del circuito, que cambiaba o borraba cualquier inscripción con solo poner su número en la dirección).</para>
 /// </summary>
@@ -159,6 +165,12 @@ public sealed class EliminacionInscripcion(IInscripcionesParejasRepository repos
             return new(EstadoEliminacion.Cerrada, "La inscripción del torneo ya está cerrada: " + cerrada, "inscripcion-cerrada");
         }
 
+        if (p.SinCodigo)
+        {
+            return new(EstadoEliminacion.SinCodigo,
+                "En este torneo la inscripción no se cambia ni se elimina desde la web: llama a la federación, 91 510 34 00.", "llamar-fep");
+        }
+
         var codigo = escrito?.Trim();
         if (string.IsNullOrEmpty(codigo) || codigo.Length > MaximoCodigo)
         {
@@ -193,5 +205,5 @@ public sealed class EliminacionInscripcion(IInscripcionesParejasRepository repos
     private InscripcionParejaDto Dto(InscripcionParejaFila p) =>
         new(p.Id, p.IdTorneo, p.Torneo?.Trim() ?? "", p.FechaInicio is { } f ? DateOnly.FromDateTime(f) : null, p.FinInscripcion, Abierta(p),
             [.. p.Jugadores.Where(j => !string.IsNullOrWhiteSpace(j)).Select(j => j.Trim())],
-            EsMenores(p), EsMenores(p) ? p.Coach ?? [] : null);
+            EsMenores(p), EsMenores(p) ? p.Coach ?? [] : null, p.SinCodigo);
 }

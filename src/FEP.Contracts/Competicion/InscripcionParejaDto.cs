@@ -13,9 +13,10 @@ namespace FEP.Contracts.Competicion;
 /// <param name="Jugadores">Nombre y apellidos de los dos jugadores.</param>
 /// <param name="Menores">Es un torneo de menores: además se pueden cambiar los coach de la pareja.</param>
 /// <param name="Coach">Menores: los coach de la pareja, hasta dos (los que ya enseña la lista de coach); en los demás, <c>null</c>.</param>
+/// <param name="SinCodigo">Silla o torneo de 0 €: no hay código y la inscripción se cambia o se elimina llamando a la FEP.</param>
 public sealed record InscripcionParejaDto(
     int Id, int IdTorneo, string Torneo, DateOnly? FechaInicio, DateTime? FinInscripcion, bool Abierta, IReadOnlyList<string> Jugadores,
-    bool Menores = false, IReadOnlyList<CoachParejaDto>? Coach = null);
+    bool Menores = false, IReadOnlyList<CoachParejaDto>? Coach = null, bool SinCodigo = false);
 
 /// <summary>Coach de una pareja de menores.</summary>
 /// <param name="Licencia">Su licencia de técnico.</param>

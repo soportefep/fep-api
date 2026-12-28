@@ -29,6 +29,8 @@ public sealed class InscripcionesParejasApiTests(FabricaApi fabrica) : IClassFix
             [405] = new(405, 7303, "Menores Prueba", new DateTime(2031, 5, 20), Ahora.AddDays(3), "MEN-0005", ["EVA PRUEBA", "LEO PRUEBA"], "MENORES ",
                 [new(700, "COACH ANTERIOR")]),
             [406] = new(406, 7303, "Menores Cerrado", new DateTime(2031, 5, 8), Ahora.AddMinutes(-1), "MEN-0006", ["EVA PRUEBA", "LEO PRUEBA"], "MENORES"),
+            [407] = new(407, 7304, "Gratuito Prueba", new DateTime(2031, 5, 20), Ahora.AddDays(3), "GRA-0007", ["EVA PRUEBA", "LEO PRUEBA"], "MENORES",
+                SinCodigo: true),
         };
 
         public List<string> Eliminadas { get; } = [];
@@ -104,6 +106,30 @@ public sealed class InscripcionesParejasApiTests(FabricaApi fabrica) : IClassFix
         Assert.False(cerrada.GetProperty("abierta").GetBoolean());
         Assert.Equal(1, (await (await cliente.GetAsync(new Uri(Base + "404", UriKind.Relative))).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("jugadores").GetArrayLength());
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri(Base + "999", UriKind.Relative))).StatusCode);
+    }
+
+    [Fact]
+    public async Task En_silla_o_con_0_euros_no_se_toca_ni_con_el_codigo_guardado()
+    {
+        var falso = new Falso();
+        var cliente = Cliente(falso);
+        var pareja = await cliente.GetFromJsonAsync<JsonElement>(new Uri(Base + "407", UriKind.Relative));
+        Assert.True(pareja.GetProperty("sinCodigo").GetBoolean());
+        Assert.False((await cliente.GetFromJsonAsync<JsonElement>(new Uri(Base + "401", UriKind.Relative))).GetProperty("sinCodigo").GetBoolean());
+
+        foreach (var r in new[]
+        {
+            await Eliminar(cliente, 407, "GRA-0007"),
+            await cliente.PostAsJsonAsync(new Uri(Base + "407/coach", UriKind.Relative), new { codigo = "GRA-0007", coach = 701 }),
+        })
+        {
+            Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+            var json = await r.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("llamar-fep", json.GetProperty("motivo").GetString());
+            Assert.Contains("91 510 34 00", json.GetProperty("detail").GetString(), StringComparison.Ordinal);
+        }
+        Assert.Empty(falso.Eliminadas);
+        Assert.Empty(falso.Coach);
     }
 
     [Fact]

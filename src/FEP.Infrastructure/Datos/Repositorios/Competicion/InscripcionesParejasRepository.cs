@@ -24,6 +24,22 @@ internal sealed class InscripcionesParejasRepository(IDbConnectionFactory conexi
     private static string Tecnico(string licencia) =>
         $"(SELECT TOP (1) LTRIM(RTRIM(COALESCE(f.Nombre, '') + ' ' + COALESCE(f.Apellido1, '') + ' ' + COALESCE(f.Apellido2, ''))) FROM SFEP_Fichas AS f WHERE f.LicenciaTecnico = {licencia})";
 
+    /// <summary>
+    /// Sin código: silla (no se cobra en la web) o categoría de 0 € sin un pago anotado. La cuota sin escribir no es 0 €. El
+    /// inclusivo, que se inscribe aparte, sigue con su código.
+    /// </summary>
+    private const string SinCodigo = """
+        CASE WHEN LTRIM(RTRIM(CAST(t.Circuito AS nvarchar(50)))) = N'SILLA' THEN 1
+             WHEN LTRIM(RTRIM(CAST(t.Circuito AS nvarchar(50)))) = N'INCLUSIVO' THEN 0
+             WHEN LTRIM(RTRIM(CAST(i.PagoTPV AS nvarchar(20)))) IN (N'0000', N'000', N'0') THEN 0
+             WHEN (SELECT TOP (1) CASE WHEN REPLACE(LTRIM(RTRIM(CAST(d.Cuota AS nvarchar(60)))), ',', '.') LIKE '0%'
+                                        AND REPLACE(LTRIM(RTRIM(CAST(d.Cuota AS nvarchar(60)))), ',', '.') NOT LIKE '%[^0.]%' THEN 1 ELSE 0 END
+                   FROM SFEP_Torneos_Desglose AS d
+                   WHERE d.IdPrueba = i.IdPrueba AND d.Genero = i.Genero AND (d.Borrado IS NULL OR d.Borrado <> 'S')
+                   ORDER BY CASE WHEN d.Tipo = i.Categoria THEN 0 ELSE 1 END) = 1 THEN 1
+             ELSE 0 END
+        """;
+
     public async Task<InscripcionParejaFila?> ParejaAsync(int id, CancellationToken ct)
     {
         var sql = $"""
@@ -31,7 +47,8 @@ internal sealed class InscripcionesParejasRepository(IDbConnectionFactory conexi
                    {Fecha("t.FechaInicio")} AS FechaInicio, {Fecha("t.FechaInscripcion")} AS FinInscripcion,
                    LTRIM(RTRIM(CAST(i.Aleatorio AS nvarchar(100)))) AS Codigo, {Nombre(1)} AS Jugador1, {Nombre(2)} AS Jugador2,
                    CAST(t.ModalidadTorneo AS nvarchar(50)) AS Modalidad, i.Coach, i.Coach2,
-                   CASE WHEN i.Coach > 0 THEN {Tecnico("i.Coach")} END AS CoachNombre, CASE WHEN i.Coach2 > 0 THEN {Tecnico("i.Coach2")} END AS Coach2Nombre
+                   CASE WHEN i.Coach > 0 THEN {Tecnico("i.Coach")} END AS CoachNombre, CASE WHEN i.Coach2 > 0 THEN {Tecnico("i.Coach2")} END AS Coach2Nombre,
+                   CAST({SinCodigo} AS bit) AS SinCodigo
             FROM SFEP_Inscripciones AS i
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = i.IdPrueba
             WHERE i.IdInsc = @Id AND i.Borrado = 'N' AND t.Borrado = 'N';
@@ -47,7 +64,7 @@ internal sealed class InscripcionesParejasRepository(IDbConnectionFactory conexi
             .Where(c => c.Licencia > 0)
             .Select(c => new CoachParejaDto(c.Licencia, string.IsNullOrWhiteSpace(c.Nombre) ? null : string.Join(' ', c.Nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries))))
             .ToList();
-        return new(f.Id, f.IdTorneo, f.Torneo, f.FechaInicio, f.FinInscripcion, f.Codigo, [f.Jugador1 ?? "", f.Jugador2 ?? ""], f.Modalidad, coach);
+        return new(f.Id, f.IdTorneo, f.Torneo, f.FechaInicio, f.FinInscripcion, f.Codigo, [f.Jugador1 ?? "", f.Jugador2 ?? ""], f.Modalidad, coach, f.SinCodigo);
     }
 
     public async Task<bool> EliminarAsync(int id, DateTime ahora, CancellationToken ct)
@@ -133,5 +150,6 @@ internal sealed class InscripcionesParejasRepository(IDbConnectionFactory conexi
         public int? Coach2 { get; set; }
         public string? CoachNombre { get; set; }
         public string? Coach2Nombre { get; set; }
+        public bool SinCodigo { get; set; }
     }
 }

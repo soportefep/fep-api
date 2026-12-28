@@ -52,7 +52,7 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
         public Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct) =>
             throw new InvalidOperationException("No debería guardarse nada en estos tests.");
 
-        public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct) =>
+        public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct, string? genero = null, string? categoria = null) =>
             Task.FromResult<InscripcionGuardada?>(new(902, 78, "7402-902-1234"));
 
         public Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct) =>
@@ -144,7 +144,7 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
             new { jugador1 = jugador, jugador2 = jugador with { licencia = 101114 }, aceptaPrivacidad = true });
         Assert.Equal(HttpStatusCode.Created, r.StatusCode);
         var dto = JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement;
-        Assert.Equal("7402-902-1234", dto.GetProperty("codigo").GetString());
+        Assert.DoesNotContain("7402-902-1234", dto.GetRawText(), StringComparison.Ordinal);   // sin código: se elimina llamando
         Assert.True(!dto.TryGetProperty("pago", out var pago) || pago.ValueKind == JsonValueKind.Null);
         Assert.NotEmpty(falso.Cache.Etiquetas);
     }
