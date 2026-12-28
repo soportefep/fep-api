@@ -595,6 +595,11 @@ public sealed class AltaInscripcionParejaTests
         public Task<PendienteCopaFila?> PorCodigoAsync(int idTorneo, string codigo, CancellationToken ct) =>
             Task.FromResult(codigo == "31400-5001-1234" ? Pendiente : null);
 
+        public List<InscripcionPendienteFila> SinPagar { get; } = [];
+
+        public Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<InscripcionPendienteFila>>(SinPagar);
+
         public Task<InscripcionGuardada?> PrepararPagoAsync(int id, CancellationToken ct)
         {
             Preparados++;
@@ -688,6 +693,45 @@ public sealed class AltaInscripcionParejaTests
         Assert.Equal("revision", (await CasoCopa(new Falso(), revision).PagarConCodigoAsync(31400, "31400-5001-1234", default)).Motivo);
         Assert.Equal(1, copa.Preparados);
         Assert.Equal(0, pagada.Preparados + revision.Preparados);
+    }
+
+    [Fact]
+    public async Task En_la_Copa_las_parejas_sin_pagar_salen_en_la_lista_y_se_pagan_desde_ella()
+    {
+        var copa = new Copa();
+        copa.SinPagar.Add(new(72, "M", "ABSOLUTO", null, false, [1002, 1001], ["Bea Prueba", "Ana Prueba"], "Federación Trece "));
+        copa.SinPagar.Add(new(71, "M", "ABSOLUTO", null, false, [1001, 1002], ["Ana Prueba", "Bea Prueba"], "Federación Trece"));   // la misma, repetida
+        copa.SinPagar.Add(new(70, "M", "ABSOLUTO", null, true, [1003, 1004], ["Eva Prueba", "Isa Prueba"], "Federación Uno"));   // Redsys cobró otro importe
+        var f = new Falso();
+        f.Pendientes.Add(new(99, "M", "ABSOLUTO", "TYC", false, [1], ["De menores"]));   // esa consulta no es la de la Copa
+        var caso = CasoCopa(f, copa);
+
+        var lista = (await caso.PendientesAsync(31400, default))!;
+        Assert.Equal([72, 70], lista.Select(p => p.IdInscripcion));
+        Assert.Equal(("Federación Trece", null, 50m, "Absoluta masculina", false), (lista[0].Federacion, lista[0].Plaza, lista[0].Importe, lista[0].Categoria, lista[0].Llamar));
+
+        var r = await caso.PagarPendienteAsync(31400, 72, default);
+        Assert.Equal((EstadoAltaInscripcion.Creada, 50m), (r.Estado, r.Valor!.Importe));
+        Assert.Equal((1, 0), (copa.Preparados, f.Preparadas.Count));   // el mismo pedido que con el enlace del email
+        Assert.Equal("llamar", (await caso.PagarPendienteAsync(31400, 70, default)).Motivo);
+        Assert.Equal(EstadoAltaInscripcion.NoExiste, (await caso.PagarPendienteAsync(31400, 99, default)).Estado);
+        Assert.Equal(1, copa.Preparados);
+    }
+
+    [Fact]
+    public async Task En_la_Copa_cerrada_o_sin_ser_Copa_no_hay_parejas_que_pagar()
+    {
+        var copa = new Copa();
+        copa.SinPagar.Add(new(72, "M", "ABSOLUTO", null, false, [1001, 1002], ["Ana Prueba", "Bea Prueba"], "Federación Trece"));
+        var cerrada = CasoCopa(new Falso(), copa, Ahora.AddDays(20));
+        Assert.Empty((await cerrada.PendientesAsync(31400, default))!);
+        Assert.Equal("cerrada", (await cerrada.PagarPendienteAsync(31400, 72, default)).Motivo);
+
+        var normal = new Copa { SinClaves = true };
+        normal.SinPagar.AddRange(copa.SinPagar);
+        Assert.Empty((await CasoCopa(new Falso(), normal).PendientesAsync(31400, default))!);
+        Assert.Equal(EstadoAltaInscripcion.NoExiste, (await CasoCopa(new Falso(), normal).PagarPendienteAsync(31400, 72, default)).Estado);
+        Assert.Equal(0, copa.Preparados + normal.Preparados);
     }
 
     [Fact]

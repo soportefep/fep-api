@@ -57,13 +57,16 @@ public sealed record NuevaInscripcionPareja(
 public sealed record InscripcionGuardada(int Id, int Pedido, string Codigo);
 
 /// <summary>
-/// Menores, torneos «especiales» (los TyC Premium): pareja que la FEP ya tiene en la lista y que aún no ha pagado.
+/// Pareja que ya está en la lista y que aún no ha pagado: en menores, la de un torneo «especial» (los TyC Premium); en la
+/// Copa por parejas, la que ha inscrito su federación.
 /// </summary>
 /// <param name="Licencias">Las de sus jugadores, para no repetir una pareja con dos intentos.</param>
 /// <param name="Plaza">Por dónde tiene la plaza: una federación o «TYC» (<c>PlazaPremium</c>).</param>
 /// <param name="Llamar">Tienen que llamar en lugar de pagar por la web: lo pide la FEP (<c>Newsletters = 'S'</c>) o Redsys ya les cobró otro importe.</param>
+/// <param name="Federacion">Copa por parejas: la federación que la ha inscrito.</param>
 public sealed record InscripcionPendienteFila(
-    int Id, string? Genero, string? Categoria, string? Plaza, bool Llamar, IReadOnlyList<int> Licencias, IReadOnlyList<string> Jugadores);
+    int Id, string? Genero, string? Categoria, string? Plaza, bool Llamar, IReadOnlyList<int> Licencias, IReadOnlyList<string> Jugadores,
+    string? Federacion = null);
 
 /// <summary>Inscripción buscada por su número de pedido de la pasarela, para confirmar el pago.</summary>
 /// <param name="Cuota">Cuota por jugador/a de su género en el torneo.</param>
@@ -479,8 +482,8 @@ public sealed partial class AltaInscripcionPareja(
     }
 
     /// <summary>
-    /// Parejas de un torneo «especial» de menores (los TyC Premium) que están en la lista y aún no han pagado, mientras se
-    /// puede pagar; <c>null</c> si el torneo no existe o no es visible.
+    /// Parejas de un torneo «especial» de menores (los TyC Premium) o de la Copa por parejas que están en la lista y aún no
+    /// han pagado, mientras se puede pagar; <c>null</c> si el torneo no existe o no es visible.
     /// </summary>
     public async Task<IReadOnlyList<InscripcionPendienteDto>?> PendientesAsync(int idTorneo, CancellationToken ct)
     {
@@ -489,7 +492,8 @@ public sealed partial class AltaInscripcionPareja(
             return null;
         }
 
-        if (!EsMenores(t.ModalidadTorneo))
+        var federaciones = await FederacionesCopaAsync(t, ct).ConfigureAwait(false);
+        if (!EsMenores(t.ModalidadTorneo) && federaciones.Count == 0)
         {
             return [];
         }
@@ -500,16 +504,29 @@ public sealed partial class AltaInscripcionPareja(
             return [];
         }
 
-        return [.. (await repositorio.PendientesAsync(idTorneo, ct).ConfigureAwait(false))
+        return [.. (await ParejasSinPagarAsync(idTorneo, federaciones.Count > 0, ct).ConfigureAwait(false))
             .DistinctBy(p => (string.Join('-', p.Licencias.Order()), Clave(p.Genero), Clave(p.Categoria)))   // un intento por pareja: el último
             .Select(p => new InscripcionPendienteDto(p.Id, NombreCategoria(Texto.Limpio(p.Categoria) ?? "", Clave(p.Genero)), p.Jugadores,
-                Texto.Limpio(p.Plaza), CuotaPendiente(desgloses, p) * p.Jugadores.Count, p.Llamar))];
+                Texto.Limpio(p.Plaza), CuotaPendiente(desgloses, p) * p.Jugadores.Count, p.Llamar, Texto.Limpio(p.Federacion)))];
     }
 
-    /// <summary>Pago de una de esas parejas (antes Pagar-Inscripcion.asp de la web del circuito): lo que hay que mandar a Redsys.</summary>
+    /// <summary>Las de la Copa por parejas están en su propia consulta: la de menores es solo de torneos «especiales».</summary>
+    private Task<IReadOnlyList<InscripcionPendienteFila>> ParejasSinPagarAsync(int idTorneo, bool deCopa, CancellationToken ct) =>
+        deCopa ? copa!.PendientesAsync(idTorneo, ct) : repositorio.PendientesAsync(idTorneo, ct);
+
+    /// <summary>
+    /// Pago de una de esas parejas (antes Pagar-Inscripcion.asp de la web del circuito y el «Pagar» de
+    /// Camp_Parejas_Copa_Inscritos.asp): lo que hay que mandar a Redsys.
+    /// </summary>
     public async Task<RespuestaAltaInscripcion> PagarPendienteAsync(int idTorneo, int id, CancellationToken ct)
     {
-        if (idTorneo < 1 || id < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t || !Visible(t) || !EsMenores(t.ModalidadTorneo))
+        if (idTorneo < 1 || id < 1 || await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t || !Visible(t))
+        {
+            return NoPendiente();
+        }
+
+        var deCopa = (await FederacionesCopaAsync(t, ct).ConfigureAwait(false)).Count > 0;
+        if (!EsMenores(t.ModalidadTorneo) && !deCopa)
         {
             return NoPendiente();
         }
@@ -525,7 +542,7 @@ public sealed partial class AltaInscripcionPareja(
             }, Motivo: motivo);
         }
 
-        if ((await repositorio.PendientesAsync(idTorneo, ct).ConfigureAwait(false)).FirstOrDefault(p => p.Id == id) is not { } pareja)
+        if ((await ParejasSinPagarAsync(idTorneo, deCopa, ct).ConfigureAwait(false)).FirstOrDefault(p => p.Id == id) is not { } pareja)
         {
             return NoPendiente();
         }
@@ -536,7 +553,9 @@ public sealed partial class AltaInscripcionPareja(
             return new(EstadoAltaInscripcion.NoDisponible, Mensaje: "Para pagar esta inscripción, llama a la federación.", Motivo: "llamar");
         }
 
-        if (await repositorio.PrepararPagoAsync(id, cuota, RandomNumberGenerator.GetInt32(1000, 10_000), ct).ConfigureAwait(false) is not { } guardada)
+        // En la Copa, el mismo pedido que con el enlace del email: por los dos caminos se paga una sola vez.
+        if (await (deCopa ? copa!.PrepararPagoAsync(id, ct)
+                : repositorio.PrepararPagoAsync(id, cuota, RandomNumberGenerator.GetInt32(1000, 10_000), ct)).ConfigureAwait(false) is not { } guardada)
         {
             return NoPendiente();
         }

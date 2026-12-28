@@ -237,6 +237,12 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
             Assert.False(p.Cuenta);
             Assert.Null(await PorCodigo(Torneo + 1));
 
+            Task<IReadOnlyList<InscripcionPendienteFila>> SinPagar() => Con<ICopaParejasRepository, IReadOnlyList<InscripcionPendienteFila>>(r => r.PendientesAsync(Torneo, default));
+            var pendiente = Assert.Single(await SinPagar());
+            Assert.Equal((g.Id, "M", "Cat40", false), (pendiente.Id, pendiente.Genero, pendiente.Categoria, pendiente.Llamar));
+            Assert.Equal([990011, 990012], pendiente.Licencias);
+            Assert.False(string.IsNullOrWhiteSpace(pendiente.Federacion));
+
             Assert.Equal(g, await Preparar());   // el mismo pedido
             await Con<IAltaInscripcionesRepository, bool>(async r => { await r.AnotarRechazoAsync(g.Id, "0190", default); return true; });
             var nuevo = await Preparar();
@@ -246,6 +252,14 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
             Assert.True(await Repo(r => r.MarcarPagadaAsync(g.Id, "0000", default)));
             Assert.True((await PorCodigo(Torneo))!.Cuenta);
             Assert.Null(await Preparar());
+            Assert.Empty(await SinPagar());
+
+            // Otra vez uno de los dos, con otra pareja: ya cuenta en la primera, así que esta no se ofrece para pagar.
+            NuevaInscripcionPareja Otra(string genero) => new(Torneo, Jugador(990012), Jugador(990013), genero, "Cat40", null, 0, 1234, new DateTime(2031, 5, 1, 10, 30, 0), Federacion: 48);
+            await Repo(r => r.GuardarAsync(Otra("M"), default));
+            Assert.Empty(await SinPagar());
+            var mixta = await Repo(r => r.GuardarAsync(Otra("X"), default));   // en la mixta sí puede estar
+            Assert.Equal(mixta.Id, Assert.Single(await SinPagar()).Id);
         }
         finally
         {

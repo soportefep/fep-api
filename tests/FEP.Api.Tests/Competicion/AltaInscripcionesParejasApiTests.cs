@@ -105,8 +105,26 @@ public sealed class AltaInscripcionesParejasApiTests(FabricaApi fabrica) : IClas
         public Task<PendienteCopaFila?> PorCodigoAsync(int idTorneo, string codigo, CancellationToken ct) => Task.FromResult(codigo == "7400-901-1234"
             ? new PendienteCopaFila(901, "M", "ABSOLUTO", [1001, 1002], ["Rosa Prueba", "Tomas Prueba"], false, false) : null);
 
+        public Task<IReadOnlyList<InscripcionPendienteFila>> PendientesAsync(int idTorneo, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<InscripcionPendienteFila>>(
+                [new(901, "M", "ABSOLUTO", null, false, [1001, 1002], ["Rosa Prueba", "Tomas Prueba"], "Federación Prueba")]);
+
         public Task<InscripcionGuardada?> PrepararPagoAsync(int id, CancellationToken ct) =>
             Task.FromResult<InscripcionGuardada?>(new(id, 77, "7400-901-1234"));
+    }
+
+    [Fact]
+    public async Task En_la_Copa_la_lista_de_parejas_sin_pagar_no_lleva_el_codigo_ni_las_licencias()
+    {
+        var cliente = Cliente(new Falso(), copa: new CopaFalsa(new FederacionConClaveFila(13, "Federación Prueba", "SECRETA1")));
+        var lista = await cliente.GetStringAsync(new Uri($"{Base}torneos/7400/pendientes", UriKind.Relative));
+        var p = Assert.Single(JsonDocument.Parse(lista).RootElement.EnumerateArray());
+        Assert.Equal("Federación Prueba", p.GetProperty("federacion").GetString());
+        Assert.DoesNotContain("1234", lista, StringComparison.Ordinal);
+        Assert.DoesNotContain("1001", lista, StringComparison.Ordinal);
+
+        using var pago = await cliente.PostAsync(new Uri($"{Base}torneos/7400/pendientes/901/pago", UriKind.Relative), null);
+        Assert.Equal(HttpStatusCode.Created, pago.StatusCode);
     }
 
     [Fact]

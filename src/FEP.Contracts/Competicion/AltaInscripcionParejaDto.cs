@@ -83,8 +83,8 @@ public sealed record InscripcionParejaCreadaDto(
     bool AvisoPago = false);
 
 /// <summary>
-/// Pareja de un torneo «especial» de menores (los TyC Premium) que está en la lista de la FEP y aún no ha pagado: no cuenta
-/// como inscrita hasta que paga.
+/// Pareja que está en la lista y aún no ha pagado, así que todavía no cuenta como inscrita: la de un torneo «especial» de
+/// menores (los TyC Premium) o la que ha inscrito su federación en la Copa por parejas.
 /// </summary>
 /// <param name="IdInscripcion">Inscripción (<c>IdInsc</c>).</param>
 /// <param name="Categoria">«Alevín masculina»…</param>
@@ -92,8 +92,9 @@ public sealed record InscripcionParejaCreadaDto(
 /// <param name="Plaza">Por dónde tiene la plaza: una federación o «TYC».</param>
 /// <param name="Importe">Euros de la pareja.</param>
 /// <param name="Llamar">No se paga por la web: hay que llamar a la FEP.</param>
+/// <param name="Federacion">Copa por parejas: la federación que la ha inscrito; <c>null</c> en los de menores.</param>
 public sealed record InscripcionPendienteDto(
-    int IdInscripcion, string Categoria, IReadOnlyList<string> Jugadores, string? Plaza, decimal Importe, bool Llamar);
+    int IdInscripcion, string Categoria, IReadOnlyList<string> Jugadores, string? Plaza, decimal Importe, bool Llamar, string? Federacion = null);
 
 /// <summary>
 /// Formulario de pago de Redsys: se manda por POST a <c>Url</c> con los campos <c>Ds_SignatureVersion</c>,
