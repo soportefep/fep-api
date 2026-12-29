@@ -31317,6 +31317,11 @@
             "type": "boolean",
             "description": "Hay algún email al que mandar el resguardo.",
             "default": true
+          },
+          "cobradaSinContar": {
+            "type": "boolean",
+            "description": "El banco ha cobrado, pero no el importe de la inscripción: no cuenta y lo tiene que mirar la FEP.",
+            "default": false
           }
         },
         "description": "Estado del pago de una inscripción tras volver de Redsys."

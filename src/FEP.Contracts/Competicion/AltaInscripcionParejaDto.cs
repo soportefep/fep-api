@@ -144,6 +144,7 @@ public sealed record ConfirmarPagoInscripcionDto(string? VersionFirma, string? P
 /// <param name="Categoria">«Absoluta masculina»…</param>
 /// <param name="Importe">Euros de la inscripción.</param>
 /// <param name="ConEmail">Hay algún email al que mandar el resguardo.</param>
+/// <param name="CobradaSinContar">El banco ha cobrado, pero no el importe de la inscripción: no cuenta y lo tiene que mirar la FEP.</param>
 public sealed record PagoInscripcionParejaDto(
     int IdInscripcion, int IdTorneo, string Torneo, bool Pagada, string? Codigo, IReadOnlyList<string> Jugadores, string? Categoria,
-    decimal? Importe, bool ConEmail = true);
+    decimal? Importe, bool ConEmail = true, bool CobradaSinContar = false);

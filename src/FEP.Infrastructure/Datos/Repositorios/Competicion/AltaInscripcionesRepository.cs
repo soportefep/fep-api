@@ -186,10 +186,34 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
         // EstadoInscripcion 'A', Borrado 'S' hasta el pago, autorizaciones sin firmar ('-'), tallas vacías y reubicar solo en veteranos. El
         // código de inscripción (Aleatorio) es torneo-inscripción-número, como el del ASP pero con el id ya guardado. Sin pago
         // (silla o 0 €) cuenta ya; el contador, bloqueado hasta el final de la transacción, pone en fila las altas, así que dos
-        // envíos seguidos del mismo formulario no entran los dos.
+        // envíos seguidos del mismo formulario no entran los dos. Con pago, si la misma pareja ya tiene un intento sin pagar en la
+        // categoría, se actualiza ese y se repite su pedido: Redsys no cobra dos veces un pedido ya pagado. No se repite si Redsys
+        // ya contestó, si el pedido no es de nuestro contador o es de otra, ni en las parejas que ha apuntado la gestión.
+        var repetir = sinPago ? "" : $"""
+            DECLARE @Contador int;
+            SELECT @Contador = COALESCE({Entero("ContadorPasarela")}, 0) FROM SFEP_Federaciones WITH (UPDLOCK) WHERE IdFederacion = 0;
+            SELECT TOP (1) @Id = i.IdInsc, @Pedido = {Entero("i.IdTPV")}, @Codigo = {Txt("i.Aleatorio", 40)}
+            FROM SFEP_Inscripciones AS i WITH (UPDLOCK)
+            WHERE i.IdPrueba = @IdPrueba AND i.Genero = @Genero AND i.Categoria = @Categoria AND {SinPagar}
+              AND COALESCE({Txt("i.PagoTPV", 20)}, N'') = N'' AND COALESCE({Txt("i.Aleatorio", 40)}, N'') <> N''
+              AND ((i.Jug1_Licencia = @L1 AND COALESCE(i.Jug2_Licencia, 0) = @L2) OR (i.Jug1_Licencia = @L2 AND i.Jug2_Licencia = @L1))
+              AND {Entero("i.IdTPV")} BETWEEN 1 AND @Contador
+              AND NOT EXISTS (SELECT 1 FROM SFEP_Inscripciones AS o WHERE o.IdTPV = i.IdTPV AND o.IdInsc <> i.IdInsc)
+              {(p.CuotaMenores is null ? "" : $"AND COALESCE({Txt("i.PlazaPremium", 50)}, N'') = N'' AND COALESCE({Txt("i.Newsletters", 10)}, N'') <> N'S'")}
+            ORDER BY i.IdInsc DESC;
+            IF @Id IS NOT NULL
+                UPDATE SFEP_Inscripciones SET Jug1_Licencia = @L1, Jug1_Nombre = @N1, Jug1_Apellido1 = @A11, Jug1_Apellido2 = @A21, Jug1_FechaNac = @F1,
+                    Jug1_Telf = @T1, Jug1_Email = @E1, Jug1_DNI = @D1, Jug2_Licencia = @L2, Jug2_Nombre = @N2, Jug2_Apellido1 = @A12,
+                    Jug2_Apellido2 = @A22, Jug2_Telf = @T2, Jug2_Email = @E2, Jug2_DNI = @D2, Jug2_FechaNac = @F2, FechaInscripcion = @Ahora,
+                    PtJug1 = @P1, PtJug2 = @P2, PtPareja = @P1 + @P2, Observaciones = @Obs, Coach = @Coach, reubicar = @Reubicar
+                WHERE IdInsc = @Id;
+            """;
         var sql = $"""
             SET NOCOUNT ON;
-            DECLARE @Pedido int;
+            DECLARE @Id int, @Pedido int, @Codigo varchar(40);
+            {repetir}
+            IF @Id IS NULL
+            BEGIN
             UPDATE SFEP_Federaciones SET @Pedido = ContadorPasarela = COALESCE({Entero("ContadorPasarela")}, 0) + 1 WHERE IdFederacion = 0;
             {(sinPago ? """
                 IF EXISTS (SELECT 1 FROM SFEP_Inscripciones AS i WHERE i.IdPrueba = @IdPrueba AND i.Borrado = 'N'
@@ -204,9 +228,10 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             VALUES (@IdPrueba, @L1, @N1, @A11, @A21, @F1, @T1, @E1, @D1, @L2, @N2, @A12, @A22, @T2, @E2, @D2,
                 @F2, 'A', @Ahora, @Genero, '', '{(sinPago ? "N" : "S")}', @P1, @P2, @P1 + @P2, @Categoria,
                 @Obs, '', '', @Coach, @Pedido, @Reubicar, '-', '-', '-', '-', '-', '-');
-            DECLARE @Id int = CONVERT(int, SCOPE_IDENTITY());
-            DECLARE @Codigo varchar(40) = CAST(@IdPrueba AS varchar(12)) + '-' + CAST(@Id AS varchar(12)) + '-' + CAST(@Sufijo AS varchar(6));
+            SET @Id = CONVERT(int, SCOPE_IDENTITY());
+            SET @Codigo = CAST(@IdPrueba AS varchar(12)) + '-' + CAST(@Id AS varchar(12)) + '-' + CAST(@Sufijo AS varchar(6));
             UPDATE SFEP_Inscripciones SET Aleatorio = @Codigo WHERE IdInsc = @Id;
+            END
             {(p.CuotaMenores is null ? "" : "UPDATE SFEP_Inscripciones SET Coach2 = 0, PlazaPremium = '', PlazaFed = 0, ImporteJug1 = @Importe, ImporteJug2 = @Importe WHERE IdInsc = @Id;")}
             {(p.Jugador1.ClasificacionFuncional is null ? "" : "UPDATE SFEP_Inscripciones SET Jug1_Clasf_Func = @C1, Jug2_Clasf_Func = @C2 WHERE IdInsc = @Id;")}
             {(p.Federacion is null ? "" : "UPDATE SFEP_Inscripciones SET Ayuntamiento = @Federacion WHERE IdInsc = @Id;")}

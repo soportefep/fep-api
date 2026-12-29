@@ -738,7 +738,7 @@ public sealed partial class AltaInscripcionPareja(
         return new(EstadoPagoInscripcion.Valida, new PagoInscripcionParejaDto(
             insc.Id, insc.IdTorneo, Texto.Limpio(insc.Torneo) ?? "Torneo", pagada, pagada ? Texto.Limpio(insc.Codigo) : null, insc.Jugadores,
             Texto.Limpio(insc.Genero) is { } g ? NombreCategoria(Texto.Limpio(insc.Categoria) ?? Categoria, g.ToUpperInvariant()) : null,
-            importe, Destinatarios(insc).Count > 0));
+            importe, Destinatarios(insc).Count > 0, !pagada && FirmaRedsys.Autorizado(respuesta)));
     }
 
     private static RespuestaAltaInscripcion Mal(string mensaje) => new(EstadoAltaInscripcion.DatosIncorrectos, Mensaje: mensaje);

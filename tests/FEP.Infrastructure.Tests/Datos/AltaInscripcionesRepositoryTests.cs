@@ -139,6 +139,26 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
     }
 
     [FactConDocker]
+    public async Task La_misma_pareja_sin_pagar_repite_el_pedido_para_que_no_se_le_cobre_dos_veces()
+    {
+        Task<InscripcionGuardada> Guarda(int uno, int dos, string categoria = "Cat40", string? obs = null) => Repo(r => r.GuardarAsync(new NuevaInscripcionPareja(
+            Torneo, Jugador(uno), Jugador(dos), "M", categoria, obs, 0, 1234, new DateTime(2031, 5, 1, 10, 30, 0), "S"), default));
+        var primera = await Guarda(990821, 990822);
+        Assert.Equal(primera, await Guarda(990821, 990822, obs: "Otra vez"));
+        Assert.Equal(primera, await Guarda(990822, 990821));                            // al revés, es la misma pareja
+        Assert.NotEqual(primera.Pedido, (await Guarda(990821, 990823)).Pedido);         // otra pareja
+        Assert.NotEqual(primera.Pedido, (await Guarda(990821, 990822, "Cat35")).Pedido); // otra categoría
+
+        await Repo(async r => { await r.AnotarRechazoAsync(primera.Id, "0190", default); return true; });
+        var tras = await Guarda(990821, 990822);                                         // Redsys no admite repetir uno rechazado
+        Assert.NotEqual(primera.Pedido, tras.Pedido);
+
+        Assert.True(await Repo(r => r.MarcarPagadaAsync(tras.Id, "0000", default)));
+        Assert.NotEqual(tras.Id, (await Guarda(990821, 990822)).Id);                     // una pagada no se toca
+        Assert.True((await Repo(r => r.PorPedidoAsync(tras.Pedido, default)))!.Pagada);
+    }
+
+    [FactConDocker]
     public async Task Sin_codigo_en_silla_en_inclusivo_y_con_0_euros_pero_no_con_la_cuota_vacia()
     {
         var g = (await Repo(r => r.GuardarSinPagoAsync(new NuevaInscripcionPareja(Torneo, Jugador(990811), Jugador(990812), "M", "Cat40", null, 0, 1234,

@@ -778,9 +778,11 @@ public sealed class AltaInscripcionParejaTests
         var otroImporte = await caso.ConfirmarPagoAsync(Respuesta(importe: "100"), default);
         Assert.False(otroImporte.Valor!.Pagada);
         Assert.Null(otroImporte.Valor.Codigo);
+        Assert.True(otroImporte.Valor.CobradaSinContar);   // el banco sí ha cobrado: no se puede decir que no
 
         var denegado = await caso.ConfirmarPagoAsync(Respuesta(respuesta: "0190"), default);
         Assert.False(denegado.Valor!.Pagada);
+        Assert.False(denegado.Valor.CobradaSinContar);
         Assert.Equal(["IMPORTE", "0190"], f.Rechazos);
         Assert.False(f.Pagada);
         Assert.Empty(f.Correos);
