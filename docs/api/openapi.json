@@ -19810,7 +19810,7 @@
             "items": {
               "$ref": "#/components/schemas/ParejaInscritaDto"
             },
-            "description": "Parejas, de más a menos puntos (a igualdad, la primera inscrita)."
+            "description": "Parejas, de más a menos puntos (a igualdad, antes la última inscrita)."
           }
         },
         "description": "Inscritos de una categoría y un género."

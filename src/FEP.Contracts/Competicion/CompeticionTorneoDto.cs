@@ -22,7 +22,7 @@ public sealed record CoachInscritoDto(string Nombre, bool AceptaClausulas, int? 
 /// <param name="Categoria">Categoría tal como está guardada (<c>ABSOLUTO</c>, <c>Cat40</c>…, o la categoría de liga).</param>
 /// <param name="Genero">Género tal como está guardado (M, F o X).</param>
 /// <param name="Nombre">Nombre para mostrar («Absoluta masculina», «Categoría +40 años femenina»…).</param>
-/// <param name="Parejas">Parejas, de más a menos puntos (a igualdad, la primera inscrita).</param>
+/// <param name="Parejas">Parejas, de más a menos puntos (a igualdad, antes la última inscrita).</param>
 public sealed record CategoriaInscritosDto(string Categoria, string Genero, string Nombre, IReadOnlyList<ParejaInscritaDto> Parejas);
 
 /// <summary>Pareja inscrita.</summary>
