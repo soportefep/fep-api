@@ -2,6 +2,7 @@ using System.Globalization;
 using Dapper;
 using FEP.Application.Competicion;
 using FEP.Contracts.Competicion;
+using static FEP.Infrastructure.Datos.SqlTolerante;
 
 namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
 
@@ -46,7 +47,14 @@ internal sealed class InscripcionesParejasRepository(IDbConnectionFactory conexi
                    LTRIM(RTRIM(CAST(i.Aleatorio AS nvarchar(100)))) AS Codigo, {Nombre(1)} AS Jugador1, {Nombre(2)} AS Jugador2,
                    CAST(t.ModalidadTorneo AS nvarchar(50)) AS Modalidad, i.Coach, i.Coach2,
                    CASE WHEN i.Coach > 0 THEN {Tecnico("i.Coach")} END AS CoachNombre, CASE WHEN i.Coach2 > 0 THEN {Tecnico("i.Coach2")} END AS Coach2Nombre,
-                   CAST({SinCodigo} AS bit) AS SinCodigo
+                   CAST({SinCodigo} AS bit) AS SinCodigo,
+                   LTRIM(RTRIM(CAST(i.Jug1_Email AS nvarchar(200)))) AS Email1, LTRIM(RTRIM(CAST(i.Jug2_Email AS nvarchar(200)))) AS Email2,
+                   LTRIM(RTRIM(CAST(i.Genero AS nvarchar(10)))) AS Genero, LTRIM(RTRIM(CAST(i.Categoria AS nvarchar(50)))) AS Categoria,
+                   LTRIM(RTRIM(CAST(i.IdTPV AS nvarchar(20)))) AS Pedido,
+                   CAST(CASE WHEN LTRIM(RTRIM(CAST(i.PagoTPV AS nvarchar(20)))) IN (N'0000', N'000', N'0') THEN 1 ELSE 0 END AS bit) AS Pagada,
+                   (SELECT TOP (1) {Decimal("d.Cuota")} FROM SFEP_Torneos_Desglose AS d
+                    WHERE d.IdPrueba = i.IdPrueba AND d.Genero = i.Genero AND (d.Borrado IS NULL OR d.Borrado <> 'S')
+                    ORDER BY CASE WHEN d.Tipo = i.Categoria THEN 0 ELSE 1 END) AS Cuota
             FROM SFEP_Inscripciones AS i
             INNER JOIN SFEP_Torneos AS t ON t.IdPrueba = i.IdPrueba
             WHERE i.IdInsc = @Id AND i.Borrado = 'N' AND t.Borrado = 'N';
@@ -62,7 +70,8 @@ internal sealed class InscripcionesParejasRepository(IDbConnectionFactory conexi
             .Where(c => c.Licencia > 0)
             .Select(c => new CoachParejaDto(c.Licencia, string.IsNullOrWhiteSpace(c.Nombre) ? null : string.Join(' ', c.Nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries))))
             .ToList();
-        return new(f.Id, f.IdTorneo, f.Torneo, f.FechaInicio, f.FinInscripcion, f.Codigo, [f.Jugador1 ?? "", f.Jugador2 ?? ""], f.Modalidad, coach, f.SinCodigo);
+        return new(f.Id, f.IdTorneo, f.Torneo, f.FechaInicio, f.FinInscripcion, f.Codigo, [f.Jugador1 ?? "", f.Jugador2 ?? ""], f.Modalidad, coach, f.SinCodigo,
+            [.. new[] { f.Email1, f.Email2 }.OfType<string>().Where(e => e.Length > 0)], f.Genero, f.Categoria, f.Cuota, f.Pagada, f.Pedido);
     }
 
     public async Task<bool> EliminarAsync(int id, DateTime ahora, CancellationToken ct)
@@ -148,6 +157,13 @@ internal sealed class InscripcionesParejasRepository(IDbConnectionFactory conexi
         public int? Coach2 { get; set; }
         public string? CoachNombre { get; set; }
         public string? Coach2Nombre { get; set; }
+        public string? Email1 { get; set; }
+        public string? Email2 { get; set; }
+        public string? Genero { get; set; }
+        public string? Categoria { get; set; }
+        public string? Pedido { get; set; }
+        public bool Pagada { get; set; }
+        public decimal? Cuota { get; set; }
         public bool SinCodigo { get; set; }
     }
 }

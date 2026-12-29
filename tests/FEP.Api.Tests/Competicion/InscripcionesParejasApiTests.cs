@@ -18,8 +18,21 @@ public sealed class InscripcionesParejasApiTests(FabricaApi fabrica) : IClassFix
     private const string Base = "/api/v1/competicion/inscripciones/parejas/";
     private static readonly DateTime Ahora = new(2031, 5, 1, 11, 0, 0);
 
-    private sealed class Falso : IInscripcionesParejasRepository, IReloj
+    private sealed class Falso : IInscripcionesParejasRepository, IReloj, IEnvioCorreo
     {
+        public List<CorreoSaliente> Correos { get; } = [];
+
+        /// <summary>El servidor de correo no acepta nada.</summary>
+        public bool CorreoFalla { get; set; }
+
+        public bool Configurado => true;
+
+        public Task<bool> EnviarAsync(CorreoSaliente correo, CancellationToken ct)
+        {
+            Correos.Add(correo);
+            return Task.FromResult(!CorreoFalla);
+        }
+
         public Dictionary<int, InscripcionParejaFila> Parejas { get; } = new()
         {
             [401] = new(401, 7301, "Open Prueba", new DateTime(2031, 5, 20), Ahora.AddDays(3), "ABC-1234", ["ROSA PRUEBA", "TOMAS PRUEBA"]),
@@ -84,6 +97,8 @@ public sealed class InscripcionesParejasApiTests(FabricaApi fabrica) : IClassFix
         s.AddSingleton<IReloj>(falso);
         s.AddSingleton(new IntentosCodigoInscripcion(falso));
         s.AddSingleton<IOutputCacheStore>(falso.Cache);
+        s.AddSingleton<IEnvioCorreo>(falso);
+        s.AddSingleton(new OpcionesPreinscripcion { EmailCompeticion = "competicion@ejemplo.test" });
     })).CreateClient();
 
     private static Task<HttpResponseMessage> Eliminar(HttpClient cliente, int id, string? codigo) =>
@@ -145,6 +160,49 @@ public sealed class InscripcionesParejasApiTests(FabricaApi fabrica) : IClassFix
         Assert.Equal("inscritos", Assert.Single(falso.Cache.Etiquetas));   // la lista de inscritos deja de estar en caché
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.GetAsync(new Uri(Base + "401", UriKind.Relative))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Eliminar(cliente, 401, "ABC-1234")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Al_eliminar_una_pagada_se_avisa_a_la_pareja_y_a_competicion_con_el_pedido(bool falla)
+    {
+        var falso = new Falso { CorreoFalla = falla };
+        falso.Parejas[401] = falso.Parejas[401] with
+        {
+            Emails = ["rosa@ejemplo.test", "no-vale", "tomas@ejemplo.test"], Genero = "M", Categoria = "ABSOLUTO", Cuota = 23.5m, Pagada = true, Pedido = "123456",
+        };
+        var cliente = Cliente(falso);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Eliminar(cliente, 401, "OTRO")).StatusCode);
+        Assert.Empty(falso.Correos);
+        Assert.Equal(HttpStatusCode.NoContent, (await Eliminar(cliente, 401, "ABC-1234")).StatusCode);   // aunque el correo falle
+
+        Assert.Equal(2, falso.Correos.Count);
+        var (pareja, fep) = (falso.Correos[0], falso.Correos[1]);
+        Assert.Equal(("rosa@ejemplo.test", "tomas@ejemplo.test", "competicion@ejemplo.test"), (pareja.Para, pareja.Copia, pareja.ResponderA));
+        Assert.Equal("Inscripción eliminada: ROSA PRUEBA y TOMAS PRUEBA · Open Prueba", pareja.Asunto);
+        Assert.Contains("Categoría: Absoluta masculina", pareja.Texto, StringComparison.Ordinal);
+        Assert.Contains("Importe de la inscripción: 47,00 €", pareja.Texto, StringComparison.Ordinal);
+        Assert.Contains("para devolver el importe", pareja.Texto, StringComparison.Ordinal);
+        Assert.DoesNotContain("123456", pareja.Texto, StringComparison.Ordinal);
+        Assert.Equal(("competicion@ejemplo.test", "rosa@ejemplo.test"), (fep.Para, fep.ResponderA));
+        Assert.Contains("Pedido de Redsys: 123456", fep.Texto, StringComparison.Ordinal);
+        Assert.Contains("hay que tramitar la devolución", fep.Texto, StringComparison.Ordinal);
+        Assert.Contains(falla ? "no se le ha podido avisar" : "se le ha mandado otro aviso", fep.Texto, StringComparison.Ordinal);
+        Assert.All(falso.Correos, c => Assert.DoesNotContain("ABC-1234", c.Texto, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Sin_pago_ni_email_solo_se_avisa_a_competicion_y_no_se_habla_de_devolver()
+    {
+        var falso = new Falso();
+        Assert.Equal(HttpStatusCode.NoContent, (await Eliminar(Cliente(falso), 401, "ABC-1234")).StatusCode);
+
+        var fep = Assert.Single(falso.Correos);
+        Assert.Equal("competicion@ejemplo.test", fep.Para);
+        Assert.Contains("No consta un pago con tarjeta", fep.Texto, StringComparison.Ordinal);
+        Assert.DoesNotContain("devolución", fep.Texto, StringComparison.Ordinal);
     }
 
     [Fact]

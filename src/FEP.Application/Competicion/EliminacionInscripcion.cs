@@ -11,11 +11,16 @@ namespace FEP.Application.Competicion;
 /// <param name="FinInscripcion">Cierre de la inscripción del torneo (hora de Madrid).</param>
 /// <param name="Modalidad"><c>ModalidadTorneo</c>: el coach solo se cambia en los de menores.</param>
 /// <param name="Coach">Los coach de la pareja (hasta dos), con su licencia de técnico.</param>
+/// <param name="Emails">Los de la pareja, para avisarla de la baja (no salen de la API).</param>
+/// <param name="Cuota">La de su categoría, por jugador/a.</param>
+/// <param name="Pagada">Consta el pago con tarjeta: la FEP tiene que devolverlo.</param>
+/// <param name="Pedido">Número de pedido de Redsys, para localizar el pago.</param>
 /// <param name="SinCodigo">Silla, inclusivo o torneo de 0 €: la pareja no recibe código y no se elimina desde la web, sino llamando a la FEP.</param>
 public sealed record InscripcionParejaFila(
     int Id, int IdTorneo, string? Torneo, DateTime? FechaInicio, DateTime? FinInscripcion, string? Codigo, IReadOnlyList<string> Jugadores,
     string? Modalidad = null, IReadOnlyList<CoachParejaDto>? Coach = null,
-    bool SinCodigo = false);
+    bool SinCodigo = false, IReadOnlyList<string>? Emails = null, string? Genero = null, string? Categoria = null,
+    decimal? Cuota = null, bool Pagada = false, string? Pedido = null);
 
 /// <summary>Inscripciones de parejas: leer una y darla de baja.</summary>
 public interface IInscripcionesParejasRepository
@@ -89,7 +94,9 @@ public sealed class IntentosCodigoInscripcion(IReloj reloj)
 /// <para>En menores, con el mismo código y el mismo plazo, también se cambian los coach (antes Torneo_CambiarInscripcion.asp de
 /// la web del circuito, que cambiaba o borraba cualquier inscripción con solo poner su número en la dirección).</para>
 /// </summary>
-public sealed class EliminacionInscripcion(IInscripcionesParejasRepository repositorio, IntentosCodigoInscripcion intentos, IReloj reloj)
+public sealed class EliminacionInscripcion(
+    IInscripcionesParejasRepository repositorio, IntentosCodigoInscripcion intentos, IReloj reloj, IEnvioCorreo correo,
+    OpcionesPreinscripcion opciones)
 {
     /// <summary>Longitud máxima del código.</summary>
     public const int MaximoCodigo = 50;
@@ -112,9 +119,79 @@ public sealed class EliminacionInscripcion(IInscripcionesParejasRepository repos
             return no;
         }
 
-        return await repositorio.EliminarAsync(id, reloj.AhoraMadrid.DateTime, ct).ConfigureAwait(false)
-            ? new(EstadoEliminacion.Eliminada)
-            : new(EstadoEliminacion.NoExiste, "Esta inscripción ya estaba eliminada.");
+        if (!await repositorio.EliminarAsync(id, reloj.AhoraMadrid.DateTime, ct).ConfigureAwait(false))
+        {
+            return new(EstadoEliminacion.NoExiste, "Esta inscripción ya estaba eliminada.");
+        }
+
+        await AvisarAsync(p, ct).ConfigureAwait(false);
+        return new(EstadoEliminacion.Eliminada);
+    }
+
+    /// <summary>
+    /// Avisa de la baja a la pareja y, en otro correo con el número de pedido, a competición, que es quien tramita la
+    /// devolución (la web actual no avisaba a nadie). Si el correo falla, la inscripción queda eliminada igual.
+    /// </summary>
+    private async Task AvisarAsync(InscripcionParejaFila p, CancellationToken ct)
+    {
+        if (!correo.Configurado)
+        {
+            return;
+        }
+
+        var emails = AltaInscripcionPareja.EmailsValidos(p.Emails ?? []);
+        var competicion = Texto.Limpio(opciones.EmailCompeticion);
+        var torneo = Texto.Limpio(p.Torneo) ?? $"Torneo {p.IdTorneo}";
+        var jugadores = p.Jugadores.Where(j => !string.IsNullOrWhiteSpace(j)).Select(j => j.Trim()).ToList();
+        var pareja = string.Join(" y ", jugadores);
+        var importe = p.Pagada && p.Cuota is > 0 and var c ? $"{(c * jugadores.Count).ToString("0.00", CultureInfo.GetCultureInfo("es-ES"))} €" : null;
+        var asunto = $"Inscripción eliminada: {pareja} · {torneo}";
+
+        var datos = new StringBuilder()
+            .AppendLine(CultureInfo.InvariantCulture, $"Se ha eliminado, con su código, la inscripción de una pareja en {torneo}.")
+            .AppendLine()
+            .AppendLine(CultureInfo.InvariantCulture, $"Jugadores/as: {pareja}");
+        if (Texto.Limpio(p.Genero) is { } genero && Texto.Limpio(p.Categoria) is { } categoria)
+        {
+            datos.AppendLine(CultureInfo.InvariantCulture, $"Categoría: {AltaInscripcionPareja.NombreCategoria(categoria, genero.ToUpperInvariant())}");
+        }
+        if (importe is not null)
+        {
+            datos.AppendLine(CultureInfo.InvariantCulture, $"Importe de la inscripción: {importe}");
+        }
+
+        var avisada = false;
+        if (emails.Count > 0)
+        {
+            var texto = new StringBuilder(datos.ToString()).AppendLine();
+            if (p.Pagada)
+            {
+                texto.AppendLine("La federación la tramita como pareja eliminada para devolver el importe.");
+            }
+            var cierre = p.FinInscripcion?.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+            texto.AppendLine(CultureInfo.InvariantCulture, $"Para volver a jugar hay que inscribirse de nuevo desde la ficha del torneo{(cierre is null ? "" : $", hasta el {cierre}")}{(p.Pagada ? ", y pagar otra vez la inscripción completa" : "")}.")
+                .AppendLine("Si no habéis sido vosotros, escribid a la federación respondiendo a este correo.")
+                .AppendLine()
+                .AppendLine("Federación Española de Pádel");
+            avisada = await correo.EnviarAsync(new CorreoSaliente(emails[0], competicion, asunto, texto.ToString(), emails.ElementAtOrDefault(1)), ct)
+                .ConfigureAwait(false);
+        }
+
+        if (competicion is not null)
+        {
+            datos.AppendLine(CultureInfo.InvariantCulture, $"Número de inscripción: {p.Id}");
+            if (p.Pagada && Texto.Limpio(p.Pedido) is { } pedido)
+            {
+                datos.AppendLine(CultureInfo.InvariantCulture, $"Pedido de Redsys: {pedido}");
+            }
+            datos.AppendLine()
+                .AppendLine(p.Pagada
+                    ? "Consta pagada con tarjeta: hay que tramitar la devolución. El importe sale de la cuota de su categoría; compruébalo con el pedido."
+                    : "No consta un pago con tarjeta.")
+                .AppendLine("En SFEP está en las parejas eliminadas.")
+                .AppendLine(avisada ? "A la pareja se le ha mandado otro aviso." : "A la pareja no se le ha podido avisar por email.");
+            await correo.EnviarAsync(new CorreoSaliente(competicion, emails.FirstOrDefault(), asunto, datos.ToString()), ct).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Menores: cambia los coach de la pareja con su código de inscripción.</summary>

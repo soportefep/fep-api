@@ -760,7 +760,7 @@ public sealed partial class AltaInscripcionPareja(
     private static RespuestaAltaInscripcion Mal(string mensaje) => new(EstadoAltaInscripcion.DatosIncorrectos, Mensaje: mensaje);
 
     /// <summary>«Absoluta masculina», «Categoría +40 años femenina», «Alevín mixta» (la gestión guarda «ALEVIN»).</summary>
-    private static string NombreCategoria(string categoria, string genero) => ConsultarCompeticionTorneo.NombreCategoria(categoria.ToUpperInvariant() switch
+    internal static string NombreCategoria(string categoria, string genero) => ConsultarCompeticionTorneo.NombreCategoria(categoria.ToUpperInvariant() switch
     {
         "BENJAMIN" => "Benjamín",
         "ALEVIN" => "Alevín",
@@ -972,8 +972,11 @@ public sealed partial class AltaInscripcionPareja(
     private static long Centimos(decimal euros) => (long)Math.Round(euros * 100, MidpointRounding.AwayFromZero);
 
     /// <summary>Los emails a los que va el resguardo: puede no haber ninguno.</summary>
-    private static List<string> Destinatarios(InscripcionPagoFila insc) =>
-        [.. insc.Emails.Select(e => Campo(e, 150)).OfType<string>().Where(EmailValido).Distinct(StringComparer.OrdinalIgnoreCase)];
+    private static List<string> Destinatarios(InscripcionPagoFila insc) => EmailsValidos(insc.Emails);
+
+    /// <summary>Los que se pueden usar, sin repetir (los dos de la pareja pueden haber puesto el mismo).</summary>
+    internal static List<string> EmailsValidos(IEnumerable<string> emails) =>
+        [.. emails.Select(e => Campo(e, 150)).OfType<string>().Where(EmailValido).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>El resguardo; <c>false</c> si no se ha podido mandar. El código solo va en los torneos que se pagan: en silla y en los de 0 €, para eliminarla se llama a la FEP.</summary>
     private async Task<bool> EnviarResguardoAsync(InscripcionPagoFila insc, decimal? importe, CancellationToken ct, bool conCodigo = true)

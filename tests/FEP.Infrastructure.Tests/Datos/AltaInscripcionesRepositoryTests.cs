@@ -136,6 +136,11 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
         Assert.Equal((g.Id, 23m, false), (pago!.Id, pago.Cuota!.Value, pago.Pagada));   // la cuota de su categoría, no la de otra
         Assert.True(await Repo(r => r.MarcarPagadaAsync(g.Id, "0000", default)));
         Assert.True(await Repo(r => r.YaInscritoAsync(Torneo, 990002, "M", default)));
+
+        // Lo que lleva el aviso si se elimina.
+        var p = (await Con((IInscripcionesParejasRepository r) => r.ParejaAsync(g.Id, default)))!;
+        Assert.Equal((23m, true, "M", "Cat40", g.Pedido.ToString(System.Globalization.CultureInfo.InvariantCulture)), (p.Cuota, p.Pagada, p.Genero, p.Categoria, p.Pedido));
+        Assert.Equal(pago.Emails, p.Emails);
     }
 
     [FactConDocker]
