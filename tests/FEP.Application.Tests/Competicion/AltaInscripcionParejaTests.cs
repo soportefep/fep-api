@@ -440,6 +440,15 @@ public sealed class AltaInscripcionParejaTests
         Assert.Empty(f.Guardadas);
     }
 
+    [Fact]
+    public async Task El_formulario_dice_de_que_comunidad_o_provincia_hay_que_ser_solo_en_la_categoria_que_lo_pide()
+    {
+        var cuotas = (await Caso(new Falso { ClubAutonomia = 13, ResidenciaProvincia = 27 }).FormularioAsync(31400, default))!.Cuotas;
+        Assert.Equal([("Madrid", "Lugo"), (null, null)], cuotas.Select(c => (c.ComunidadClub, c.ProvinciaResidencia)));
+        Assert.All(cuotas, c => Assert.Null(c.ComunidadResidencia));
+        Assert.All((await Caso(new Falso()).FormularioAsync(31400, default))!.Cuotas, c => Assert.Null(c.ComunidadClub));
+    }
+
     [Theory]
     [InlineData("ABSOLUTO", 1001, 1)]
     [InlineData("ABSOLUTO", 1002, 2)]

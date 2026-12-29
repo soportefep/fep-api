@@ -290,7 +290,8 @@ public sealed partial class AltaInscripcionPareja(
             veteranos || menores ? CuotasPorEdad(desgloses, menores) : [.. desgloses.Where(d => Texto.Limpio(d.Tipo)?.ToUpperInvariant() == Categoria)
                 .Select(d => Texto.Requerido(d.Genero).ToUpperInvariant()).Where(g => g is "M" or "F" or "X").Distinct()
                 .OrderBy(g => g switch { "M" => 0, "F" => 1, _ => 2 })
-                .Select(g => new CuotaInscripcionParejaDto(g, NombreCategoria(Categoria, g), Cuota(desgloses, g)))], veteranos, menores,
+                .Select(g => ConRequisitos(new CuotaInscripcionParejaDto(g, NombreCategoria(Categoria, g), Cuota(desgloses, g)),
+                    desgloses.First(d => Clave(d.Tipo) == Categoria && Clave(d.Genero) == g)))], veteranos, menores,
             Opciones(federaciones), EsSilla(t.Circuito));
     }
 
@@ -302,8 +303,17 @@ public sealed partial class AltaInscripcionPareja(
         [.. desgloses.Select(d => (Fila: d, Tipo: Texto.Requerido(d.Tipo), Genero: Texto.Requerido(d.Genero).ToUpperInvariant()))
             .Where(d => d.Genero is "M" or "F" or "X")
             .OrderBy(d => menores ? d.Fila.AnoMin ?? 0 : 0).ThenBy(d => d.Tipo, StringComparer.OrdinalIgnoreCase).ThenBy(d => d.Genero switch { "M" => 0, "F" => 1, _ => 2 })
-            .Select(d => new CuotaInscripcionParejaDto(d.Genero, NombreCategoria(d.Tipo, d.Genero), Math.Max(d.Fila.Cuota ?? 0, 0),
-                d.Tipo, d.Fila.AnoMin is > 0 ? d.Fila.AnoMin : null, d.Fila.AnoMax is > 0 ? d.Fila.AnoMax : null))];
+            .Select(d => ConRequisitos(new CuotaInscripcionParejaDto(d.Genero, NombreCategoria(d.Tipo, d.Genero), Math.Max(d.Fila.Cuota ?? 0, 0),
+                d.Tipo, d.Fila.AnoMin is > 0 ? d.Fila.AnoMin : null, d.Fila.AnoMax is > 0 ? d.Fila.AnoMax : null), d.Fila))];
+
+    /// <summary>De qué comunidad o provincia hay que ser, para decirlo antes de rellenar el formulario.</summary>
+    private static CuotaInscripcionParejaDto ConRequisitos(CuotaInscripcionParejaDto cuota, DesgloseAltaFila d) => cuota with
+    {
+        ComunidadResidencia = d.ResidenciaAutonomia is > 0 ? Texto.Limpio(d.ResidenciaAutonomiaNombre) : null,
+        ComunidadClub = d.ClubAutonomia is > 0 ? Texto.Limpio(d.ClubAutonomiaNombre) : null,
+        ProvinciaResidencia = d.ResidenciaProvincia is > 0 ? Texto.Limpio(d.ResidenciaProvinciaNombre) : null,
+        ProvinciaClub = d.ClubProvincia is > 0 ? Texto.Limpio(d.ClubProvinciaNombre) : null,
+    };
 
     /// <summary>
     /// Si en este torneo una pareja se inscribe (y paga) aquí: el «Inscribirme» de la ficha lleva al formulario nuevo. Si no se
@@ -904,7 +914,7 @@ public sealed partial class AltaInscripcionPareja(
     /// <summary>Qué hacer si la comunidad, la provincia o el club de la ficha están mal.</summary>
     internal const string ComoCorregirZona = "Si ese dato no es correcto, pide a la federación autonómica que lo corrija y después vuelve a mandar este formulario, antes del cierre de la inscripción.";
 
-    /// <summary>« (Madrid)»: la ficha del torneo no dice qué comunidad o provincia se admite.</summary>
+    /// <summary>« (Madrid)»: qué comunidad o provincia se admite.</summary>
     private static string Cual(string? nombre) => Texto.Limpio(nombre) is { } n ? $" ({n})" : "";
 
     /// <summary>Comunidad y provincia del club de la licencia y provincia de residencia (también en los torneos inclusivos).</summary>

@@ -22625,6 +22625,34 @@
             ],
             "description": "Veteranos y menores: año de nacimiento más reciente que admite; `null` sin límite.",
             "format": "int32"
+          },
+          "comunidadResidencia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Comunidad autónoma en la que hay que residir; `null` si da igual."
+          },
+          "comunidadClub": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Comunidad autónoma de la que tiene que ser el club de la licencia; `null` si da igual."
+          },
+          "provinciaResidencia": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Provincia en la que hay que residir; `null` si da igual."
+          },
+          "provinciaClub": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Provincia de la que tiene que ser el club de la licencia; `null` si da igual."
           }
         },
         "description": "Cuota por jugador/a de un género."

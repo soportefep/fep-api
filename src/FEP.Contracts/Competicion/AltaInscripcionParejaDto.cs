@@ -39,8 +39,13 @@ public sealed record FormularioInscripcionParejaDto(
 /// <param name="Categoria">Veteranos y menores: la categoría que se manda al inscribirse («Cat40»).</param>
 /// <param name="AnioMin">Veteranos y menores: año de nacimiento más antiguo que admite; <c>null</c> sin límite.</param>
 /// <param name="AnioMax">Veteranos y menores: año de nacimiento más reciente que admite; <c>null</c> sin límite.</param>
+/// <param name="ComunidadResidencia">Comunidad autónoma en la que hay que residir; <c>null</c> si da igual.</param>
+/// <param name="ComunidadClub">Comunidad autónoma de la que tiene que ser el club de la licencia; <c>null</c> si da igual.</param>
+/// <param name="ProvinciaResidencia">Provincia en la que hay que residir; <c>null</c> si da igual.</param>
+/// <param name="ProvinciaClub">Provincia de la que tiene que ser el club de la licencia; <c>null</c> si da igual.</param>
 public sealed record CuotaInscripcionParejaDto(
-    string Genero, string Nombre, decimal Cuota, string? Categoria = null, int? AnioMin = null, int? AnioMax = null);
+    string Genero, string Nombre, decimal Cuota, string? Categoria = null, int? AnioMin = null, int? AnioMax = null,
+    string? ComunidadResidencia = null, string? ComunidadClub = null, string? ProvinciaResidencia = null, string? ProvinciaClub = null);
 
 /// <summary>De quién es una licencia, al escribirla en el formulario.</summary>
 /// <param name="Renovada">Hay una licencia con ese número del año del torneo.</param>
