@@ -279,13 +279,10 @@ public sealed class InscripcionInclusiva(
     /// <summary>Las del ASP: nacionalidad, comunidad y provincia del club y provincia de residencia.</summary>
     private static string? Restriccion(JugadorAltaFila f, DesgloseAltaFila d)
     {
-        var sinClub = Texto.Limpio(f.ClubLicencia) is null;
         return (Es(d.Comunitarios, "N") && Si(f.Comunitario)) || (Es(d.Residentes, "N") && Si(f.Residente))
                 || (Es(d.Extranjeros, "N") && Es(f.Espanol, "N") && Es(f.Comunitario, "N") && Es(f.Residente, "N"))
                 ? "No cumple las restricciones de nacionalidad del torneo. Ponte en contacto con tu federación para aclararlo."
-            : d.ClubAutonomia is > 0 and var ca && (sinClub || f.ClubComunidad != ca) ? "El club de su licencia no es de la comunidad autónoma que admite el torneo."
-            : d.ResidenciaProvincia is > 0 and var rp && f.Provincia != rp ? "Su provincia de residencia no es la que admite el torneo."
-            : d.ClubProvincia is > 0 and var cp && (sinClub || f.ClubProvincia != cp) ? "El club de su licencia no es de la provincia que admite el torneo."
+            : AltaInscripcionPareja.ZonaDelClubOProvincia(f, d) is { } zona ? $"{char.ToUpperInvariant(zona[0])}{zona[1..]} {AltaInscripcionPareja.ComoCorregirZona}"
             : null;
     }
 

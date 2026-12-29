@@ -48,6 +48,8 @@ public sealed class AltaInscripcionParejaTests
         public DateTime Fin { get; init; } = new(2026, 12, 20, 14, 0, 0);
         public string Solo { get; init; } = "N";
         public int? ClubAutonomia { get; init; }
+        public int? ResidenciaAutonomia { get; init; }
+        public int? ResidenciaProvincia { get; init; }
         public string Mixta { get; init; } = "N";
 
         /// <summary>Silla: la cuota de la categoría mixta, la única de esos torneos.</summary>
@@ -94,7 +96,7 @@ public sealed class AltaInscripcionParejaTests
                 new("X", "Cat35", 24m, 1920, 1992, 0, 0, 0, 0, "S", "S", "S", 7, "S"),
                 new("M", "Cat35", 23m, 1920, 1992, 0, 0, 0, 0, "S", "S", "S", 7, "S"),
                 new("M", "Cat60", 23m, 1920, 1966, 0, 0, 0, 0, "S", "S", "S", 7, "N")] : [
-                new("M", "ABSOLUTO", 25m, 0, 2010, 0, 0, ClubAutonomia, 0, Admite[..1], Admite[1..2], Admite[2..], 7),
+                new("M", "ABSOLUTO", 25m, 0, 2010, ResidenciaAutonomia, ResidenciaProvincia, ClubAutonomia, 0, Admite[..1], Admite[1..2], Admite[2..], 7, null, null, "Galicia ", "Lugo", "Madrid"),
                 new("X", "ABSOLUTO", 20m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0)]);
 
         public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct, bool silla = false) => Task.FromResult(silla != (Circuito == "SILLA") ? null : licencia switch
@@ -434,7 +436,7 @@ public sealed class AltaInscripcionParejaTests
         Assert.Contains("«Eliminar o modificar»", losDos, StringComparison.Ordinal);
 
         // Restricción de comunidad del club: Bea es de un club de otra comunidad.
-        Assert.Contains("Jugador/a 2: el club de su licencia no es de la comunidad", await Error(Pareja(), new Falso { ClubAutonomia = 13 }), StringComparison.Ordinal);
+        Assert.Contains("Jugador/a 2: el club de su licencia no es de la comunidad autónoma que admite el torneo (Madrid). Si ese dato", await Error(Pareja(), new Falso { ClubAutonomia = 13 }), StringComparison.Ordinal);
         Assert.Empty(f.Guardadas);
     }
 
@@ -448,6 +450,25 @@ public sealed class AltaInscripcionParejaTests
         var r = await Caso(f).InscribirAsync(31400, Pareja() with { Categoria = "cat35", AceptaReubicacion = true }, default);
         Assert.Equal($"Jugador/a {jugador}: tiene una incidencia en un torneo anterior. Ponte en contacto con tu federación para aclararlo.", r.Mensaje);
         Assert.Empty(f.Guardadas);
+    }
+
+    [Fact]
+    public async Task Con_la_comunidad_o_la_provincia_de_residencia_restringida_dice_cual_se_admite_y_como_corregirla()
+    {
+        const string corregir = " Si ese dato no es correcto, pide a la federación autonómica que lo corrija y después vuelve a mandar este formulario, antes del cierre de la inscripción.";
+        var f = new Falso { ResidenciaAutonomia = 12 };   // los dos viven en la 13
+        var r = await Caso(f).InscribirAsync(31400, Pareja(), default);
+        Assert.Equal(EstadoAltaInscripcion.DatosIncorrectos, r.Estado);
+        Assert.Equal("Jugador/a 1: su comunidad autónoma de residencia no es la que admite el torneo (Galicia). "
+            + "Jugador/a 2: su comunidad autónoma de residencia no es la que admite el torneo (Galicia)." + corregir, r.Mensaje);
+        Assert.Empty(f.Guardadas);
+
+        var provincia = await Caso(new Falso { ResidenciaProvincia = 27 }).InscribirAsync(31400, Pareja(), default);
+        Assert.Contains("su provincia de residencia no es la que admite el torneo (Lugo).", provincia.Mensaje, StringComparison.Ordinal);
+
+        var bien = new Falso { ResidenciaAutonomia = 13, ResidenciaProvincia = 28 };
+        await Caso(bien).InscribirAsync(31400, Pareja(), default);
+        Assert.Single(bien.Guardadas);
     }
 
     [Fact]

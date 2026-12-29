@@ -26,7 +26,8 @@ public sealed record TorneoAltaFila(
 public sealed record DesgloseAltaFila(
     string? Genero, string? Tipo, decimal? Cuota, int? AnoMin, int? AnoMax, int? ResidenciaAutonomia, int? ResidenciaProvincia,
     int? ClubAutonomia, int? ClubProvincia, string? Comunitarios, string? Residentes, string? Extranjeros, int? RankingSorteo,
-    string? Visible = null, string? DosCategorias = null);
+    string? Visible = null, string? DosCategorias = null, string? ResidenciaAutonomiaNombre = null, string? ResidenciaProvinciaNombre = null,
+    string? ClubAutonomiaNombre = null, string? ClubProvinciaNombre = null);
 
 /// <summary>
 /// Jugador/a con licencia de jugador del año del torneo (<c>SFEP_Licencia</c> tipo J + <c>SFEP_Fichas</c>), con la comunidad
@@ -515,6 +516,11 @@ public sealed partial class AltaInscripcionPareja(
                 errores.Add(comoEliminar);   // una vez, aunque lo estén los dos
             }
 
+            if (errores.Any(e => e.Contains(QueAdmite, StringComparison.Ordinal)))
+            {
+                errores.Add(ComoCorregirZona);
+            }
+
             return Mal(string.Join(" ", errores));
         }
 
@@ -886,29 +892,32 @@ public sealed partial class AltaInscripcionPareja(
             return "no cumple las restricciones de nacionalidad del torneo. Ponte en contacto con tu federación para aclararlo.";
         }
 
-        if (d.ResidenciaAutonomia is > 0 and var ra && f.Comunidad != ra)
-        {
-            return "su comunidad autónoma de residencia no es la que admite el torneo.";
-        }
-
-        if (d.ClubAutonomia is > 0 and var ca && (Texto.Limpio(f.ClubLicencia) is null || f.ClubComunidad != ca))
-        {
-            return "el club de su licencia no es de la comunidad autónoma que admite el torneo.";
-        }
-
-        if (d.ResidenciaProvincia is > 0 and var rp && f.Provincia != rp)
-        {
-            return "su provincia de residencia no es la que admite el torneo.";
-        }
-
-        if (d.ClubProvincia is > 0 and var cp && (Texto.Limpio(f.ClubLicencia) is null || f.ClubProvincia != cp))
-        {
-            return "el club de su licencia no es de la provincia que admite el torneo.";
-        }
-
-        return null;
+        return d.ResidenciaAutonomia is > 0 and var ra && f.Comunidad != ra
+            ? $"su comunidad autónoma de residencia no es la {QueAdmite}{Cual(d.ResidenciaAutonomiaNombre)}."
+            : ZonaDelClubOProvincia(f, d);
 
         static bool No(string? v) => string.Equals(Texto.Limpio(v), "N", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private const string QueAdmite = "que admite el torneo";
+
+    /// <summary>Qué hacer si la comunidad, la provincia o el club de la ficha están mal.</summary>
+    internal const string ComoCorregirZona = "Si ese dato no es correcto, pide a la federación autonómica que lo corrija y después vuelve a mandar este formulario, antes del cierre de la inscripción.";
+
+    /// <summary>« (Madrid)»: la ficha del torneo no dice qué comunidad o provincia se admite.</summary>
+    private static string Cual(string? nombre) => Texto.Limpio(nombre) is { } n ? $" ({n})" : "";
+
+    /// <summary>Comunidad y provincia del club de la licencia y provincia de residencia (también en los torneos inclusivos).</summary>
+    internal static string? ZonaDelClubOProvincia(JugadorAltaFila f, DesgloseAltaFila d)
+    {
+        var sinClub = Texto.Limpio(f.ClubLicencia) is null;
+        return d.ClubAutonomia is > 0 and var ca && (sinClub || f.ClubComunidad != ca)
+                ? $"el club de su licencia no es de la comunidad autónoma {QueAdmite}{Cual(d.ClubAutonomiaNombre)}."
+            : d.ResidenciaProvincia is > 0 and var rp && f.Provincia != rp
+                ? $"su provincia de residencia no es la {QueAdmite}{Cual(d.ResidenciaProvinciaNombre)}."
+            : d.ClubProvincia is > 0 and var cp && (sinClub || f.ClubProvincia != cp)
+                ? $"el club de su licencia no es de la provincia {QueAdmite}{Cual(d.ClubProvinciaNombre)}."
+            : null;
     }
 
     /// <summary>Formulario de Redsys del pedido, como Camp_Parejas_TPV.asp (tarjeta, euros, vuelta a la web nueva).</summary>
