@@ -17,7 +17,7 @@ internal sealed class BuscoParejaRepository(IDbConnectionFactory conexiones) : I
 {
     private const string Columnas = """
         CAST(b.IdBP AS int) AS Id, CAST(b.Torneo AS int) AS IdTorneo, CAST(b.Licencia AS int) AS Licencia, b.Jugador,
-        b.Genero, b.Categoria, b.Lado, b.Provincia, b.Email, b.Observaciones, b.Fecha, b.Estado
+        b.Genero, b.Categoria, RTRIM(b.Lado) AS Lado, b.Provincia, b.Email, b.Observaciones, b.Fecha, b.Estado
         """;
 
     private static string Fecha(string columna) =>
