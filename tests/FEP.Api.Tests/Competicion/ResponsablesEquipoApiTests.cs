@@ -37,6 +37,9 @@ public sealed class ResponsablesEquipoApiTests(FabricaApi fabrica) : IClassFixtu
             [(RolResponsable.CoachPareja, 2001, 1)] = R(RolResponsable.CoachPareja, 2001, 0, 990301, "Carmen Coach", false, cierre: Ahora.AddDays(3)),
             [(RolResponsable.CoachPareja, 2001, 2)] = R(RolResponsable.CoachPareja, 2001, 2, 990303, "Segundo Coach", false, cierre: Ahora.AddDays(3)),
             [(RolResponsable.CoachPareja, 2002, 1)] = R(RolResponsable.CoachPareja, 2002, 0, 990301, "Carmen Coach", false, inicio: new DateTime(2031, 6, 2)),
+            [(RolResponsable.CoachPareja, 2003, 1)] = R(RolResponsable.CoachPareja, 2003, 1, 990301, "Carmen Coach", true),
+            [(RolResponsable.CoachPareja, 2003, 2)] = R(RolResponsable.CoachPareja, 2003, 2, 990303, "Segundo Coach", true),
+            [(RolResponsable.CoachPareja, 2004, 1)] = R(RolResponsable.CoachPareja, 2004, 1, 990301, "Carmen Coach", true, sorteado: false),
         };
 
         public List<string> Firmas { get; } = [];
@@ -144,7 +147,7 @@ public sealed class ResponsablesEquipoApiTests(FabricaApi fabrica) : IClassFixtu
     }
 
     [Fact]
-    public async Task El_coach_de_parejas_firma_con_su_clave_sin_esperar_al_cierre_y_no_tiene_certificado()
+    public async Task El_coach_de_parejas_firma_con_su_clave_sin_esperar_al_cierre()
     {
         var falso = new Falso();
         var cliente = Cliente(falso);
@@ -159,8 +162,31 @@ public sealed class ResponsablesEquipoApiTests(FabricaApi fabrica) : IClassFixtu
         Assert.Equal((HttpStatusCode.Conflict, "plazo-cerrado"), (tarde.StatusCode, await Motivo(tarde)));
         Assert.Equal(HttpStatusCode.OK, (await Post(cliente, "coach-pareja/2001/firma", new { clave = "ClaveC1", aceptaLopd = true, aceptaImagenes = false })).StatusCode);
         Assert.Equal("coach-pareja:7221:990301:N", Assert.Single(falso.Firmas));
-        // No hay certificado del coach de parejas (405: la dirección encaja con la de consulta, que es solo GET).
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await Post(cliente, "coach-pareja/2001/certificado", new { clave = "ClaveC1" })).StatusCode);
+        // El certificado, cuando cierre la inscripción.
+        var pronto = await Post(cliente, "coach-pareja/2001/certificado", new { clave = "ClaveC1" });
+        Assert.Equal((HttpStatusCode.Conflict, "inscripcion-abierta"), (pronto.StatusCode, await Motivo(pronto)));
+    }
+
+    [Fact]
+    public async Task El_coach_de_parejas_tiene_certificado_firmado_y_sorteado_y_con_su_clave()
+    {
+        var cliente = Cliente(new Falso());
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Post(cliente, "coach-pareja/2003/certificado", new { clave = "ClaveC3" })).StatusCode);
+        var bien = await Post(cliente, "coach-pareja/2003/certificado", new { clave = "ClaveC1" });
+        var json = await bien.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(HttpStatusCode.OK, bien.StatusCode);
+        Assert.Equal(("coach-pareja", "Carmen Coach", "00000007F", 990301), (json.GetProperty("rol").GetString(), json.GetProperty("nombre").GetString(),
+            json.GetProperty("dni").GetString(), json.GetProperty("licencia").GetInt32()));
+
+        // El segundo coach, el suyo; con la inscripción cerrada y sin firmar o sin sorteo, no.
+        var segundo = await Post(cliente, "coach-pareja/2003/2/certificado", new { clave = "ClaveC3" });
+        Assert.Equal("Segundo Coach", (await segundo.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("nombre").GetString());
+        var tarde = await Post(cliente, "coach-pareja/2002/certificado", new { clave = "ClaveC1" });
+        Assert.Equal((HttpStatusCode.Conflict, "plazo-firma-cerrado"), (tarde.StatusCode, await Motivo(tarde)));
+        var sinSorteo = await Post(cliente, "coach-pareja/2004/certificado", new { clave = "ClaveC1" });
+        Assert.Equal((HttpStatusCode.Conflict, "sin-sorteo"), (sinSorteo.StatusCode, await Motivo(sinSorteo)));
+        Assert.Equal(HttpStatusCode.NotFound, (await Post(cliente, "coach-pareja/2999/certificado", new { clave = "ClaveC1" })).StatusCode);
     }
 
     [Fact]

@@ -59,7 +59,7 @@ public sealed class ResponsablesEquipoController(ResponsablesEquipo casoDeUso) :
 
     /// <summary>
     /// Firma las autorizaciones del coach de una pareja con la clave personal de su licencia de técnico. Queda firmado en
-    /// todas las parejas del torneo de las que es coach. No tiene certificado.
+    /// todas las parejas del torneo de las que es coach.
     /// </summary>
     /// <param name="id">Inscripción de una pareja en la que es coach.</param>
     /// <param name="puesto">Si es el primer coach de la pareja (1, si no se dice) o el segundo (2, torneos de menores).</param>
@@ -190,6 +190,27 @@ public sealed class ResponsablesEquipoController(ResponsablesEquipo casoDeUso) :
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<CertificadoResponsableDto>> CertificadoCoach(int id, int hueco, [FromBody] ClaveCertificadoDto peticion, CancellationToken ct) =>
         Respuesta(await casoDeUso.CertificadoAsync(RolResponsable.Coach, id, hueco, peticion?.Clave, ct));
+
+    /// <summary>Datos del certificado del coach de una pareja (con su DNI y su licencia de técnico): con su clave, firmado y con el torneo sorteado.</summary>
+    /// <param name="id">Inscripción de una pareja en la que es coach.</param>
+    /// <param name="puesto">Si es el primer coach de la pareja (1, si no se dice) o el segundo (2, torneos de menores).</param>
+    /// <param name="peticion">Clave personal de su licencia de técnico.</param>
+    /// <param name="ct">Cancelación de la petición.</param>
+    /// <response code="403">La clave no es la de su licencia de técnico.</response>
+    /// <response code="404">No existe esa inscripción o no tiene coach.</response>
+    /// <response code="409">Aún no (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c>, <c>plazo-firma-cerrado</c>, <c>sin-sorteo</c> o <c>cancelado</c>).</response>
+    /// <response code="429">Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.</response>
+    [HttpPost("coach-pareja/{id:int}/certificado")]
+    [HttpPost("coach-pareja/{id:int}/{puesto:int}/certificado")]
+    [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(CertificadoResponsableDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<CertificadoResponsableDto>> CertificadoCoachPareja(int id, [FromBody] ClaveCertificadoDto peticion, CancellationToken ct, int puesto = 1) =>
+        Respuesta(await casoDeUso.CertificadoAsync(RolResponsable.CoachPareja, id, puesto, peticion?.Clave, ct));
 
     /// <summary>Datos del certificado de un juez-árbitro (con su DNI y su licencia): con su clave, firmado y con el torneo sorteado.</summary>
     /// <param name="id">Asignación del juez-árbitro al torneo (<c>IdJuez</c>).</param>

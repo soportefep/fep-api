@@ -24,7 +24,8 @@ public sealed record RespuestaResponsable<T>(EstadoFirma Estado, T? Valor = defa
 /// <para>
 /// También el coach de un torneo de parejas (Camp_Parejas_Coach_AccesoClausulas.asp + Aceptar_Coach_Clausulas.asp): con la
 /// clave de su licencia de técnico, en todas sus parejas del torneo y, como los jugadores/as de parejas, desde que se
-/// inscribe hasta 24 horas antes del inicio. No tiene certificado, como en el ASP.
+/// inscribe hasta 24 horas antes del inicio. Su certificado (Camp_Parejas_DescargarCertificado.asp, que lo daba con solo el DNI),
+/// como el del coach de un equipo: cerrada la inscripción, firmado, sorteado y con su clave.
 /// </para>
 /// </summary>
 public sealed class ResponsablesEquipo(
@@ -96,7 +97,7 @@ public sealed class ResponsablesEquipo(
     public async Task<RespuestaResponsable<CertificadoResponsableDto>> CertificadoAsync(
         RolResponsable rol, int id, int hueco, string? clave, CancellationToken ct)
     {
-        if (rol == RolResponsable.CoachPareja || await FilaAsync(rol, id, hueco, ct).ConfigureAwait(false) is not { } r)
+        if (await FilaAsync(rol, id, hueco, ct).ConfigureAwait(false) is not { } r)
         {
             return new(EstadoFirma.NoExiste, Mensaje: NoExiste(rol));
         }

@@ -10853,7 +10853,7 @@
         "tags": [
           "ResponsablesEquipo"
         ],
-        "summary": "Firma las autorizaciones del coach de una pareja con la clave personal de su licencia de técnico. Queda firmado en\ntodas las parejas del torneo de las que es coach. No tiene certificado.",
+        "summary": "Firma las autorizaciones del coach de una pareja con la clave personal de su licencia de técnico. Queda firmado en\ntodas las parejas del torneo de las que es coach.",
         "parameters": [
           {
             "name": "id",
@@ -11012,7 +11012,7 @@
         "tags": [
           "ResponsablesEquipo"
         ],
-        "summary": "Firma las autorizaciones del coach de una pareja con la clave personal de su licencia de técnico. Queda firmado en\ntodas las parejas del torneo de las que es coach. No tiene certificado.",
+        "summary": "Firma las autorizaciones del coach de una pareja con la clave personal de su licencia de técnico. Queda firmado en\ntodas las parejas del torneo de las que es coach.",
         "parameters": [
           {
             "name": "id",
@@ -11914,6 +11914,296 @@
           },
           "404": {
             "description": "No existe ese equipo o no tiene ese coach.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Aún no (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado`, `sin-sorteo` o `cancelado`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/responsables/coach-pareja/{id}/certificado": {
+      "post": {
+        "tags": [
+          "ResponsablesEquipo"
+        ],
+        "summary": "Datos del certificado del coach de una pareja (con su DNI y su licencia de técnico): con su clave, firmado y con el torneo sorteado.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Inscripción de una pareja en la que es coach.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaveCertificadoDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaveCertificadoDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoResponsableDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoResponsableDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoResponsableDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La clave no es la de su licencia de técnico.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa inscripción o no tiene coach.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Aún no (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado`, `sin-sorteo` o `cancelado`).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/competicion/responsables/coach-pareja/{id}/{puesto}/certificado": {
+      "post": {
+        "tags": [
+          "ResponsablesEquipo"
+        ],
+        "summary": "Datos del certificado del coach de una pareja (con su DNI y su licencia de técnico): con su clave, firmado y con el torneo sorteado.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Inscripción de una pareja en la que es coach.",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "puesto",
+            "in": "path",
+            "description": "Si es el primer coach de la pareja (1, si no se dice) o el segundo (2, torneos de menores).",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancelación de la petición.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaveCertificadoDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaveCertificadoDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoResponsableDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoResponsableDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoResponsableDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La clave no es la de su licencia de técnico.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe esa inscripción o no tiene coach.",
             "content": {
               "text/plain": {
                 "schema": {
