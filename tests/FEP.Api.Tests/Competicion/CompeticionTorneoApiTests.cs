@@ -306,6 +306,15 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
         Assert.Equal([18, 17, 15], sub23.GetProperty("parejas").EnumerateArray().Select(p => p.GetProperty("idPareja").GetInt32()));
     }
 
+    [Theory]
+    [InlineData("Primera categoría", "M", "Primera categoría masculina")]
+    [InlineData("Primera categoría", "F", "Primera categoría femenina")]
+    [InlineData("CADETE FEMENINO", "F", "CADETE FEMENINO")]
+    [InlineData("MASCULINA", "M", "MASCULINA")]
+    [InlineData("Primera Mixta", "X", "Primera Mixta")]
+    public void La_categoria_de_una_liga_dice_si_es_masculina_o_femenina(string nombre, string genero, string esperado) =>
+        Assert.Equal(esperado, ConsultarCompeticionTorneo.NombreCategoriaLiga(nombre, genero));
+
     [Fact]
     public async Task Los_inscritos_no_llevan_datos_personales()
     {

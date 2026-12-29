@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using FEP.Application.Comun;
 using FEP.Application.Integraciones;
 using FEP.Contracts.Competicion;
@@ -11,7 +12,7 @@ namespace FEP.Application.Competicion;
 /// Camp_Parejas_Inscritos y Cuadro* de la web, con sus mismas reglas de visibilidad; sin <c>limpiar</c>, sin arrastres
 /// entre filas, números como números, horarios con el desfase de Madrid y NUNCA DNI, teléfono, email ni nacimiento.
 /// </summary>
-public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repositorio, IReloj? reloj = null)
+public sealed partial class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repositorio, IReloj? reloj = null)
 {
     private static readonly StringComparer Igual = StringComparer.OrdinalIgnoreCase;
 
@@ -21,7 +22,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
     /// Parejas inscritas (no borradas) de un torneo visible, por categoría y género; <c>null</c> si el torneo no existe,
     /// está borrado o no es visible. Como Camp_Parejas: solo los géneros con alguna fila visible del desglose y, en cada
     /// uno, las categorías del desglose no borradas (en torneos de modalidad ABSOLUTO, todas las inscripciones del
-    /// género, como hace la web). Las inscripciones de una categoría de liga salen con el nombre de esa categoría.
+    /// género, como hace la web). Las inscripciones de una categoría de liga salen con el nombre de esa categoría (y el género, si no lo dice).
     /// </summary>
     public async Task<InscritosTorneoDto?> InscritosAsync(int idTorneo, CancellationToken ct)
     {
@@ -46,7 +47,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             if (fila.CatLiga is { } catLiga && Texto.Limpio(fila.CategoriaLiga) is { } nombreLiga)
             {
                 // Categoría de liga: su lista no depende del desglose (la web la muestra en su propia página).
-                (categoria, nombre, orden) = (catLiga.ToString(CultureInfo.InvariantCulture), nombreLiga, 2);
+                (categoria, nombre, orden) = (catLiga.ToString(CultureInfo.InvariantCulture), NombreCategoriaLiga(nombreLiga, genero), 2);
             }
             else
             {
@@ -100,14 +101,26 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
             "CAT60" => "Categoría +60 años",
             _ => categoria,
         };
-        return genero.ToUpperInvariant() switch
-        {
-            "M" => nombre + " masculina",
-            "F" => nombre + " femenina",
-            "X" => nombre + " mixta",
-            _ => nombre,
-        };
+        return ConGenero(nombre, genero);
     }
+
+    /// <summary>
+    /// Nombre de una categoría de liga: el suyo y, si no lo dice ya («CADETE FEMENINO»), el género. Sin él, las dos
+    /// «Primera categoría» de una liga salían iguales y no se sabía cuál era la masculina.
+    /// </summary>
+    public static string NombreCategoriaLiga(string nombre, string genero) =>
+        DiceElGenero().IsMatch(nombre) ? nombre : ConGenero(nombre, genero);
+
+    [GeneratedRegex(@"\b(masc|fem|mixt|mujer|hombre)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DiceElGenero();
+
+    private static string ConGenero(string nombre, string genero) => genero.ToUpperInvariant() switch
+    {
+        "M" => nombre + " masculina",
+        "F" => nombre + " femenina",
+        "X" => nombre + " mixta",
+        _ => nombre,
+    };
 
     private static string NombreCompleto(params string?[] partes) =>
         string.Join(' ', partes.Select(Texto.Limpio).OfType<string>());
