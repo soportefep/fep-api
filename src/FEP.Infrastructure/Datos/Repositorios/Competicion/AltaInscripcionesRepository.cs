@@ -48,14 +48,20 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
                    {Entero("d.ClubAutonomia")} AS ClubAutonomia, {Entero("d.ClubProvincia")} AS ClubProvincia,
                    {Txt("d.Comunitarios", 10)} AS Comunitarios, {Txt("d.Residentes", 10)} AS Residentes, {Txt("d.Extranjeros", 10)} AS Extranjeros,
                    {Entero("d.RankingSorteo")} AS RankingSorteo, {Txt("d.Visible", 10)} AS Visible,
-                   {Txt("d.DosCategorias", 10)} AS DosCategorias
+                   {Txt("d.DosCategorias", 10)} AS DosCategorias,
+                   {Comunidad("d.ResidenciaAutonomia")} AS ResidenciaAutonomiaNombre, {Provincia("d.ResidenciaProvincia")} AS ResidenciaProvinciaNombre,
+                   {Comunidad("d.ClubAutonomia")} AS ClubAutonomiaNombre, {Provincia("d.ClubProvincia")} AS ClubProvinciaNombre
             FROM SFEP_Torneos_Desglose AS d
             WHERE d.IdPrueba = @Id AND (d.Borrado IS NULL OR d.Borrado <> 'S');
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
         var filas = await conexion.QueryAsync<FilaDesglose>(new CommandDefinition(sql, new { Id = idTorneo }, cancellationToken: ct)).ConfigureAwait(false);
         return [.. filas.Select(d => new DesgloseAltaFila(d.Genero, d.Tipo, d.Cuota, d.AnoMin, d.AnoMax, d.ResidenciaAutonomia, d.ResidenciaProvincia,
-            d.ClubAutonomia, d.ClubProvincia, d.Comunitarios, d.Residentes, d.Extranjeros, d.RankingSorteo, d.Visible, d.DosCategorias))];
+            d.ClubAutonomia, d.ClubProvincia, d.Comunitarios, d.Residentes, d.Extranjeros, d.RankingSorteo, d.Visible, d.DosCategorias,
+            d.ResidenciaAutonomiaNombre, d.ResidenciaProvinciaNombre, d.ClubAutonomiaNombre, d.ClubProvinciaNombre))];
+
+        static string Comunidad(string id) => $"(SELECT TOP (1) {Txt("co.Comunidad")} FROM SFEP_Comunidades AS co WHERE co.IdComunidad = {Entero(id)} AND co.IdComunidad > 0)";
+        static string Provincia(string id) => $"(SELECT TOP (1) {Txt("pr.Provincia")} FROM SFEP_Provincias AS pr WHERE pr.IdProvincia = {Entero(id)} AND pr.IdProvincia > 0)";
     }
 
     public async Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct, bool silla = false)
@@ -440,6 +446,10 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
         public decimal? Cuota { get; set; }
         public int? AnoMin { get; set; }
         public int? AnoMax { get; set; }
+        public string? ResidenciaAutonomiaNombre { get; set; }
+        public string? ResidenciaProvinciaNombre { get; set; }
+        public string? ClubAutonomiaNombre { get; set; }
+        public string? ClubProvinciaNombre { get; set; }
         public int? ResidenciaAutonomia { get; set; }
         public int? ResidenciaProvincia { get; set; }
         public int? ClubAutonomia { get; set; }

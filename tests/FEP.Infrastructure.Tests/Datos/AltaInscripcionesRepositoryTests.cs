@@ -97,6 +97,25 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
     }
 
     [FactConDocker]
+    public async Task El_desglose_dice_el_nombre_de_la_comunidad_y_la_provincia_que_se_admiten()
+    {
+        await Sql("""
+            UPDATE dbo.SFEP_Torneos_Desglose SET ResidenciaAutonomia = 13, ClubAutonomia = 0,
+                ResidenciaProvincia = (SELECT MIN(IdProvincia) FROM dbo.SFEP_Provincias WHERE IdProvincia > 0)
+            WHERE IdPrueba = 7461 AND Tipo = 'Cat35';
+            """);
+        await using var conexion = new SqlConnection(bd.CadenaConexion);
+        await conexion.OpenAsync();
+        async Task<string?> Uno(string sql) { await using var o = new SqlCommand(sql, conexion); return (await o.ExecuteScalarAsync())?.ToString()?.Trim(); }
+
+        var fila = Assert.Single(await Repo(r => r.DesglosesAsync(Torneo, default)), d => d.Tipo == "Cat35");
+        Assert.Equal(await Uno("SELECT Comunidad FROM dbo.SFEP_Comunidades WHERE IdComunidad = 13"), fila.ResidenciaAutonomiaNombre);
+        Assert.Equal(await Uno("SELECT TOP (1) Provincia FROM dbo.SFEP_Provincias WHERE IdProvincia > 0 ORDER BY IdProvincia"), fila.ResidenciaProvinciaNombre);
+        Assert.NotNull(fila.ResidenciaAutonomiaNombre);
+        Assert.Null(fila.ClubAutonomiaNombre);
+    }
+
+    [FactConDocker]
     public async Task Guarda_la_pareja_con_su_categoria_la_reubicacion_y_las_fechas_y_al_pagar_cuenta()
     {
         var g = await Repo(r => r.GuardarAsync(new NuevaInscripcionPareja(Torneo, Jugador(990001), Jugador(990002), "M", "Cat40", null, 0, 1234,
