@@ -164,8 +164,13 @@ public sealed class AutorizacionesApiTests(FabricaApi fabrica) : IClassFixture<F
         Assert.Equal(("parejas", "abierta", 2), (info.GetProperty("tipo").GetString(), info.GetProperty("estado").GetString(), info.GetProperty("jugadores").GetArrayLength()));
 
         // La clave del compañero, o una licencia que no es de la pareja: nada.
-        Assert.Equal(HttpStatusCode.Forbidden, (await Firmar(cliente, "parejas/301", new { licencia = 990202, clave = "ClaveR1", aceptaLopd = true, aceptaImagenes = true })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Firmar(cliente, "parejas/301", new { licencia = 990206, clave = "ClaveM6", aceptaLopd = true, aceptaImagenes = true })).StatusCode);
+        var malaClave = await Firmar(cliente, "parejas/301", new { licencia = 990202, clave = "ClaveR1", aceptaLopd = true, aceptaImagenes = true });
+        var malaLicencia = await Firmar(cliente, "parejas/301", new { licencia = 990206, clave = "ClaveM6", aceptaLopd = true, aceptaImagenes = true });
+        Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), (malaClave.StatusCode, malaLicencia.StatusCode));
+        // El mismo aviso: no dice si falla la licencia o la clave.
+        var aviso = (await malaClave.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString();
+        Assert.StartsWith("La licencia o la clave no son correctas.", aviso, StringComparison.Ordinal);
+        Assert.Equal(aviso, (await malaLicencia.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString());
         Assert.Empty(falso.Firmas);
 
         var bien = await Firmar(cliente, "parejas/301", new { licencia = 990202, clave = "ClaveT2", aceptaLopd = true, aceptaImagenes = true });

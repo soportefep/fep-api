@@ -110,12 +110,12 @@ public sealed partial class AutorizacionesInscripcion(ICertificadosRepository re
 
         if (firma!.Licencia is not > 0 || jugadores.FirstOrDefault(x => x.Licencia == firma.Licencia) is not { } j)
         {
-            return new(EstadoFirma.ClaveIncorrecta, Mensaje: "Esa licencia no es la de ninguno de los dos jugadores de esta pareja.");
+            return new(EstadoFirma.ClaveIncorrecta, Mensaje: CertificadoParticipacion.LicenciaOClave);
         }
 
         if (await ClaveAsync(j, firma.Clave, ct).ConfigureAwait(false) is { } fallo)
         {
-            return fallo;
+            return fallo.Estado == EstadoFirma.ClaveIncorrecta ? fallo with { Mensaje = CertificadoParticipacion.LicenciaOClave } : fallo;
         }
 
         await repositorio.FirmarParejaAsync(id, j.Num, firma.AceptaImagenes!.Value, menores ? tutor : null, menores ? dniTutor : null, ct).ConfigureAwait(false);

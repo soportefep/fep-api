@@ -126,10 +126,14 @@ public sealed class CertificadosApiTests(FabricaApi fabrica) : IClassFixture<Fab
         Assert.Equal((301, "ROSA FIRMADA PRUEBA", 990201), (json.GetProperty("id").GetInt32(), json.GetProperty("jugador").GetString(), json.GetProperty("licencia").GetInt32()));
 
         // La clave de su compañero, una licencia que no es de la pareja o ninguna: nada.
-        Assert.Equal(HttpStatusCode.Forbidden, (await PedirPareja(cliente, 301, 990201, "ClaveT2")).StatusCode);
+        var malaClave = await PedirPareja(cliente, 301, 990201, "ClaveT2");
+        Assert.Equal(HttpStatusCode.Forbidden, malaClave.StatusCode);
         var otra = await PedirPareja(cliente, 301, 990203, "ClaveA3");
         Assert.Equal(HttpStatusCode.Forbidden, otra.StatusCode);
         Assert.DoesNotContain("00000001R", await otra.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        // El mismo aviso: no dice si falla la licencia o la clave.
+        Assert.Equal((await malaClave.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString(),
+            (await otra.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, (await PedirPareja(cliente, 301, null, "ClaveR1")).StatusCode);
 
         // El compañero no ha firmado las cláusulas: a firmar.

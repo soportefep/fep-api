@@ -71,6 +71,12 @@ public sealed class CertificadoParticipacion(ICertificadosRepository repositorio
     }
 
     /// <summary>
+    /// Parejas: el mismo aviso si falla la licencia o la clave. Decir cuál de las dos permitiría averiguar la licencia de cada jugador.
+    /// </summary>
+    public const string LicenciaOClave =
+        "La licencia o la clave no son correctas. Revisa las dos: la licencia tiene que ser la de uno de los dos jugadores/as de la pareja.";
+
+    /// <summary>
     /// Certificado de uno de los dos jugadores de una pareja inscrita (antes Camp_Parejas_DescargarCertificado.asp, que lo
     /// daba con solo el DNI, y gestion/Certificado_Torneo_PDF.asp). Como la inscripción es de los dos, el jugador dice su
     /// número de licencia y su clave personal. Las mismas reglas que en equipos: inscripción cerrada, autorizaciones
@@ -90,10 +96,11 @@ public sealed class CertificadoParticipacion(ICertificadosRepository repositorio
 
         if (licencia is not > 0 || jugadores.FirstOrDefault(x => x.Licencia == licencia) is not { } j)
         {
-            return new(EstadoCertificado.ClaveIncorrecta, Mensaje: "Esa licencia no es la de ninguno de los dos jugadores de esta pareja.");
+            return new(EstadoCertificado.ClaveIncorrecta, Mensaje: LicenciaOClave);
         }
 
-        return await ComprobarAsync(j, clave, ct).ConfigureAwait(false);
+        var r = await ComprobarAsync(j, clave, ct).ConfigureAwait(false);
+        return r.Estado == EstadoCertificado.ClaveIncorrecta ? r with { Mensaje = LicenciaOClave } : r;
     }
 
     /// <summary>Reglas comunes: torneo sin cancelar, inscripción cerrada, autorizaciones firmadas (o plazo cerrado), bloqueo y clave.</summary>
