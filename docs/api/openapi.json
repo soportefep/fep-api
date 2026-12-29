@@ -27377,6 +27377,11 @@
             "type": "boolean",
             "description": "Copa por parejas: se ha mandado a los jugadores el email con el enlace para pagar.",
             "default": false
+          },
+          "resguardo": {
+            "type": "boolean",
+            "description": "Sin pago: se ha mandado el resguardo por email. Con pago va después, al confirmarlo.",
+            "default": false
           }
         },
         "description": "Inscripción guardada, pendiente de pago: no cuenta (no sale en los inscritos) hasta que Redsys confirma el pago. En silla\nno se cobra (ni con cuota), ni en las categorías de 0 €, y ya cuenta: viene sin `Pago` y con el `Codigo`."

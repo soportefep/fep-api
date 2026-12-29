@@ -435,7 +435,7 @@ public sealed partial class AltaInscripcionPareja(
         }
 
         // Obligatorio para los dos en todas las inscripciones (28/12/2026); en la web actual no lo es.
-        var aviso = federaciones.Count > 0 ? "a los dos les mandamos el enlace para pagar" : "ahí mandamos el resguardo con el código de inscripción";
+        var aviso = federaciones.Count > 0 ? "a los dos les mandamos el enlace para pagar" : "ahí mandamos el resguardo de la inscripción";
         if (Campo(p.Jugador1.Email, 150) is null)
         {
             return Mal($"Escribe el email del jugador/a 1: {aviso}.");
@@ -577,10 +577,10 @@ public sealed partial class AltaInscripcionPareja(
                 return Mal($"Alguno de los dos {YaInscrito} {comoEliminar}");
             }
 
-            await EnviarResguardoAsync(new InscripcionPagoFila(hecha.Id, idTorneo, t.Torneo, hecha.Codigo, genero, categoria, jugadores,
+            var resguardo = await EnviarResguardoAsync(new InscripcionPagoFila(hecha.Id, idTorneo, t.Torneo, hecha.Codigo, genero, categoria, jugadores,
                 [.. new[] { j1.Email, j2?.Email }.OfType<string>()], null, false, t.ModalidadTorneo), null, ct, conCodigo: false).ConfigureAwait(false);
             return new(EstadoAltaInscripcion.Creada, new InscripcionParejaCreadaDto(
-                hecha.Id, idTorneo, torneo, NombreCategoria(categoria, genero), jugadores, 0, null));
+                hecha.Id, idTorneo, torneo, NombreCategoria(categoria, genero), jugadores, 0, null, Resguardo: resguardo));
         }
 
         var guardada = await repositorio.GuardarAsync(nueva, ct).ConfigureAwait(false);
@@ -959,13 +959,13 @@ public sealed partial class AltaInscripcionPareja(
     private static List<string> Destinatarios(InscripcionPagoFila insc) =>
         [.. insc.Emails.Select(e => Campo(e, 150)).OfType<string>().Where(EmailValido).Distinct(StringComparer.OrdinalIgnoreCase)];
 
-    /// <summary>El resguardo. El código solo va en los torneos que se pagan: en silla y en los de 0 €, para eliminarla se llama a la FEP.</summary>
-    private async Task EnviarResguardoAsync(InscripcionPagoFila insc, decimal? importe, CancellationToken ct, bool conCodigo = true)
+    /// <summary>El resguardo; <c>false</c> si no se ha podido mandar. El código solo va en los torneos que se pagan: en silla y en los de 0 €, para eliminarla se llama a la FEP.</summary>
+    private async Task<bool> EnviarResguardoAsync(InscripcionPagoFila insc, decimal? importe, CancellationToken ct, bool conCodigo = true)
     {
         var emails = Destinatarios(insc);
         if (emails.Count == 0 || !correo.Configurado)
         {
-            return;
+            return false;
         }
 
         var inv = CultureInfo.InvariantCulture;
@@ -1006,7 +1006,7 @@ public sealed partial class AltaInscripcionPareja(
             .AppendLine(EsMenores(insc.Modalidad)
                 ? "Tras el cierre de la inscripción, el padre, la madre o el tutor/a legal de cada menor tiene que firmar sus autorizaciones desde la ficha del torneo."
                 : "Tras el cierre de la inscripción, cada jugador/a tiene que firmar sus autorizaciones desde la ficha del torneo, con su número de licencia y su clave personal.");
-        await correo.EnviarAsync(new CorreoSaliente(emails[0], null, $"Resguardo inscripción Torneo {torneo}", t.ToString(),
+        return await correo.EnviarAsync(new CorreoSaliente(emails[0], null, $"Resguardo inscripción Torneo {torneo}", t.ToString(),
             emails.Count > 1 ? emails[1] : null), ct).ConfigureAwait(false);
     }
 

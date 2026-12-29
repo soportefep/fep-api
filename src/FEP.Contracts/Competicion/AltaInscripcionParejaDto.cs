@@ -96,9 +96,10 @@ public sealed record PagarInscripcionParejaDto(string? Codigo);
 /// <param name="Importe">Euros (cuota × jugadores).</param>
 /// <param name="Pago">Lo que hay que mandar por POST a Redsys para pagar; <c>null</c> si no hay nada que pagar y ya cuenta.</param>
 /// <param name="AvisoPago">Copa por parejas: se ha mandado a los jugadores el email con el enlace para pagar.</param>
+/// <param name="Resguardo">Sin pago: se ha mandado el resguardo por email. Con pago va después, al confirmarlo.</param>
 public sealed record InscripcionParejaCreadaDto(
     int IdInscripcion, int IdTorneo, string Torneo, string Categoria, IReadOnlyList<string> Jugadores, decimal Importe, PagoRedsysDto? Pago,
-    bool AvisoPago = false);
+    bool AvisoPago = false, bool Resguardo = false);
 
 /// <summary>
 /// Pareja que está en la lista y aún no ha pagado, así que todavía no cuenta como inscrita: la de un torneo «especial» de

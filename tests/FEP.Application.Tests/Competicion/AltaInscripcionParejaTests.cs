@@ -191,12 +191,13 @@ public sealed class AltaInscripcionParejaTests
             return Task.CompletedTask;
         }
 
+        public bool FallaCorreo { get; init; }
         public bool Configurado => true;
 
         public Task<bool> EnviarAsync(CorreoSaliente correo, CancellationToken ct)
         {
             Correos.Add(correo);
-            return Task.FromResult(true);
+            return Task.FromResult(!FallaCorreo);
         }
     }
 
@@ -879,6 +880,15 @@ public sealed class AltaInscripcionParejaTests
         Assert.Empty(f.Guardadas);
         SinCodigo(Assert.Single(f.Correos).Texto);
         Assert.Equal((f.SinPago[0].Genero, null), Assert.Single(f.Repetidos));   // se puede jugar también en la otra categoría
+        Assert.True(r.Valor.Resguardo);
+
+        // Si el correo falla, la inscripción queda hecha y se dice que no ha salido el resguardo.
+        var falla = await Caso(new Falso { SinCuota = true, Cuota = 0m, FallaCorreo = true }, pasarela).InscribirAsync(31400, Pareja(Ana(), Bea), default);
+        Assert.Equal((EstadoAltaInscripcion.Creada, false), (falla.Estado, falla.Valor!.Resguardo));
+
+        var sinEmail = (await Caso(new Falso { SinCuota = true, Cuota = 0m }, pasarela).InscribirAsync(31400, Pareja(Ana() with { Email = null }, Bea), default)).Mensaje;
+        Assert.Contains("Escribe el email del jugador/a 1", sinEmail, StringComparison.Ordinal);
+        Assert.DoesNotContain("código", sinEmail, StringComparison.Ordinal);
     }
 
     /// <summary>La cuota sin escribir no es 0 €: no se sabe si se cobra, así que no se abre aquí.</summary>
