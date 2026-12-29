@@ -885,10 +885,9 @@ public sealed partial class AltaInscripcionPareja(
             return "no tiene nacionalidad española y le falta la autorización de la FEP. Ponte en contacto con la FEP para solucionarlo.";
         }
 
-        var espanol = Si(f.Espanol);
-        var comunitario = Si(f.Comunitario);
-        var residente = Si(f.Residente);
-        if ((No(d.Comunitarios) && comunitario) || (No(d.Residentes) && residente) || (No(d.Extranjeros) && !espanol && !comunitario && !residente))
+        // Extranjero/a es quien tiene las tres en «N», como el ASP: con la ficha en blanco no se sabe y no se rechaza.
+        if ((No(d.Comunitarios) && Si(f.Comunitario)) || (No(d.Residentes) && Si(f.Residente))
+            || (No(d.Extranjeros) && No(f.Espanol) && No(f.Comunitario) && No(f.Residente)))
         {
             return "no cumple las restricciones de nacionalidad del torneo. Ponte en contacto con tu federación para aclararlo.";
         }
