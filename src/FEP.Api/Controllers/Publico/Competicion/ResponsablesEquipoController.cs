@@ -157,7 +157,7 @@ public sealed class ResponsablesEquipoController(ResponsablesEquipo casoDeUso) :
     /// <response code="400">Falta el código.</response>
     /// <response code="403">El código no es el del equipo.</response>
     /// <response code="404">No existe ese equipo.</response>
-    /// <response code="409">Aún no (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c>, <c>plazo-firma-cerrado</c> o <c>sin-sorteo</c>).</response>
+    /// <response code="409">Aún no (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c>, <c>plazo-firma-cerrado</c>, <c>sin-sorteo</c> o <c>cancelado</c>).</response>
     /// <response code="429">Demasiadas peticiones, o demasiados códigos equivocados.</response>
     [HttpPost("capitan/{id:int}/certificado")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
@@ -178,7 +178,7 @@ public sealed class ResponsablesEquipoController(ResponsablesEquipo casoDeUso) :
     /// <param name="ct">Cancelación de la petición.</param>
     /// <response code="403">La clave no es la de su licencia de técnico.</response>
     /// <response code="404">No existe ese equipo o no tiene ese coach.</response>
-    /// <response code="409">Aún no (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c>, <c>plazo-firma-cerrado</c> o <c>sin-sorteo</c>).</response>
+    /// <response code="409">Aún no (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c>, <c>plazo-firma-cerrado</c>, <c>sin-sorteo</c> o <c>cancelado</c>).</response>
     /// <response code="429">Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.</response>
     [HttpPost("coach/{id:int}/{hueco:int}/certificado")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]
@@ -197,7 +197,7 @@ public sealed class ResponsablesEquipoController(ResponsablesEquipo casoDeUso) :
     /// <param name="ct">Cancelación de la petición.</param>
     /// <response code="403">La clave no es la de su licencia de juez-árbitro.</response>
     /// <response code="404">No existe esa asignación.</response>
-    /// <response code="409">Aún no (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c>, <c>plazo-firma-cerrado</c> o <c>sin-sorteo</c>).</response>
+    /// <response code="409">Aún no (<c>motivo</c>: <c>inscripcion-abierta</c>, <c>sin-firmar</c>, <c>plazo-firma-cerrado</c>, <c>sin-sorteo</c> o <c>cancelado</c>).</response>
     /// <response code="429">Demasiadas peticiones, o demasiadas claves equivocadas para esa licencia.</response>
     [HttpPost("arbitros/{id:int}/certificado")]
     [EnableRateLimiting(PoliticasLimite.BusquedaSensible)]

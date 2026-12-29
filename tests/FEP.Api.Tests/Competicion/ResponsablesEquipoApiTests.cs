@@ -193,6 +193,16 @@ public sealed class ResponsablesEquipoApiTests(FabricaApi fabrica) : IClassFixtu
     }
 
     [Fact]
+    public async Task En_un_torneo_cancelado_no_hay_certificado()
+    {
+        var falso = new Falso();
+        var clave = (RolResponsable.Arbitro, 5, 0);
+        falso.Filas[clave] = falso.Filas[clave] with { Torneo = "Cto. Prueba (cancelado)" };
+        var r = await Post(Cliente(falso), "arbitros/5/certificado", new { clave = "ClaveA1" });
+        Assert.Equal((HttpStatusCode.Conflict, "cancelado"), (r.StatusCode, await Motivo(r)));
+    }
+
+    [Fact]
     public async Task El_certificado_sale_firmado_tras_el_sorteo_y_con_la_clave_y_lleva_dni_y_licencia()
     {
         var cliente = Cliente(new Falso());

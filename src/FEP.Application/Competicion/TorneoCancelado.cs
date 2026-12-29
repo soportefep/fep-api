@@ -16,6 +16,9 @@ internal static partial class TorneoCancelado
 
     internal const string SinPagos = "Este torneo se ha cancelado: no admite pagos. Si ya has pagado, ponte en contacto con la federación.";
 
+    /// <summary>Aunque se llegara a sortear: no se ha jugado, así que nadie ha participado (decidido el 29/12/2026).</summary>
+    internal const string SinCertificado = "Este torneo se ha cancelado: no hay certificado de participación.";
+
     /// <summary>Si el nombre del torneo dice que está cancelado.</summary>
     internal static bool Es(string? nombre) => nombre is not null && Cancelado().IsMatch(nombre);
 
