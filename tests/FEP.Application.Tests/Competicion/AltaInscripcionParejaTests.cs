@@ -783,6 +783,7 @@ public sealed class AltaInscripcionParejaTests
         var denegado = await caso.ConfirmarPagoAsync(Respuesta(respuesta: "0190"), default);
         Assert.False(denegado.Valor!.Pagada);
         Assert.False(denegado.Valor.CobradaSinContar);
+        Assert.False(denegado.Valor.PorPagar);   // se vuelve a rellenar el formulario
         Assert.Equal(["IMPORTE", "0190"], f.Rechazos);
         Assert.False(f.Pagada);
         Assert.Empty(f.Correos);
@@ -1047,6 +1048,28 @@ public sealed class AltaInscripcionParejaTests
         Assert.Equal("revision", (await CasoCopa(new Falso(), revision).PagarConCodigoAsync(31400, "31400-5001-1234", default)).Motivo);
         Assert.Equal(1, copa.Preparados);
         Assert.Equal(0, pagada.Preparados + revision.Preparados);
+    }
+
+    [Theory]
+    [InlineData("0190", "5000", true, false)]
+    [InlineData("0000", "100", false, true)]    // cobrado por otro importe: no se vuelve a pagar
+    [InlineData("0000", "5000", false, false)]
+    public async Task Un_pago_rechazado_de_la_lista_de_pendientes_se_repite_desde_ella(string respuesta, string importe, bool porPagar, bool cobradaSinContar)
+    {
+        var copa = new Copa();
+        copa.SinPagar.Add(new(5001, "M", "ABSOLUTO", null, false, [1001, 1002], ["Ana Prueba", "Bea Prueba"], "Federación Uno"));
+        var deCopa = (await CasoCopa(new Falso(), copa).ConfirmarPagoAsync(Respuesta(respuesta, importe), default)).Valor!;
+        Assert.Equal((porPagar, cobradaSinContar), (deCopa.PorPagar, deCopa.CobradaSinContar));
+
+        var menores = new Falso { Modalidad = "MENORES", Fin = new(2026, 12, 20, 14, 0, 0) };
+        menores.Pendientes.Add(new(5001, "M", "ALEVIN", "TYC", false, [2001, 2002], ["Hugo Menor", "Ivan Menor"]));
+        var deMenores = (await Caso(menores).ConfirmarPagoAsync(Respuesta(respuesta, importe), default)).Valor!;
+        Assert.Equal((porPagar, cobradaSinContar), (deMenores.PorPagar, deMenores.CobradaSinContar));
+
+        // Con el plazo cerrado o si no está en la lista, no hay nada que pagar desde ella.
+        var cerrado = CasoCopa(new Falso { Fin = new(2025, 1, 1) }, copa);
+        Assert.False((await cerrado.ConfirmarPagoAsync(Respuesta("0190"), default)).Valor!.PorPagar);
+        Assert.False((await CasoCopa(new Falso(), new Copa()).ConfirmarPagoAsync(Respuesta("0190"), default)).Valor!.PorPagar);
     }
 
     [Fact]

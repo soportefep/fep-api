@@ -31322,6 +31322,11 @@
             "type": "boolean",
             "description": "El banco ha cobrado, pero no el importe de la inscripción: no cuenta y lo tiene que mirar la FEP.",
             "default": false
+          },
+          "porPagar": {
+            "type": "boolean",
+            "description": "Sin pagar, pero la pareja ya está en la lista de pendientes (Copa por parejas y torneos especiales de menores): se paga\n            desde ella, sin inscribirla otra vez.",
+            "default": false
           }
         },
         "description": "Estado del pago de una inscripción tras volver de Redsys."

@@ -621,6 +621,20 @@ public sealed partial class AltaInscripcionPareja(
                 Texto.Limpio(p.Plaza), CuotaPendiente(desgloses, p) * p.Jugadores.Count, p.Llamar, Texto.Limpio(p.Federacion)))];
     }
 
+    /// <summary>Si <see cref="PagarPendienteAsync"/> la encontraría: el torneo admite pagos y la pareja está en la lista sin pagar.</summary>
+    private async Task<bool> SigueSinPagarAsync(int idTorneo, int id, CancellationToken ct)
+    {
+        if (await repositorio.TorneoAsync(idTorneo, ct).ConfigureAwait(false) is not { } t || !Visible(t))
+        {
+            return false;
+        }
+
+        var deCopa = (await FederacionesCopaAsync(t, ct).ConfigureAwait(false)).Count > 0;
+        return (EsMenores(t.ModalidadTorneo) || deCopa)
+            && Motivo(t, await DesglosesAsync(idTorneo, ct).ConfigureAwait(false)) is null
+            && (await ParejasSinPagarAsync(idTorneo, deCopa, ct).ConfigureAwait(false)).Any(p => p.Id == id && !p.Llamar);
+    }
+
     /// <summary>Las de la Copa por parejas están en su propia consulta: la de menores es solo de torneos «especiales».</summary>
     private Task<IReadOnlyList<InscripcionPendienteFila>> ParejasSinPagarAsync(int idTorneo, bool deCopa, CancellationToken ct) =>
         deCopa ? copa!.PendientesAsync(idTorneo, ct) : repositorio.PendientesAsync(idTorneo, ct);
@@ -735,10 +749,12 @@ public sealed partial class AltaInscripcionPareja(
             }
         }
 
+        var cobradaSinContar = !pagada && FirmaRedsys.Autorizado(respuesta);
+        var porPagar = !pagada && !cobradaSinContar && await SigueSinPagarAsync(insc.IdTorneo, insc.Id, ct).ConfigureAwait(false);
         return new(EstadoPagoInscripcion.Valida, new PagoInscripcionParejaDto(
             insc.Id, insc.IdTorneo, Texto.Limpio(insc.Torneo) ?? "Torneo", pagada, pagada ? Texto.Limpio(insc.Codigo) : null, insc.Jugadores,
             Texto.Limpio(insc.Genero) is { } g ? NombreCategoria(Texto.Limpio(insc.Categoria) ?? Categoria, g.ToUpperInvariant()) : null,
-            importe, Destinatarios(insc).Count > 0, !pagada && FirmaRedsys.Autorizado(respuesta)));
+            importe, Destinatarios(insc).Count > 0, cobradaSinContar, porPagar));
     }
 
     private static RespuestaAltaInscripcion Mal(string mensaje) => new(EstadoAltaInscripcion.DatosIncorrectos, Mensaje: mensaje);
