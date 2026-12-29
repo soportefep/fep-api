@@ -6225,6 +6225,26 @@
               }
             }
           },
+          "403": {
+            "description": "La clave no es la de la licencia de quien contacta.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No existe el alta en ese torneo.",
             "content": {
@@ -6266,7 +6286,7 @@
             }
           },
           "429": {
-            "description": "Demasiados contactos (por minuto desde la IP, o en 24 horas).",
+            "description": "Demasiados contactos (por minuto desde la IP, o en 24 horas) o claves equivocadas.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -22221,9 +22241,15 @@
               "null",
               "string"
             ]
+          },
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
-        "description": "«Contactar» con un jugador de la lista: la FEP le manda un correo con estos datos (sin publicar ninguno). `Web` es\nun campo trampa para robots: el formulario lo oculta y una persona lo deja vacío."
+        "description": "«Contactar» con un jugador de la lista: la FEP le manda un correo con estos datos (sin publicar ninguno). `Clave` es la clave\npersonal de la licencia de quien contacta, para que nadie escriba en nombre de otra persona, y no se manda. `Web` es\nun campo trampa para robots: el formulario lo oculta y una persona lo deja vacío."
       },
       "ContactoDto": {
         "required": [

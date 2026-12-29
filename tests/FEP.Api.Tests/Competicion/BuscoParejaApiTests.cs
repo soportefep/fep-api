@@ -220,7 +220,7 @@ public sealed class BuscoParejaApiTests(FabricaApi fabrica) : IClassFixture<Fabr
     {
         var falso = new Falso();
         var respuesta = await Cliente(falso).PostAsJsonAsync(new Uri(Base + "/1/contacto", UriKind.Relative),
-            new { licencia = 347009, email = "lucia@ejemplo.test", mensaje = "Hola, juego de revés y busco pareja infantil." });
+            new { licencia = 347009, clave = "Clave9", email = "lucia@ejemplo.test", mensaje = "Hola, juego de revés y busco pareja infantil." });
 
         Assert.Equal(HttpStatusCode.Accepted, respuesta.StatusCode);
         var correo = Assert.Single(falso.Correos);
@@ -230,6 +230,41 @@ public sealed class BuscoParejaApiTests(FabricaApi fabrica) : IClassFixture<Fabr
         Assert.Contains("busco pareja infantil", correo.Texto, StringComparison.Ordinal);
         var guardado = Assert.Single(falso.Contactos);
         Assert.Equal((1, 347009, "LUCIA ENSAYO TEST"), (guardado.IdAlta, guardado.QuienLicencia, guardado.QuienJugador));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("Clave1")]   // la de otra persona
+    public async Task Sin_la_clave_de_su_licencia_no_se_puede_contactar(string? clave)
+    {
+        var falso = new Falso();
+        var respuesta = await Cliente(falso).PostAsJsonAsync(new Uri(Base + "/1/contacto", UriKind.Relative),
+            new { licencia = 347009, clave, email = "otro@ejemplo.test", mensaje = "Hola, escribo en nombre de otra persona." });
+
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        Assert.Empty(falso.Correos);
+        Assert.Empty(falso.Contactos);
+    }
+
+    [Fact]
+    public async Task Con_cinco_claves_equivocadas_la_licencia_se_bloquea_aunque_luego_sea_la_buena()
+    {
+        var falso = new Falso();
+        var cliente = Cliente(falso);
+        for (var i = 0; i < IntentosClave.Maximo; i++)
+        {
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await cliente.PostAsJsonAsync(new Uri(Base + "/1/acceso", UriKind.Relative), new { clave = "mala" })).StatusCode);
+        }
+
+        var buena = await cliente.PostAsJsonAsync(new Uri(Base + "/1/acceso", UriKind.Relative), new { clave = "Clave1" });
+        var otra = await cliente.PostAsJsonAsync(new Uri(Base + "/1/contacto", UriKind.Relative),
+            new { licencia = 347009, clave = "Clave9", email = "lucia@ejemplo.test", mensaje = "Hola, ¿jugamos juntos el torneo?" });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, buena.StatusCode);
+        Assert.Contains("15 minutos", await buena.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Accepted, otra.StatusCode);   // a las demás licencias no les afecta
     }
 
     [Fact]
@@ -249,7 +284,7 @@ public sealed class BuscoParejaApiTests(FabricaApi fabrica) : IClassFixture<Fabr
     {
         var falso = new Falso { Recientes = new ContactosRecientes(1, 1, 1, 1) };
         var respuesta = await Cliente(falso).PostAsJsonAsync(new Uri(Base + "/1/contacto", UriKind.Relative),
-            new { licencia = 347009, email = "lucia@ejemplo.test", mensaje = "Hola otra vez, ¿has visto mi correo?" });
+            new { licencia = 347009, clave = "Clave9", email = "lucia@ejemplo.test", mensaje = "Hola otra vez, ¿has visto mi correo?" });
 
         Assert.Equal(HttpStatusCode.TooManyRequests, respuesta.StatusCode);
         Assert.Empty(falso.Correos);
@@ -260,7 +295,7 @@ public sealed class BuscoParejaApiTests(FabricaApi fabrica) : IClassFixture<Fabr
     {
         var falso = new Falso { Recientes = new ContactosRecientes(0, BuscoPareja.ContactosPorRemitente, 0, 0) };
         var respuesta = await Cliente(falso).PostAsJsonAsync(new Uri(Base + "/1/contacto", UriKind.Relative),
-            new { licencia = 347009, email = "lucia@ejemplo.test", mensaje = "Hola, ¿jugamos juntos el torneo?" });
+            new { licencia = 347009, clave = "Clave9", email = "lucia@ejemplo.test", mensaje = "Hola, ¿jugamos juntos el torneo?" });
 
         Assert.Equal(HttpStatusCode.TooManyRequests, respuesta.StatusCode);
     }
@@ -271,7 +306,7 @@ public sealed class BuscoParejaApiTests(FabricaApi fabrica) : IClassFixture<Fabr
     public async Task Mensajes_no_validos_dan_400(string mensaje)
     {
         var respuesta = await Cliente(new Falso()).PostAsJsonAsync(new Uri(Base + "/1/contacto", UriKind.Relative),
-            new { licencia = 347009, email = "lucia@ejemplo.test", mensaje });
+            new { licencia = 347009, clave = "Clave9", email = "lucia@ejemplo.test", mensaje });
         Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
     }
 
@@ -280,7 +315,7 @@ public sealed class BuscoParejaApiTests(FabricaApi fabrica) : IClassFixture<Fabr
     {
         var cliente = Cliente(new Falso());
         var inscrita = await cliente.PostAsJsonAsync(new Uri(Base + "/3/contacto", UriKind.Relative),
-            new { licencia = 347009, email = "lucia@ejemplo.test", mensaje = "Hola, ¿jugamos juntos el torneo?" });
+            new { licencia = 347009, clave = "Clave9", email = "lucia@ejemplo.test", mensaje = "Hola, ¿jugamos juntos el torneo?" });
         var mismo = await cliente.PostAsJsonAsync(new Uri(Base + "/1/contacto", UriKind.Relative),
             new { licencia = 347003, email = "cesar@ejemplo.test", mensaje = "Hola, ¿jugamos juntos el torneo?" });
 
@@ -293,7 +328,7 @@ public sealed class BuscoParejaApiTests(FabricaApi fabrica) : IClassFixture<Fabr
     {
         var falso = new Falso { CorreoFunciona = false };
         var respuesta = await Cliente(falso).PostAsJsonAsync(new Uri(Base + "/1/contacto", UriKind.Relative),
-            new { licencia = 347009, email = "lucia@ejemplo.test", mensaje = "Hola, ¿jugamos juntos el torneo?" });
+            new { licencia = 347009, clave = "Clave9", email = "lucia@ejemplo.test", mensaje = "Hola, ¿jugamos juntos el torneo?" });
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, respuesta.StatusCode);
         Assert.Empty(falso.Contactos);

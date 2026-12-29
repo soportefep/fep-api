@@ -49,7 +49,8 @@ public sealed record AltaBuscoParejaDatosDto(
     string? Observaciones);
 
 /// <summary>
-/// «Contactar» con un jugador de la lista: la FEP le manda un correo con estos datos (sin publicar ninguno). <c>Web</c> es
+/// «Contactar» con un jugador de la lista: la FEP le manda un correo con estos datos (sin publicar ninguno). <c>Clave</c> es la clave
+/// personal de la licencia de quien contacta, para que nadie escriba en nombre de otra persona, y no se manda. <c>Web</c> es
 /// un campo trampa para robots: el formulario lo oculta y una persona lo deja vacío.
 /// </summary>
-public sealed record ContactoBuscoParejaDto(int Licencia, string? Email, string? Mensaje, string? Web = null);
+public sealed record ContactoBuscoParejaDto(int Licencia, string? Email, string? Mensaje, string? Web = null, string? Clave = null);

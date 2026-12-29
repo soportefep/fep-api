@@ -126,19 +126,21 @@ public sealed class BuscoParejaController(BuscoPareja casoDeUso) : PublicoContro
     /// </summary>
     /// <param name="idTorneo">Torneo (IdPrueba).</param>
     /// <param name="id">Alta del jugador con quien se quiere contactar.</param>
-    /// <param name="contacto">Licencia, email y mensaje de quien contacta (y el campo trampa <c>web</c>, vacío).</param>
+    /// <param name="contacto">Licencia, su clave personal, email y mensaje de quien contacta (y el campo trampa <c>web</c>, vacío).</param>
     /// <param name="ct">Cancelación de la petición.</param>
     /// <response code="202">Correo enviado.</response>
     /// <response code="400">Falta un dato o no es válido.</response>
+    /// <response code="403">La clave no es la de la licencia de quien contacta.</response>
     /// <response code="404">No existe el alta en ese torneo.</response>
     /// <response code="409">El jugador ya no busca pareja o la inscripción está cerrada.</response>
-    /// <response code="429">Demasiados contactos (por minuto desde la IP, o en 24 horas).</response>
+    /// <response code="429">Demasiados contactos (por minuto desde la IP, o en 24 horas) o claves equivocadas.</response>
     /// <response code="503">No se ha podido enviar el correo.</response>
     [HttpPost("{id:int}/contacto")]
     [EnableRateLimiting(PoliticasLimite.BuscoPareja)]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
@@ -167,6 +169,7 @@ public sealed class BuscoParejaController(BuscoPareja casoDeUso) : PublicoContro
             EstadoBuscoPareja.NoExiste => (StatusCodes.Status404NotFound, "No encontrado"),
             EstadoBuscoPareja.ClaveIncorrecta => (StatusCodes.Status403Forbidden, "Clave incorrecta"),
             EstadoBuscoPareja.Limite => (StatusCodes.Status429TooManyRequests, "Demasiados contactos"),
+            EstadoBuscoPareja.Bloqueado => (StatusCodes.Status429TooManyRequests, "Demasiados intentos"),
             EstadoBuscoPareja.CorreoNoDisponible => (StatusCodes.Status503ServiceUnavailable, "Correo no disponible"),
             _ => (StatusCodes.Status409Conflict, "No disponible"),
         };

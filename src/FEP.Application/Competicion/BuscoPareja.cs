@@ -29,6 +29,9 @@ public enum EstadoBuscoPareja
     /// <summary>Demasiados contactos seguidos (429).</summary>
     Limite,
 
+    /// <summary>Demasiadas claves equivocadas de esa licencia (429).</summary>
+    Bloqueado,
+
     /// <summary>No se ha podido mandar el correo (503).</summary>
     CorreoNoDisponible,
 }
@@ -54,12 +57,16 @@ public sealed record RespuestaBuscoPareja<T>(EstadoBuscoPareja Estado, T? Valor 
 /// inscripción abierta. A diferencia del ASP, el alta pide la clave personal de la licencia: así nadie puede apuntar a
 /// otro menor con un email ajeno.</item>
 /// <item>Contactar: la FEP manda al jugador un correo con la licencia, el nombre, el email y el mensaje de quien contacta;
-/// la respuesta va directa a quien contacta. Con límite de envíos y campo trampa para robots.</item>
+/// la respuesta va directa a quien contacta. A diferencia del ASP, pide la clave personal de quien contacta, para que nadie
+/// escriba en nombre de otra persona. Con límite de envíos y campo trampa para robots.</item>
 /// <item>Modificar o darse de baja con la clave personal de la licencia (la misma que pedía Acceso-BuscoPareja).</item>
+/// <item>Con cinco claves equivocadas, esa licencia queda bloqueada 15 minutos (<see cref="IntentosClave"/>, el mismo
+/// recuento que las firmas y los certificados).</item>
 /// </list>
 /// Al inscribirse en el torneo, Camp_Parejas_Menores_intro.asp pasa el alta a Estado V y sale de la lista.
 /// </summary>
-public sealed partial class BuscoPareja(IBuscoParejaRepository repositorio, IEnvioCorreo correo, IReloj reloj)
+public sealed partial class BuscoPareja(
+    IBuscoParejaRepository repositorio, IEnvioCorreo correo, IReloj reloj, IntentosClave intentos)
 {
     /// <summary>Categorías de juego del formulario de la web de menores.</summary>
     public static readonly IReadOnlyList<string> Categorias = ["BENJAMIN", "ALEVIN", "INFANTIL", "CADETE", "JUNIOR"];
@@ -146,9 +153,9 @@ public sealed partial class BuscoPareja(IBuscoParejaRepository repositorio, IEnv
             return RespuestaBuscoPareja<JugadorBuscoParejaDto>.Invalido("licencia", "No hay ningún jugador con esa licencia.");
         }
 
-        if (!await ClaveValidaAsync(alta.Licencia, alta.Clave, ct).ConfigureAwait(false))
+        if (await ClaveAsync<JugadorBuscoParejaDto>(alta.Licencia, alta.Clave, ct).ConfigureAwait(false) is { } claveMal)
         {
-            return ClaveMal<JugadorBuscoParejaDto>();
+            return claveMal;
         }
 
         if (await repositorio.EnListaAsync(idTorneo, alta.Licencia, ct).ConfigureAwait(false))
@@ -280,6 +287,11 @@ public sealed partial class BuscoPareja(IBuscoParejaRepository repositorio, IEnv
             return RespuestaBuscoPareja<bool>.Invalido("licencia", "No hay ningún jugador con esa licencia.");
         }
 
+        if (await ClaveAsync<bool>(contacto.Licencia, contacto.Clave, ct).ConfigureAwait(false) is { } claveMal)
+        {
+            return claveMal;
+        }
+
         var email = contacto.Email!.Trim();
         var ahora = reloj.AhoraMadrid.DateTime;
         var recientes = await repositorio.ContactosRecientesAsync(id, contacto.Licencia, email, ahora.AddDays(-1), ct).ConfigureAwait(false);
@@ -353,9 +365,9 @@ public sealed partial class BuscoPareja(IBuscoParejaRepository repositorio, IEnv
             return (null, RespuestaBuscoPareja<T>.Con(EstadoBuscoPareja.NoExiste, "Ese jugador no está en «Busco pareja» de este torneo."));
         }
 
-        if (!await ClaveValidaAsync(alta.Licencia, clave, ct).ConfigureAwait(false))
+        if (await ClaveAsync<T>(alta.Licencia, clave, ct).ConfigureAwait(false) is { } claveMal)
         {
-            return (null, ClaveMal<T>());
+            return (null, claveMal);
         }
 
         if (!EnLista(alta))
@@ -367,12 +379,26 @@ public sealed partial class BuscoPareja(IBuscoParejaRepository repositorio, IEnv
         return (alta, null);
     }
 
-    private async Task<bool> ClaveValidaAsync(int licencia, string? clave, CancellationToken ct) =>
-        !string.IsNullOrWhiteSpace(clave) && clave.Trim().Length <= MaximoClave
-        && await repositorio.ClaveCorrectaAsync(licencia, clave.Trim(), ct).ConfigureAwait(false);
+    /// <summary>Bloqueo y clave personal de una licencia; <c>null</c> si es la buena.</summary>
+    private async Task<RespuestaBuscoPareja<T>?> ClaveAsync<T>(int licencia, string? clave, CancellationToken ct)
+    {
+        if (intentos.Bloqueada(licencia))
+        {
+            return RespuestaBuscoPareja<T>.Con(EstadoBuscoPareja.Bloqueado,
+                $"Demasiados intentos con una clave equivocada. Vuelve a probar dentro de {IntentosClave.Ventana.TotalMinutes:0} minutos.");
+        }
 
-    private static RespuestaBuscoPareja<T> ClaveMal<T>() => RespuestaBuscoPareja<T>.Con(EstadoBuscoPareja.ClaveIncorrecta,
-        "La clave personal no es correcta. Si no la recuerdas, pídela en «Solicita tu clave».");
+        if (!string.IsNullOrWhiteSpace(clave) && clave.Trim().Length <= MaximoClave
+            && await repositorio.ClaveCorrectaAsync(licencia, clave.Trim(), ct).ConfigureAwait(false))
+        {
+            intentos.Acierto(licencia);
+            return null;
+        }
+
+        intentos.Fallo(licencia);
+        return RespuestaBuscoPareja<T>.Con(EstadoBuscoPareja.ClaveIncorrecta,
+            "La clave personal no es correcta. Si no la recuerdas, pídela en «Solicita tu clave».");
+    }
 
     private static bool EnLista(AltaBuscoParejaFila alta) => string.Equals(alta.Estado?.Trim(), "P", StringComparison.OrdinalIgnoreCase);
 
