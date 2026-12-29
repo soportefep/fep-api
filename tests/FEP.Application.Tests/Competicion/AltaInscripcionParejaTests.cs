@@ -63,6 +63,12 @@ public sealed class AltaInscripcionParejaTests
         public bool SeAdelanta { get; init; }
         public HashSet<int> YaInscritos { get; } = [];
 
+        /// <summary>Si el torneo admite comunitarios, residentes y extranjeros.</summary>
+        public string Admite { get; init; } = "SSS";
+
+        /// <summary>Si la jugadora 1002 es española, comunitaria y residente (un espacio: en blanco en la ficha).</summary>
+        public string Origen { get; init; } = "SNN";
+
         /// <summary>La FEP ya ha puesto el DNI o la fecha que faltaba en la ficha.</summary>
         public bool FichaArreglada { get; set; }
         public List<NuevaInscripcionPareja> Guardadas { get; } = [];
@@ -88,13 +94,13 @@ public sealed class AltaInscripcionParejaTests
                 new("X", "Cat35", 24m, 1920, 1992, 0, 0, 0, 0, "S", "S", "S", 7, "S"),
                 new("M", "Cat35", 23m, 1920, 1992, 0, 0, 0, 0, "S", "S", "S", 7, "S"),
                 new("M", "Cat60", 23m, 1920, 1966, 0, 0, 0, 0, "S", "S", "S", 7, "N")] : [
-                new("M", "ABSOLUTO", 25m, 0, 2010, 0, 0, ClubAutonomia, 0, "S", "S", "S", 7),
+                new("M", "ABSOLUTO", 25m, 0, 2010, 0, 0, ClubAutonomia, 0, Admite[..1], Admite[1..2], Admite[2..], 7),
                 new("X", "ABSOLUTO", 20m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0)]);
 
         public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct, bool silla = false) => Task.FromResult(silla != (Circuito == "SILLA") ? null : licencia switch
         {
             1001 => new JugadorAltaFila(1001, "ANA", "PRUEBA", "UNO", new DateTime(1990, 5, 3), "12345678Z", "M", 13, 28, "S", "0012345", 13, 28, "S", "N", "N"),
-            1002 => new JugadorAltaFila(1002, "BEA", "PRUEBA", "DOS", new DateTime(1992, 1, 9), "X1234567L", "M", 13, 28, "S", "0012345", 9, 8, "S", "N", "N"),
+            1002 => new JugadorAltaFila(1002, "BEA", "PRUEBA", "DOS", new DateTime(1992, 1, 9), "X1234567L", "M", 13, 28, "S", "0012345", 9, 8, Origen[..1], Origen[1..2], Origen[2..]),
             1003 => new JugadorAltaFila(1003, "CAR", "PRUEBA", null, new DateTime(1991, 2, 2), "11111111H", "F", 13, 28, "S", null, null, null, "S", "N", "N"),
             1005 => new JugadorAltaFila(1005, "EVA", "PRUEBA", null, new DateTime(2012, 4, 4), "33333333P", "M", 13, 28, "S", null, null, null, "S", "N", "N"),
             1004 => new JugadorAltaFila(1004, "DAN", "PRUEBA", null, new DateTime(1993, 3, 3), "22222222J", "M", 13, 28, "N", null, null, null, "S", "N", "N"),
@@ -316,6 +322,35 @@ public sealed class AltaInscripcionParejaTests
         Assert.Equal(EstadoAltaInscripcion.DatosIncorrectos, r.Estado);
         Assert.Contains("Jugador/a 1: " + error, r.Mensaje, StringComparison.Ordinal);
         Assert.Empty(f.Guardadas);
+    }
+
+    [Theory]
+    [InlineData("SSS", "NNN", true)]     // el torneo admite a todos
+    [InlineData("NNN", "SNN", true)]     // solo españoles, y lo es
+    [InlineData("NSS", "NSN", false)]    // no admite comunitarios
+    [InlineData("SNS", "NNS", false)]    // no admite residentes
+    [InlineData("SSN", "NNN", false)]    // no admite extranjeros
+    [InlineData("SSN", "NSN", true)]     // comunitaria: no cuenta como extranjera
+    [InlineData("SSN", "NNS", true)]     // residente: tampoco
+    [InlineData("SNN", "NSN", true)]
+    [InlineData("SSN", "   ", true)]     // ficha en blanco: no se rechaza
+    [InlineData("SSN", "N  ", true)]
+    [InlineData("  N", "NNN", false)]    // sin marcar en el torneo: se admite, menos lo que diga «N»
+    public async Task La_nacionalidad_se_mira_segun_lo_que_admite_el_torneo(string admite, string origen, bool entra)
+    {
+        var f = new Falso { Admite = admite, Origen = origen };
+        var r = await Caso(f).InscribirAsync(31400, Pareja(Ana()), default);
+        if (entra)
+        {
+            Assert.Equal(EstadoAltaInscripcion.Creada, r.Estado);
+            Assert.Single(f.Guardadas);
+        }
+        else
+        {
+            Assert.Equal(EstadoAltaInscripcion.DatosIncorrectos, r.Estado);
+            Assert.Contains("Jugador/a 2: no cumple las restricciones de nacionalidad del torneo", r.Mensaje, StringComparison.Ordinal);
+            Assert.Empty(f.Guardadas);
+        }
     }
 
     [Theory]
