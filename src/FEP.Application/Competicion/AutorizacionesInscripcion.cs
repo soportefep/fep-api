@@ -192,7 +192,7 @@ public sealed partial class AutorizacionesInscripcion(ICertificadosRepository re
         var j = jugadores[0];
         return new(j.Id, equipos ? "equipos" : "parejas", j.IdTorneo, j.Torneo?.Trim() ?? "", j.Equipo,
             j.FechaInicio is { } a ? DateOnly.FromDateTime(a) : null, j.Menores, Estado(j, equipos),
-            [.. jugadores.Select(x => new JugadorAutorizacionesDto(x.NombreCompleto, x.Aceptado))]);
+            [.. jugadores.Select(x => new JugadorAutorizacionesDto(x.NombreCompleto, x.Aceptado))], j.Silla);
     }
 
     private static string? Limpio(string? texto) =>

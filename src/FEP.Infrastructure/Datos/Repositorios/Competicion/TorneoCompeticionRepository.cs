@@ -40,6 +40,8 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
     // vista JugadorUltimoAno ⋈ SFEP_Licencia). Se calcula una vez para las licencias del torneo y SIN la vista: la vista
     // agrupa toda SFEP_Licencia en cada uso y el listado tardaba 20-30 s o más en la BD real. Aquí, por cada licencia, la
     // fila más reciente de SFEP_Licencia (la de jugador primero), que es la misma que daba la vista.
+    // En los torneos de silla las licencias son las de silla (tipo S), que van primero: el mismo número puede ser el de la
+    // licencia de jugador/a de otra persona, de otra federación.
     // Las licencias se cargan antes en @Lic (las de las parejas o las de los jugadores de los equipos).
     // IdLicencia se compara con la licencia como TEXTO (varchar): si la columna es de texto, compararla con un int la
     // convertía fila a fila (sin índice, SFEP_Licencia entera por cada licencia: con los cientos de jugadores de una copa
@@ -50,10 +52,13 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
     // que el optimizador vea cuántas licencias hay de verdad en @Lic (sin él, supone 1 fila y elige bucles anidados).
     private const string FederacionesDeLicencias = """
         DECLARE @Fed TABLE (Lic int NOT NULL PRIMARY KEY, Fed nvarchar(20) NULL);
+        DECLARE @TipoLic char(1) = CASE WHEN EXISTS (SELECT 1 FROM SFEP_Torneos AS ts WHERE ts.IdPrueba = @Id
+            AND (UPPER(LTRIM(RTRIM(CAST(ts.Circuito AS nvarchar(60))))) = N'SILLA' OR UPPER(LTRIM(RTRIM(CAST(ts.ModalidadTorneo AS nvarchar(100))))) = N'SILLA'))
+            THEN 'S' ELSE 'J' END;
         INSERT INTO @Fed (Lic, Fed)
         SELECT u.Lic, u.Fed
         FROM (SELECT k.Lic, CAST(f.Abreviatura AS nvarchar(20)) AS Fed,
-                     ROW_NUMBER() OVER (PARTITION BY k.Lic ORDER BY CASE WHEN l.Tipo = 'J' THEN 0 ELSE 1 END, l.[Año] DESC) AS Orden
+                     ROW_NUMBER() OVER (PARTITION BY k.Lic ORDER BY CASE WHEN l.Tipo = @TipoLic THEN 0 WHEN l.Tipo = 'J' THEN 1 ELSE 2 END, l.[Año] DESC) AS Orden
               FROM @Lic AS k
               INNER JOIN SFEP_Licencia AS l ON l.IdLicencia = CAST(k.Lic AS varchar(20))
               INNER JOIN SFEP_Federaciones AS f ON l.Federacion = f.IdFederacion) AS u

@@ -40,6 +40,14 @@ public sealed class TorneoCompeticionRepositoryTests(BaseDatosPruebas bd)
     }
 
     [FactConDocker]
+    public async Task En_un_torneo_de_silla_la_federacion_es_la_de_la_licencia_de_silla()
+    {
+        // El número 990361 es la licencia de silla de una persona (MAD) y la de jugador/a de otra (AND).
+        Assert.Equal("MAD", Assert.Single((await Repo(r => r.InscritosAsync(7247, default)))!.Inscritos).Jug1Fed);
+        Assert.Equal("AND", Assert.Single((await Repo(r => r.InscritosAsync(7248, default)))!.Inscritos).Jug1Fed);
+    }
+
+    [FactConDocker]
     public async Task Los_coach_inscritos_incluyen_al_segundo_de_la_pareja_una_vez_cada_uno()
     {
         var d = await Repo(r => r.InscritosAsync(7245, default));

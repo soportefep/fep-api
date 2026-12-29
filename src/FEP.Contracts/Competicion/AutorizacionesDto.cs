@@ -17,9 +17,10 @@ namespace FEP.Contracts.Competicion;
 /// <c>plazo-cerrado</c> (se firma hasta 24 horas antes del inicio del torneo).
 /// </param>
 /// <param name="Jugadores">El jugador (equipos) o los dos (parejas), con si ya han firmado.</param>
+/// <param name="Silla">Torneo de silla de ruedas: la licencia que se pide, y su clave, son las de silla.</param>
 public sealed record AutorizacionesInscripcionDto(
     int Id, string Tipo, int IdTorneo, string Torneo, string? Equipo, DateOnly? FechaInicio, bool Menores, string Estado,
-    IReadOnlyList<JugadorAutorizacionesDto> Jugadores);
+    IReadOnlyList<JugadorAutorizacionesDto> Jugadores, bool Silla = false);
 
 /// <summary>Jugador de la inscripción y si ya ha firmado sus autorizaciones.</summary>
 public sealed record JugadorAutorizacionesDto(string Nombre, bool Firmado);

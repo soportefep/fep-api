@@ -18537,6 +18537,11 @@
               "$ref": "#/components/schemas/JugadorAutorizacionesDto"
             },
             "description": "El jugador (equipos) o los dos (parejas), con si ya han firmado."
+          },
+          "silla": {
+            "type": "boolean",
+            "description": "Torneo de silla de ruedas: la licencia que se pide, y su clave, son las de silla.",
+            "default": false
           }
         },
         "description": "Inscripción cuyas autorizaciones (LOPD y cesión de imágenes) hay que firmar para poder descargar el certificado de\nparticipación: un jugador de un equipo o los dos jugadores de una pareja. Sin datos personales: los nombres son los\nque ya salen en los inscritos del torneo."

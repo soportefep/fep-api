@@ -82,6 +82,17 @@ public sealed class AutorizacionesApiTests(FabricaApi fabrica) : IClassFixture<F
         (await r.Content.ReadFromJsonAsync<JsonElement>()).TryGetProperty("motivo", out var m) ? m.GetString() : null;
 
     [Fact]
+    public async Task Dice_si_el_torneo_es_de_silla_para_pedir_esa_licencia()
+    {
+        var falso = new Falso();
+        falso.Jugadores[102] = falso.Jugadores[102] with { Silla = true };
+        var cliente = Cliente(falso);
+
+        Assert.True((await cliente.GetFromJsonAsync<System.Text.Json.JsonElement>(new Uri(Base + "equipos/102", UriKind.Relative))).GetProperty("silla").GetBoolean());
+        Assert.False((await cliente.GetFromJsonAsync<System.Text.Json.JsonElement>(new Uri(Base + "equipos/104", UriKind.Relative))).GetProperty("silla").GetBoolean());
+    }
+
+    [Fact]
     public async Task Un_jugador_de_un_equipo_firma_con_su_clave_y_queda_la_fecha_y_su_respuesta_a_las_imagenes()
     {
         var falso = new Falso();
