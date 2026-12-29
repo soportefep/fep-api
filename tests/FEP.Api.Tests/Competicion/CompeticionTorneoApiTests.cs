@@ -49,6 +49,8 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
                 new(13, "F", "ABSOLUTO", null, null, 200m, null, "Eva", "Oculta", null, null, null, 1, "Lía", "Oculta", null, null, null),
                 new(14, "M", "Cat40", null, null, null, null, "Veterano", "Uno", null, null, null, 2, "Veterano", "Dos", null, null, null),
                 new(15, "M", "SUB23", null, null, 5m, null, "Sin", "Desglose", null, null, null, 3, "Otra", "Cat", null, null, null),
+                new(17, "M", "SUB23", null, null, 5m, new DateTime(2026, 11, 2), "Empate", "Primera", null, null, null, 5, "Otra", "Cat", null, null, null),
+                new(18, "M", "SUB23", null, null, 5m, new DateTime(2026, 11, 3), "Empate", "Última", null, null, null, 6, "Otra", "Cat", null, null, null),
                 new(16, "X", "Primera", 7, "Primera Mixta ", 10m, null, "Liga", "Uno", null, null, 5m, 4, "Liga", "Dos", null, null, 5m)];
             // Coach: desordenados, uno con espacios y otro sin nombre (no sale); la licencia 777001 nunca sale.
             IReadOnlyList<CoachInscritoFila> coaches = [
@@ -293,6 +295,15 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
         var sola = parejas[1].GetProperty("jugadores");
         Assert.Equal(1, sola.GetArrayLength());
         Assert.Equal(("Solo Prueba", JsonValueKind.Null), (sola[0].GetProperty("nombre").GetString(), sola[0].GetProperty("federacion").ValueKind));
+    }
+
+    [Fact]
+    public async Task Con_los_mismos_puntos_va_antes_la_ultima_pareja_inscrita()
+    {
+        // Como Camp_Parejas_Inscritos.asp (PtPareja DESC, FechaInscripcion DESC); la que no tiene fecha, detrás.
+        var sub23 = (await Get("/api/v1/competicion/torneos/8001/inscritos")).GetProperty("categorias")[2];
+
+        Assert.Equal([18, 17, 15], sub23.GetProperty("parejas").EnumerateArray().Select(p => p.GetProperty("idPareja").GetInt32()));
     }
 
     [Fact]

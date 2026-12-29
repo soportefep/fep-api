@@ -25,7 +25,8 @@ public enum EstadoCertificado
 /// <summary>Resultado de pedir un certificado: el estado y, si es <see cref="EstadoCertificado.Ok"/>, los datos.</summary>
 /// <param name="Motivo">
 /// Si no está disponible, por qué: <c>inscripcion-abierta</c>, <c>sin-firmar</c> (faltan las autorizaciones y aún se
-/// pueden firmar) <c>plazo-firma-cerrado</c> (no las firmó y ya pasó el plazo) o <c>sin-sorteo</c> (la FEP aún no ha hecho el sorteo).
+/// pueden firmar) <c>plazo-firma-cerrado</c> (no las firmó y ya pasó el plazo), <c>sin-sorteo</c> (la FEP aún no ha hecho el sorteo)
+/// o <c>cancelado</c> (el torneo se ha cancelado).
 /// </param>
 public sealed record RespuestaCertificado(
     EstadoCertificado Estado, CertificadoParticipacionDto? Valor = null, string? Mensaje = null, string? Motivo = null);
@@ -95,9 +96,14 @@ public sealed class CertificadoParticipacion(ICertificadosRepository repositorio
         return await ComprobarAsync(j, clave, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Reglas comunes: inscripción cerrada, autorizaciones firmadas (o plazo cerrado), bloqueo y clave.</summary>
+    /// <summary>Reglas comunes: torneo sin cancelar, inscripción cerrada, autorizaciones firmadas (o plazo cerrado), bloqueo y clave.</summary>
     private async Task<RespuestaCertificado> ComprobarAsync(JugadorCertificadoFila j, string? clave, CancellationToken ct)
     {
+        if (TorneoCancelado.Es(j.Torneo))
+        {
+            return new(EstadoCertificado.NoDisponible, Mensaje: TorneoCancelado.SinCertificado, Motivo: TorneoCancelado.Motivo);
+        }
+
         if (j.FinInscripcion is not { } fin || fin > reloj.AhoraMadrid.DateTime)
         {
             return new(EstadoCertificado.NoDisponible, Mensaje: "El certificado se puede descargar cuando se cierre la inscripción del torneo.",

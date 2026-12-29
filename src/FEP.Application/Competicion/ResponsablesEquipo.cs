@@ -101,6 +101,11 @@ public sealed class ResponsablesEquipo(
             return new(EstadoFirma.NoExiste, Mensaje: NoExiste(rol));
         }
 
+        if (TorneoCancelado.Es(r.Torneo))
+        {
+            return new(EstadoFirma.NoDisponible, Mensaje: TorneoCancelado.SinCertificado, Motivo: TorneoCancelado.Motivo);
+        }
+
         if (r.FinInscripcion is not { } fin || fin > reloj.AhoraMadrid.DateTime)
         {
             return new(EstadoFirma.NoDisponible, Mensaje: "El certificado se puede descargar cuando se cierre la inscripción del torneo.",

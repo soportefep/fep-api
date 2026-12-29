@@ -151,6 +151,22 @@ public sealed class CertificadosApiTests(FabricaApi fabrica) : IClassFixture<Fab
         Assert.Contains("24 horas antes del inicio", json.GetProperty("detail").GetString(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("TYC 1 (cancelado)")]
+    [InlineData("📢CANCELADO ❌ Torneo de prueba")]
+    public async Task En_un_torneo_cancelado_no_hay_certificado_aunque_se_sorteara(string torneo)
+    {
+        var falso = new Falso();
+        falso.Jugadores[101] = falso.Jugadores[101] with { Torneo = torneo };
+        var cliente = Cliente(falso);
+        var respuesta = await Pedir(cliente, 101, "ClaveR1");
+        var json = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal((HttpStatusCode.Conflict, "cancelado"), (respuesta.StatusCode, json.GetProperty("motivo").GetString()));
+        Assert.Contains("se ha cancelado", json.GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("00000001R", json.GetRawText(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Hasta_que_la_FEP_hace_el_sorteo_no_esta_disponible()
     {
