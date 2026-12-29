@@ -122,7 +122,7 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
                 Firmado: f.Jug2Firmado));
         }
 
-        return new ParejaInscritaDto(f.IdInsc, jugadores, f.PtPareja);
+        return new ParejaInscritaDto(f.IdInsc, jugadores, f.PtPareja, f.FechaInscripcion);
     }
 
     private static string? Fed(string? abreviatura) => Texto.Limpio(abreviatura) is { } a && a != "-" ? a : null;

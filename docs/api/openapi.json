@@ -31721,6 +31721,14 @@
             ],
             "description": "Puntos de la pareja con los que se inscribió (los del ranking que se usa para el sorteo).",
             "format": "double"
+          },
+          "fechaInscripcion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Cuándo se inscribió (hora de Madrid); `null` si no consta.",
+            "format": "date-time"
           }
         },
         "description": "Pareja inscrita."

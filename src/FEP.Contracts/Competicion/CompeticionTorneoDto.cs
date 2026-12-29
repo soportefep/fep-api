@@ -29,7 +29,8 @@ public sealed record CategoriaInscritosDto(string Categoria, string Genero, stri
 /// <param name="IdPareja">Número de inscripción.</param>
 /// <param name="Jugadores">Jugadores (uno solo si busca pareja).</param>
 /// <param name="Puntos">Puntos de la pareja con los que se inscribió (los del ranking que se usa para el sorteo).</param>
-public sealed record ParejaInscritaDto(int? IdPareja, IReadOnlyList<JugadorPublicoDto> Jugadores, decimal? Puntos);
+/// <param name="FechaInscripcion">Cuándo se inscribió (hora de Madrid); <c>null</c> si no consta.</param>
+public sealed record ParejaInscritaDto(int? IdPareja, IReadOnlyList<JugadorPublicoDto> Jugadores, decimal? Puntos, DateTime? FechaInscripcion = null);
 
 /// <summary>Equipos inscritos en un torneo por equipos, por género y categoría (solo inscripciones no borradas).</summary>
 /// <param name="IdTorneo">Identificador público del torneo (<c>IdPrueba</c>).</param>

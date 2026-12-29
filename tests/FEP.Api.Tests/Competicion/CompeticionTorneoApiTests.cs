@@ -280,6 +280,7 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
         Assert.Equal([12, 11], parejas.EnumerateArray().Select(p => p.GetProperty("idPareja").GetInt32()));
         var primera = parejas[0];
         Assert.Equal(150.5m, primera.GetProperty("puntos").GetDecimal());
+        Assert.Equal(new DateTime(2026, 11, 3), primera.GetProperty("fechaInscripcion").GetDateTime());
         var jugador = primera.GetProperty("jugadores")[0];
         Assert.Equal("Ana Ejemplo Prueba", jugador.GetProperty("nombre").GetString());
         Assert.Equal("MAD", jugador.GetProperty("federacion").GetString());
