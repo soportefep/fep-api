@@ -39,7 +39,7 @@ public sealed class BuscoParejaController(BuscoPareja casoDeUso) : PublicoContro
     /// <response code="400">Falta un dato o no es válido.</response>
     /// <response code="403">La clave no es la de esa licencia.</response>
     /// <response code="404">No existe el torneo.</response>
-    /// <response code="409">El torneo no es de menores o la inscripción está cerrada, o la licencia ya está en la lista.</response>
+    /// <response code="409">El torneo no es de menores o la inscripción está cerrada, o la licencia ya está en la lista o inscrita en el torneo.</response>
     /// <response code="429">Demasiadas peticiones seguidas.</response>
     [HttpPost]
     [EnableRateLimiting(PoliticasLimite.BuscoPareja)]

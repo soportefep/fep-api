@@ -50,6 +50,41 @@ public sealed class BuscoParejaRepositoryTests(BaseDatosPruebas bd)
     }
 
     [FactConDocker]
+    public async Task La_situacion_trae_la_edad_los_anios_del_torneo_y_si_ya_esta_inscrito()
+    {
+        await using var conexion = new Microsoft.Data.SqlClient.SqlConnection(bd.CadenaConexion);
+        await conexion.OpenAsync();
+        async Task Sql(string sql)
+        {
+            await using var orden = conexion.CreateCommand();
+            orden.CommandText = sql;
+            await orden.ExecuteNonQueryAsync();
+        }
+
+        const string limpiar = "DELETE FROM dbo.SFEP_Torneos_Desglose WHERE IdPrueba = 7101; DELETE FROM dbo.SFEP_Inscripciones WHERE IdPrueba = 7101;";
+        await Sql(limpiar);
+        try
+        {
+            Assert.Equal(new SituacionBuscoPareja(2014, null, false), await Repo(r => r.SituacionAsync(7101, 990101, "CADETE", default)));
+
+            await Sql("""
+                INSERT INTO dbo.SFEP_Torneos_Desglose (IdPrueba, Genero, Tipo, AnoMin, AnoMax, Borrado, DosCategorias) VALUES
+                    (7101, 'M', 'CADETE', 2015, 2016, 'N', 'S'), (7101, 'M', 'JUNIOR', 2013, 2014, 'N', 'N'), (7101, 'M', 'OTRA', 1990, 2014, 'S', 'S');
+                INSERT INTO dbo.SFEP_Inscripciones (IdPrueba, Jug1_Licencia, Jug2_Licencia, Categoria, Borrado) VALUES
+                    (7101, 990103, 990101, 'INFANTIL', 'N'), (7101, 990102, 990103, 'CADETE', 'S');
+                """);
+            Assert.Equal(new SituacionBuscoPareja(2014, 2013, true), await Repo(r => r.SituacionAsync(7101, 990101, "INFANTIL", default)));
+            Assert.Equal(new SituacionBuscoPareja(2014, 2013, false), await Repo(r => r.SituacionAsync(7101, 990101, "CADETE", default)));   // puede jugar dos
+            Assert.True((await Repo(r => r.SituacionAsync(7101, 990101, "JUNIOR", default))).YaInscrito);                                      // no puede
+            Assert.False((await Repo(r => r.SituacionAsync(7101, 990102, "CADETE", default))).YaInscrito);                                     // inscripción borrada
+        }
+        finally
+        {
+            await Sql(limpiar);
+        }
+    }
+
+    [FactConDocker]
     public async Task Alta_cambio_contacto_y_baja()
     {
         var fecha = new DateTime(2031, 2, 10, 12, 0, 0);

@@ -26,6 +26,9 @@ public enum EstadoBuscoPareja
     /// <summary>La clave personal no es la de esa licencia (403).</summary>
     ClaveIncorrecta,
 
+    /// <summary>Esa licencia ya está inscrita en el torneo (409).</summary>
+    YaInscrito,
+
     /// <summary>Demasiados contactos seguidos (429).</summary>
     Limite,
 
@@ -52,10 +55,10 @@ public sealed record RespuestaBuscoPareja<T>(EstadoBuscoPareja Estado, T? Valor 
 /// Acceso-BuscoPareja):
 /// <list type="bullet">
 /// <item>Lista pública de quien busca pareja en un torneo: género, categoría, licencia, nombre, lado, provincia y
-/// observaciones (lo mismo que hoy). Nunca el email.</item>
+/// observaciones (lo mismo que hoy). Nunca el email. Solo mientras la inscripción está abierta.</item>
 /// <item>Alta con licencia, categoría, lado, provincia, email y observaciones, solo en torneos de menores con la
 /// inscripción abierta. A diferencia del ASP, el alta pide la clave personal de la licencia: así nadie puede apuntar a
-/// otro menor con un email ajeno.</item>
+/// otro menor con un email ajeno. No admite a quien no tiene edad de menores ni a quien ya está inscrito.</item>
 /// <item>Contactar: la FEP manda al jugador un correo con la licencia, el nombre, el email y el mensaje de quien contacta;
 /// la respuesta va directa a quien contacta. A diferencia del ASP, pide la clave personal de quien contacta, para que nadie
 /// escriba en nombre de otra persona. Con límite de envíos y campo trampa para robots.</item>
@@ -84,7 +87,7 @@ public sealed partial class BuscoPareja(
         "TARRAGONA", "TERUEL", "TOLEDO", "VALENCIA", "VALLADOLID", "BIZKAIA", "ZAMORA", "ZARAGOZA", "CEUTA", "MELILLA",
     ];
 
-    public const int MaximoEmail = 150;
+    public const int MaximoEmail = 100;
     public const int MaximoObservaciones = 500;
     public const int MinimoMensaje = 10;
     public const int MaximoMensaje = 1500;
@@ -92,6 +95,9 @@ public sealed partial class BuscoPareja(
 
     /// <summary>Enlaces que admite un mensaje de contacto (más suele ser spam).</summary>
     public const int MaximoEnlaces = 1;
+
+    /// <summary>Años que cumple como mucho un jugador de menores en el año del torneo, si el torneo no dice sus años.</summary>
+    public const int EdadMaxima = 18;
 
     /// <summary>Contactos en 24 horas: de una licencia a la misma persona.</summary>
     public const int ContactosMismoDestino = 1;
@@ -110,9 +116,11 @@ public sealed partial class BuscoPareja(
             return RespuestaBuscoPareja<BuscoParejaTorneoDto>.Con(EstadoBuscoPareja.NoExiste, "No existe ese torneo.");
         }
 
-        var filas = await repositorio.DisponiblesAsync(idTorneo, ct).ConfigureAwait(false);
+        // Con la inscripción cerrada ya no sirve de nada: no se siguen publicando los nombres de los menores.
+        var abierto = Abierto(torneo);
+        var filas = abierto ? await repositorio.DisponiblesAsync(idTorneo, ct).ConfigureAwait(false) : [];
         return RespuestaBuscoPareja<BuscoParejaTorneoDto>.Ok(new BuscoParejaTorneoDto(
-            torneo.IdTorneo, Limpio(torneo.Nombre) ?? "", Abierto(torneo),
+            torneo.IdTorneo, Limpio(torneo.Nombre) ?? "", abierto,
             [.. filas.Select(f => new JugadorBuscoParejaDto(
                 f.Id, Limpio(f.Genero), Limpio(f.Categoria), f.Licencia, Limpio(f.Jugador) ?? "", Limpio(f.Lado), Limpio(f.Provincia),
                 Limpio(f.Observaciones), f.Fecha))],
@@ -162,6 +170,25 @@ public sealed partial class BuscoPareja(
         {
             return RespuestaBuscoPareja<JugadorBuscoParejaDto>.Con(EstadoBuscoPareja.Duplicado,
                 "Esta licencia ya está en la lista de este torneo. Para cambiar sus datos, usa «Modificar».");
+        }
+
+        var situacion = await repositorio.SituacionAsync(idTorneo, alta.Licencia, Opcion(Categorias, alta.Categoria)!, ct).ConfigureAwait(false);
+        if (situacion.AnioNacimiento is not { } nacimiento)
+        {
+            return RespuestaBuscoPareja<JugadorBuscoParejaDto>.Invalido("licencia",
+                "En la FEP no tenemos la fecha de nacimiento de esta licencia. Pide a la FEP que la añada y vuelve a intentarlo.");
+        }
+
+        if (nacimiento < (situacion.AnioMinimo ?? torneo.FinInscripcion!.Value.Year - EdadMaxima))
+        {
+            return RespuestaBuscoPareja<JugadorBuscoParejaDto>.Invalido("licencia",
+                "Esta lista es para jugadores y jugadoras de menores: por su año de nacimiento, esta licencia no puede jugar este torneo.");
+        }
+
+        if (situacion.YaInscrito)
+        {
+            return RespuestaBuscoPareja<JugadorBuscoParejaDto>.Con(EstadoBuscoPareja.YaInscrito,
+                "Esta licencia ya está inscrita en este torneo, así que no puede apuntarse a «Busco pareja».");
         }
 
         var nombre = NombreDe(ficha);

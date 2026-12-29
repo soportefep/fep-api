@@ -7,7 +7,7 @@ namespace FEP.Contracts.Competicion;
 /// <param name="IdTorneo">Torneo (<c>IdPrueba</c>).</param>
 /// <param name="Torneo">Nombre del torneo.</param>
 /// <param name="Abierto">Se admiten altas y contactos: torneo de menores con la inscripción abierta.</param>
-/// <param name="Jugadores">Jugadores disponibles (los que no se han inscrito ni dado de baja), del alta más antigua a la más nueva.</param>
+/// <param name="Jugadores">Jugadores disponibles (los que no se han inscrito ni dado de baja; vacío si no está abierto), del alta más antigua a la más nueva.</param>
 /// <param name="Categorias">Categorías de juego que se pueden elegir.</param>
 /// <param name="Lados">Lados de juego que se pueden elegir.</param>
 /// <param name="Provincias">Provincias de residencia que se pueden elegir.</param>

@@ -43,6 +43,8 @@ public sealed class BuscoParejaApiTests(FabricaApi fabrica) : IClassFixture<Fabr
 
         public Dictionary<int, string> Claves { get; } = new() { [347003] = "Clave1", [347005] = "Clave2", [347009] = "Clave9" };
 
+        public SituacionBuscoPareja Situacion { get; set; } = new(2014, 2008, false);
+
         public List<NuevoContactoBuscoPareja> Contactos { get; } = [];
 
         public List<CorreoSaliente> Correos { get; } = [];
@@ -62,6 +64,8 @@ public sealed class BuscoParejaApiTests(FabricaApi fabrica) : IClassFixture<Fabr
             Task.FromResult(Altas.Values.Any(a => a.IdTorneo == idTorneo && a.Licencia == licencia && a.Estado == "P"));
 
         public Task<FichaBuscoPareja?> FichaAsync(int licencia, CancellationToken ct) => Task.FromResult(Fichas.GetValueOrDefault(licencia));
+
+        public Task<SituacionBuscoPareja> SituacionAsync(int idTorneo, int licencia, string categoria, CancellationToken ct) => Task.FromResult(Situacion);
 
         public Task<bool> ClaveCorrectaAsync(int licencia, string clave, CancellationToken ct) =>
             Task.FromResult(Claves.TryGetValue(licencia, out var c) && c == clave);
@@ -150,11 +154,14 @@ public sealed class BuscoParejaApiTests(FabricaApi fabrica) : IClassFixture<Fabr
     [InlineData(7003)]   // inscripción cerrada
     public async Task Fuera_de_menores_o_con_la_inscripcion_cerrada_no_esta_abierto(int idTorneo)
     {
-        var cliente = Cliente(new Falso());
+        var falso = new Falso();
+        falso.Altas[9] = new(9, idTorneo, 347005, "JAIME PRUEBA", "M", "ALEVIN", "REVES", "TOLEDO", "jaime@ejemplo.test", null, Ahora, "P");
+        var cliente = Cliente(falso);
         var lista = await cliente.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/competicion/torneos/{idTorneo}/busco-pareja", UriKind.Relative));
         var alta = await cliente.PostAsJsonAsync(new Uri($"/api/v1/competicion/torneos/{idTorneo}/busco-pareja", UriKind.Relative), Alta());
 
         Assert.False(lista.GetProperty("abierto").GetBoolean());
+        Assert.Equal(0, lista.GetProperty("jugadores").GetArrayLength());
         Assert.Equal(HttpStatusCode.Conflict, alta.StatusCode);
     }
 
@@ -187,6 +194,22 @@ public sealed class BuscoParejaApiTests(FabricaApi fabrica) : IClassFixture<Fabr
 
         Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
         Assert.Equal(3, falso.Altas.Count);
+    }
+
+    [Theory]
+    [InlineData(1996, 2008, false, HttpStatusCode.BadRequest)]     // adulto
+    [InlineData(2007, null, false, HttpStatusCode.BadRequest)]     // el torneo no dice sus años: 18 como mucho
+    [InlineData(2008, null, false, HttpStatusCode.Created)]
+    [InlineData(null, 2008, false, HttpStatusCode.BadRequest)]     // sin fecha de nacimiento
+    [InlineData(2008, 2008, false, HttpStatusCode.Created)]
+    [InlineData(2014, 2008, true, HttpStatusCode.Conflict)]        // ya inscrito
+    public async Task Solo_se_apunta_quien_tiene_edad_y_no_esta_inscrito(int? nacimiento, int? minimo, bool inscrito, HttpStatusCode esperado)
+    {
+        var falso = new Falso { Situacion = new(nacimiento, minimo, inscrito) };
+        var respuesta = await Cliente(falso).PostAsJsonAsync(new Uri(Base, UriKind.Relative), Alta());
+
+        Assert.Equal(esperado, respuesta.StatusCode);
+        Assert.Equal(esperado == HttpStatusCode.Created ? 4 : 3, falso.Altas.Count);
     }
 
     [Fact]

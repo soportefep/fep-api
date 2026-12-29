@@ -5660,7 +5660,7 @@
             }
           },
           "409": {
-            "description": "El torneo no es de menores o la inscripción está cerrada, o la licencia ya está en la lista.",
+            "description": "El torneo no es de menores o la inscripción está cerrada, o la licencia ya está en la lista o inscrita en el torneo.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -19144,7 +19144,7 @@
             "items": {
               "$ref": "#/components/schemas/JugadorBuscoParejaDto"
             },
-            "description": "Jugadores disponibles (los que no se han inscrito ni dado de baja), del alta más antigua a la más nueva."
+            "description": "Jugadores disponibles (los que no se han inscrito ni dado de baja; vacío si no está abierto), del alta más antigua a la más nueva."
           },
           "categorias": {
             "type": "array",

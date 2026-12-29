@@ -6,6 +6,12 @@ public sealed record TorneoBuscoPareja(int IdTorneo, string? Nombre, string? Mod
 /// <summary>Nombre y género de una licencia de jugador (de <c>SFEP_Fichas</c>), sin más datos personales.</summary>
 public sealed record FichaBuscoPareja(int Licencia, string? Nombre, string? Apellido1, string? Apellido2, string? Genero);
 
+/// <summary>Lo que hay que saber de una licencia antes de apuntarla en un torneo.</summary>
+/// <param name="AnioNacimiento">De su ficha; <c>null</c> si no consta.</param>
+/// <param name="AnioMinimo">El año de nacimiento más antiguo que admite el torneo; <c>null</c> si no lo dice.</param>
+/// <param name="YaInscrito">Ya tiene una inscripción que le impide hacer otra en esa categoría.</param>
+public sealed record SituacionBuscoPareja(int? AnioNacimiento, int? AnioMinimo, bool YaInscrito);
+
 /// <summary>Fila de <c>SFEP_Torneos_BuscoPareja</c>. Estado: P = en la lista; V = ya inscrito; B = baja.</summary>
 public sealed record AltaBuscoParejaFila(
     int Id, int IdTorneo, int Licencia, string? Jugador, string? Genero, string? Categoria, string? Lado, string? Provincia,
@@ -49,6 +55,9 @@ public interface IBuscoParejaRepository
 
     /// <summary>Ficha con esa licencia de jugador; <c>null</c> si no existe.</summary>
     Task<FichaBuscoPareja?> FichaAsync(int licencia, CancellationToken ct);
+
+    /// <summary>Edad de esa licencia y si ya está inscrita en ese torneo (para esa categoría).</summary>
+    Task<SituacionBuscoPareja> SituacionAsync(int idTorneo, int licencia, string categoria, CancellationToken ct);
 
     /// <summary>
     /// Si la clave personal (<c>SFEP_Fichas.ClaveMod</c>) de esa licencia es esa. Se compara en la BD: la clave nunca

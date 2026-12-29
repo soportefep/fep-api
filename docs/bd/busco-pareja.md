@@ -1,4 +1,4 @@
-# «Busco pareja» de menores: tablas, supuestos y configuración
+# «Busco pareja» de menores: tablas y configuración
 
 Endpoints: `GET|POST /api/v1/competicion/torneos/{idTorneo}/busco-pareja`,
 `POST …/{id}/acceso`, `PUT …/{id}`, `POST …/{id}/baja`, `POST …/{id}/contacto`
@@ -6,52 +6,30 @@ Endpoints: `GET|POST /api/v1/competicion/torneos/{idTorneo}/busco-pareja`,
 
 ## Columnas
 
-El ASP de la web de menores (Busco-Pareja, Contactar-BuscoPareja, Acceso-BuscoPareja) **no está** en el repositorio de
-la web antigua. Lo que sí se ve en el ASP disponible:
+Nombres y tipos leídos en la BD real el 29\/12\/2026 (`INFORMATION_SCHEMA.COLUMNS`); `db\/esquema\/105-competicion-busco-pareja.sql`
+los repite tal cual para las pruebas.
 
-| Tabla | Columna | Dónde |
-|---|---|---|
-| SFEP_Torneos_BuscoPareja | Torneo (= IdPrueba), Licencia, Estado ('P' en la lista, 'V' inscrito), FechaEstado | Camp_Parejas_Menores_intro.asp, gestion/0-Duplicado.asp |
-| SFEP_Torneos_BuscoPareja_Contactos | IdContacto, QuienLicencia, QuienJugador, QuienEmail, Mensaje | gestion/0-Duplicado.asp, gestion/1-CorreccionesSistema.asp |
+- `SFEP_Torneos_BuscoPareja`: `IdBP` (identidad; el `?Id=` de la web), `Torneo` (= `IdPrueba`), `Licencia`, `Jugador`,
+  `Genero`, `Categoria`, `Lado` (`nchar(10)`: llega con espacios), `Provincia`, `Email` (100), `Observaciones` (`ntext`),
+  `Fecha`, `Aleatorio`, `Estado` y `FechaEstado`.
+- `SFEP_Torneos_BuscoPareja_Contactos`: `IdContacto`, `IdBP` (el alta contactada), `QuienLicencia`, `QuienJugador`,
+  `QuienEmail` (100), `Mensaje` (`ntext`) y `FechaContacto`.
+- `Estado`: 'P' en la lista, 'V' inscrito, 'B' baja.
+- Las fechas son `smalldatetime` (sin segundos).
 
-**SUPUESTO** (deducido del formulario de la web de menores; hay que confirmarlo antes de publicar):
+Hasta esa fecha el código usaba nombres supuestos (`IdBuscoPareja` y `Fecha` en los contactos) y la API respondía 500.
 
-- SFEP_Torneos_BuscoPareja: `IdBuscoPareja` (identidad; el `?Id=` de la web), `Jugador`, `Genero`, `Categoria`, `Lado`,
-  `Provincia`, `Email`, `Observaciones`, `Fecha`.
-- SFEP_Torneos_BuscoPareja_Contactos: `IdBuscoPareja` (el alta contactada) y `Fecha`.
-- La baja se guarda como `Estado = 'B'` (no sabemos qué hacía el ASP de menores).
-- `FechaEstado` y `Fecha` como `datetime` (el ASP escribía `now()` entre comillas).
+## Quién puede apuntarse y qué se ve
 
-Para confirmarlo, en la BD real:
-
-```sql
-SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, IS_NULLABLE
-FROM INFORMATION_SCHEMA.COLUMNS
-WHERE TABLE_NAME LIKE 'SFEP_Torneos_BuscoPareja%'
-ORDER BY TABLE_NAME, ORDINAL_POSITION;
-
-SELECT DISTINCT Estado FROM SFEP_Torneos_BuscoPareja;
-```
-
-Si algún nombre no coincide, se cambia solo en `BuscoParejaRepository` y en `db/esquema/105-competicion-busco-pareja.sql`.
-
-**04/12/2026: la consulta anterior no devuelve nada en la BD que usa fep-api.** La tabla puede estar en otra BD (la
-de la web de menores), en otro esquema o con otro nombre. Hasta localizarla, **no publicar** estos endpoints: fallarían
-con error 500. Para buscarla en todas las BD del servidor:
-
-```sql
-EXEC sp_MSforeachdb 'USE [?]; SELECT DB_NAME() AS Bd, s.name AS Esquema, t.name AS Tabla
-FROM sys.tables AS t JOIN sys.schemas AS s ON s.schema_id = t.schema_id WHERE t.name LIKE ''%busco%'' OR t.name LIKE ''%pareja%''';
-```
-
-Si está en otra BD del mismo servidor, el repositorio puede nombrarla con tres partes (`OtraBd.dbo.Tabla`) o leerla con
-una cadena de conexión propia; se decide cuando se sepa dónde está.
+- Solo en torneos de menores con la inscripción abierta. Al cerrarse, la API deja de dar los nombres.
+- Con año de nacimiento dentro de los del torneo (`AnoMin` de `SFEP_Torneos_Desglose`; si no lo dice, 18 años como mucho).
+- Quien ya está inscrito no puede apuntarse a la misma categoría, ni a otra si el torneo no deja jugar dos.
 
 ## Clave personal
 
 Modificar, darse de baja y (novedad) darse de alta piden la clave personal de la licencia (`SFEP_Fichas.ClaveMod`, la
 que envía «Solicita tu clave»). La API **no la lee**: la compara en la BD (distinguiendo mayúsculas, sin espacios a los
-lados) y solo obtiene sí o no.
+lados) y solo obtiene sí o no. Tras 5 fallos la licencia se bloquea 15 minutos, contando los de los demás trámites.
 
 ## Decisiones de la FEP (04/12/2026)
 
