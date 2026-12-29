@@ -6626,7 +6626,7 @@
             }
           },
           "409": {
-            "description": "Aún no se puede (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado` o `sin-sorteo`).",
+            "description": "Aún no se puede (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado`, `sin-sorteo` o `cancelado`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -6765,7 +6765,7 @@
             }
           },
           "409": {
-            "description": "Aún no se puede (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado` o `sin-sorteo`).",
+            "description": "Aún no se puede (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado`, `sin-sorteo` o `cancelado`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -11783,7 +11783,7 @@
             }
           },
           "409": {
-            "description": "Aún no (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado` o `sin-sorteo`).",
+            "description": "Aún no (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado`, `sin-sorteo` o `cancelado`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -11933,7 +11933,7 @@
             }
           },
           "409": {
-            "description": "Aún no (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado` o `sin-sorteo`).",
+            "description": "Aún no (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado`, `sin-sorteo` o `cancelado`).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -12072,7 +12072,7 @@
             }
           },
           "409": {
-            "description": "Aún no (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado` o `sin-sorteo`).",
+            "description": "Aún no (`motivo`: `inscripcion-abierta`, `sin-firmar`, `plazo-firma-cerrado`, `sin-sorteo` o `cancelado`).",
             "content": {
               "text/plain": {
                 "schema": {
