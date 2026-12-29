@@ -74,7 +74,8 @@ public sealed class ConsultarCompeticionTorneo(ITorneoCompeticionRepository repo
         return new InscritosTorneoDto(datos.Torneo.IdPrueba, [.. grupos
             .OrderBy(g => g.Orden).ThenBy(g => g.Categoria, Igual).ThenBy(g => OrdenGenero(g.Genero))
             .Select(g => new CategoriaInscritosDto(g.Categoria, g.Genero, g.Nombre, [.. g.Filas
-                .OrderByDescending(f => f.PtPareja ?? decimal.MinValue).ThenBy(f => f.FechaInscripcion ?? DateTime.MaxValue).ThenBy(f => f.IdInsc)
+                // Con los mismos puntos, antes la última que se inscribió, como Camp_Parejas_Inscritos.asp (decidido el 29/12/2026).
+                .OrderByDescending(f => f.PtPareja ?? decimal.MinValue).ThenByDescending(f => f.FechaInscripcion ?? DateTime.MinValue).ThenByDescending(f => f.IdInsc)
                 .Select(Pareja)]))],
             [.. (datos.Coaches ?? [])
                 .Select(c => (Nombre: Texto.Limpio(c.Nombre), c.IdLicencia, c.AceptaClausulas, c.IdInsc, c.Puesto)).Where(c => c.Nombre is not null)
