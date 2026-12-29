@@ -65,6 +65,8 @@ public sealed class AltaInscripcionParejaTests
         public bool SeAdelanta { get; init; }
         public HashSet<int> YaInscritos { get; } = [];
 
+        public bool SinMixta { get; init; }
+
         /// <summary>Si el torneo admite comunitarios, residentes y extranjeros.</summary>
         public string Admite { get; init; } = "SSS";
 
@@ -97,7 +99,7 @@ public sealed class AltaInscripcionParejaTests
                 new("M", "Cat35", 23m, 1920, 1992, 0, 0, 0, 0, "S", "S", "S", 7, "S"),
                 new("M", "Cat60", 23m, 1920, 1966, 0, 0, 0, 0, "S", "S", "S", 7, "N")] : [
                 new("M", "ABSOLUTO", 25m, 0, 2010, ResidenciaAutonomia, ResidenciaProvincia, ClubAutonomia, 0, Admite[..1], Admite[1..2], Admite[2..], 7, null, null, "Galicia ", "Lugo", "Madrid"),
-                new("X", "ABSOLUTO", 20m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0)]);
+                .. SinMixta ? Array.Empty<DesgloseAltaFila>() : [new("X", "ABSOLUTO", 20m, 0, 0, 0, 0, 0, 0, "S", "S", "S", 0)]]);
 
         public Task<JugadorAltaFila?> JugadorAsync(int licencia, int anio, CancellationToken ct, bool silla = false) => Task.FromResult(silla != (Circuito == "SILLA") ? null : licencia switch
         {
@@ -324,6 +326,32 @@ public sealed class AltaInscripcionParejaTests
         var r = await Caso(f).InscribirAsync(31400, Pareja(Ana(dni ?? "12345678Z", nac is null ? null : DateOnly.Parse(nac, System.Globalization.CultureInfo.InvariantCulture))), default);
         Assert.Equal(EstadoAltaInscripcion.DatosIncorrectos, r.Estado);
         Assert.Contains("Jugador/a 1: " + error, r.Mensaje, StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
+    }
+
+    /// <summary>La web actual se para al comparar las fechas (Camp_Parejas_intro.asp:83).</summary>
+    [Fact]
+    public async Task Si_al_jugador_1_le_falta_la_fecha_en_la_ficha_sale_el_aviso_y_no_el_de_la_licencia()
+    {
+        var f = new Falso { SinMixta = true };
+        var r = await Caso(f).InscribirAsync(31400, Pareja(new(1007, "44444444A", new DateOnly(1998, 6, 15), null, "uno@ejemplo.test")), default);
+        Assert.Equal(EstadoAltaInscripcion.DatosIncorrectos, r.Estado);
+        Assert.StartsWith("Jugador/a 1: en la FEP no tenemos su DNI o su fecha de nacimiento", r.Mensaje, StringComparison.Ordinal);
+        Assert.DoesNotContain("no encontramos su licencia", r.Mensaje, StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Theory]
+    [InlineData(999999, 1002, "Jugador/a 1: no encontramos su licencia")]
+    [InlineData(1001, 999999, "Jugador/a 2: no encontramos su licencia")]
+    [InlineData(999998, 999999, "Jugador/a 2: no encontramos su licencia")]
+    public async Task Una_licencia_que_no_existe_da_su_aviso_aunque_el_torneo_no_tenga_categoria_mixta(int una, int otra, string aviso)
+    {
+        var f = new Falso { SinMixta = true };
+        var r = await Caso(f).InscribirAsync(31400, Pareja(Ana() with { Licencia = una }, Bea with { Licencia = otra }), default);
+        Assert.Equal(EstadoAltaInscripcion.DatosIncorrectos, r.Estado);
+        Assert.Contains(aviso, r.Mensaje, StringComparison.Ordinal);
+        Assert.DoesNotContain("categoría", r.Mensaje, StringComparison.Ordinal);
         Assert.Empty(f.Guardadas);
     }
 

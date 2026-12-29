@@ -306,7 +306,8 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
             """);
         try
         {
-            Assert.Equal("Sara", (await Repo(r => r.JugadorAsync(990791, 2031, default, silla: true)))!.Nombre);
+            var sara = await Repo(r => r.JugadorAsync(990791, 2031, default, silla: true));
+            Assert.Equal(("Sara", (DateTime?)null), (sara!.Nombre, sara.FechaNac));   // ficha sin fecha de nacimiento: se lee, no se para
             Assert.Null(await Repo(r => r.JugadorAsync(990791, 2031, default)));                // no es de jugador/a
             Assert.Null(await Repo(r => r.JugadorAsync(990791, 2030, default, silla: true)));   // no renovada ese año
             Assert.False(await Repo(r => r.SancionadoAsync(990791, default, silla: true)));
