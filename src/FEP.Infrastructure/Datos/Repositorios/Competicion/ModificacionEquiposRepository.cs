@@ -147,7 +147,7 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
         }
 
         // Como datoobs.asp: su última licencia de jugador hasta este año (con la comunidad de su club), si este año ya está
-        // vinculado a un club (TorneoNac), si está sancionado a nivel nacional, si ya está en otro equipo del torneo y su
+        // vinculado a un club (TorneoNac), si tiene una inhabilitación nacional vigente, si ya está en otro equipo del torneo y su
         // categoría de menores por año de nacimiento. En silla (datoobssilla.asp), con la licencia de silla (tipo S) y sus puntos
         // del ranking de silla; la sanción, por su ficha (el ASP la buscaba por LicenciaJugador con el número de silla).
         var nac = Fecha("f.FechaNac");
@@ -168,7 +168,7 @@ internal sealed partial class ModificacionEquiposRepository(IDbConnectionFactory
                    CAST(f.Residente AS nvarchar(10)) AS Residente, lic.Anio AS AnioLicencia, lic.Tramitado, lic.ClubLicencia,
                    lic.ClubNacional, lic.ComunidadClub, lic.FederacionLicencia, lic.OpcionLicencia,
                    CAST(CASE WHEN vin.IdLicencia IS NULL THEN 0 ELSE 1 END AS bit) AS Vinculado, vin.ClubNacional AS ClubVinculado,
-                   CAST(CASE WHEN EXISTS (SELECT 1 FROM SFEP_Sanciones AS s WHERE s.IdFicha = f.IdFicha AND s.InhabilitaNacional = 'S')
+                   CAST(CASE WHEN EXISTS (SELECT 1 FROM SFEP_Sanciones AS s WHERE s.IdFicha = f.IdFicha AND {SqlTolerante.InhabilitacionNacionalVigente("s")})
                         THEN 1 ELSE 0 END AS bit) AS Sancionado,
                    CAST(CASE WHEN EXISTS (SELECT 1 FROM SFEP_Inscripciones_Equipos_Jugadores AS j
                                           INNER JOIN SFEP_Inscripciones_Equipos AS e ON e.IdEquipo = j.IdEquipo

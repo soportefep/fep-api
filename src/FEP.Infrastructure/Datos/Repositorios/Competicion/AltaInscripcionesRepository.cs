@@ -15,9 +15,6 @@ namespace FEP.Infrastructure.Datos.Repositorios.Competicion;
 /// </summary>
 internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexiones, ILogger<AltaInscripcionesRepository>? log = null) : IAltaInscripcionesRepository
 {
-    /// <summary>Torneo de la tabla de incidencias que impedía inscribirse en la web antigua (Camp_Parejas_intro.asp).</summary>
-    private const int TorneoIncidencias = 18985;
-
     private static string Txt(string columna, int largo = 100) => $"LTRIM(RTRIM(CAST({columna} AS nvarchar({largo.ToString(CultureInfo.InvariantCulture)}))))";
 
     public async Task<TorneoAltaFila?> TorneoAsync(int idTorneo, CancellationToken ct)
@@ -131,16 +128,16 @@ internal sealed class AltaInscripcionesRepository(IDbConnectionFactory conexione
             new { Id = idTorneo, Licencia = licencia, Categoria = new DbString { Value = categoria, IsAnsi = true, Length = 50 } }, cancellationToken: ct)).ConfigureAwait(false) > 0;
     }
 
-    public async Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct, bool silla = false)
+    public async Task<bool> SancionadoAsync(int licencia, CancellationToken ct, bool silla = false)
     {
-        // Menores: Torneo_intro.asp de la web del circuito miraba la inhabilitación nacional. Silla: Camp_Silla_intro.asp buscaba
-        // el número de silla en LicenciaJugador, que es de otra persona o de nadie.
+        // Silla: Camp_Silla_intro.asp buscaba el número de silla en LicenciaJugador, que es de otra persona o de nadie.
         var sql = $"""
+            SET DATEFORMAT dmy;
             SELECT COUNT(*) FROM SFEP_Sanciones AS s INNER JOIN SFEP_Fichas AS f ON f.IdFicha = s.IdFicha
-            WHERE f.{(silla ? "LicenciaSilla" : "LicenciaJugador")} = @Licencia AND {(menores ? "s.InhabilitaNacional = 'S'" : "s.IdPrueba = @Torneo")};
+            WHERE f.{(silla ? "LicenciaSilla" : "LicenciaJugador")} = @Licencia AND {InhabilitacionNacionalVigente("s")};
             """;
         await using var conexion = await conexiones.AbrirAsync(ct).ConfigureAwait(false);
-        return await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { Licencia = licencia, Torneo = TorneoIncidencias }, cancellationToken: ct)).ConfigureAwait(false) > 0;
+        return await conexion.ExecuteScalarAsync<int>(new CommandDefinition(sql, new { Licencia = licencia }, cancellationToken: ct)).ConfigureAwait(false) > 0;
     }
 
     public async Task<decimal> PuntosAsync(int licencia, int idFederacion, int tipoRanking, CancellationToken ct)

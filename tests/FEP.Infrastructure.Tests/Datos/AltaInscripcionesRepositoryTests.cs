@@ -185,7 +185,7 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
         Assert.True(await Repo(r => r.YaInscritoMenoresAsync(Torneo, 990005, null, default)));
         Assert.True(await Repo(r => r.YaInscritoMenoresAsync(Torneo, 990004, "Cat40", default)));
         Assert.False(await Repo(r => r.YaInscritoMenoresAsync(Torneo, 990004, "Cat35", default)));
-        Assert.False(await Repo(r => r.SancionadoAsync(990004, true, default)));
+        Assert.False(await Repo(r => r.SancionadoAsync(990004, default)));
 
         await using var conexion = new SqlConnection(bd.CadenaConexion);
         await conexion.OpenAsync();
@@ -245,6 +245,38 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
     }
 
     [FactConDocker]
+    public async Task Solo_impide_inscribirse_una_inhabilitacion_nacional_sin_terminar()
+    {
+        const string quitar = "DELETE FROM dbo.SFEP_Sanciones WHERE IdFicha IN (SELECT IdFicha FROM dbo.SFEP_Fichas WHERE LicenciaJugador = 990781); DELETE FROM dbo.SFEP_Fichas WHERE LicenciaJugador = 990781;";
+        await Sql(quitar + "INSERT INTO dbo.SFEP_Fichas (LicenciaJugador, LicenciaSilla, Nombre, NombreCompleto) VALUES (990781, 990782, 'Nora', 'Nora Inventada');");
+        async Task<(bool Pareja, bool Silla, bool Equipo)> Con(string nacional, string fin, int torneo = 7461)
+        {
+            await Sql($"""
+                DELETE FROM dbo.SFEP_Sanciones WHERE IdFicha IN (SELECT IdFicha FROM dbo.SFEP_Fichas WHERE LicenciaJugador = 990781);
+                INSERT INTO dbo.SFEP_Sanciones (IdFicha, IdPrueba, InhabilitaNacional, InhabilitaProvincial, FechaInhabiltaNacional)
+                SELECT IdFicha, {torneo}, '{nacional}', 'S', {fin} FROM dbo.SFEP_Fichas WHERE LicenciaJugador = 990781;
+                """);
+            return (await Repo(r => r.SancionadoAsync(990781, default)), await Repo(r => r.SancionadoAsync(990782, default, silla: true)),
+                (await Con<IModificacionEquiposRepository, IReadOnlyList<FichaJugadorFila>>(r => r.JugadoresAsync(0, Torneo, [990781], 2031, false, default)))[0].Sancionado);
+        }
+
+        static string Dia(int dias) => $"CONVERT(varchar(10), DATEADD(day, {dias}, GETDATE()), 103)";
+        try
+        {
+            Assert.Equal((true, true, true), await Con("S", "NULL"));
+            Assert.Equal((true, true, true), await Con("S", "''"));
+            Assert.Equal((true, true, true), await Con("S", Dia(40)));
+            Assert.Equal((true, true, true), await Con("S", Dia(0)));      // el último día aún cuenta
+            Assert.Equal((false, false, false), await Con("S", Dia(-1)));   // terminada, aunque SFEP no haya quitado la marca
+            Assert.Equal((false, false, false), await Con("N", "NULL", 18985));   // el torneo de 2020 que miraba el ASP
+        }
+        finally
+        {
+            await Sql(quitar);
+        }
+    }
+
+    [FactConDocker]
     public async Task En_silla_busca_por_su_licencia_y_sin_pago_cuenta_ya_y_no_entra_dos_veces()
     {
         const string quitar = "DELETE FROM dbo.SFEP_Licencia WHERE IdLicencia = 990791; DELETE FROM dbo.SFEP_Fichas WHERE LicenciaSilla = 990791;";
@@ -258,7 +290,7 @@ public sealed class AltaInscripcionesRepositoryTests(BaseDatosPruebas bd) : IAsy
             Assert.Equal("Sara", (await Repo(r => r.JugadorAsync(990791, 2031, default, silla: true)))!.Nombre);
             Assert.Null(await Repo(r => r.JugadorAsync(990791, 2031, default)));                // no es de jugador/a
             Assert.Null(await Repo(r => r.JugadorAsync(990791, 2030, default, silla: true)));   // no renovada ese año
-            Assert.False(await Repo(r => r.SancionadoAsync(990791, false, default, silla: true)));
+            Assert.False(await Repo(r => r.SancionadoAsync(990791, default, silla: true)));
 
             NuevaInscripcionPareja Pareja(int l1, int l2) => new(Torneo, Jugador(l1) with { ClasificacionFuncional = 2 },
                 Jugador(l2) with { ClasificacionFuncional = 4 }, "X", "ABSOLUTO", null, 0, 1234, new DateTime(2031, 5, 1, 10, 30, 0));

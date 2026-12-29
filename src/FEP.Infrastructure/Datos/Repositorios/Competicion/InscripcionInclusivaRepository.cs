@@ -41,7 +41,9 @@ internal sealed class InscripcionInclusivaRepository(IDbConnectionFactory conexi
         var sql = $"""
             SET DATEFORMAT dmy;
             SELECT f.IdFicha, {Txt("f.DNI", 30)} AS Dni, {Txt("f.Nombre", 100)} AS Nombre, {Txt("f.Apellido1", 100)} AS Apellido1,
-                   {Txt("f.Apellido2", 100)} AS Apellido2, {Fecha("f.FechaNac")} AS FechaNac, COALESCE({Entero("f.LicenciaJugador")}, 0) AS Licencia
+                   {Txt("f.Apellido2", 100)} AS Apellido2, {Fecha("f.FechaNac")} AS FechaNac, COALESCE({Entero("f.LicenciaJugador")}, 0) AS Licencia,
+                   CAST(CASE WHEN EXISTS (SELECT 1 FROM SFEP_Sanciones AS s WHERE s.IdFicha = f.IdFicha AND {InhabilitacionNacionalVigente("s")})
+                        THEN 1 ELSE 0 END AS bit) AS Sancionada
             FROM SFEP_Fichas AS f
             WHERE {EseDni}
                OR ({Txt("f.Nombre", 100)} COLLATE Modern_Spanish_CI_AI = @Nombre
@@ -59,7 +61,7 @@ internal sealed class InscripcionInclusivaRepository(IDbConnectionFactory conexi
             Apellido2 = apellido2 ?? "",
             Nacimiento = fechaNacimiento.ToDateTime(TimeOnly.MinValue),
         }, cancellationToken: ct)).ConfigureAwait(false);
-        return [.. filas.Select(f => new FichaInclusivaFila(f.IdFicha, f.Dni, f.Nombre, f.Apellido1, f.Apellido2, f.FechaNac, f.Licencia))];
+        return [.. filas.Select(f => new FichaInclusivaFila(f.IdFicha, f.Dni, f.Nombre, f.Apellido1, f.Apellido2, f.FechaNac, f.Licencia, f.Sancionada))];
     }
 
     public async Task<bool> EntreLosPrimerosAsync(int licencia, CancellationToken ct)
@@ -190,6 +192,7 @@ internal sealed class InscripcionInclusivaRepository(IDbConnectionFactory conexi
         public string? Apellido2 { get; set; }
         public DateTime? FechaNac { get; set; }
         public int Licencia { get; set; }
+        public bool Sancionada { get; set; }
     }
 
     private sealed class FilaGuardada

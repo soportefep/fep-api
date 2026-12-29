@@ -11,8 +11,9 @@ namespace FEP.Application.Competicion;
 
 /// <summary>Ficha de quien se apunta en silla, buscada por su DNI o por su nombre y su fecha de nacimiento.</summary>
 /// <param name="Licencia">Su licencia de jugador/a; 0 si no la tiene.</param>
+/// <param name="Sancionada">Con una inhabilitación nacional vigente.</param>
 public sealed record FichaInclusivaFila(
-    int IdFicha, string? Dni, string? Nombre, string? Apellido1, string? Apellido2, DateTime? FechaNac, int Licencia);
+    int IdFicha, string? Dni, string? Nombre, string? Apellido1, string? Apellido2, DateTime? FechaNac, int Licencia, bool Sancionada = false);
 
 /// <summary>Licencia pendiente que se crea a quien no la tiene y, si tampoco la hay, su ficha.</summary>
 /// <param name="IdFicha">Su ficha, si ya la hay.</param>
@@ -173,6 +174,8 @@ public sealed class InscripcionInclusiva(
             nueva.Alta is not null, await ResguardoAsync(Nombre(t), jugador, nueva, ct).ConfigureAwait(false)));
     }
 
+    private const string Incidencia = "Tiene una incidencia en un torneo anterior. Ponte en contacto con tu federación para aclararlo.";
+
     /// <summary>En silla: por su DNI, con la licencia que tenga en la FEP (el ASP no miraba de qué año era) o con una nueva.</summary>
     private async Task<(NuevaInscripcionInclusiva? Nueva, string? Error)> EnSillaAsync(
         TorneoAltaFila t, InscribirInclusivoDto p, string dni, DateOnly nacimiento, CancellationToken ct)
@@ -210,6 +213,12 @@ public sealed class InscripcionInclusiva(
         if (suya is not null && (suya.FechaNac is not { } f1 || DateOnly.FromDateTime(f1) != nacimiento))
         {
             return (null, "La fecha de nacimiento no coincide con la de la ficha que la FEP tiene con ese DNI.");
+        }
+
+        // Por su ficha: puede no tener licencia todavía.
+        if (fichas.Any(f => f.Sancionada && Texto.MismoDni(f.Dni, dni)))
+        {
+            return (null, Incidencia);
         }
 
         var menor = nacimiento.AddYears(18) > DateOnly.FromDateTime(reloj.AhoraMadrid.DateTime);
@@ -252,9 +261,9 @@ public sealed class InscripcionInclusiva(
             return (null, $"Tenemos una incidencia en la renovación de su licencia de {Anio(t).ToString(CultureInfo.InvariantCulture)}. Ponte en contacto con tu federación autonómica.");
         }
 
-        if (await inscripciones.SancionadoAsync(f.Licencia, false, ct).ConfigureAwait(false))
+        if (await inscripciones.SancionadoAsync(f.Licencia, ct).ConfigureAwait(false))
         {
-            return (null, "Tiene una incidencia en un torneo anterior. Ponte en contacto con tu federación para aclararlo.");
+            return (null, Incidencia);
         }
 
         if (d is not null && Restriccion(f, d) is { } error)

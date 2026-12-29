@@ -24,4 +24,15 @@ internal static class SqlTolerante
     /// <summary>Fecha (datetime, o texto dd/mm/aaaa como lo guarda la gestión); si no es una fecha, NULL.</summary>
     public static string Fecha(string columna) =>
         $"(CASE WHEN ISDATE(CAST({columna} AS nvarchar(60))) = 1 THEN CONVERT(datetime, {columna}, 103) END)";
+
+    /// <summary>
+    /// Sanción de SFEP_Sanciones que inhabilita hoy a nivel nacional: marcada y sin fecha de fin, o con ella sin pasar (ese día
+    /// aún cuenta). SFEP solo quita la marca de las terminadas cuando alguien abre su portada (gestion/Index.asp). El nombre de
+    /// la columna de la fecha está así en la base. Pide <c>SET DATEFORMAT dmy</c>.
+    /// </summary>
+    public static string InhabilitacionNacionalVigente(string alias)
+    {
+        var fin = Fecha($"{alias}.FechaInhabiltaNacional");
+        return $"({alias}.InhabilitaNacional = 'S' AND ({fin} IS NULL OR DATEDIFF(day, GETDATE(), {fin}) >= 0))";
+    }
 }

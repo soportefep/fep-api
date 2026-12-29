@@ -111,10 +111,10 @@ public interface IAltaInscripcionesRepository
     Task<bool> YaInscritoMenoresAsync(int idTorneo, int licencia, string? categoria, CancellationToken ct);
 
     /// <summary>
-    /// Si tiene la incidencia que impedía inscribirse en la web antigua; en menores, si está inhabilitado/a a nivel nacional.
-    /// En silla, la ficha se busca por la licencia de silla.
+    /// Si tiene una inhabilitación nacional vigente: sin fecha de fin o con ella sin pasar (decidido el 29/12/2026: el ASP, fuera de
+    /// menores, solo miraba las sanciones de un torneo de 2020). En silla, la ficha se busca por la licencia de silla.
     /// </summary>
-    Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct, bool silla = false);
+    Task<bool> SancionadoAsync(int licencia, CancellationToken ct, bool silla = false);
 
     /// <summary>Puntos de la licencia en ese ranking (0 si no está).</summary>
     Task<decimal> PuntosAsync(int licencia, int idFederacion, int tipoRanking, CancellationToken ct);
@@ -237,15 +237,15 @@ public sealed record RespuestaPagoInscripcion(EstadoPagoInscripcion Estado, Pago
 /// Inscripción de una pareja en un torneo con pago por Redsys: sustituye a Camp_Parejas.asp y Camp_Parejas_Veteranos.asp (formularios),
 /// Camp_Parejas_intro.asp (comprobaciones y alta), Camp_Parejas_TPV.asp (pago), Camp_Parejas_TPV_Pago.asp (notificación) y
 /// Camp_Parejas_TPV_OK.asp (vuelta y resguardo). Mismas comprobaciones que el ASP (licencia del año tramitada, DNI y fecha
-/// de nacimiento de la ficha, ya inscrito, incidencia, nacionalidad y comunidad o provincia de residencia o del club) y
+/// de nacimiento de la ficha, ya inscrito, inhabilitación nacional, nacionalidad y comunidad o provincia de residencia o del club) y
 /// además: plazo, años de nacimiento del torneo, la misma licencia dos veces, coach con licencia de técnico renovada y email.
 /// A diferencia del ASP, solo da por pagada una inscripción con una respuesta de Redsys con la firma del comercio (la página
 /// de vuelta del ASP la daba por pagada con solo abrirla) y del importe que tocaba. En veteranos se elige además la
 /// categoría de edad y se dice si se acepta la reubicación; el género sale de las fichas, como en comboGenero.asp. La licencia
 /// tiene que ser la del año del torneo: el ASP pedía a la vez la del año en curso y en diciembre no dejaba apuntarse a enero.
 /// <para>Menores por parejas (Torneo.asp, comboCatMenores.asp y Torneo_intro.asp de la web del circuito): se elige la categoría
-/// de edad, no se pide el DNI (muchos no lo tienen), los no españoles necesitan la autorización de la FEP y se mira la
-/// inhabilitación nacional. Chico y chica van a la categoría mixta, si el torneo la tiene: el ASP la ofrecía y luego guardaba
+/// de edad, no se pide el DNI (muchos no lo tienen), los no españoles necesitan la autorización de la FEP.
+/// Chico y chica van a la categoría mixta, si el torneo la tiene: el ASP la ofrecía y luego guardaba
 /// la del jugador 1. El coach y «Busco pareja» se anotan al pagar, no al rellenar el formulario.</para>
 /// <para>Silla de ruedas (Camp_Silla.asp y Camp_Silla_intro.asp): con la licencia de silla y la clasificación funcional de cada
 /// uno, en la categoría mixta. Como en el ASP, no se cobra aunque haya cuota: queda hecha al
@@ -849,7 +849,7 @@ public sealed partial class AltaInscripcionPareja(
         ? "Si es por un cambio de pareja, llama antes a la FEP (91 510 34 00) para que elimine la inscripción anterior y después haced la nueva."
         : "Si es por un cambio de pareja, elimina antes la inscripción anterior: en los inscritos de la ficha del torneo, pulsa «Eliminar o modificar» junto a esa pareja y escribe el código que llegó por email con el resguardo. Después, haced la nueva.";
 
-    /// <summary>Restricciones del torneo, ya inscrito e incidencia, como el ASP.</summary>
+    /// <summary>Restricciones del torneo, ya inscrito, como el ASP, e inhabilitación nacional.</summary>
     private async Task<string?> Restricciones(int idTorneo, JugadorAltaFila f, string genero, DesgloseAltaFila d, bool menores, bool silla, CancellationToken ct)
     {
         var anio = f.FechaNac!.Value.Year;
@@ -869,7 +869,7 @@ public sealed partial class AltaInscripcionPareja(
             return YaInscrito;
         }
 
-        if (await repositorio.SancionadoAsync(f.Licencia, menores, ct, silla).ConfigureAwait(false))
+        if (await repositorio.SancionadoAsync(f.Licencia, ct, silla).ConfigureAwait(false))
         {
             return "tiene una incidencia en un torneo anterior. Ponte en contacto con tu federación para aclararlo.";
         }

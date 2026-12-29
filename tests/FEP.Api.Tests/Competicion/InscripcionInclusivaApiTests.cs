@@ -25,6 +25,7 @@ public sealed class InscripcionInclusivaApiTests(FabricaApi fabrica) : IClassFix
             new(12, "00000014Z", "Sin", "Licencia", null, new DateTime(1991, 3, 2), 0),
         ];
         public HashSet<int> Primeros { get; } = [];
+        public HashSet<int> Sancionados { get; } = [];
 
         private static TorneoAltaFila T(int id, string? circuito, int dias) =>
             new(id, "Inclusivo Prueba", "S", 0, 2031, "PAREJAS", "ABSOLUTO", circuito, "N", Ahora.AddDays(dias), "N", "N", 0, null, null);
@@ -72,7 +73,7 @@ public sealed class InscripcionInclusivaApiTests(FabricaApi fabrica) : IClassFix
         public Task<bool> TecnicoAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult(false);
         public Task<NombreTecnicoFila?> NombreTecnicoAsync(int licencia, int anio, CancellationToken ct) => Task.FromResult<NombreTecnicoFila?>(null);
         public Task<bool> YaInscritoMenoresAsync(int idTorneo, int licencia, string? categoria, CancellationToken ct) => Task.FromResult(false);
-        public Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct, bool silla = false) => Task.FromResult(false);
+        public Task<bool> SancionadoAsync(int licencia, CancellationToken ct, bool silla = false) => Task.FromResult(Sancionados.Contains(licencia));
         public Task<decimal> PuntosAsync(int licencia, int idFederacion, int tipoRanking, CancellationToken ct) => Task.FromResult(0m);
         public Task<InscripcionGuardada> GuardarAsync(NuevaInscripcionPareja p, CancellationToken ct) => throw new NotSupportedException();
         public Task<InscripcionGuardada?> GuardarSinPagoAsync(NuevaInscripcionPareja p, CancellationToken ct, string? genero = null, string? categoria = null) => throw new NotSupportedException();
@@ -205,6 +206,22 @@ public sealed class InscripcionInclusivaApiTests(FabricaApi fabrica) : IClassFix
 
         Assert.Equal(HttpStatusCode.Created, (await Inscribir(cliente, Datos())).Estado);
         Assert.Equal((false, 6001), (falso.Guardadas[0].Silla, falso.Guardadas[0].Licencia));
+    }
+
+    [Fact]
+    public async Task Con_una_inhabilitacion_nacional_no_se_inscribe_ni_federado_ni_en_silla_aunque_no_tenga_licencia()
+    {
+        var falso = new Falso();
+        falso.Sancionados.Add(6001);
+        falso.Fichas.Add(new(13, "00000023T", "Nueva", "Prueba", null, new DateTime(1995, 4, 3), 0, Sancionada: true));
+        var cliente = Cliente(falso);
+        foreach (var datos in new[] { EnSilla("00000023T"), new { tipo = "federado", licencia = 6001, dni = "00000001R", fechaNacimiento = "1985-06-15", aceptaPrivacidad = true } })
+        {
+            var (estado, json) = await Inscribir(cliente, datos);
+            Assert.Equal(HttpStatusCode.BadRequest, estado);
+            Assert.Contains("Tiene una incidencia en un torneo anterior", Detalle(json), StringComparison.Ordinal);
+        }
+        Assert.Empty(falso.Guardadas);
     }
 
     [Fact]

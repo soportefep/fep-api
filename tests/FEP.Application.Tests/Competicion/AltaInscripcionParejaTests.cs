@@ -130,7 +130,7 @@ public sealed class AltaInscripcionParejaTests
             return Task.FromResult(YaInscritos.Contains(licencia));
         }
 
-        public Task<bool> SancionadoAsync(int licencia, bool menores, CancellationToken ct, bool silla = false) => Task.FromResult((menores || silla) && licencia == InhabilitadoNacional);
+        public Task<bool> SancionadoAsync(int licencia, CancellationToken ct, bool silla = false) => Task.FromResult(licencia == InhabilitadoNacional);
 
         public Task AnotarMenoresAsync(int id, DateTime ahora, CancellationToken ct)
         {
@@ -400,6 +400,18 @@ public sealed class AltaInscripcionParejaTests
 
         // Restricción de comunidad del club: Bea es de un club de otra comunidad.
         Assert.Contains("Jugador/a 2: el club de su licencia no es de la comunidad", await Error(Pareja(), new Falso { ClubAutonomia = 13 }), StringComparison.Ordinal);
+        Assert.Empty(f.Guardadas);
+    }
+
+    [Theory]
+    [InlineData("ABSOLUTO", 1001, 1)]
+    [InlineData("ABSOLUTO", 1002, 2)]
+    [InlineData("VETERANOS", 1002, 2)]
+    public async Task Con_una_inhabilitacion_nacional_no_se_inscribe(string modalidad, int licencia, int jugador)
+    {
+        var f = new Falso { Modalidad = modalidad, InhabilitadoNacional = licencia };
+        var r = await Caso(f).InscribirAsync(31400, Pareja() with { Categoria = "cat35", AceptaReubicacion = true }, default);
+        Assert.Equal($"Jugador/a {jugador}: tiene una incidencia en un torneo anterior. Ponte en contacto con tu federación para aclararlo.", r.Mensaje);
         Assert.Empty(f.Guardadas);
     }
 

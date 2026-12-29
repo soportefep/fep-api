@@ -22,6 +22,7 @@ public sealed class InscripcionInclusivaRepositoryTests(BaseDatosPruebas bd) : I
         SELECT * INTO dbo.SFEP_Fichas FROM (SELECT * FROM {Origen}SFEP_Fichas UNION ALL SELECT * FROM {Origen}SFEP_Fichas WHERE 1 = 0) AS f;
         SELECT * INTO dbo.SFEP_Licencia FROM {Origen}SFEP_Licencia;
         SELECT * INTO dbo.SFEP_Inscripciones FROM {Origen}SFEP_Inscripciones;
+        SELECT * INTO dbo.SFEP_Sanciones FROM (SELECT IdFicha, InhabilitaNacional, FechaInhabiltaNacional FROM {Origen}SFEP_Sanciones) AS s;
         SELECT * INTO dbo.SFEP_Clubes FROM {Origen}SFEP_Clubes;
         SELECT * INTO dbo.SFEP_Federaciones FROM {Origen}SFEP_Federaciones;
         SELECT * INTO dbo.SFEP_Comunidades FROM {Origen}SFEP_Comunidades;
@@ -87,6 +88,9 @@ public sealed class InscripcionInclusivaRepositoryTests(BaseDatosPruebas bd) : I
         Assert.Equal(("Nuria", new DateTime(1995, 4, 13)), (ficha.Nombre, ficha.FechaNac));
         Assert.Equal(ficha.IdFicha, Assert.Single(await Repo(r => r.FichasAsync("23T", "x", "x", null, new DateOnly(1900, 1, 1), default))).IdFicha);   // sin los ceros
         Assert.True(ficha.Licencia > 0);
+        Assert.False(ficha.Sancionada);
+        await Escalar($"INSERT INTO dbo.SFEP_Sanciones (IdFicha, InhabilitaNacional) VALUES ({ficha.IdFicha}, 'S');");
+        Assert.True(Assert.Single(await Repo(r => r.FichasAsync("00000023T", "x", "x", null, new DateOnly(1900, 1, 1), default))).Sancionada);
         Assert.Equal($"N|A|X|{ficha.Licencia}|0", await Escalar($"SELECT CONCAT(RTRIM(Borrado), '|', RTRIM(EstadoInscripcion), '|', RTRIM(Genero), '|', Jug1_Licencia, '|', Jug2_Licencia) FROM dbo.SFEP_Inscripciones WHERE IdInsc = {g.Id}"));
         Assert.Equal("PE|N|SILLA RUEDAS|0", await Escalar($"SELECT CONCAT(RTRIM(Estado), '|', RTRIM(Tramitado), '|', RTRIM(Categoria), '|', CAST(Precio AS int)) FROM dbo.SFEP_Licencia WHERE Tipo = 'J' AND IdFicha = {ficha.IdFicha}"));
 
