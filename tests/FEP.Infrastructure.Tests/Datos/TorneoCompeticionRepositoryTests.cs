@@ -55,6 +55,7 @@ public sealed class TorneoCompeticionRepositoryTests(BaseDatosPruebas bd)
         // La que es primera coach en una pareja y segunda en otra enlaza la primera; el de la pareja borrada no sale.
         Assert.Equal([(990345, "Primera Coach Prueba", 724503, 1), (990346, "Segundo Coach Prueba", 724501, 2)],
             d!.Coaches!.OrderBy(c => c.IdLicencia).Select(c => (c.IdLicencia, c.Nombre!, c.IdInsc!.Value, c.Puesto)));
+        Assert.False(d.Coaches!.Single(c => c.IdLicencia == 990346).AceptaClausulas);   // envió el formulario con guiones, sin aceptar
     }
 
     [FactConDocker]

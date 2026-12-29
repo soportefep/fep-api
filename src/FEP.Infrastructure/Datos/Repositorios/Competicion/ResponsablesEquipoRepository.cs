@@ -105,10 +105,11 @@ internal sealed class ResponsablesEquipoRepository(IDbConnectionFactory conexion
         static string Acepta(string n) => $"""
             ({Entero("o.Coach" + n)} = x.Lic
              AND (UPPER(LTRIM(RTRIM(ISNULL(CAST(o.AceptaLOPDCoach{n} AS nvarchar(10)), N'')))) = N'S'
-                  OR LTRIM(RTRIM(ISNULL(CAST(o.AceptaCOVIDCoach{n} AS nvarchar(50)), N''))) <> N''))
+                  OR LTRIM(RTRIM(ISNULL(CAST(o.AceptaCOVIDCoach{n} AS nvarchar(50)), N''))) NOT IN (N'', N'-')))
             """;
         // Ha firmado si aceptó en alguna de sus inscripciones del torneo, como la lista de coach de los inscritos (que
         // también da por firmadas las del ASP antiguo, que solo dejaban AceptaCOVIDCoach).
+        // Un guion es ese formulario enviado sin elegir nada: no ha firmado.
         var sql = $"""
             SELECT TOP (1) {Entero("i.IdInsc")} AS Id, CAST(@Puesto AS int) AS Hueco, x.Lic AS Licencia,
                    CAST(fi.NombreCompleto AS nvarchar(300)) AS Nombre, CAST(fi.DNI AS nvarchar(40)) AS Dni,

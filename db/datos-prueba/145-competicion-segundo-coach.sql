@@ -24,4 +24,6 @@ INSERT INTO dbo.SFEP_Inscripciones (IdInsc, IdPrueba, Jug1_Licencia, Jug2_Licenc
     (724504, 7245, 990204, 0, 'SC04', 'S', 990345, 990347),
     (724505, 7245, 990205, 0, 'SC05', 'N', 990345, 990346);
 SET IDENTITY_INSERT dbo.SFEP_Inscripciones OFF;
+-- El segundo coach envió el formulario de la web actual sin elegir nada: no ha firmado.
+UPDATE dbo.SFEP_Inscripciones SET AceptaLOPDCoach2 = '-', AceptaCOVIDCoach2 = '-', AceptaFotosCoach2 = '-' WHERE IdInsc = 724501;
 GO

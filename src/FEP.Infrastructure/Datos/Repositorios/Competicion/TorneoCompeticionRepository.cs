@@ -107,9 +107,10 @@ internal sealed class TorneoCompeticionRepository(IDbConnectionFactory conexione
             -- Coach de las inscripciones (Camp_Parejas_Inscritos.asp?tipo=C): licencia de técnico tramitada del año del
             -- torneo y su ficha (como Coach_Autorizados). También el segundo coach de la pareja (Coach2, torneos de menores),
             -- con su propia firma. Una fila por licencia; acepta si lo hizo en alguna inscripción.
+            -- Un guion es el formulario de la web actual enviado sin elegir nada: no ha aceptado.
             SELECT CAST(l.IdLicencia AS int) AS IdLicencia, MAX(CAST(fi.NombreCompleto AS nvarchar(300))) AS Nombre,
                    CAST(MAX(CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(x.Lopd, N'')))) = N'S'
-                                   OR LTRIM(RTRIM(ISNULL(x.Covid, N''))) <> N'' THEN 1 ELSE 0 END) AS bit) AS AceptaClausulas,
+                                   OR LTRIM(RTRIM(ISNULL(x.Covid, N''))) NOT IN (N'', N'-') THEN 1 ELSE 0 END) AS bit) AS AceptaClausulas,
                    MIN(CASE WHEN x.Puesto = 1 THEN {Entero("i.IdInsc")} END) AS IdInsc,
                    MIN(CASE WHEN x.Puesto = 2 THEN {Entero("i.IdInsc")} END) AS IdInsc2
             FROM SFEP_Inscripciones AS i
