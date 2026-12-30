@@ -86,7 +86,7 @@ public sealed class CompeticionTorneoApiTests(FabricaApi fabrica) : IClassFixtur
             }
 
             IReadOnlyList<DesgloseFila> desgloses = [
-                Desglose(("Genero", "M"), ("Tipo", "ABSOLUTO"), ("VerPrimera", "S"), ("VerSegunda", "N"), ("Consola2", 1), ("Cat2", 1),
+                Desglose(("Genero", "M"), ("Tipo", "ABSOLUTO"), ("VerPrimera", "S"), ("VerGrupoA", "S"), ("VerSegunda", "N"), ("Consola2", 1), ("Cat2", 1),
                     ("TextoCuadros", "Línea \"uno\"\r\ndos")),
                 Desglose(("Genero", "F"), ("Tipo", "ABSOLUTO"), ("VerCuadros", "N"))];
             IReadOnlyList<CuadroTorneoClaveFila> cuadros = [

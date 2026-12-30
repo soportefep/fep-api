@@ -31,7 +31,7 @@ public sealed class CompeticionTorneoReglasTests
     [Fact]
     public void La_visibilidad_sigue_los_flags_del_desglose()
     {
-        var d = Desglose(("VerPrimera", "S"), ("VerSegunda", "N "), ("VerLiguilla", "N"), ("VerGrupoB", "N"), ("Consola1", 1), ("VerTerceraC", "S"), ("Consola6", 1));
+        var d = Desglose(("VerPrimera", "S"), ("VerSegunda", "N "), ("VerLiguilla", "N"), ("VerGrupoA", "S"), ("VerGrupoB", "N"), ("Consola1", 1), ("VerTerceraC", "S"), ("Consola6", 1));
 
         Assert.True(ConsultarCompeticionTorneo.Visible(null, "Final", 2));            // sin desglose, se muestra
         Assert.True(ConsultarCompeticionTorneo.Visible(d, "Final", 1));
@@ -56,7 +56,22 @@ public sealed class CompeticionTorneoReglasTests
         Assert.False(ConsultarCompeticionTorneo.Visible(d, "GrupoB", 1, equipos: true));
         Assert.False(ConsultarCompeticionTorneo.Visible(d, "Final", 1, equipos: true));
         Assert.False(ConsultarCompeticionTorneo.Visible(d, "Liguilla", 1, equipos: true));
-        Assert.False(ConsultarCompeticionTorneo.Visible(d, "GrupoA", 1));   // parejas: como Cuadro.asp
+    }
+
+    /// <summary>Parejas: Camp_Parejas*.asp enseña cada grupo solo con su VerGrupo… = «S», haya cuadro final o no (18500).</summary>
+    [Fact]
+    public void Por_parejas_los_grupos_dependen_de_su_casilla_y_no_del_cuadro_final()
+    {
+        var d = Desglose(("VerPrimera", "N"), ("VerSegunda", "N"), ("VerGrupoA", "S"), ("VerGrupoB", "N"), ("VerGrupoC", "n"));
+
+        Assert.True(ConsultarCompeticionTorneo.Visible(d, "GrupoA", 1));
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "GrupoB", 1));
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "GrupoC", 1));   // hay alguna «n» en minúscula (24135)
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "GrupoD", 1));   // sin marcar: aún no publicado
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "Final", 1));
+        Assert.False(ConsultarCompeticionTorneo.Visible(d, "GrupoA", 2));   // los de otros niveles, además, con el suyo
+        Assert.False(ConsultarCompeticionTorneo.Visible(Desglose(("VerPrimera", "S"), ("VerGrupoA", "N")), "GrupoA", 1));
+        Assert.False(ConsultarCompeticionTorneo.Visible(Desglose(("VerCuadros", "N"), ("VerGrupoA", "S")), "GrupoA", 1));
     }
 
     /// <summary>Copa de Ligas de Veteranos (28854): liguillas de los niveles 2–4 y consolaciones por equipos con Ver…C.</summary>

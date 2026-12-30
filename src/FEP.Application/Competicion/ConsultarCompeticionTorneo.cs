@@ -440,6 +440,13 @@ public sealed partial class ConsultarCompeticionTorneo(ITorneoCompeticionReposit
         var liguilla = Igual.Equals(fase.Trim(), "LIGUILLA");
         var soloDelGrupo = equipos && EsGrupo(fase) && !liguilla;
 
+        // Por parejas, un grupo del primer nivel (GrupoA, GrupoB…) también: sale con su VerGrupo… = «S», como en
+        // Camp_Parejas*.asp y Camp_Silla.asp, aunque VerPrimera sea «N» (torneos que solo tienen grupos: 18500, 31270).
+        if (!equipos && nivel == 1 && GrupoConLetra(fase))
+        {
+            return Igual.Equals(desglose.Texto("Ver" + fase.Trim()), "S");
+        }
+
         // Columna Ver… de su nivel (Cuadro.asp: solo «LIGUILLA» usa las de liguilla) y la Ver<Grupo> de Datos_Torneo.
         if (!soloDelGrupo && CuadroLegacy.ColumnaVisible(nivel, fase.ToUpperInvariant()) is { } columna && desglose.Texto(columna) == "N")
         {
@@ -456,6 +463,10 @@ public sealed partial class ConsultarCompeticionTorneo(ITorneoCompeticionReposit
         // Consolación «espejo» (Cat_Visibles) de los niveles sin Ver…C: no se muestra.
         return !consolacion || desglose.Entero(ColumnaConsola(nivel) ?? string.Empty) != 1;
     }
+
+    /// <summary>«GrupoA» a «GrupoZ»: los que tienen su columna VerGrupo… en el desglose.</summary>
+    private static bool GrupoConLetra(string fase) =>
+        fase.Trim() is { Length: 6 } f && f.StartsWith("Grupo", StringComparison.OrdinalIgnoreCase) && char.IsAsciiLetter(f[5]);
 
     /// <summary>Columna que publica la consolación de un nivel en Camp_*.asp (VerPrimeraC…VerQuintaC, previa y pre-previa).</summary>
     private static string? ColumnaConsolacion(int nivel) => nivel switch
