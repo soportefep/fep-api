@@ -66,17 +66,19 @@ internal sealed class RankingsRepository(IDbConnectionFactory conexiones, ILogge
     public Task<IReadOnlyList<PuestoFila>> ClasificacionAsync(
         int idFederacion, IReadOnlyCollection<int> tipos, int? provinciaClub, int? provinciaFicha, CancellationToken ct) =>
         // Como RankingFinal.asp: la licencia del último año del jugador (vista JugadorUltimoAno) da su club, y el club
-        // su provincia. Desempate estable por tipo y licencia (el ASP dejaba el orden de los empates al azar).
+        // su provincia. La licencia se une también por la ficha: SFEP_Licencia solo tiene índices por IdFicha, y buscarla solo
+        // por su número la recorría entera (2,8 s de más en el ranking único masculino, con 16.000 jugadores).
+        // Desempate estable por tipo y licencia (el ASP dejaba el orden de los empates al azar).
         ConRespaldoAsync("una clasificación", extra => $"""
             SELECT CAST(rf.TipoRanking AS int) AS TipoRanking, CAST(rf.NumLicencia AS int) AS NumLicencia,
                    CAST(rf.Posicion AS int) AS Posicion, fi.NombreCompleto, CAST(fi.DNI AS nvarchar(30)) AS Dni,
                    {extra}
                    {ColumnasPuntos}
             FROM SFEP_RankingFinal AS rf
-            INNER JOIN JugadorUltimoAno AS u ON rf.NumLicencia = u.LicenciaJugador
-            INNER JOIN SFEP_Licencia AS l ON u.Ano = l.[Año] AND l.Tipo = u.Tipo AND u.LicenciaJugador = l.IdLicencia
-            LEFT JOIN SFEP_Clubes AS c ON l.ClubLicencia = c.IdClub
             INNER JOIN SFEP_Fichas AS fi ON rf.NumLicencia = fi.LicenciaJugador
+            INNER JOIN JugadorUltimoAno AS u ON rf.NumLicencia = u.LicenciaJugador
+            INNER JOIN SFEP_Licencia AS l ON l.IdFicha = fi.IdFicha AND u.Ano = l.[Año] AND l.Tipo = u.Tipo AND u.LicenciaJugador = l.IdLicencia
+            LEFT JOIN SFEP_Clubes AS c ON l.ClubLicencia = c.IdClub
             WHERE rf.IdFederacion = @Federacion AND rf.TipoRanking IN @Tipos AND rf.PuntosTotal > 0
               AND (@ProvinciaClub IS NULL OR c.Provincia = @ProvinciaClub)
               AND (@ProvinciaFicha IS NULL OR fi.Provincia = @ProvinciaFicha)
